@@ -438,7 +438,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   PREMIUM) nem a família; MATRIZ, C.AUTO PVH, C.AUTO VLH e PARINTINS batem (99,5–99,9%), JI-PARANA, CACOAL, ARIQUEMES e XAPURI dão 130–159%.
   Página: **sem ticket médio** e **sem itens** (pedidos do TI), "Clientes" virou **"Vendas"** (hoje e mês) e **pneus de hoje** em 3 lugares
   (TI, 28/11/2026): cartão "Vendido hoje" ("N vendas · N pneus"), cartão "Pneus no mês" ("Hoje: N pneus") e coluna **"Pneus hoje"** no ranking
-  (loja, vendedor e total).
+  (loja, vendedor e total). Ranking enxuto (TI, 28/11/2026): **Loja · Hoje · Pneus hoje · Mês · Meta · % meta · Falta** (saíram "Vendas hoje",
+  "Vendas mês" e a coluna Pneus do mês com barrinha/selos; os pneus do mês ficam no cartão "Pneus no mês"), números centralizados e letra maior.
   Filtros em `varejo_filtros.py`: 8 lojas, 13 tabelas de preço (`TABELAS_VAREJO`; ATACADO, ATACADO PREMIUM, AMAGGI e
   GK fora), 11 famílias, **"Frete compõe valores totais"** marcado (assim bate com o Analytics). O Movere lembra os
   filtros do login: o `sync_televendas.py` limpa lojas/tabelas/famílias/frete antes de cada relatório (não afetar o
