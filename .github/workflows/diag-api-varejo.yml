@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parte:
-        description: '1 = campos e tempo · 2 = comparar com a 553'
+        description: '1 = campos e tempo · 2 = comparar com a 553 · 3 = tipo de preço e famílias'
         default: '2'
 
 jobs:
@@ -26,4 +26,4 @@ jobs:
           MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: if [ "${{ inputs.parte }}" = "1" ]; then python diag_api_varejo.py; else python diag_api_varejo2.py; fi
+        run: case "${{ inputs.parte }}" in 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; *) python diag_api_varejo2.py ;; esac
