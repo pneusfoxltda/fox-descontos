@@ -1,0 +1,120 @@
+"""
+diag_api_varejo2.py · Parte 2 do diagnóstico: a API do Movere bate com a rotina 553 no Varejo?
+==============================================================================================
+Só LÊ. Registro PÚBLICO: só códigos/nomes de tabelas de preço, contagens e DIFERENÇAS EM % (nunca valores, clientes,
+nomes de vendedores).
+  1) Tabelas de preço da API (código e nome) e quantas notas do mês usam cada código (campo Comercial.tipopreco).
+  2) Varejo do mês pela API (notas de VENDA − DEVOLUÇÃO, tabelas que não são ATACADO/ATACADO PREMIUM/AMAGGI/GK), por loja,
+     comparado com o retrato do mês da 553 gravado no banco (varejo_lojas, periodo 'mes'): diferença em %.
+  3) Por vendedor (Comercial.idvendedor): quantos vendedores da 553 batem com a API (diferença < 1%).
+  4) Operador: em quantas cotações/O.S. do mês aparece o operador (Comercial.idoperador) e quantos operadores diferentes.
+"""
+import os, re, time, unicodedata
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+import movere_api as ma
+import conferir_vendas_movere as cv
+from varejo_filtros import LOJAS_VAREJO, TABELAS_FORA_VAREJO
+
+TZ = timezone(timedelta(hours=-4))
+norm = lambda s: " ".join(unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().upper().split())
+
+
+def pct(a, b):
+    if not b:
+        return "sem 553" if a else "0 e 0"
+    return f"{(a - b) / abs(b) * 100:+.2f}%"
+
+
+def main():
+    hoje = datetime.now(TZ).date()
+    chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    with httpx.Client(timeout=120) as cli:
+        # Retrato do mês da 553 no banco
+        mes_ini = hoje.replace(day=1)
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/varejo_lojas?select=loja,venda,dia,atualizado_em&periodo=eq.mes&mes=eq.{mes_ini.isoformat()}",
+                    headers=cv._sb_headers(chave))
+        r.raise_for_status()
+        l553 = {x["loja"]: x for x in r.json()}
+        ate = max((date.fromisoformat(str(x["dia"])[:10]) for x in l553.values() if x.get("dia")), default=hoje - timedelta(days=1))
+        print(f"📸 Retrato da 553 no banco: {len(l553)} lojas, mês até {ate:%d/%m}")
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/varejo_vendedores?select=loja,cod,venda&periodo=eq.mes&mes=eq.{mes_ini.isoformat()}",
+                    headers=cv._sb_headers(chave))
+        v553 = r.json() if r.status_code == 200 else []
+
+        tok = ma.login(cli)
+        tabs = ma._lista(ma._get(cli, tok, "/api/TabelasDePrecos"))
+        nome_tab = {int(t["codigo"]): str(t["nome"]) for t in tabs if t.get("codigo") is not None}
+        print(f"\n🏷️ Tabelas de preço na API: {len(nome_tab)}")
+        for c in sorted(nome_tab):
+            print(f"   {c:4} · {nome_tab[c]}")
+        fora = {c for c, n in nome_tab.items() if norm(n) in {norm(x) for x in TABELAS_FORA_VAREJO}}
+        print(f"   fora do Varejo: {sorted(fora)}")
+
+        # Notas do mês das 8 lojas do Varejo
+        t0, notas = time.monotonic(), []
+        for cod, loja in LOJAS_VAREJO.items():
+            for p in range(1, 400):
+                l = ma._lista(ma._get(cli, tok, "/api/NotasFiscaisEmitidas",
+                                      {"codigoLoja": cod, "emissaoInicial": mes_ini.isoformat(), "emissaoFinal": ate.isoformat(), "pagina": p}))
+                for x in l:
+                    nf = x.get("NF") or x
+                    cm = nf.get("Comercial") or {}
+                    notas.append({"loja": loja, "tipo": ma.tipo_nota(nf), "tab": cm.get("tipopreco"), "vend": cm.get("idvendedor"),
+                                  "valor": float(nf.get("valortotalnota") or 0), "dia": ma._dia(nf.get("dtaemissao"))})
+                if len(l) < ma.POR_PAGINA:
+                    break
+        print(f"\n⏱️ Notas do mês (01 a {ate:%d/%m}) das 8 lojas: {len(notas)} em {time.monotonic() - t0:.0f}s")
+        cont = {}
+        for n in notas:
+            cont[n["tab"]] = cont.get(n["tab"], 0) + 1
+        print("🔢 Notas por tipopreco (código → quantas):")
+        for c, q in sorted(cont.items(), key=lambda x: -x[1]):
+            print(f"   {c} · {nome_tab.get(c, '?')}: {q}")
+
+        def soma(filtro):
+            s = {}
+            for n in notas:
+                if n["tipo"] not in ("venda", "devolucao") or not filtro(n):
+                    continue
+                s[n["loja"]] = s.get(n["loja"], 0.0) + (n["valor"] if n["tipo"] == "venda" else -n["valor"])
+            return s
+        varejo = soma(lambda n: n["tab"] not in fora)
+        tudo = soma(lambda n: True)
+        print("\n⚖️ Varejo do mês: API (sem as tabelas de atacado) × 553 · e API com todas as tabelas × 553")
+        for loja in LOJAS_VAREJO.values():
+            b = float((l553.get(loja) or {}).get("venda") or 0)
+            print(f"   {loja:11} varejo: {pct(varejo.get(loja, 0), b):>9}   ·   todas as tabelas: {pct(tudo.get(loja, 0), b):>9}")
+
+        # Por vendedor
+        pv = {}
+        for n in notas:
+            if n["tipo"] in ("venda", "devolucao") and n["tab"] not in fora and n["vend"] is not None:
+                k = (n["loja"], str(n["vend"]))
+                pv[k] = pv.get(k, 0.0) + (n["valor"] if n["tipo"] == "venda" else -n["valor"])
+        bate = sum(1 for v in v553 if abs(pv.get((v["loja"], str(v["cod"])), 0) - float(v["venda"] or 0)) <= max(1.0, abs(float(v["venda"] or 0)) * 0.01))
+        print(f"\n👥 Vendedores da 553 no mês: {len(v553)} · batem com a API (diferença < 1%): {bate}")
+
+        # Operador nas cotações/O.S. do mês
+        t0, com_op, ops, total = time.monotonic(), 0, set(), 0
+        for cod in LOJAS_VAREJO:
+            for p in range(1, 60):
+                l = ma._lista(ma._get(cli, tok, "/api/ConsultaOrcamentos",
+                                      {"codigoLoja": cod, "emissaoInicial": mes_ini.isoformat(), "emissaoFinal": ate.isoformat(), "pagina": p}))
+                for x in l:
+                    cm = (x.get("orcamento") or x).get("comercial") or {}
+                    total += 1
+                    if cm.get("idoperador"):
+                        com_op += 1
+                        ops.add(cm["idoperador"])
+                if len(l) < ma.POR_PAGINA:
+                    break
+        print(f"\n🎧 Cotações/O.S. do mês: {total} · com operador: {com_op} · operadores diferentes: {len(ops)} ({time.monotonic() - t0:.0f}s)")
+    print("\n✅ Fim (nada foi gravado).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
