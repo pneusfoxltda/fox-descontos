@@ -302,7 +302,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
     operador · No BI sem operador. 1ª conferência (nov até 28/11): operadoras de −0,60% a +1,96%.
     **Varejo** (`conferir_varejo`, BI 1111480 por loja, rodada `completo` do resultados_varejo ou `CONFERIR=1`): motivos extras Cliente REVENDA
     (o BI tira o segmento) e "Loja fora do Varejo" (ex.: Guajará-Mirim no BI, mostrado à parte, não conta). Substituiu a seta vermelha
-    antiga no /resultados. Atacado (painel do Kleber 1186670) ainda a fazer.
+    antiga no /resultados. **Atacado** (`conferir_atacado`, na rodada das 18h do resultados_atacado ou `conferir`): BI = "Faturamento LOJAS" (1186672) do painel do Kleber (1186670; os outros 7 relatórios são "Vendas Guajará Região …"), por Vendedor (1669) filtrado nos 7 da equipe; o BI soma TODOS os tipos de preço, o Atacado só o 4: motivo "Tipo de preço não é ATACADO". 1ª conferência: −2,51% a +0,83%.
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 
