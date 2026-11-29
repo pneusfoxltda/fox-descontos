@@ -265,6 +265,21 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Testes: `python tests/test_movere_api.py`. **Monitor**: seção "🛰️ API do Movere" (a última rodada dos descontos e das Ligações
   grava `movere_api.ESTADO` em `robo_execucoes.detalhes`: respondeu / falhou / não configurada). Horários = os dos dois robôs.
 
+- **Televendas e Atacado pela API** (TI, 29/11/2026; diagnósticos `diag_api_varejo*.py`, workflow `diag-api-varejo.yml`, só leitura):
+  o campo `Comercial.tipopreco` da nota é o **Tipo de Preço (rotina 440)**: 1 e 11 VAREJO · 2 SUPERMERCADO · 3 LICITAÇÃO · 4 ATACADO ·
+  5 FROTA · 6/12 FROTISTA · 7 INTERNO · 8 B2 FLEET · 13 PROJETO SISTEMA. NÃO é a Tabela de Preço (rotina 119: 2 ATACADO, 5 ATACADO PREMIUM),
+  que a API não traz (`/api/TabelasDePrecos` só devolve VAREJO; `/api/EstruturasDeItens` só 5 famílias: provável permissão do usuário da API).
+  · **Televendas** (`televendas_api.py`): nota de venda → `Comercial.idorcamento` (O.S.) → `ConsultaOrcamentos` status 2
+    `comercial.idoperador` (= "Operador Telemarketing", desde a cotação). Nov/2026: setor −0,04% da 553 (operadores −1,2% a +1,5%).
+    Grava igual ao sync (`vendas_televendas` + `vendas_televendas_clientes`, troca os itens do dia/operador). De hora em hora só os
+    últimos 7 dias; janela toda às 6h e 17h (PVH) ou `completo`. No `sync-televendas.yml` roda primeiro; se falhar, o sync pela 553
+    (`forcar_553` força). Operadores em `televendas_config.py`.
+  · **Atacado** (`ler_api` no `resultados_atacado.py`): tipo de preço **4 ATACADO** da equipe (`apelido`), código da 553 em `CODIGO_553`
+    (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
+    no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
+  · **Varejo continua pela 553**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
+    ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
+
 ## Número repetido — branch `cadastro-sem-duplicado`
 
 - `10_sem_numero_repetido.sql`: guarda cópia dos repetidos em `descontos_duplicados_apagados`
