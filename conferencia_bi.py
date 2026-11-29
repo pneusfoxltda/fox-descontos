@@ -48,7 +48,7 @@ def _df_dia(cli, tt) -> str:
     return next((d["meta"]["uri"] for d in fs if d["meta"]["title"].startswith("yyyy-mm-dd")), fs[0]["meta"]["uri"])
 
 
-def bi_por_cliente_dia(cli, tt, rel_id: int, ini: date, fim: date, attr_grupo=None, log=print) -> list:
+def bi_por_cliente_dia(cli, tt, rel_id: int, ini: date, fim: date, attr_grupo=None, log=print, filtros=()) -> list:
     """Linhas do BI: [{cliente, dia, nota, grupo, valor}] com o relatório do BI (e os filtros dele), quebrado por
     cliente × dia (+ grupo, ex.: NomeOperador) × nota."""
     from analytics_varejo_diag import executar
@@ -61,7 +61,7 @@ def bi_por_cliente_dia(cli, tt, rel_id: int, ini: date, fim: date, attr_grupo=No
     dias = [u for u in dias if u]
     if not dias:
         return []
-    extras = (f"[{MD()}/obj/{cv.ATTR_DIA}] IN ({', '.join('[' + u + ']' for u in dias)})",)
+    extras = (f"[{MD()}/obj/{cv.ATTR_DIA}] IN ({', '.join('[' + u + ']' for u in dias)})",) + tuple(filtros)
     fixos = [_df(cli, tt, f"{MD()}/obj/{A_COD_CLIENTE}"), _df_dia(cli, tt)]
     grupo = [_df(cli, tt, f"{MD()}/obj/{attr_grupo}")] if attr_grupo else []
     nota = [_df(cli, tt, f"{MD()}/obj/{A_NOTA}")]
@@ -414,7 +414,15 @@ def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_
     api, outros = notas_atacado(notas, ini, ate)
     with httpx.Client(timeout=180) as cli:
         tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
-        bi = bi_por_cliente_dia(cli, tt, REL_ATACADO, ini, ate, attr_grupo=A_VENDEDOR, log=log)
+        # só a equipe (sem isso o BI devolve os clientes de todos os vendedores da empresa)
+        dfv = _df(cli, tt, f"{MD()}/obj/{A_VENDEDOR}")
+        els = set()
+        for completo in EQUIPE_ATACADO:
+            j = cv._gd_json(cli, tt, f"{dfv}/elements?filter={completo.split()[0]}")
+            els |= {e["uri"] for e in (j.get("attributeElements") or {}).get("elements") or [] if apelido(e.get("title", ""))}
+        filt = (f"[{MD()}/obj/{A_VENDEDOR}] IN ({', '.join('[' + u + ']' for u in sorted(els))})",) if els else ()
+        log(f"   BI: filtro com {len(els)} vendedor(es) da equipe")
+        bi = bi_por_cliente_dia(cli, tt, REL_ATACADO, ini, ate, attr_grupo=A_VENDEDOR, log=log, filtros=filt)
     for x in bi:
         x["grupo"] = apelido(x["grupo"]) or ""
     bi = [x for x in bi if x["grupo"]]
