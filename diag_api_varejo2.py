@@ -18,7 +18,7 @@ import httpx
 
 import movere_api as ma
 import conferir_vendas_movere as cv
-from varejo_filtros import LOJAS_VAREJO, TABELAS_FORA_VAREJO
+from varejo_filtros import LOJAS_VAREJO, TABELAS_FORA_VAREJO, FAMILIAS_VAREJO
 
 TZ = timezone(timedelta(hours=-4))
 norm = lambda s: " ".join(unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().upper().split())
@@ -81,6 +81,8 @@ def main():
                     cm = nf.get("Comercial") or {}
                     notas.append({"loja": loja, "tipo": ma.tipo_nota(nf), "tab": cm.get("tipopreco"), "vend": cm.get("idvendedor"),
                                   "nomevend": cm.get("nomevendedor"), "os": cm.get("idorcamento"),
+                                  "itens": [(p_.get("codigo"), float(p_.get("valortotalitem") or 0)) for p_ in (nf.get("Produtos") or [])],
+                                  "cli": (nf.get("Cliente") or {}).get("idclifor"),
                                   "valor": float(nf.get("valortotalnota") or 0), "dia": ma._dia(nf.get("dtaemissao"))})
                 if len(l) < ma.POR_PAGINA:
                     break
@@ -174,6 +176,88 @@ def main():
             print(f"   TOTAL do setor API × painel: {pct(sum(pop.get(c, 0) for c in codigos), sum(painel.get(c, 0) for c in codigos))}")
         except Exception as e:
             print(f"⚠️ Televendas: {type(e).__name__}: {str(e)[:80]}")
+
+        # FAMÍLIAS (filtro do BI do Varejo): endereços que podem dizer a família de cada produto e o segmento do cliente
+        def detalhar(paths, defs, alvo):
+            def campos_def(ref, nivel=0):
+                d = defs.get(str(ref).split("/")[-1]) or {}
+                out = []
+                for k, v in (d.get("properties") or {}).items():
+                    out.append(k)
+                    r2 = v.get("$ref") or (v.get("items") or {}).get("$ref")
+                    if r2 and nivel < 2:
+                        out += [f"{k}.{x}" for x in campos_def(r2, nivel + 1)]
+                return out
+            for c, ops in paths.items():
+                if c.split("/")[-1] not in alvo:
+                    continue
+                for metodo, op in ops.items():
+                    params = ", ".join(f"{x.get('name')}{'*' if x.get('required') else ''}" for x in (op.get("parameters") or []))
+                    resp = ((op.get("responses") or {}).get("200") or {}).get("schema") or {}
+                    ref = resp.get("$ref") or (resp.get("items") or {}).get("$ref")
+                    print(f"\n   🔎 {metodo.upper()} {c}\n      parâmetros: {params or '(nenhum)'}")
+                    if ref:
+                        print(f"      campos: {', '.join(campos_def(ref)[:90])}")
+        alvo = {"NotasFiscaisEmitidasPorEstruturaDeItens", "Itens", "EstruturasDeItens", "ProdutosConsultaAvancada", "Clientes",
+                "Vendedores", "TiposDePrecos"}
+        print("\n🧩 Endereços para FAMÍLIA dos itens e SEGMENTO do cliente:")
+        for doc in ("movere-api", "movere-inteligente"):
+            try:
+                j = cli.get(f"{ma.BASE}/swagger/docs/{doc}").json()
+                detalhar(j.get("paths") or {}, j.get("definitions") or {}, alvo)
+            except Exception as e:
+                print(f"⚠️ {doc}: {type(e).__name__}")
+
+        def tentar(rota, params):
+            try:
+                return ma._lista(ma._get(cli, tok, rota, params))
+            except Exception as e:
+                print(f"   ⚠️ {rota}: {type(e).__name__} {str(e)[:80]}")
+                return []
+        est = tentar("/api/EstruturasDeItens", {})
+        print(f"\n🌳 EstruturasDeItens: {len(est)} registros · campos: {sorted({k for x in est[:50] for k in x})}")
+        nomes_est = sorted({str(v) for x in est for k, v in x.items() if re.search('nome|descr', k, re.I) and v})
+        print(f"   nomes ({len(nomes_est)}): {nomes_est[:80]}")
+        it1 = tentar("/api/Itens", {"pagina": 1})
+        print(f"\n📦 Itens (página 1): {len(it1)} · campos: {sorted({k for x in it1[:50] for k in x})}")
+        cl1 = tentar("/api/Clientes", {"pagina": 1})
+        print(f"👥 Clientes (página 1): {len(cl1)} · campos: {sorted({k for x in cl1[:50] for k in x})}")
+        seg_campos = sorted({k for x in cl1[:50] for k in x if re.search('segment|categ|tipo|grupo|classif', k, re.I)})
+        for k in seg_campos:
+            vals = {}
+            for x in cl1:
+                vals[str(x.get(k))[:30]] = vals.get(str(x.get(k))[:30], 0) + 1
+            print(f"   {k}: {dict(sorted(vals.items(), key=lambda y: -y[1])[:15])}")
+
+        # Família de cada item (pelo cadastro de itens, se tiver o campo) → Varejo do jeito do BI
+        campo_fam = next((k for x in it1[:5] for k in x if re.search("famil|estrutur|grupo", k, re.I)), None)
+        campo_cod = next((k for x in it1[:5] for k in x if re.fullmatch("(codigo|codigoItem|id|iditem|codigoitem)", k, re.I)), None)
+        print(f"\n🧮 Campo de família no cadastro de itens: {campo_fam} · campo do código: {campo_cod}")
+        if campo_fam and campo_cod:
+            t0, fam_do_item = time.monotonic(), {}
+            for p in range(1, 600):
+                l = it1 if p == 1 else tentar("/api/Itens", {"pagina": p})
+                for x in l:
+                    f = x.get(campo_fam)
+                    if isinstance(f, dict):
+                        f = f.get("nome") or f.get("descricao") or f.get("codigo")
+                    fam_do_item[str(x.get(campo_cod))] = norm(f)
+                if len(l) < 50:
+                    break
+            print(f"   {len(fam_do_item)} itens lidos em {time.monotonic() - t0:.0f}s · famílias: {len(set(fam_do_item.values()))}")
+            fams = {norm(f) for f in FAMILIAS_VAREJO}
+            achadas = sorted(fams & set(fam_do_item.values()))
+            print(f"   das 11 famílias do Varejo, achei no cadastro: {len(achadas)} → {achadas}")
+            sv = {}
+            for n in notas:
+                if n["tipo"] not in ("venda", "devolucao") or n["tab"] in fora:
+                    continue
+                v = sum(val for cod, val in n["itens"] if fam_do_item.get(str(cod)) in fams)
+                sv[n["loja"]] = sv.get(n["loja"], 0.0) + (v if n["tipo"] == "venda" else -v)
+            print("   Varejo pelas FAMÍLIAS do BI (itens) × 553:")
+            for loja in LOJAS_VAREJO.values():
+                b = float((l553.get(loja) or {}).get("venda") or 0)
+                print(f"   {loja:11} {pct(sv.get(loja, 0), b):>9}")
 
         # Operador nas cotações/O.S. do mês
         t0, com_op, ops, total = time.monotonic(), 0, set(), 0
