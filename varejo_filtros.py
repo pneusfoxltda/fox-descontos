@@ -269,6 +269,23 @@ def eh_caminhao(desc: str) -> bool:
     return any(r.search(d) for r in _CAMINHAO)
 
 
+_PNEU_QUALQUER = [
+    _re.compile(r"\b(LT)?\d{3}/\d{2}\s*Z?R?\s*\d{2}([.,]5)?\b", _re.I),                   # 175/70R14, 295/80R22.5, 215/75R17.5
+    _re.compile(r"\b\d{2}X\d{1,2}[.,]\d{2}\s*R?\s*\d{2}\b", _re.I),                     # 31X10.50R15
+    _re.compile(r"\b(\d{3,4}|\d{1,2}[.,]\d{2})\s*[-R/ ]\s*(15|16|17|20|22|24)\b", _re.I),   # 1000R20, 750-16, 11.00-22
+    _re.compile(r"\b\d{1,2}[.,]\d{1,2}\s*-\s*(24|25|26|28|30|32|34|36|38|42)\b"),          # agrícola 18.4-34
+]
+
+
+def eh_pneu(desc: str) -> bool:
+    """Pneu (ou câmara/protetor de pneu) pela medida no nome do produto."""
+    return any(r.search(str(desc or "")) for r in _PNEU_QUALQUER)
+
+
 def fora_do_varejo(cod_item: str, desc: str, cadastro_carro: set) -> bool:
-    """Item que a 553 do Varejo não conta (caminhão pela medida, ou nome estranho fora do cadastro de pneus de carro)."""
-    return eh_caminhao(desc) or (bool(NOME_ESTRANHO.search(str(desc or ""))) and str(cod_item) not in cadastro_carro)
+    """Item que a 553 do Varejo não conta: PNEU (pela medida) ou item de nome estranho que NÃO está no cadastro de pneus de
+    carro da API (= as 5 famílias de pneu do varejo). Pneu de carro/picape (inclui LT 17,5 da Passeio Bridgestone) conta;
+    pneu de caminhão, agrícola e importado de caminhão sai; peças, serviços e lubrificantes (não são pneu) contam.
+    (29/11/2026: tirar pela medida de caminhão tirava demais em MATRIZ/C.AUTO/PARINTINS, que bateram no centavo só com o tipo.)"""
+    d = str(desc or "")
+    return str(cod_item) not in cadastro_carro and (eh_pneu(d) or bool(NOME_ESTRANHO.search(d)))

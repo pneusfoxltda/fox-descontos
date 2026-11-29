@@ -288,7 +288,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Varejo pela API** (TI, 29/11/2026; `ler_api`/`montar_varejo` no `resultados_varejo.py`, regra em `varejo_filtros.py`): 8 lojas
     (`LOJAS_VAREJO`; Guajará-Mirim fica fora: só revenda/caminhão), tipo de preço 1/11, sem os itens `fora_do_varejo` (caminhão pela
     medida; nome estranho "II E IPI…/COD FAB ANTIGO…" fora do cadastro de pneus de carro da API). Valor = nota × parte dos itens do
-    varejo. Pneus = itens do cadastro (as 5 famílias de pneu de carro da R1210). Lê o mês inteiro em toda rodada (grava mês e hoje).
+    varejo. Regra (`fora_do_varejo`, ajustada 29/11): sai só o PNEU (medida no nome) ou item de nome estranho FORA do cadastro de pneus
+    de carro da API; LT 17,5 da Passeio Bridgestone fica (está no cadastro); peças, serviços e lubrificantes ficam. Pneus = itens do cadastro. Lê o mês inteiro em toda rodada (grava mês e hoje).
     Conferido em nov/2026: rede −0,35% da 553, lojas de −2,2% a +2,9%. Se a API falhar, a 553 (`FORCAR_553=1` força).
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e

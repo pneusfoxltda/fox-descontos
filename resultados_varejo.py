@@ -350,6 +350,27 @@ def montar_varejo(notas: list, cad: set, ini: date, fim: date) -> tuple:
     return [fim_(r) for r in lojas.values()], [fim_(r) for r in vend.values()]
 
 
+def comparar_com_banco(res: dict, hoje: date):
+    """No modo teste: o mês da API × o que está gravado no banco (a 553), por loja, só em % (registro público)."""
+    chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not DRY or not chave:
+        return
+    try:
+        with httpx.Client(timeout=30) as cli:
+            r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/varejo_lojas?select=loja,venda,dia&periodo=eq.mes&mes=eq.{hoje.replace(day=1)}",
+                        headers=cv._sb_headers(chave))
+            banco = {x["loja"]: float(x["venda"] or 0) for x in r.json()}
+        api = {l["loja"]: l["venda"] for l in res["mes"]["lojas"]}
+        print("⚖️ Mês pela API × banco (553):")
+        for loja in sorted(banco):
+            b = banco[loja]
+            print(f"   {loja:11} {((api.get(loja, 0) - b) / b * 100 if b else 0):+.2f}%")
+        tb = sum(banco.values())
+        print(f"   {'TOTAL':11} {((sum(api.values()) - tb) / tb * 100 if tb else 0):+.2f}%")
+    except Exception as e:
+        print(f"⚠️ Não comparei com o banco ({type(e).__name__})")
+
+
 def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
     """Mesmo resultado do ler_553(), pela API: o mês inteiro (e o hoje) em poucos minutos, em todas as rodadas."""
     import movere_api as ma
@@ -383,6 +404,7 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
                 ao_ler("hoje", z, [])
     print(f"▶ mês: {len(res['mes']['lojas'])} lojas, {len(res['mes']['vend'])} vendedores · hoje: "
           f"{sum(1 for l in res['hoje']['lojas'] if l['venda'])} loja(s) com venda")
+    comparar_com_banco(res, hoje)
     return res
 
 
