@@ -8,6 +8,7 @@ nomes de vendedores).
      comparado com o retrato do mês da 553 gravado no banco (varejo_lojas, periodo 'mes'): diferença em %.
   3) Por vendedor (Comercial.idvendedor): quantos vendedores da 553 batem com a API (diferença < 1%).
   4) Operador: em quantas cotações/O.S. do mês aparece o operador (Comercial.idoperador) e quantos operadores diferentes.
+  5) Atacado: tabelas 2 ATACADO + 5 ATACADO PREMIUM, por funcionário da equipe, API × 553 (diferença em %).
 """
 import os, re, time, unicodedata
 from datetime import date, datetime, timedelta, timezone
@@ -69,7 +70,8 @@ def main():
 
         # Notas do mês das 8 lojas do Varejo
         t0, notas = time.monotonic(), []
-        for cod, loja in LOJAS_VAREJO.items():
+        todas_lojas = {str(c): LOJAS_VAREJO.get(str(c), f"loja {c}") for c in ma.lojas(cli, tok)}
+        for cod, loja in todas_lojas.items():
             for p in range(1, 400):
                 l = ma._lista(ma._get(cli, tok, "/api/NotasFiscaisEmitidas",
                                       {"codigoLoja": cod, "emissaoInicial": mes_ini.isoformat(), "emissaoFinal": ate.isoformat(), "pagina": p}))
@@ -77,10 +79,11 @@ def main():
                     nf = x.get("NF") or x
                     cm = nf.get("Comercial") or {}
                     notas.append({"loja": loja, "tipo": ma.tipo_nota(nf), "tab": cm.get("tipopreco"), "vend": cm.get("idvendedor"),
+                                  "nomevend": cm.get("nomevendedor"),
                                   "valor": float(nf.get("valortotalnota") or 0), "dia": ma._dia(nf.get("dtaemissao"))})
                 if len(l) < ma.POR_PAGINA:
                     break
-        print(f"\n⏱️ Notas do mês (01 a {ate:%d/%m}) das 8 lojas: {len(notas)} em {time.monotonic() - t0:.0f}s")
+        print(f"\n⏱️ Notas do mês (01 a {ate:%d/%m}) de {len(todas_lojas)} lojas: {len(notas)} em {time.monotonic() - t0:.0f}s")
         cont = {}
         for n in notas:
             cont[n["tab"]] = cont.get(n["tab"], 0) + 1
@@ -110,6 +113,28 @@ def main():
                 pv[k] = pv.get(k, 0.0) + (n["valor"] if n["tipo"] == "venda" else -n["valor"])
         bate = sum(1 for v in v553 if abs(pv.get((v["loja"], str(v["cod"])), 0) - float(v["venda"] or 0)) <= max(1.0, abs(float(v["venda"] or 0)) * 0.01))
         print(f"\n👥 Vendedores da 553 no mês: {len(v553)} · batem com a API (diferença < 1%): {bate}")
+
+        # ATACADO: tabelas 2 ATACADO + 5 ATACADO PREMIUM, só a equipe (EQUIPE_ATACADO), comparado com a 553 (atacado_vendedores)
+        try:
+            from resultados_atacado import apelido
+            atac = {c for c, n in nome_tab.items() if norm(n) in ("ATACADO", "ATACADO PREMIUM")}
+            print(f"\n📦 Atacado: tabelas {sorted(atac)} ({', '.join(nome_tab[c] for c in sorted(atac))})")
+            pa = {}
+            for n in notas:
+                if n["tipo"] in ("venda", "devolucao") and n["tab"] in atac:
+                    k = apelido(n.get("nomevend") or "") or "fora da equipe"
+                    pa[k] = pa.get(k, 0.0) + (n["valor"] if n["tipo"] == "venda" else -n["valor"])
+            r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/atacado_vendedores?select=nome,venda,dia&periodo=eq.mes&mes=eq.{mes_ini.isoformat()}",
+                        headers=cv._sb_headers(chave))
+            a553 = {x["nome"]: float(x["venda"] or 0) for x in (r.json() if r.status_code == 200 else [])}
+            dia_a = max((str(x.get("dia")) for x in (r.json() if r.status_code == 200 else [])), default="?")
+            print(f"   553 no banco: {len(a553)} da equipe, mês até {dia_a[:10]} (a API vai até {ate:%d/%m})")
+            for nome in sorted(set(a553) | {k for k in pa if k != "fora da equipe"}):
+                print(f"   {nome:13} API × 553: {pct(pa.get(nome, 0), a553.get(nome, 0))}")
+            print(f"   TOTAL equipe   API × 553: {pct(sum(v for k, v in pa.items() if k != 'fora da equipe'), sum(a553.values()))}")
+            print(f"   notas de atacado de quem NÃO é da equipe: {'sim' if pa.get('fora da equipe') else 'não'}")
+        except Exception as e:
+            print(f"⚠️ Atacado: {type(e).__name__}")
 
         # Operador nas cotações/O.S. do mês
         t0, com_op, ops, total = time.monotonic(), 0, set(), 0
