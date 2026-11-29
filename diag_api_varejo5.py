@@ -125,6 +125,42 @@ def main():
         tv = sum(float(x.get("venda") or 0) for x in l553.values())
         print(f"   {'TOTAL':11} " + " · ".join(f"{pct(sum(r.get(l, 0) for l in LOJAS_VAREJO.values()), tv):>9}" for r in (r1, r2, r3, r4)))
 
+        # 2b) ProdutosConsultaAvancada: devolve a família de itens que NÃO estão na lista "Itens Participantes" (R1210)?
+        # Famílias do Varejo pelos códigos da R1210 (prints do TI): 29 PEÇAS FDL, 5 PEÇAS REPOSIÇÃO, 22 LUBRIFICANTES REPOSIÇÃO,
+        # 23 MERCADORIAS FDL, 27 MERCADORIAS REPOSIÇÃO, 4 SERVIÇOS PRESTADOS, 30 PIRELLI, 32 IMPORTADOS CAR, 36 DUNLOP,
+        # 33 MULTIMARCAS CAR, 34 PASSEIO BRIDGESTONE
+        FAM_VAREJO = {"29", "5", "22", "23", "27", "4", "30", "32", "36", "33", "34"}
+        fora_cad = {}
+        for n in notas:
+            if n["loja"] in ("JI-PARANA", "CACOAL", "ARIQUEMES") and n["tp"] in VAREJO and n["tipo"] == "venda":
+                for c, d, f, v in n["itens"]:
+                    if c not in cad:
+                        fora_cad[c] = fora_cad.get(c, 0.0) + v
+        cods = [c for c, _ in sorted(fora_cad.items(), key=lambda x: -x[1])[:40]]
+        print(f"\n🔎 ProdutosConsultaAvancada · {len(fora_cad)} itens vendidos fora do cadastro da API (3 lojas); testando os 40 de mais peso:")
+        fam_av, campos_av, erros_av = {}, set(), 0
+        for c in cods:
+            for params in ({"parametro.codigoLoja": 5, "parametro.descricaoItem": "", "parametro.codigoItem": c},
+                           {"parametro.codigoLoja": 1, "parametro.descricaoItem": "%", "parametro.codigoItem": c}):
+                try:
+                    l = ma._lista(ma._get(cli, tok, "/api/ProdutosConsultaAvancada", params))
+                except Exception as e:
+                    erros_av += 1
+                    if erros_av <= 2:
+                        print(f"   ⚠️ {type(e).__name__} {str(e)[:120]}")
+                    continue
+                for x in l:
+                    campos_av |= set(x)
+                    if str(x.get("codigoItem")) == c:
+                        fam_av[c] = str(x.get("codigoFamiliaItens"))
+                if c in fam_av:
+                    break
+        print(f"   campos: {sorted(campos_av)[:40]}")
+        print(f"   família achada para {len(fam_av)} de {len(cods)} · famílias: {dict(sorted({f: list(fam_av.values()).count(f) for f in set(fam_av.values())}.items()))}")
+        if fam_av:
+            peso = sum(fora_cad[c] for c in cods) or 1
+            print(f"   desses 40, estão nas 11 famílias do Varejo: {sum(fora_cad[c] for c in cods if fam_av.get(c) in FAM_VAREJO) / peso * 100:.1f}% do peso")
+
         # 3) Atacado: código do vendedor API × 553
         from resultados_atacado import apelido
         api_cod = {}
