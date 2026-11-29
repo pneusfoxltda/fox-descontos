@@ -77,12 +77,7 @@ SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() or (
     ".mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0"
 )
 
-OPERADORES = [
-    {"codigo": "294862", "nome": "Graziele Garcia"},
-    {"codigo": "299497", "nome": "Kessya Marques"},
-    {"codigo": "286240", "nome": "Sabrina Rocha"},
-    {"codigo": "298172", "nome": "Ana Clara"},
-]
+from televendas_config import OPERADORES   # a mesma lista do robô pela API (televendas_api.py)
 
 MOVERE_BASE   = "https://foxpneus.moveresoftware.com"
 RELATORIO_URL = f"{MOVERE_BASE}/foxpneus/rotinas/005/rotina553.aspx"
