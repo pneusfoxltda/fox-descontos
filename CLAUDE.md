@@ -33,6 +33,9 @@ Varejo (hoje) + Atacado · 9h45 Ligações + Avisos · 10h45 Varejo · 12h45 Ven
 tudo pronto antes das 18h (TI: "às 18h todos atualizados") · 17h45 (o de sempre): Varejo completo. **Monitor → "⏰ Horários de
 atualização"** (`HORARIOS` no monitor.html): quando cada sistema roda e fica pronto + última atualização (mudou horário: atualizar lá).
 Os crons de cada robô ficam como reserva (e valem no domingo). Avisos não repetem o turno no dia (`ja_enviado`).
+**Sem corrente** (29/11/2026: com o Televendas pela API em ~4 min, um disparo à mão às 16h virou uma corrente de Syncs extras e
+mandou o aviso do fim do dia num domingo): o Sync extra leva a entrada `extra=true`, espera até 17h05 e faz a rodada das 18h sem
+chamar outro; só o Sync das 16h45 (minuto ≥ 40) chama o extra; **domingo o despertador não acorda ninguém** e o `avisos_ligacoes.py` não manda nada.
 Robôs: GitHub Actions `sync-televendas.yml` (Movere → Supabase, de hora em hora) e
 Google Apps Scripts fora do repositório (planilhas de ligações das lojas; e-mail de
 vendas para o televendas; `apps-script/` tem o do painel).

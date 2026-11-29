@@ -18,6 +18,10 @@ on:
         description: 'Usar o sync antigo pela rotina 553 (navegador)'
         type: boolean
         default: false
+      extra:
+        description: 'Sync extra das 16h45 (não chame à mão): espera até 17h05 e acorda a rodada das 18h'
+        type: boolean
+        default: false
 
 # Garante que apenas 1 run rode por vez.
 # Se um novo trigger chegar enquanto outro está rodando, ele aguarda na fila (1 pendente).
@@ -44,6 +48,12 @@ jobs:
 
       # Desde 29/11/2026 o painel vem pela API OFICIAL do Movere (venda → O.S. → operador), em poucos minutos.
       # Se a API falhar, os passos de baixo rodam o sync antigo pela rotina 553 no navegador (reserva).
+      - name: "Sync extra: esperar até 17h05 (Porto Velho)"
+        if: ${{ inputs.extra == true }}
+        run: |
+          ALVO=$(TZ=America/Porto_Velho date -d 'today 17:05' +%s); AGORA=$(date +%s)
+          ESPERA=$(( ALVO - AGORA )); if [ "$ESPERA" -gt 0 ] && [ "$ESPERA" -lt 2400 ]; then echo "esperando $((ESPERA/60)) min"; sleep "$ESPERA"; fi
+
       - name: Televendas pela API do Movere
         id: api
         continue-on-error: true
@@ -117,13 +127,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          EXTRA: ${{ inputs.extra == true }}
         run: |
           # A hora de quando o despertador COMEÇOU (não a de quando terminou): o Sync às vezes passa da hora cheia
           # (24/11: começou 6h45, terminou depois das 7h e o robô das Ligações das 6h45 não foi acordado).
           INICIO=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)
           if [ -n "$INICIO" ]; then H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); M=$(TZ=America/Porto_Velho date -d "$INICIO" +%-M)
           else H=$(TZ=America/Porto_Velho date -d '-40 min' +%-H); M=45; fi
-          echo "Começou às ${INICIO:-?} · hora em Porto Velho: ${H}h${M}"
+          echo "Começou às ${INICIO:-?} · hora em Porto Velho: ${H}h${M} · extra: ${EXTRA:-false}"
+          # Domingo: ninguém é acordado (os crons de reserva de cada robô cuidam). 29/11/2026: um disparo à mão no domingo
+          # acordou os Avisos e virou uma corrente de Syncs extras (o Televendas pela API leva só ~4 min).
+          if [ "$(TZ=America/Porto_Velho date +%u)" = "7" ]; then echo "Domingo: não acordo ninguém."; exit 0; fi
+          # O Sync extra (marcado pela entrada "extra") faz a rodada das 18h e nunca chama outro Sync
+          if [ "$EXTRA" = "true" ]; then H=EXTRA; fi
           acordar() { echo "→ acordando $1 $2"; gh workflow run "$1" --repo "$REPO" --ref main ${2:+-f modo=$2} || echo "⚠️ não consegui acordar $1"; }
           # Ordem (TI, 27/11/2026): primeiro o Televendas (este Sync), DEPOIS os outros. Varejo "hoje" = vendido + pneus de hoje.
           # Tudo pronto às 18h: o Sync das 16h45 chama um Sync extra assim que termina (≈ 17h10); ao terminar (≈ 17h35) esse
@@ -139,14 +155,14 @@ jobs:
             14) acordar ligacoes-lojas.yml ;;
             15) acordar resultados-varejo.yml hoje ;;
             16) acordar avisos-ligacoes.yml
-                echo "→ Sync extra para tudo estar pronto às 18h"
-                gh workflow run sync-televendas.yml --repo "$REPO" --ref main || echo "⚠️ não consegui chamar o Sync extra" ;;
-            17) if [ "$M" -lt 40 ]; then
-                  echo "Rodada das 18h (Sync extra)"
-                  acordar ligacoes-lojas.yml; acordar conferir-vendas-movere.yml; acordar resultados-varejo.yml hoje
-                  acordar resultados-atacado.yml; acordar funil-televendas.yml
-                else
-                  acordar resultados-varejo.yml completo
+                if [ "$M" -ge 40 ]; then   # só o Sync das 16h45 (o de sempre) chama o extra, e uma vez
+                  echo "→ Sync extra (espera até 17h05) para tudo estar pronto às 18h"
+                  gh workflow run sync-televendas.yml --repo "$REPO" --ref main -f extra=true || echo "⚠️ não consegui chamar o Sync extra"
                 fi ;;
+            EXTRA)
+                echo "Rodada das 18h (Sync extra)"
+                acordar ligacoes-lojas.yml; acordar conferir-vendas-movere.yml; acordar resultados-varejo.yml hoje
+                acordar resultados-atacado.yml; acordar funil-televendas.yml ;;
+            17) acordar resultados-varejo.yml completo ;;
             *)  echo "Nenhum robô para acordar nesta hora." ;;
           esac

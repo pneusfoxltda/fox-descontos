@@ -457,6 +457,10 @@ def main() -> int:
     dry = os.environ.get("DRY_RUN", "") == "1"
     agora = datetime.now(TZ_LOJA)
     hoje = agora.date()
+    # Avisos só de segunda a sábado (decisão do TI). Em 29/11/2026 um disparo à mão num domingo mandou o aviso do fim do dia.
+    if agora.weekday() == 6 and not dry:
+        print("😴 Domingo: sem avisos (só de segunda a sábado).")
+        return 0
     turno = (os.environ.get("TURNO", "") or "").strip() or turno_do_horario(agora)
     if turno not in ("manha1", "manha2", "tarde1", "tarde2"):
         print(f"❌ Turno desconhecido: {turno}")
