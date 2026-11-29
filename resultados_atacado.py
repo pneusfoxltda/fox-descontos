@@ -13,7 +13,7 @@ Nos 3 primeiros dias do mês também fecha o mês anterior.
 O registro do GitHub é PÚBLICO: aqui só aparecem contagens (nada de valor nem de cliente).
 Segredos: MOVERE_USER, MOVERE_PASS, SUPABASE_SERVICE_KEY. Rodar sem gravar: DRY_RUN=1.
 """
-import asyncio, os, re, sys
+import asyncio, os, re, sys, time
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
@@ -145,17 +145,11 @@ def ler_api(hoje: date, dias: list, meses: list) -> dict:
     import movere_api as ma
     ini = min([m[0] for m in meses] + list(dias))
     out = {"meses": {}, "dias": {}, "erros": []}
+    t0 = time.monotonic()
     with httpx.Client(timeout=120) as cli:
         tok = ma.login(cli)
-        notas = []
-        for loja in ma.lojas(cli, tok):
-            for p in range(1, 400):
-                l = ma._lista(ma._get(cli, tok, "/api/NotasFiscaisEmitidas", {"codigoLoja": loja, "emissaoInicial": ini.isoformat(),
-                                                                               "emissaoFinal": hoje.isoformat(), "pagina": p}))
-                notas += l
-                if len(l) < ma.POR_PAGINA:
-                    break
-    print(f"🛰️ API do Movere: {len(notas)} notas de {ini:%d/%m} a {hoje:%d/%m}")
+        notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, hoje)   # pedaços ao mesmo tempo (~12 min → poucos)
+    print(f"🛰️ API do Movere: {len(notas)} notas de {ini:%d/%m} a {hoje:%d/%m} ({time.monotonic() - t0:.0f}s)")
     for m_ini, m_fim in meses:
         eq, total = montar_api(notas, m_ini, m_fim)
         out["meses"][m_ini] = {"fim": m_fim, "lojas": [total], "vend": eq}
