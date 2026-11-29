@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Instalar dependências
-        run: pip install httpx playwright
+        run: pip install httpx playwright beautifulsoup4 holidays
       - name: Diagnóstico
         env:
           PYTHONUNBUFFERED: '1'
