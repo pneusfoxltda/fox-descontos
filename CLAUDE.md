@@ -292,6 +292,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
     de carro da API; LT 17,5 da Passeio Bridgestone fica (está no cadastro); peças, serviços e lubrificantes ficam. Pneus = itens do cadastro. Lê o mês inteiro em toda rodada (grava mês e hoje).
     Conferido em nov/2026: rede −0,35% da 553, lojas de −2,2% a +2,9%. Se a API falhar, a 553 (`FORCAR_553=1` força).
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
+  · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
+    `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
+    **ontem** (o BI só tem até ontem; no dia 1º o mês anterior inteiro), cliente × dia. Motivos: Cancelada no Movere e ainda no BI · Venda no
+    Movere que não foi para o BI · No BI e não na API · Frete · Valor diferente, com cliente, nota, O.S., API, BI. **Televendas** feito
+    (relatório 742591 + painel 744813; roda na rodada das 6h, com COMPLETO ou a entrada `conferir`; se o BI falhar não derruba o painel).
+    Varejo (1111480) e Atacado (painel do Kleber 1186670) ainda a fazer.
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 

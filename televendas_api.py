@@ -153,12 +153,34 @@ def main() -> int:
             tot = sum(v["valor"] for (d, o), v in dados.items() if o == op["codigo"])
             hj = (dados.get((hoje.isoformat(), op["codigo"])) or {}).get("valor", 0.0)
             print(f"   {op['nome']:16} nos dias lidos: R$ {tot:>12,.2f} · hoje: R$ {hj:>10,.2f}")
-        if DRY:
+        if not DRY:
+            gravar(cli, chave, dias, dados)
+            print("✅ Gravado no banco (vendas_televendas e vendas_televendas_clientes).")
+        else:
             print("🧪 Teste: nada gravado.")
-            return 0
-        gravar(cli, chave, dias, dados)
-    print("✅ Gravado no banco (vendas_televendas e vendas_televendas_clientes).")
+        if conferir_agora(hora, completo):
+            conferir(cli, tok, notas, os_, dias, hoje, chave)
     return 0
+
+
+def conferir_agora(hora_pvh: int, completo: bool) -> bool:
+    """Conferência com o BI 1x por dia (rodada das 6h, o BI já atualizou de madrugada), com COMPLETO ou CONFERIR=1."""
+    if not (os.environ.get("ANALYTICS_LOGIN") and os.environ.get("ANALYTICS_SENHA")):
+        return False
+    return hora_pvh == 6 or completo or os.environ.get("CONFERIR", "") == "1"
+
+
+def conferir(cli, tok, notas, os_, dias, hoje, chave):
+    """Nunca derruba o painel: se o BI falhar, só avisa."""
+    import conferencia_bi as cb
+    try:
+        ini, ate = cb.periodo(hoje)
+        if dias[0] > ini:   # a janela lida não cobre o mês da conferência (ex.: dia 1º): busca o que falta
+            n2, o2 = buscar(cli, tok, ini, dias[0] - timedelta(days=1))
+            notas, os_ = n2 + notas, o2 + os_
+        cb.conferir_televendas(notas, os_, OPERADORES, hoje, chave, gravar_no_banco=not DRY)
+    except Exception as e:
+        print(f"⚠️ Conferência com o BI não rodou: {type(e).__name__}: {str(e)[:200]}")
 
 
 if __name__ == "__main__":

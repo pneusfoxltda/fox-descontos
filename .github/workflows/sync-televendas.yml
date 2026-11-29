@@ -18,6 +18,10 @@ on:
         description: 'Usar o sync antigo pela rotina 553 (navegador)'
         type: boolean
         default: false
+      conferir:
+        description: 'Conferir com o BI agora (até ontem, com os motivos)'
+        type: boolean
+        default: false
       extra:
         description: 'Sync extra das 16h45 (não chame à mão): espera até 17h05 e acorda a rodada das 18h'
         type: boolean
@@ -64,7 +68,10 @@ jobs:
           MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           COMPLETO: ${{ inputs.completo && '1' || '' }}
+          CONFERIR: ${{ inputs.conferir && '1' || '' }}
         run: python televendas_api.py
 
       - name: Obter versão do Playwright (para chave de cache)
