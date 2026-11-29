@@ -14,12 +14,14 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Valor diferente": "#475569"};
+  const URL_ = typeof SB_URL !== "undefined" ? SB_URL : (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
+  const KEY_ = typeof SB_KEY !== "undefined" ? SB_KEY : (typeof SUPA_KEY !== "undefined" ? SUPA_KEY : "");
   let LINHAS = [], mesSel = "", aberto = "";
 
   const css = `
   #conf-bi{margin-top:28px}
-  #conf-bi details{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:14px 18px;box-shadow:0 1px 3px #0001}
+  #conf-bi details{background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:14px 18px;box-shadow:0 1px 3px #0001}
   #conf-bi summary{cursor:pointer;font-size:16px;font-weight:800;color:var(--fx-tx0,#0f1f3d)}
   #conf-bi .cb-sub{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin:8px 0 12px;line-height:1.5}
   #conf-bi .cb-tw{overflow-x:auto}
@@ -35,13 +37,13 @@
   #conf-bi select{border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:5px 10px;font-weight:700}`;
 
   async function ler() {
-    const url = `${SB_URL}/rest/v1/conferencia_bi?sistema=eq.${SISTEMA}&select=*&order=mes.desc`;
-    const r = typeof lerTV === "function" ? await lerTV(url) : await fetch(url, {headers: {apikey: SB_KEY, Authorization: `Bearer ${token()}`}});
+    const url = `${URL_}/rest/v1/conferencia_bi?sistema=eq.${SISTEMA}&select=*&order=mes.desc`;
+    const r = typeof lerTV === "function" ? await lerTV(url) : await fetch(url, {headers: {apikey: KEY_, Authorization: `Bearer ${token()}`}});
     if (!r.ok) return [];
     return r.json();
   }
   function token() {
-    try { const s = JSON.parse(localStorage.getItem("foxnet-auth") || "null"); return (s && s.access_token) || SB_KEY; } catch (e) { return SB_KEY; }
+    try { const s = JSON.parse(localStorage.getItem("foxnet-auth") || "null"); return (s && s.access_token) || KEY_; } catch (e) { return KEY_; }
   }
 
   function pct(api, bi) { return bi ? ((api / bi - 1) * 100) : 0; }
@@ -50,7 +52,7 @@
     if (!g.motivos || !g.motivos.length) return `<tr class="cb-mot"><td colspan="5">Tudo bate com o BI.</td></tr>`;
     const linhas = g.motivos.map(m => `<tr>
       <td><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}" title="${E(m.explica)}">${E(m.motivo)}</span></td>
-      <td>${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}</td><td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
+      <td>${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<br><small>vendedor: ${E(m.vendedor)}</small>` : ""}${m.motivo === "Loja fora do Varejo" ? E(m.explica) : ""}</td><td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
       <td class="n">${brl(m.api)}</td><td class="n">${brl(m.bi)}</td><td class="n ${m.diferenca > 0 ? "" : "ruim"}">${brl(m.diferenca)}</td></tr>`).join("");
     const conta = {};
     g.motivos.forEach(m => { const c = conta[m.motivo] || (conta[m.motivo] = {n: 0, v: 0}); c.n++; c.v += m.diferenca; });
@@ -70,10 +72,10 @@
     const tot = gs.reduce((s, g) => ({api: s.api + Number(g.api), bi: s.bi + Number(g.bi)}), {api: 0, bi: 0});
     const nomeMes = m => MESES[Number(m.slice(5, 7)) - 1] + "/" + m.slice(0, 4);
     const corpo = gs.map(g => {
-      const p = pct(g.api, g.bi), bate = Math.abs(g.diferenca) < 1;
+      const p = pct(g.api, g.bi), bate = Math.abs(g.diferenca) < 1, fora = / \(fora do Varejo\)$/.test(g.grupo);
       return `<tr class="cb-g" data-g="${E(g.grupo)}"><td><b>${aberto === g.grupo ? "▾" : "▸"} ${E(g.grupo)}</b></td>
         <td class="n">${brl(g.api)}</td><td class="n">${brl(g.bi)}</td>
-        <td class="n ${bate ? "ok" : "ruim"}">${bate ? "✅ bate" : brl(g.diferenca) + " (" + (p >= 0 ? "+" : "") + p.toFixed(2).replace(".", ",") + "%)"}</td>
+        <td class="n ${fora ? "" : bate ? "ok" : "ruim"}">${fora ? "não conta: " + brl((g.motivos[0] || {}).bi) : bate ? "✅ bate" : brl(g.diferenca) + " (" + (p >= 0 ? "+" : "") + p.toFixed(2).replace(".", ",") + "%)"}</td>
         <td class="n">${(g.motivos || []).length}</td></tr>` + (aberto === g.grupo ? tabelaMotivos(g) : "");
     }).join("");
     const pT = pct(tot.api, tot.bi);

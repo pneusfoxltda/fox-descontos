@@ -239,3 +239,123 @@ def conferir_televendas(notas_brutas: list, os_lista: list, operadores: list, ho
             gravar(cli, chave, "televendas", ini, ate, conf)
         log("✅ Conferência gravada (conferencia_bi).")
     return conf
+
+
+# ── Varejo ────────────────────────────────────────────────────────────────────
+REL_VAREJO = 1111480        # "Jonathan - Faturamento Varejo"
+A_SEGMENTO = 1539
+
+
+def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
+    """Notas do Varejo (8 lojas, tipo de preço 1/11) nota por nota, com o valor só da parte do varejo (igual ao
+    montar_varejo), INCLUSIVE as canceladas (marcadas). Grupo = loja. O.S. = Comercial.idorcamento."""
+    import movere_api as ma
+    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo
+    out = []
+    for x in notas_brutas:
+        nf = x.get("NF") or x
+        cm = nf.get("Comercial") or {}
+        loja = LOJAS_VAREJO.get(str(x.get("_loja", "")))
+        d = ma._dia(nf.get("dtaemissao"))
+        if not loja or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
+            continue
+        tipo = ma.tipo_nota({k: v for k, v in nf.items() if k not in ("Cancelamento", "NFe")})
+        if tipo == "outra":
+            continue
+        prods = nf.get("Produtos") or []
+        tot = sum(float(p.get("valortotalitem") or 0) for p in prods)
+        dentro = [p for p in prods if not fora_do_varejo(p.get("codigo"), p.get("descricao"), cad)]
+        if prods and not dentro:
+            continue
+        parte = (sum(float(p.get("valortotalitem") or 0) for p in dentro) / tot) if tot else 1.0
+        s = 1 if tipo == "venda" else -1
+        cl = nf.get("Cliente") or {}
+        out.append({"grupo": loja, "cliente": str(cl.get("idclifor") or "").strip(),
+                    "nome": str(cl.get("razaosocial") or cl.get("nome") or "").strip(), "dia": d.isoformat(),
+                    "nota": str(nf.get("idnotafiscal") or "").strip(), "os": str(cm.get("idorcamento") or ""),
+                    "vendedor": " ".join(str(cm.get("nomevendedor") or "").split()).title(),
+                    "valor": round(s * float(nf.get("valortotalnota") or 0) * parte, 2),
+                    "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0) * parte, "cancelada": ma.cancelada(nf)})
+    return out
+
+
+def notas_das_lojas(cods: list, ini: date, fim: date) -> tuple:
+    """(notas com _loja, cadastro de pneus de carro) direto da API (usado quando a rodada não leu este período)."""
+    import httpx, movere_api as ma
+    from resultados_varejo import cadastro_carro
+    with httpx.Client(timeout=120) as cli:
+        tok = ma.login(cli)
+        cad = cadastro_carro(cli, tok)
+        notas = []
+        for cod in cods:
+            for x in ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=[cod]):
+                x["_loja"] = cod
+                notas.append(x)
+    return notas, cad
+
+
+def conferir_varejo(hoje: date, notas=None, cad=None, chave: str = "", log=print, gravar_no_banco: bool = True) -> dict:
+    """Varejo da API × BI "Jonathan - Faturamento Varejo" (1111480), do dia 1º até ontem, cliente × dia, por loja.
+    Lojas do BI fora das 8 do Varejo (ex.: Guajará-Mirim, só revenda/caminhão/atacado) aparecem à parte, sem contar.
+    Venda na API de cliente REVENDA (o BI tira esse segmento) vira o motivo "Cliente REVENDA"."""
+    import httpx
+    from analytics_varejo_diag import executar
+    from varejo_filtros import LOJAS_VAREJO
+    ini, ate = periodo(hoje)
+    if notas is None or ini.month != hoje.month or ini.year != hoje.year:
+        notas, cad = notas_das_lojas(list(LOJAS_VAREJO), ini, ate)
+    api = notas_varejo(notas, cad, ini, ate)
+    lojas = set(LOJAS_VAREJO.values())
+    with httpx.Client(timeout=180) as cli:
+        tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
+        bi = bi_por_cliente_dia(cli, tt, REL_VAREJO, ini, ate, attr_grupo=A_ESTAB, log=log)
+        # segmento REVENDA: o BI tira; para explicar a venda que está na API e não no BI
+        revenda = set()
+        try:
+            rep = cv._gd_json(cli, tt, f"{MD()}/obj/{REL_VAREJO}")["report"]
+            base = cv._gd_json(cli, tt, rep["content"]["definitions"][-1])["reportDefinition"]["content"]
+            dias = [u for u in (cv.elemento_dia(cli, tt, ini + timedelta(days=i)) for i in range((ate - ini).days + 1)) if u]
+            r = executar(cli, tt, base, [_df(cli, tt, f"{MD()}/obj/{A_COD_CLIENTE}"), _df_dia(cli, tt), _df(cli, tt, f"{MD()}/obj/{A_SEGMENTO}")],
+                         [f"{MD()}/obj/2160"], (f"obj/{A_SEGMENTO}]",),
+                         (f"[{MD()}/obj/{cv.ATTR_DIA}] IN ({', '.join('[' + u + ']' for u in dias)})",))
+            if isinstance(r, list):
+                revenda = {(str(l[0]).strip(), _iso(l[1])) for l in r[1:] if len(l) >= 3 and "REVENDA" in _norm(l[2])}
+        except Exception as e:
+            log(f"   segmento REVENDA não lido ({type(e).__name__})")
+    fora = {}
+    for x in bi:
+        if x["grupo"] not in lojas:
+            fora[x["grupo"]] = fora.get(x["grupo"], 0.0) + x["valor"]
+    bi = [x for x in bi if x["grupo"] in lojas]
+    conf = comparar(api, bi)
+    for v in conf.values():
+        for m in v["motivos"]:
+            if m["motivo"] == "Venda no Movere que não foi para o BI" and (m["cliente"], m["dia"]) in revenda:
+                m["motivo"] = "Cliente REVENDA"
+                m["explica"] = "O cliente é do segmento REVENDA: o relatório do Jonathan tira; a API conta como varejo (tipo de preço varejo)."
+    vend = {}
+    for x in api:
+        vend.setdefault((x["cliente"], x["dia"]), x.get("vendedor") or "")
+    for v in conf.values():
+        for m in v["motivos"]:
+            if vend.get((m["cliente"], m["dia"])):
+                m["vendedor"] = vend[(m["cliente"], m["dia"])]
+    for loja in lojas:
+        conf.setdefault(loja, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
+    for loja, val in fora.items():
+        if abs(val) >= 0.05:
+            conf[f"{loja} (fora do Varejo)"] = {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": [{
+                "motivo": "Loja fora do Varejo", "explica": f"O BI tem R$ {val:,.2f} desta loja no período; ela não conta no Varejo (só revenda, caminhão e atacado).",
+                "cliente": "", "nome": "", "dia": "", "nota": "", "os": "", "api": 0.0, "bi": round(val, 2), "diferenca": 0.0}]}
+    log(f"🔎 Varejo × BI de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas · lojas fora do varejo no BI: {len(fora)}")
+    for g, v in sorted(conf.items()):
+        pct = (v["api"] / v["bi"] - 1) * 100 if v["bi"] else 0
+        cont = {}
+        for m in v["motivos"]:
+            cont[m["motivo"]] = cont.get(m["motivo"], 0) + 1
+        log(f"   {g:22} {pct:+.2f}% · " + (", ".join(f"{k}: {n}" for k, n in cont.items()) or "tudo bate"))
+    if gravar_no_banco and chave:
+        with httpx.Client(timeout=60) as cli:
+            gravar(cli, chave, "varejo", ini, ate, conf)
+        log("✅ Conferência do Varejo gravada (conferencia_bi).")
+    return conf

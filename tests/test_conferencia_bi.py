@@ -54,6 +54,20 @@ def t_casar_nome():
     assert cb.casar_nome("Não informado", ns) is None
 
 
+def t_notas_varejo():
+    def n(loja, tp, valor, canc=False, prods=None):
+        x = nf(1, 7, "2026-11-10", valor, canc=canc)
+        x["NF"]["Comercial"]["tipopreco"] = tp
+        x["NF"]["Produtos"] = prods or [{"codigo": "9", "descricao": "PASTILHA", "valortotalitem": valor}]
+        x["_loja"] = loja
+        return x
+    ns = [n("1", 1, 100), n("1", 4, 500), n("7", 1, 300), n("5", 11, 200, canc=True),
+          n("1", 1, 400, prods=[{"codigo": "9", "descricao": "PASTILHA", "valortotalitem": 100},
+                                 {"codigo": "8", "descricao": "PNEU 295/80R22.5", "valortotalitem": 300}])]
+    a = cb.notas_varejo(ns, set(), date(2026, 11, 1), date(2026, 11, 28))
+    assert [(x["grupo"], x["valor"], x["cancelada"]) for x in a] == [("MATRIZ", 100, False), ("JI-PARANA", 200, True), ("MATRIZ", 100, False)], a
+
+
 def t_iso():
     assert cb._iso("2026-11-13") == "2026-11-13"
     assert cb._iso("13/11/2026") == "2026-11-13"

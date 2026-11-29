@@ -387,7 +387,7 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
     print(f"🛰️ API do Movere: {len(notas)} notas das 8 lojas (01 a {hoje:%d/%m}) · cadastro de pneus de carro: {len(cad)} itens "
           f"({time.monotonic() - t0:.0f}s)")
     res = {"mes": {"lojas": [], "vend": []}, "hoje": {"lojas": [], "vend": []}, "erros": [], "sem_hoje": [], "repescados": 0,
-           "juntas": None, "fonte": "api"}
+           "juntas": None, "fonte": "api", "_notas": notas, "_cad": cad}
     for periodo, a in (("hoje", hoje), ("mes", hoje.replace(day=1))):
         lj, vd = montar_varejo(notas, cad, a, hoje)
         res[periodo]["lojas"], res[periodo]["vend"] = lj, vd
@@ -573,6 +573,13 @@ def main() -> int:
             except Exception as e:
                 aviso = f"conferência com o Analytics não rodou ({type(e).__name__})"
                 print("⚠️", aviso)
+        notas_api, cad_api = res.pop("_notas", None), res.pop("_cad", None)
+        if (modo == "completo" or os.environ.get("CONFERIR", "") == "1") and os.environ.get("ANALYTICS_LOGIN"):
+            try:   # API × BI nota por nota, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada
+                import conferencia_bi as cb
+                cb.conferir_varejo(hoje, notas_api, cad_api, chave, gravar_no_banco=not DRY)
+            except Exception as e:
+                print(f"⚠️ Conferência nota por nota com o BI não rodou: {type(e).__name__}: {str(e)[:200]}")
         if cli is not None and modo == "completo" and res["mes"]["lojas"]:
             try:
                 gravar(cli, chave, hoje, res, conf) if res.get("fonte") != "api" else gravar(cli, chave, hoje, {"mes": {"lojas": [], "vend": []}}, conf)   # o mês de novo, agora com os pneus, e a conferência
