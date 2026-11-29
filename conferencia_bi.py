@@ -18,6 +18,7 @@ import conferir_vendas_movere as cv
 
 MD = lambda: f"/gdc/md/{cv.PID}"
 A_COD_CLIENTE, A_NOTA, A_ESTAB = 1513, 1550, 1583
+A_OPERADOR = 410825   # NomeOperador (o operador do televendas da venda; conferido 29/11/2026)
 
 
 def _norm(s) -> str:
@@ -41,59 +42,51 @@ def _iso(d) -> str:
     return x.isoformat() if x else str(d)[:10]
 
 
-def _attrs_do_dash(cli, tt, dash_id) -> list:
-    """Atributos dos filtros de lista do painel (ex.: a operadora), na ordem."""
-    pd = cv._gd_json(cli, tt, f"{MD()}/obj/{dash_id}")["projectDashboard"]
-    out = []
-    for f in pd["content"].get("filters") or []:
-        c = f.get("filterItemContent") or {}
-        els = (c.get("default") or {}).get("elements") or []
-        if c.get("type") == "list" and els:
-            out.append(els[0].split("/elements")[0])
-    return out
+def _df_dia(cli, tt) -> str:
+    """Forma do dia 'yyyy-mm-dd' (a 1ª forma do atributo é a americana mm/dd/yyyy)."""
+    fs = cv._gd_json(cli, tt, f"{MD()}/obj/{cv.ATTR_DIA}")["attribute"]["content"]["displayForms"]
+    return next((d["meta"]["uri"] for d in fs if d["meta"]["title"].startswith("yyyy-mm-dd")), fs[0]["meta"]["uri"])
 
 
-def bi_por_cliente_dia(cli, tt, rel_id: int, dash_id, ini: date, fim: date, grupos=None, log=print) -> list:
-    """Linhas do BI: [{cliente, dia, nota, grupo, valor}] usando o relatório (e os filtros do painel) do BI, quebrado por
-    cliente × dia × nota + os atributos dos filtros do painel. grupos = nomes esperados (ex.: as operadoras): a coluna
-    cujos valores batem com eles vira o "grupo"."""
+def bi_por_cliente_dia(cli, tt, rel_id: int, ini: date, fim: date, attr_grupo=None, log=print) -> list:
+    """Linhas do BI: [{cliente, dia, nota, grupo, valor}] com o relatório do BI (e os filtros dele), quebrado por
+    cliente × dia (+ grupo, ex.: NomeOperador) × nota."""
     from analytics_varejo_diag import executar
     rep = cv._gd_json(cli, tt, f"{MD()}/obj/{rel_id}")["report"]
     base = cv._gd_json(cli, tt, rep["content"]["definitions"][-1])["reportDefinition"]["content"]
     metricas = [m["uri"] for m in (base.get("grid") or {}).get("metrics") or [] if m.get("uri")]
     if not metricas:
         raise RuntimeError(f"relatório {rel_id} sem métrica")
-    extras = [f["expression"] for f in (cv._filtros_dash(cli, tt, dash_id) if dash_id else [])]
     dias = [cv.elemento_dia(cli, tt, ini + timedelta(days=i)) for i in range((fim - ini).days + 1)]
     dias = [u for u in dias if u]
     if not dias:
         return []
-    extras.append(f"[{MD()}/obj/{cv.ATTR_DIA}] IN ({', '.join('[' + u + ']' for u in dias)})")
-    fixos = [_df(cli, tt, f"{MD()}/obj/{A_COD_CLIENTE}"), _df(cli, tt, f"{MD()}/obj/{cv.ATTR_DIA}")]
-    do_dash = [_df(cli, tt, a) for a in (_attrs_do_dash(cli, tt, dash_id) if dash_id else [])]
+    extras = (f"[{MD()}/obj/{cv.ATTR_DIA}] IN ({', '.join('[' + u + ']' for u in dias)})",)
+    fixos = [_df(cli, tt, f"{MD()}/obj/{A_COD_CLIENTE}"), _df_dia(cli, tt)]
+    grupo = [_df(cli, tt, f"{MD()}/obj/{attr_grupo}")] if attr_grupo else []
     nota = [_df(cli, tt, f"{MD()}/obj/{A_NOTA}")]
-    r = executar(cli, tt, base, fixos + do_dash + nota, metricas[:1], (), tuple(extras))
+    r = executar(cli, tt, base, fixos + grupo + nota, metricas[:1], (), extras)
     if not isinstance(r, list):   # sem a nota fiscal, se o BI recusar
         log(f"   BI recusou com a nota ({r}); tentando sem a nota")
         nota = []
-        r = executar(cli, tt, base, fixos + do_dash, metricas[:1], (), tuple(extras))
+        r = executar(cli, tt, base, fixos + grupo, metricas[:1], (), extras)
     if not isinstance(r, list):
         raise RuntimeError(f"BI recusou a conferência: {r}")
-    n = len(fixos) + len(do_dash) + len(nota)
-    linhas = [l for l in r[1:] if len(l) > n]
-    # qual coluna do painel é o "grupo" (a que mais bate com os nomes esperados)
-    col = None
-    if grupos and do_dash:
-        esperados = {_norm(g).split(" ")[0] for g in grupos}
-        placar = [sum(1 for l in linhas if _norm(l[2 + i]).split(" ")[0] in esperados) for i in range(len(do_dash))]
-        if max(placar) > 0:
-            col = 2 + placar.index(max(placar))
-    out = []
-    for l in linhas:
-        out.append({"cliente": str(l[0]).strip(), "dia": _iso(l[1]), "nota": str(l[n - 1]).strip() if nota else "",
-                    "grupo": str(l[col]).strip() if col is not None else "", "valor": cv.numero_br(l[n])})
-    log(f"   BI: {len(out)} linhas (cliente × dia × nota) · coluna da operadora: {'achada' if col is not None else 'não achada'}")
+    n = len(fixos) + len(grupo) + len(nota)
+    out = [{"cliente": str(l[0]).strip(), "dia": _iso(l[1]), "nota": str(l[n - 1]).strip() if nota else "",
+            "grupo": str(l[2]).strip() if grupo else "", "valor": cv.numero_br(l[n])} for l in r[1:] if len(l) > n]
+    log(f"   BI: {len(out)} linhas (cliente × dia × nota)")
     return out
+
+
+def casar_nome(nome_bi: str, nomes: list):
+    """Nome do BI ('SABRINA ROCHA PARDO') → nome do painel ('Sabrina Rocha') se TODAS as palavras do painel estão nele
+    (a outra Sabrina, 'SABRINA DUARTE MOREIRA', não casa)."""
+    pal = set(_norm(nome_bi).split())
+    for n in nomes:
+        if set(_norm(n).split()) <= pal:
+            return n
+    return None
 
 
 def notas_para_conferir(notas_brutas: list, os_op: dict, nomes: dict, ini: date, fim: date) -> list:
@@ -198,7 +191,7 @@ def periodo(hoje: date):
 
 def conferir_televendas(notas_brutas: list, os_lista: list, operadores: list, hoje: date, chave: str = "", log=print,
                         gravar_no_banco: bool = True) -> dict:
-    """Compara o televendas da API (notas → O.S. → operador) com o BI (relatório 742591 + filtros do painel 744813),
+    """Compara o televendas da API (notas → O.S. → operador) com o BI (relatório 742591 com os filtros dele, quebrado por NomeOperador),
     do dia 1º até ontem, cliente × dia. Grava em conferencia_bi (sistema 'televendas', grupo = operador).
     O registro público só recebe contagens e totais por operador."""
     import httpx
@@ -207,13 +200,16 @@ def conferir_televendas(notas_brutas: list, os_lista: list, operadores: list, ho
     nomes = {o["codigo"]: o["nome"] for o in operadores}
     os_op = operador_das_os(os_lista, set(nomes))
     api = notas_para_conferir(notas_brutas, os_op, nomes, ini, ate)
-    por_primeiro = {_norm(n).split(" ")[0]: n for n in nomes.values()}
     with httpx.Client(timeout=180) as cli:
         tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
-        bi = bi_por_cliente_dia(cli, tt, cv.REL_VENDAS, cv.DASH_VENDAS, ini, ate, grupos=list(nomes.values()), log=log)
-    for x in bi:   # nome do BI → nome do painel (pelo primeiro nome); quem não é do painel fica "Outros no BI"
-        x["grupo"] = por_primeiro.get(_norm(x["grupo"]).split(" ")[0], "Outros no BI") if x["grupo"] else ""
-    conf = comparar(api, bi, grupo_do_bi=lambda l: l.get("grupo") or "Sem operador no BI")
+        bi = bi_por_cliente_dia(cli, tt, cv.REL_VENDAS, ini, ate, attr_grupo=A_OPERADOR, log=log)
+    fora = 0
+    for x in bi:   # nome do BI → nome do painel; venda de quem não é do painel (loja, outro operador) fica fora
+        x["grupo"] = casar_nome(x["grupo"], list(nomes.values()))
+        fora += not x["grupo"]
+    bi = [x for x in bi if x["grupo"]]
+    log(f"   BI: {len(bi)} linhas dos operadores do painel ({fora} de outros ficaram fora)")
+    conf = comparar(api, bi)
     for o in operadores:
         conf.setdefault(o["nome"], {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
     log(f"🔎 Conferência com o BI de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas")

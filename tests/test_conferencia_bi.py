@@ -45,7 +45,17 @@ def t_motivos():
     assert c["api"] == 930 and c["bi"] == 1030 and c["diferenca"] == -100
 
 
+def t_casar_nome():
+    ns = ["Graziele Garcia", "Kessya Marques", "Sabrina Rocha", "Ana Clara"]
+    assert cb.casar_nome("SABRINA ROCHA PARDO", ns) == "Sabrina Rocha"
+    assert cb.casar_nome("SABRINA DUARTE MOREIRA", ns) is None
+    assert cb.casar_nome("GRAZIELE MACHADO GARCIA", ns) == "Graziele Garcia"
+    assert cb.casar_nome("ANA CLARA MARTINS HENRIQUE", ns) == "Ana Clara"
+    assert cb.casar_nome("Não informado", ns) is None
+
+
 def t_iso():
+    assert cb._iso("2026-11-13") == "2026-11-13"
     assert cb._iso("13/11/2026") == "2026-11-13"
 
 
