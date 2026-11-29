@@ -205,11 +205,25 @@ def conferir_televendas(notas_brutas: list, os_lista: list, operadores: list, ho
         bi = bi_por_cliente_dia(cli, tt, cv.REL_VENDAS, ini, ate, attr_grupo=A_OPERADOR, log=log)
     fora = 0
     for x in bi:   # nome do BI → nome do painel; venda de quem não é do painel (loja, outro operador) fica fora
+        x["op_bi"] = x["grupo"]
         x["grupo"] = casar_nome(x["grupo"], list(nomes.values()))
         fora += not x["grupo"]
+    outros = {}
+    for x in bi:
+        if not x["grupo"]:
+            o = outros.setdefault((x["cliente"], x["dia"]), {"op": x.get("op_bi") or "", "valor": 0.0})
+            o["valor"] += x["valor"]
     bi = [x for x in bi if x["grupo"]]
     log(f"   BI: {len(bi)} linhas dos operadores do painel ({fora} de outros ficaram fora)")
     conf = comparar(api, bi)
+    for v in conf.values():   # a venda está no BI, mas com outro operador (ou sem operador)
+        for m in v["motivos"]:
+            o = outros.get((m["cliente"], m["dia"]))
+            if m["motivo"] == "Venda no Movere que não foi para o BI" and o:
+                quem = o["op"] if o["op"] and _norm(o["op"]) not in ("NAO INFORMADO", "") else ""
+                m["motivo"] = "No BI com outro operador" if quem else "No BI sem operador"
+                m["explica"] = (f"O BI tem esta venda (R$ {o['valor']:,.2f}) com o operador {quem.title()}; no Movere a O.S. é desta operadora."
+                                if quem else f"O BI tem esta venda (R$ {o['valor']:,.2f}) sem operador (Não informado); no Movere a O.S. é desta operadora.")
     for o in operadores:
         conf.setdefault(o["nome"], {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
     log(f"🔎 Conferência com o BI de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas")

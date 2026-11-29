@@ -14,7 +14,7 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "Frete": "#0f766e", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Valor diferente": "#475569"};
   let LINHAS = [], mesSel = "", aberto = "";
 
   const css = `
