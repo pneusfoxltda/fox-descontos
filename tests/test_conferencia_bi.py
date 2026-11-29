@@ -68,6 +68,18 @@ def t_notas_varejo():
     assert [(x["grupo"], x["valor"], x["cancelada"]) for x in a] == [("MATRIZ", 100, False), ("JI-PARANA", 200, True), ("MATRIZ", 100, False)], a
 
 
+def t_notas_atacado():
+    def n(vend, tp, valor, cli=1, canc=False):
+        x = nf(1, cli, "2026-11-10", valor, canc=canc)
+        x["NF"]["Comercial"].update({"tipopreco": tp, "nomevendedor": vend})
+        return x
+    api, outros = cb.notas_atacado([n("NAYZA MINELLI PEREIRA OLIVEIRA", 4, 100), n("NAYZA MINELLI PEREIRA OLIVEIRA", 1, 50, cli=2),
+                                    n("FULANO DE TAL", 4, 999), n("RAFAELA FERNANDES DA SILVA", 4, 70, canc=True)],
+                                   date(2026, 11, 1), date(2026, 11, 28))
+    assert [(x["grupo"], x["valor"], x["cancelada"]) for x in api] == [("NAYZA", 100, False), ("RAFAELA", 70, True)], api
+    assert outros == {("2", "2026-11-10"): [1, 50.0]}
+
+
 def t_iso():
     assert cb._iso("2026-11-13") == "2026-11-13"
     assert cb._iso("13/11/2026") == "2026-11-13"

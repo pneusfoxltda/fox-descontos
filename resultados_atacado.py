@@ -158,6 +158,7 @@ def ler_api(hoje: date, dias: list, meses: list) -> dict:
         eq, total = montar_api(notas, d, d)
         out["dias"][d] = {"lojas": [total], "vend": eq}
         print(f"▶ dia {d:%d/%m}: equipe com venda {len(eq)}")
+    out["_notas"] = notas
     return out
 
 
@@ -338,6 +339,14 @@ def main() -> int:
             res = None
     if res is None:
         res = asyncio.run(ler(hoje, dias, meses))
+    notas_api = res.pop("_notas", None)
+    hora = datetime.now(TZ).hour
+    if os.environ.get("ANALYTICS_LOGIN") and (hora >= 17 or os.environ.get("CONFERIR", "") == "1"):
+        try:   # API × BI do Kleber, até ontem, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada
+            import conferencia_bi as cb
+            cb.conferir_atacado(hoje, notas_api, chave, gravar_no_banco=not DRY)
+        except Exception as e:
+            print(f"⚠️ Conferência com o BI não rodou: {type(e).__name__}: {str(e)[:200]}")
     detalhes = {"meses": len(res["meses"]), "dias": len(res["dias"]), "erros": res["erros"][:20],
                 "vendedores_mes": sum(len(m["vend"]) for m in res["meses"].values())}
     print("Resumo:", {k: v for k, v in detalhes.items() if k != "erros"}, "· erros:", len(res["erros"]))
