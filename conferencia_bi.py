@@ -368,12 +368,12 @@ TIPOS_PRECO = {1: "VAREJO", 11: "VAREJO", 2: "SUPERMERCADO", 3: "LICITAÇÃO", 4
                12: "FROTISTA", 7: "INTERNO", 8: "B2 FLEET", 13: "PROJETO SISTEMA"}
 
 
-def notas_atacado(notas_brutas: list, ini: date, fim: date) -> tuple:
-    """(notas do tipo ATACADO da equipe, {(cliente, dia): [tipo de preço, valor]} das notas da equipe com OUTRO tipo de preço).
+def notas_atacado(notas_brutas: list, ini: date, fim: date) -> list:
+    """Notas da equipe do Atacado (TODOS os tipos de preço, TI 29/11/2026), com o tipo de preço de cada uma.
     Grupo = nome curto do vendedor (EQUIPE_ATACADO). Canceladas entram marcadas."""
     import movere_api as ma
-    from resultados_atacado import apelido, TIPO_ATACADO
-    api, outros = [], {}
+    from resultados_atacado import apelido
+    api = []
     for x in notas_brutas:
         nf = x.get("NF") or x
         cm = nf.get("Comercial") or {}
@@ -386,24 +386,35 @@ def notas_atacado(notas_brutas: list, ini: date, fim: date) -> tuple:
             continue
         cl = nf.get("Cliente") or {}
         s = 1 if tipo == "venda" else -1
-        canc = ma.cancelada(nf)
-        cli_ = str(cl.get("idclifor") or "").strip()
-        if cm.get("tipopreco") != TIPO_ATACADO:
-            if not canc:
-                o = outros.setdefault((cli_, d.isoformat()), [cm.get("tipopreco"), 0.0])
-                o[1] += s * float(nf.get("valortotalnota") or 0)
-            continue
-        api.append({"grupo": nome, "cliente": cli_, "nome": str(cl.get("razaosocial") or cl.get("nome") or "").strip(),
+        api.append({"grupo": nome, "cliente": str(cl.get("idclifor") or "").strip(),
+                    "nome": str(cl.get("razaosocial") or cl.get("nome") or "").strip(),
                     "dia": d.isoformat(), "nota": str(nf.get("idnotafiscal") or "").strip(), "os": str(cm.get("idorcamento") or ""),
                     "valor": s * float(nf.get("valortotalnota") or 0), "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0),
-                    "cancelada": canc})
-    return api, outros
+                    "cancelada": ma.cancelada(nf), "tipopreco": cm.get("tipopreco")})
+    return api
+
+
+def motivos_outro_tipo(api: list) -> dict:
+    """{vendedor: [motivo informativo]} das vendas (não canceladas) com tipo de preço diferente de 4 ATACADO: contam no
+    Atacado e no BI (diferença 0), só ficam marcadas para a equipe ver e corrigir no Movere se for o caso."""
+    from resultados_atacado import TIPO_ATACADO
+    out = {}
+    for x in api:
+        if x.get("cancelada") or x.get("tipopreco") == TIPO_ATACADO:
+            continue
+        nome_t = TIPOS_PRECO.get(x.get("tipopreco"), f"código {x.get('tipopreco')}")
+        out.setdefault(x["grupo"], []).append({
+            "motivo": "Outro tipo de preço (conta)", "cliente": x["cliente"], "nome": x["nome"], "dia": x["dia"], "nota": x["nota"],
+            "os": x["os"], "api": round(x["valor"], 2), "bi": round(x["valor"], 2), "diferenca": 0.0,
+            "explica": f"Venda lançada com o tipo de preço {nome_t} (o do Atacado é o 4 ATACADO). Conta no Resultado Atacado porque é da "
+                       "equipe; se o tipo estiver errado, corrigir no Movere."})
+    return out
 
 
 def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_no_banco: bool = True) -> dict:
-    """Atacado da API (tipo de preço 4 ATACADO da equipe) × BI "Faturamento LOJAS" do painel do Kleber (por vendedor, todas as
-    lojas, inclusive Guajará-Mirim), do dia 1º até ontem, cliente × dia. O BI conta TODOS os tipos de preço do vendedor: venda da
-    equipe com outro tipo vira o motivo "Tipo de preço não é ATACADO"."""
+    """Atacado da API (equipe, todos os tipos de preço) × BI "Faturamento LOJAS" do painel do Kleber (por vendedor, todas as
+    lojas, inclusive Guajará-Mirim), do dia 1º até ontem, cliente × dia. As vendas com tipo de preço que não é 4 ATACADO contam
+    nos dois e aparecem como motivo informativo "Outro tipo de preço (conta)"."""
     import httpx
     from resultados_atacado import apelido, EQUIPE_ATACADO
     ini, ate = periodo(hoje)
@@ -411,7 +422,7 @@ def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_
         import movere_api as ma
         with httpx.Client(timeout=120) as c:
             notas = ma.buscar_paralelo(c, ma.login(c), "/api/NotasFiscaisEmitidas", ini, ate)
-    api, outros = notas_atacado(notas, ini, ate)
+    api = notas_atacado(notas, ini, ate)
     with httpx.Client(timeout=180) as cli:
         tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
         # só a equipe (sem isso o BI devolve os clientes de todos os vendedores da empresa)
@@ -427,16 +438,10 @@ def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_
         x["grupo"] = apelido(x["grupo"]) or ""
     bi = [x for x in bi if x["grupo"]]
     conf = comparar(api, bi)
-    for v in conf.values():
-        for m in v["motivos"]:
-            o = outros.get((m["cliente"], m["dia"]))
-            if o and m["motivo"] in ("No BI e não na API", "Valor diferente"):
-                nome_t = TIPOS_PRECO.get(o[0], f"código {o[0]}")
-                m["motivo"] = "Tipo de preço não é ATACADO"
-                m["explica"] = (f"No Movere esta venda (R$ {o[1]:,.2f}) é do tipo de preço {nome_t}. O Resultado Atacado conta só o tipo "
-                                "4 ATACADO; o relatório do Kleber conta todos os tipos do vendedor.")
     for nome in set(EQUIPE_ATACADO.values()):
         conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
+    for nome, ms in motivos_outro_tipo(api).items():   # informativo, depois dos motivos de verdade
+        conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})["motivos"] += ms
     log(f"🔎 Atacado × BI (Kleber) de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas")
     for g, v in sorted(conf.items()):
         pct = (v["api"] / v["bi"] - 1) * 100 if v["bi"] else 0

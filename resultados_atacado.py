@@ -116,8 +116,8 @@ def montar_api(notas: list, ini: date, fim: date) -> tuple:
     for x in notas:
         nf = x.get("NF") or x
         cm = nf.get("Comercial") or {}
-        if cm.get("tipopreco") != TIPO_ATACADO:
-            continue
+        # Todos os tipos de preço da equipe contam (TI, 29/11/2026: "pode contar"); os que não são 4 ATACADO aparecem
+        # explicados na conferência com o BI ("Outro tipo de preço").
         nome = apelido(cm.get("nomevendedor") or "")
         d = ma_dia(nf.get("dtaemissao"))
         tipo = tipo_nota(nf)
