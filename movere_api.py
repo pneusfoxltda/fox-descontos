@@ -63,8 +63,19 @@ def _dia(s):
     return date(int(a), int(b), int(c)) if len(a) == 4 else date(int(c), int(b), int(a))
 
 
+def cancelada(nf: dict) -> bool:
+    """Nota cancelada no Movere (a API devolve a nota com o bloco Cancelamento preenchido, ou a NF-e com cancelamento)."""
+    c = nf.get("Cancelamento") or nf.get("cancelamento") or {}
+    e = nf.get("NFe") or nf.get("nfe") or {}
+    return bool((isinstance(c, dict) and (c.get("dtacancelamento") or c.get("motivocancelamento")))
+                or (isinstance(e, dict) and e.get("dtacancelamentonfe")))
+
+
 def tipo_nota(nf: dict) -> str:
-    """'venda', 'devolucao' ou 'outra' (transferência, remessa, carcaça…), pela descrição de entrada/saída."""
+    """'venda', 'devolucao' ou 'outra' (transferência, remessa, carcaça… e nota CANCELADA), pela descrição de entrada/saída.
+    Nota cancelada nunca conta (29/11/2026: a API devolve as canceladas; contar elas inflava as vendas, ex.: a Rafaela +8,4%)."""
+    if cancelada(nf):
+        return "outra"
     d = str(nf.get("descricaoentradaesaida") or "").upper()
     if "DEVOLU" in d and "VENDA" in d:
         return "devolucao"
@@ -94,6 +105,34 @@ def notas(cli, tok, desde: date, ate: date, log=print) -> list:
                 break
     log(f"🛰️ API do Movere: {len(out)} notas de {desde:%d/%m} a {ate:%d/%m} · vendas: {sum(1 for n in out if n['tipo'] == 'venda')}")
     return out
+
+
+def buscar_paralelo(cli, tok, rota: str, ini: date, fim: date, extra: dict = None, lojas_: list = None,
+                    dias_por_parte: int = 3, trabalhadores: int = 8) -> list:
+    """Busca rápida: divide o período em pedaços de poucos dias × loja e pede vários ao mesmo tempo (a API leva alguns
+    segundos por página; uma loja de cada vez, o mês inteiro levava ~12 min). Devolve a lista (bruta) de todos os registros.
+    Cada pedaço é paginado de 100 em 100. Os pedaços não se sobrepõem (dias inteiros, do primeiro ao último)."""
+    from concurrent.futures import ThreadPoolExecutor
+    lojas_ = lojas_ if lojas_ is not None else lojas(cli, tok)
+    partes, d = [], ini
+    while d <= fim:
+        f = min(fim, d + timedelta(days=dias_por_parte - 1))
+        partes += [(loja, d, f) for loja in lojas_]
+        d = f + timedelta(days=1)
+
+    def uma(parte):
+        loja, a, b = parte
+        out = []
+        for p in range(1, 400):
+            l = _lista(_get(cli, tok, rota, {"codigoLoja": loja, "emissaoInicial": a.isoformat(), "emissaoFinal": b.isoformat(),
+                                             "pagina": p, **(extra or {})}))
+            out += l
+            if len(l) < POR_PAGINA:
+                break
+        return out
+
+    with ThreadPoolExecutor(max_workers=trabalhadores) as ex:
+        return [x for bloco in ex.map(uma, partes) for x in bloco]
 
 
 def vendas_por_telefone(ns: list) -> dict:

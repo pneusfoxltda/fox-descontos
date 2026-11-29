@@ -99,6 +99,33 @@ def t_separar_por_loja():
     assert s["JI-PARANA"][2] is False                                     # não bate: a loja é lida sozinha
 
 
+def t_montar_varejo_api():
+    from datetime import date as D
+    def n(loja, dia, valor, tp=1, tipo="VENDA", itens=(("10", "175/70R14 P", 2, 600.0),), vend=(7, "JOAO DA SILVA")):
+        return {"_loja": loja, "NF": {"dtaemissao": f"{dia}T09:00:00", "valortotalnota": valor, "descricaoentradaesaida": tipo,
+                "Comercial": {"tipopreco": tp, "idvendedor": vend[0], "nomevendedor": vend[1]},
+                "Produtos": [{"codigo": c, "descricao": d, "quantidade": q, "valortotalitem": v} for c, d, q, v in itens]}}
+    cad = {"10"}                                                    # cadastro de pneus de carro da API
+    notas = [n("1", "2026-11-10", 1000.0, itens=(("10", "175/70R14 P", 2, 600.0), ("S1", "ALINHAMENTO", 1, 400.0))),
+             n("1", "2026-11-11", 1000.0, itens=(("10", "175/70R14 P", 1, 500.0), ("T1", "295/80R22.5 X", 1, 500.0))),  # metade caminhão
+             n("1", "2026-11-12", 800.0, itens=(("X9", "II E IPI EM GM", 1, 800.0),)),                                   # estranho fora do cadastro
+             n("1", "2026-11-12", 300.0, itens=(("10", "II E IPI EM GM", 1, 300.0),)),                                   # estranho no cadastro: conta
+             n("1", "2026-11-13", 100.0, tipo="DEVOLUCAO DE VENDA", itens=(("10", "175/70R14 P", 1, 100.0),)),
+             n("1", "2026-11-13", 999.0, tp=4),                                                                          # atacado: fora
+             n("99", "2026-11-13", 999.0),                                                                               # Guajará/outra loja: fora
+             n("5", "2026-11-14", 200.0, itens=(("S1", "ALINHAMENTO", 1, 200.0),), vend=(8, "MARIA"))]
+    lojas, vend = rv.montar_varejo(notas, cad, D(2026, 11, 1), D(2026, 11, 30))
+    m = {l["loja"]: l for l in lojas}
+    assert set(m) == {"MATRIZ", "JI-PARANA"}, m
+    x = m["MATRIZ"]
+    assert x["venda"] == 1000 + 500 + 300 - 100, x["venda"]      # 1000 + metade de 1000 + 300 − devolução 100
+    assert x["clientes"] == 2 and x["pneus"] == 2 + 1 + 1 - 1, x  # 3 vendas (a nota só de item estranho sai) − 1 devolução
+    assert x["pneus_vendas"] == 2 and m["JI-PARANA"]["venda"] == 200
+    assert {v["nome"] for v in vend} == {"Joao Da Silva", "Maria"}
+    lh, _ = rv.montar_varejo(notas, cad, D(2026, 11, 14), D(2026, 11, 14))
+    assert [l["loja"] for l in lh] == ["JI-PARANA"]
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

@@ -13,7 +13,7 @@ O registro do GitHub é PÚBLICO: aqui só aparecem contagens. Nada de valor, no
 Segredos: MOVERE_USER, MOVERE_PASS, ANALYTICS_LOGIN, ANALYTICS_SENHA, SUPABASE_SERVICE_KEY.
 Rodar sem gravar: DRY_RUN=1.
 """
-import asyncio, os, sys
+import asyncio, os, sys, time
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
@@ -293,6 +293,99 @@ async def ler_553(hoje: date, modo: str = "completo", ao_ler=None, mapa=None) ->
     return res
 
 
+# ── API do Movere (desde 29/11/2026; a 553 fica de reserva) ───────────────────────────────────────────────────
+def cadastro_carro(cli, tok) -> set:
+    """Códigos dos itens que a API mostra no cadastro = pneus de carro (os "Itens Participantes" da R1210)."""
+    import movere_api as ma
+    cods = set()
+    for p in range(1, 3000):
+        l = ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": p, "somenteModificados": "false"}))
+        antes = len(cods)
+        cods |= {str(x.get("codigoItem")) for x in l}
+        if not l or len(cods) == antes:
+            break
+    return cods
+
+
+def montar_varejo(notas: list, cad: set, ini: date, fim: date) -> tuple:
+    """(lojas, vendedores) do Varejo no período, a partir das notas da API (mesmos campos que a 553 grava).
+    Venda = valor da nota × parte dos itens que são do varejo (frete e descontos acompanham); devolução entra negativa.
+    Clientes = vendas (notas); itens = quantidades; pneus = itens do cadastro de pneus de carro (as 5 famílias de pneu)."""
+    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo
+    from movere_api import tipo_nota, _dia
+    lojas, vend = {}, {}
+    for x in notas:
+        nf = x.get("NF") or x
+        cm = nf.get("Comercial") or {}
+        loja = LOJAS_VAREJO.get(str(x.get("_loja", nf.get("codigoLoja", "")) or ""))
+        if not loja:
+            em = nf.get("Emissor") or nf.get("emissor") or {}
+            loja = LOJAS_VAREJO.get(str(em.get("idestab") or em.get("codigoEstabelecimento") or ""))
+        tipo = tipo_nota(nf)
+        d = _dia(nf.get("dtaemissao"))
+        if not loja or tipo == "outra" or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
+            continue
+        prods = nf.get("Produtos") or []
+        tot = sum(float(p.get("valortotalitem") or 0) for p in prods)
+        dentro = [p for p in prods if not fora_do_varejo(p.get("codigo"), p.get("descricao"), cad)]
+        parte = (sum(float(p.get("valortotalitem") or 0) for p in dentro) / tot) if tot else 1.0
+        if not dentro and prods:
+            continue
+        s = 1 if tipo == "venda" else -1
+        valor = s * float(nf.get("valortotalnota") or 0) * parte
+        itens = s * sum(float(p.get("quantidade") or 0) for p in dentro)
+        pneus = s * sum(float(p.get("quantidade") or 0) for p in dentro if str(p.get("codigo")) in cad)
+        cod_v = str(cm.get("idvendedor") or "")
+        for alvo, chave, base in ((lojas, loja, {"loja": loja, "cod": int(next(k for k, v in LOJAS_VAREJO.items() if v == loja))}),
+                                  (vend, (loja, cod_v), {"loja": loja, "cod": cod_v,
+                                                        "nome": " ".join(str(cm.get("nomevendedor") or cod_v).split()).title()})):
+            r = alvo.setdefault(chave, dict(base, venda=0.0, clientes=0, itens=0.0, pneus=0.0, pneus_vendas=0))
+            r["venda"] += valor
+            r["clientes"] += s
+            r["itens"] += itens
+            r["pneus"] += pneus
+            r["pneus_vendas"] += s if pneus else 0
+    fim_ = lambda r: dict(r, venda=_n(r["venda"]), itens=_n(r["itens"]), pneus=_n(r["pneus"]),
+                          ticket=_n(r["venda"] / r["clientes"]) if r["clientes"] else 0.0)
+    return [fim_(r) for r in lojas.values()], [fim_(r) for r in vend.values()]
+
+
+def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
+    """Mesmo resultado do ler_553(), pela API: o mês inteiro (e o hoje) em poucos minutos, em todas as rodadas."""
+    import movere_api as ma
+    from varejo_filtros import LOJAS_VAREJO
+    t0 = time.monotonic()
+    with httpx.Client(timeout=120) as cli:
+        tok = ma.login(cli)
+        cad = cadastro_carro(cli, tok)
+        notas = []
+        for cod in LOJAS_VAREJO:                       # só as 8 lojas do varejo (Guajará-Mirim e as outras ficam fora)
+            for x in ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", hoje.replace(day=1), hoje, lojas_=[cod]):
+                x["_loja"] = cod
+                notas.append(x)
+    print(f"🛰️ API do Movere: {len(notas)} notas das 8 lojas (01 a {hoje:%d/%m}) · cadastro de pneus de carro: {len(cad)} itens "
+          f"({time.monotonic() - t0:.0f}s)")
+    res = {"mes": {"lojas": [], "vend": []}, "hoje": {"lojas": [], "vend": []}, "erros": [], "sem_hoje": [], "repescados": 0,
+           "juntas": None, "fonte": "api"}
+    for periodo, a in (("hoje", hoje), ("mes", hoje.replace(day=1))):
+        lj, vd = montar_varejo(notas, cad, a, hoje)
+        res[periodo]["lojas"], res[periodo]["vend"] = lj, vd
+        for l in lj:
+            if ao_ler:
+                ao_ler(periodo, l, [v for v in vd if v["loja"] == l["loja"]])
+    lidas = {l["loja"] for l in res["hoje"]["lojas"]}
+    for loja in LOJAS_VAREJO.values():          # loja sem venda hoje: zero (a API não esconde: sem nota = sem venda)
+        if loja not in lidas:
+            z = {"loja": loja, "cod": int(next(k for k, v in LOJAS_VAREJO.items() if v == loja)), "venda": 0.0, "clientes": 0,
+                 "itens": 0.0, "ticket": 0.0, "pneus": 0.0, "pneus_vendas": 0}
+            res["hoje"]["lojas"].append(z)
+            if ao_ler:
+                ao_ler("hoje", z, [])
+    print(f"▶ mês: {len(res['mes']['lojas'])} lojas, {len(res['mes']['vend'])} vendedores · hoje: "
+          f"{sum(1 for l in res['hoje']['lojas'] if l['venda'])} loja(s) com venda")
+    return res
+
+
 # ── Analytics (conferência até ontem) ─────────────────────────────────────────
 def ler_analytics(hoje: date) -> tuple:
     from analytics_varejo_diag import executar, df, q
@@ -435,7 +528,18 @@ def main() -> int:
 
     conf, aviso = {}, ""
     try:
-        res = asyncio.run(ler_553(hoje, modo, ao_ler, mapa_vendedores(chave, hoje) if modo == "hoje" else None))
+        res = None
+        if os.environ.get("FORCAR_553", "") != "1":
+            try:
+                import movere_api as ma
+                if ma.configurada():
+                    res = ler_api(hoje, modo, ao_ler)
+                    print("✅ Lido pela API do Movere.")
+            except Exception as e:
+                print(f"⚠️ API do Movere falhou ({type(e).__name__}): sigo pela rotina 553 (reserva).")
+                res = None
+        if res is None:
+            res = asyncio.run(ler_553(hoje, modo, ao_ler, mapa_vendedores(chave, hoje) if modo == "hoje" else None))
         if modo == "completo" and hoje.day > 1 and len(res["mes"]["lojas"]) == 8 and len(res["hoje"]["lojas"]) == 8:
             try:
                 analytics, revenda = ler_analytics(hoje)
@@ -449,7 +553,7 @@ def main() -> int:
                 print("⚠️", aviso)
         if cli is not None and modo == "completo" and res["mes"]["lojas"]:
             try:
-                gravar(cli, chave, hoje, res, conf)   # o mês de novo, agora com os pneus, e a conferência
+                gravar(cli, chave, hoje, res, conf) if res.get("fonte") != "api" else gravar(cli, chave, hoje, {"mes": {"lojas": [], "vend": []}}, conf)   # o mês de novo, agora com os pneus, e a conferência
             except httpx.HTTPStatusError as e:
                 falhas_gravar.append(f"mês com pneus ({e.response.status_code})")
     finally:
@@ -458,7 +562,7 @@ def main() -> int:
     ok, probs = situacao(res, modo, agora.hour)
     if falhas_gravar:
         ok, probs = False, probs + ["não gravou: " + ", ".join(falhas_gravar) + " (rodou o SQL 26?)"]
-    detalhes = {"modo": modo, "lojas_mes": len(res["mes"]["lojas"]), "lojas_hoje": len(res["hoje"]["lojas"]),
+    detalhes = {"modo": modo, "fonte": res.get("fonte", "553"), "lojas_mes": len(res["mes"]["lojas"]), "lojas_hoje": len(res["hoje"]["lojas"]),
                 "vendedores_mes": len(res["mes"]["vend"]), "repescados": res["repescados"], "sem_hoje": res["sem_hoje"],
                 "juntas": res.get("juntas"),
                 "erros": probs[:20], "lojas_com_diferenca": sum(1 for c in conf.values() if abs(c["diferenca"]) >= 0.05)}

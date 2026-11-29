@@ -243,3 +243,32 @@ def ler_quadro_familia(html: str) -> list:
                 continue
         i += 1
     return out
+
+
+# ── Varejo pela API do Movere (conferido em 29/11/2026: rede −0,35% da 553 em nov, cada loja dentro de ±3%) ──────────
+# Varejo = notas das 8 lojas com TIPO DE PREÇO 1 ou 11 (VAREJO, rotina 440), tirando os itens que não são do varejo:
+#   · pneu/câmara de CAMINHÃO, ônibus, agrícola, OTR (pela medida no nome do produto);
+#   · itens com nome que não diz o produto ("II E IPI EM GM", "COD FAB ANTIGO…") que NÃO estão no cadastro de pneus de carro da
+#     API (os "Itens Participantes" da R1210 = as 5 famílias de pneu de carro): são os importados de caminhão.
+# Guajará-Mirim e as outras lojas fora de LOJAS_VAREJO não entram (lá é só revenda/caminhão, TI 29/11/2026).
+import re as _re
+
+TIPOS_VAREJO = {1, 11}
+_CAMINHAO = [
+    _re.compile(r"\b\d{3}/\d{2}\s*Z?R?\s*(17[.,]5|19[.,]5|22[.,]5|24[.,]5)\b", _re.I),
+    _re.compile(r"\b(17[.,]5|19[.,]5|22[.,]5|24[.,]5)\b"),
+    _re.compile(r"\b(\d{3,4}|1[0-4][.,]00)\s*[-R/ ]\s*(20|22|24)\b", _re.I),
+    _re.compile(r"\b\d{1,2}[.,]\d{1,2}\s*-\s*(24|25|26|28|30|32|34|36|38|42)\b"),
+    _re.compile(r"\b(TRUCK|CAMINH|AGRICOLA|AGRO\b|TRATOR|OTR|BORRACHAO|PROMETEON)", _re.I),
+]
+NOME_ESTRANHO = _re.compile(r"^\s*(II E IPI|COD(\s+FAB)?\s+ANTIGO)", _re.I)
+
+
+def eh_caminhao(desc: str) -> bool:
+    d = str(desc or "")
+    return any(r.search(d) for r in _CAMINHAO)
+
+
+def fora_do_varejo(cod_item: str, desc: str, cadastro_carro: set) -> bool:
+    """Item que a 553 do Varejo não conta (caminhão pela medida, ou nome estranho fora do cadastro de pneus de carro)."""
+    return eh_caminhao(desc) or (bool(NOME_ESTRANHO.search(str(desc or ""))) and str(cod_item) not in cadastro_carro)
