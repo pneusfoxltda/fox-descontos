@@ -15,6 +15,10 @@ on:
         description: 'Só mostrar o que faria, sem gravar nada'
         type: boolean
         default: false
+      conferir:
+        description: 'Conferir com o BI do Kleber agora (até ontem, com os motivos)'
+        type: boolean
+        default: false
 
 concurrency:
   group: movere-553
@@ -45,5 +49,8 @@ jobs:
           MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
+          CONFERIR: ${{ inputs.conferir && '1' || '' }}
         run: python resultados_atacado.py

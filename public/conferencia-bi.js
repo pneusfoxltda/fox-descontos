@@ -14,7 +14,7 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Valor diferente": "#475569"};
   const URL_ = typeof SB_URL !== "undefined" ? SB_URL : (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
   const KEY_ = typeof SB_KEY !== "undefined" ? SB_KEY : (typeof SUPA_KEY !== "undefined" ? SUPA_KEY : "");
   let LINHAS = [], mesSel = "", aberto = "";

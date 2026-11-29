@@ -359,3 +359,86 @@ def conferir_varejo(hoje: date, notas=None, cad=None, chave: str = "", log=print
             gravar(cli, chave, "varejo", ini, ate, conf)
         log("✅ Conferência do Varejo gravada (conferencia_bi).")
     return conf
+
+
+# ── Atacado ───────────────────────────────────────────────────────────────────
+REL_ATACADO = 1186672       # "Faturamento LOJAS" do painel do Kleber (1186670): faturamento por vendedor, todas as lojas
+A_VENDEDOR = 1669
+TIPOS_PRECO = {1: "VAREJO", 11: "VAREJO", 2: "SUPERMERCADO", 3: "LICITAÇÃO", 4: "ATACADO", 5: "FROTA", 6: "FROTISTA",
+               12: "FROTISTA", 7: "INTERNO", 8: "B2 FLEET", 13: "PROJETO SISTEMA"}
+
+
+def notas_atacado(notas_brutas: list, ini: date, fim: date) -> tuple:
+    """(notas do tipo ATACADO da equipe, {(cliente, dia): [tipo de preço, valor]} das notas da equipe com OUTRO tipo de preço).
+    Grupo = nome curto do vendedor (EQUIPE_ATACADO). Canceladas entram marcadas."""
+    import movere_api as ma
+    from resultados_atacado import apelido, TIPO_ATACADO
+    api, outros = [], {}
+    for x in notas_brutas:
+        nf = x.get("NF") or x
+        cm = nf.get("Comercial") or {}
+        nome = apelido(cm.get("nomevendedor") or "")
+        d = ma._dia(nf.get("dtaemissao"))
+        if not nome or not d or not (ini <= d <= fim):
+            continue
+        tipo = ma.tipo_nota({k: v for k, v in nf.items() if k not in ("Cancelamento", "NFe")})
+        if tipo == "outra":
+            continue
+        cl = nf.get("Cliente") or {}
+        s = 1 if tipo == "venda" else -1
+        canc = ma.cancelada(nf)
+        cli_ = str(cl.get("idclifor") or "").strip()
+        if cm.get("tipopreco") != TIPO_ATACADO:
+            if not canc:
+                o = outros.setdefault((cli_, d.isoformat()), [cm.get("tipopreco"), 0.0])
+                o[1] += s * float(nf.get("valortotalnota") or 0)
+            continue
+        api.append({"grupo": nome, "cliente": cli_, "nome": str(cl.get("razaosocial") or cl.get("nome") or "").strip(),
+                    "dia": d.isoformat(), "nota": str(nf.get("idnotafiscal") or "").strip(), "os": str(cm.get("idorcamento") or ""),
+                    "valor": s * float(nf.get("valortotalnota") or 0), "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0),
+                    "cancelada": canc})
+    return api, outros
+
+
+def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_no_banco: bool = True) -> dict:
+    """Atacado da API (tipo de preço 4 ATACADO da equipe) × BI "Faturamento LOJAS" do painel do Kleber (por vendedor, todas as
+    lojas, inclusive Guajará-Mirim), do dia 1º até ontem, cliente × dia. O BI conta TODOS os tipos de preço do vendedor: venda da
+    equipe com outro tipo vira o motivo "Tipo de preço não é ATACADO"."""
+    import httpx
+    from resultados_atacado import apelido, EQUIPE_ATACADO
+    ini, ate = periodo(hoje)
+    if notas is None:
+        import movere_api as ma
+        with httpx.Client(timeout=120) as c:
+            notas = ma.buscar_paralelo(c, ma.login(c), "/api/NotasFiscaisEmitidas", ini, ate)
+    api, outros = notas_atacado(notas, ini, ate)
+    with httpx.Client(timeout=180) as cli:
+        tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
+        bi = bi_por_cliente_dia(cli, tt, REL_ATACADO, ini, ate, attr_grupo=A_VENDEDOR, log=log)
+    for x in bi:
+        x["grupo"] = apelido(x["grupo"]) or ""
+    bi = [x for x in bi if x["grupo"]]
+    conf = comparar(api, bi)
+    for v in conf.values():
+        for m in v["motivos"]:
+            o = outros.get((m["cliente"], m["dia"]))
+            if o and m["motivo"] in ("No BI e não na API", "Valor diferente"):
+                nome_t = TIPOS_PRECO.get(o[0], f"código {o[0]}")
+                m["motivo"] = "Tipo de preço não é ATACADO"
+                m["explica"] = (f"No Movere esta venda (R$ {o[1]:,.2f}) é do tipo de preço {nome_t}. O Resultado Atacado conta só o tipo "
+                                "4 ATACADO; o relatório do Kleber conta todos os tipos do vendedor.")
+    for nome in set(EQUIPE_ATACADO.values()):
+        conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
+    log(f"🔎 Atacado × BI (Kleber) de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas")
+    for g, v in sorted(conf.items()):
+        pct = (v["api"] / v["bi"] - 1) * 100 if v["bi"] else 0
+        cont = {}
+        for m in v["motivos"]:
+            cont[m["motivo"]] = cont.get(m["motivo"], 0) + 1
+        log(f"   {g:14} API R$ {v['api']:>12,.2f} · BI R$ {v['bi']:>12,.2f} · {pct:+.2f}% · " +
+            (", ".join(f"{k}: {n}" for k, n in cont.items()) or "tudo bate"))
+    if gravar_no_banco and chave:
+        with httpx.Client(timeout=60) as cli:
+            gravar(cli, chave, "atacado", ini, ate, conf)
+        log("✅ Conferência do Atacado gravada (conferencia_bi).")
+    return conf
