@@ -45,6 +45,20 @@ def main():
         v553 = r.json() if r.status_code == 200 else []
 
         tok = ma.login(cli)
+        # Documentação "v1" (grupos Aplicativo Vendedor, Gestão de Leads, Integrações Inteligentes…): endereços e parâmetros
+        for doc in ("v1",):
+            try:
+                rj = cli.get(f"{ma.BASE}/swagger/docs/{doc}", headers={"Authorization": f"Bearer {tok}"})
+                j = rj.json() if rj.status_code == 200 else {}
+                paths = j.get("paths") or {}
+                print(f"\n🗺️ Swagger {doc}: {len(paths)} endereços (HTTP {rj.status_code})")
+                for c in sorted(paths):
+                    for metodo, op in (paths[c] or {}).items():
+                        tags = ",".join(op.get("tags") or [])
+                        params = ", ".join(f"{x.get('name')}{'*' if x.get('required') else ''}" for x in (op.get("parameters") or []))
+                        print(f"   {metodo.upper():6} {c}  [{tags}]  ({params})")
+            except Exception as e:
+                print(f"⚠️ Swagger {doc}: {type(e).__name__}")
         tabs = ma._lista(ma._get(cli, tok, "/api/TabelasDePrecos"))
         nome_tab = {int(t["codigo"]): str(t["nome"]) for t in tabs if t.get("codigo") is not None}
         print(f"\n🏷️ Tabelas de preço na API: {len(nome_tab)}")
