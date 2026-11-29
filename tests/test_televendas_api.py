@@ -1,0 +1,77 @@
+"""Testes do televendas_api.py (rede imitada). Rodar: python tests/test_televendas_api.py"""
+import json, os, sys
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import httpx
+import televendas_api as tv
+
+OPS = {o["codigo"] for o in tv.OPERADORES}
+GRAZI = "294862"
+
+
+def nota(os_, dia, valor, tipo="VENDA", cli=10, itens=(("A1", "175/70R14", 2, 300.0),)):
+    return {"NF": {"dtaemissao": f"{dia}T10:00:00", "valortotalnota": valor, "descricaoentradaesaida": tipo,
+                   "Comercial": {"idorcamento": os_}, "Cliente": {"idclifor": cli, "razaosocial": "CLIENTE TESTE"},
+                   "Produtos": [{"codigo": c, "descricao": d, "quantidade": q, "valortotalitem": v} for c, d, q, v in itens]}}
+
+
+def t_janela_e_dias():
+    j = tv.janela(date(2026, 11, 29))   # domingo
+    assert j[0] < date(2026, 11, 1) and len([d for d in j if d.month == 10]) == 5
+    assert date(2026, 11, 29) not in j and date(2026, 11, 28) in j and all(d.weekday() != 6 for d in j)
+    rapido = tv.dias_desta_rodada(date(2026, 11, 27), 10, False)
+    assert rapido[0] >= date(2026, 11, 20) and rapido[-1] == date(2026, 11, 27)
+    assert tv.dias_desta_rodada(date(2026, 11, 27), 17, False) == tv.janela(date(2026, 11, 27))
+    assert tv.dias_desta_rodada(date(2026, 11, 27), 10, True) == tv.janela(date(2026, 11, 27))
+
+
+def t_operador_e_montar():
+    os_ = [{"orcamento": {"idorcamento": 500, "comercial": {"idoperador": int(GRAZI)}}},
+           {"orcamento": {"idorcamento": 501, "comercial": {"idoperador": 999}}},          # operador que não é do painel
+           {"orcamento": {"idorcamento": 502, "comercial": {}}}]
+    m = tv.operador_das_os(os_, OPS)
+    assert m == {"500": GRAZI}
+    dias = [date(2026, 11, 26), date(2026, 11, 27)]
+    notas = [nota(500, "2026-11-27", 1000.0, itens=(("A1", "175/70R14", 2, 600.0), ("S9", "ALINHAMENTO", 1, 400.0))),
+             nota(500, "2026-11-27", 200.0, cli=11, itens=(("A1", "175/70R14", 1, 200.0),)),
+             nota(500, "2026-11-27", 150.0, tipo="DEVOLUCAO DE VENDA"),
+             nota(500, "2026-11-27", 999.0, tipo="TRANSFERENCIA"),
+             nota(501, "2026-11-27", 5000.0),                     # O.S. de outro operador: fora
+             nota(500, "2026-11-20", 777.0)]                     # dia fora da rodada
+    d = tv.montar(notas, m, dias)
+    r = d[("2026-11-27", GRAZI)]
+    assert round(r["valor"], 2) == 1050.0, r["valor"]            # 1000 + 200 − 150
+    assert len(r["itens"]) == 3 and r["itens"][("10", "A1")]["quantidade"] == 2
+    assert len(d) == 1
+
+
+def t_gravar():
+    feito = {"delete": [], "post": []}
+    def responder(req):
+        if req.method == "DELETE":
+            feito["delete"].append(str(req.url))
+            return httpx.Response(204)
+        feito["post"].append((str(req.url), json.loads(req.content)))
+        return httpx.Response(201)
+    cli = httpx.Client(transport=httpx.MockTransport(responder))
+    dados = {("2026-11-27", GRAZI): {"valor": 1050.0, "itens": {
+        ("10", "A1"): {"codigo_cliente": "10", "nome_cliente": "X", "codigo_item": "A1", "descricao_item": "d", "quantidade": 2, "vlr_venda": 600.0},
+        ("11", "A1"): {"codigo_cliente": "11", "nome_cliente": "Y", "codigo_item": "A1", "descricao_item": "d", "quantidade": 1, "vlr_venda": 200.0}}}}
+    tv.gravar(cli, "k", [date(2026, 11, 27)], dados)
+    assert len(feito["delete"]) == len(tv.OPERADORES)
+    totais = [b for u, b in feito["post"] if "vendas_televendas?" in u]
+    g = next(b for b in totais if b["operador_codigo"] == GRAZI)
+    assert g["valor_venda"] == 1050.0 and g["qtd_clientes"] == 2 and g["qtd_itens"] == 2
+    zeros = [b for b in totais if b["operador_codigo"] != GRAZI]
+    assert len(zeros) == 3 and all(b["valor_venda"] == 0 for b in zeros)   # quem não vendeu fica com zero (igual ao sync)
+    itens = [b for u, b in feito["post"] if "vendas_televendas_clientes" in u]
+    assert len(itens) == 1 and len(itens[0]) == 2 and itens[0][0]["data_ref"] == "2026-11-27"
+
+
+if __name__ == "__main__":
+    n = 0
+    for nome, f in list(globals().items()):
+        if nome.startswith("t_"):
+            f(); n += 1; print("OK", nome)
+    print(f"{n} testes OK")

@@ -1,0 +1,173 @@
+"""
+televendas_api.py · Painel do televendas pela API OFICIAL do Movere (sem abrir a rotina 553 no navegador)
+=======================================================================================================
+Caminho (conferido em 29/11/2026, nov/2026: total do setor −0,04% da 553; cada operador entre −1,2% e +1,5%):
+  nota fiscal de VENDA (NotasFiscaisEmitidas) → nº da O.S. (Comercial.idorcamento) → operador da O.S.
+  (ConsultaOrcamentos status 2, comercial.idoperador = "Operador Telemarketing", gravado desde a cotação).
+Grava EXATAMENTE como o sync_televendas.py (o painel não muda):
+  · vendas_televendas          (data_ref, operador_codigo, operador_nome, valor_venda, qtd_clientes, qtd_itens)
+  · vendas_televendas_clientes (… codigo_cliente, nome_cliente, codigo_item, descricao_item, quantidade, vlr_venda)
+Dias: os dias úteis do mês até hoje + os últimos 5 do mês anterior (igual ao sync). Para ficar rápido, de hora em hora só os
+últimos DIAS_RAPIDO dias; a janela toda nas rodadas das 6h e das 17h (Porto Velho) ou com COMPLETO=1.
+Valor = vendas − devoluções da O.S. do operador. Clientes = clientes diferentes. Itens = linhas (cliente × item), como no sync.
+Se a API falhar, sai com erro e o workflow roda o sync antigo (553) no lugar. O registro é PÚBLICO: só contagens e totais
+do setor por operador (como o sync já fazia), nunca nome nem telefone de cliente. DRY_RUN=1: só mostra, não grava.
+Segredos: MOVERE_API_AMBIENTE / _USUARIO / _SENHA, SUPABASE_SERVICE_KEY.
+"""
+import os, sys, time
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+import movere_api as ma
+import conferir_vendas_movere as cv
+from televendas_config import OPERADORES
+
+try:
+    import holidays as _hol
+    FERIADOS = _hol.Brazil()
+except ImportError:
+    FERIADOS = set()
+
+TZ_SP = timezone(timedelta(hours=-3))       # o mesmo "hoje" do sync_televendas.py
+TZ_PVH = timezone(timedelta(hours=-4))
+DIAS_MES_ANT_JANELA = 5
+DIAS_RAPIDO = 7
+DRY = os.environ.get("DRY_RUN", "") == "1"
+
+
+def dia_util(d: date) -> bool:
+    return d.weekday() != 6 and d not in FERIADOS
+
+
+def janela(hoje: date) -> list:
+    """Dias úteis do mês até hoje + os últimos 5 dias úteis do mês anterior (igual ao sync)."""
+    atual = [date(hoje.year, hoje.month, d) for d in range(1, hoje.day + 1)]
+    ini_ant = (hoje.replace(day=1) - timedelta(days=1)).replace(day=1)
+    ant = [ini_ant + timedelta(days=i) for i in range((hoje.replace(day=1) - ini_ant).days)]
+    return [d for d in ant if dia_util(d)][-DIAS_MES_ANT_JANELA:] + [d for d in atual if dia_util(d)]
+
+
+def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
+    j = janela(hoje)
+    if completo or hora_pvh in (6, 17):
+        return j
+    return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]
+
+
+def operador_das_os(os_lista: list, codigos: set) -> dict:
+    """{nº da O.S.: código do operador} só das O.S. dos operadores do painel."""
+    out = {}
+    for x in os_lista:
+        o = x.get("orcamento") or x
+        op = str((o.get("comercial") or {}).get("idoperador") or "")
+        if o.get("idorcamento") and op in codigos:
+            out[str(o["idorcamento"])] = op
+    return out
+
+
+def montar(notas_brutas: list, os_op: dict, dias: list) -> dict:
+    """{(dia_iso, operador): {"valor", "itens": {(cod_cliente, cod_item): linha}}} a partir das notas da API."""
+    validos = {d.isoformat() for d in dias}
+    out = {}
+    for x in notas_brutas:
+        nf = x.get("NF") or x
+        op = os_op.get(str((nf.get("Comercial") or {}).get("idorcamento") or ""))
+        if not op:
+            continue
+        tipo = ma.tipo_nota(nf)
+        if tipo == "outra":
+            continue
+        d = ma._dia(nf.get("dtaemissao"))
+        if not d or d.isoformat() not in validos:
+            continue
+        r = out.setdefault((d.isoformat(), op), {"valor": 0.0, "itens": {}})
+        sinal = 1 if tipo == "venda" else -1
+        r["valor"] += sinal * float(nf.get("valortotalnota") or 0)
+        if tipo != "venda":
+            continue
+        cl = nf.get("Cliente") or {}
+        cod_cli = str(cl.get("idclifor") or "").strip()
+        nome = str(cl.get("razaosocial") or cl.get("nome") or cl.get("nomefantasia") or "").strip()
+        for p in nf.get("Produtos") or []:
+            k = (cod_cli, str(p.get("codigo") or "").strip())
+            it = r["itens"].setdefault(k, {"codigo_cliente": cod_cli, "nome_cliente": nome, "codigo_item": k[1],
+                                            "descricao_item": str(p.get("descricao") or "").strip(), "quantidade": 0.0, "vlr_venda": 0.0})
+            it["quantidade"] += float(p.get("quantidade") or 0)
+            it["vlr_venda"] += float(p.get("valortotalitem") or 0)
+    return out
+
+
+def buscar(cli, tok, ini: date, fim: date, log=print):
+    t0, notas, os_ = time.monotonic(), [], []
+    for loja in ma.lojas(cli, tok):
+        for rota, extra, destino in (("/api/NotasFiscaisEmitidas", {}, notas), ("/api/ConsultaOrcamentos", {"status": 2}, os_)):
+            for p in range(1, 400):
+                l = ma._lista(ma._get(cli, tok, rota, {"codigoLoja": loja, "emissaoInicial": ini.isoformat(),
+                                                        "emissaoFinal": fim.isoformat(), "pagina": p, **extra}))
+                destino += l
+                if len(l) < ma.POR_PAGINA:
+                    break
+    log(f"🛰️ API do Movere: {len(notas)} notas e {len(os_)} O.S. de {ini:%d/%m} a {fim:%d/%m} ({time.monotonic() - t0:.0f}s)")
+    return notas, os_
+
+
+def gravar(cli, chave, dias: list, dados: dict, log=print):
+    H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+    url, agora = f"{cv.SUPABASE_URL}/rest/v1", datetime.now(TZ_SP).isoformat()
+    for d in dias:
+        di = d.isoformat()
+        for op in OPERADORES:
+            r = dados.get((di, op["codigo"]), {"valor": 0.0, "itens": {}})
+            linhas = [dict(it, data_ref=di, operador_codigo=op["codigo"], operador_nome=op["nome"], atualizado_em=agora)
+                      for it in r["itens"].values() if it["vlr_venda"] > 0]
+            # Troca os itens do dia/operador pelos lidos agora (venda cancelada some do painel)
+            cli.delete(f"{url}/vendas_televendas_clientes?data_ref=eq.{di}&operador_codigo=eq.{op['codigo']}",
+                       headers=cv._sb_headers(chave)).raise_for_status()
+            for i in range(0, len(linhas), 400):
+                cli.post(f"{url}/vendas_televendas_clientes?on_conflict=data_ref,operador_codigo,codigo_cliente,codigo_item",
+                         headers=H, json=linhas[i:i + 400]).raise_for_status()
+            total = {"data_ref": di, "operador_codigo": op["codigo"], "operador_nome": op["nome"], "valor_venda": round(r["valor"], 2),
+                     "qtd_clientes": len({l["codigo_cliente"] for l in linhas if l["codigo_cliente"]}), "qtd_itens": len(linhas),
+                     "atualizado_em": agora}
+            cli.post(f"{url}/vendas_televendas?on_conflict=data_ref,operador_codigo", headers=H, json=total).raise_for_status()
+
+
+def main() -> int:
+    if not ma.configurada():
+        print("❌ Faltam os segredos da API do Movere (MOVERE_API_*)")
+        return 1
+    chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not chave and not DRY:
+        print("❌ Falta SUPABASE_SERVICE_KEY")
+        return 1
+    agora = datetime.now(TZ_SP)
+    hoje, hora = agora.date(), datetime.now(TZ_PVH).hour
+    completo = os.environ.get("COMPLETO", "") == "1"
+    dias = dias_desta_rodada(hoje, hora, completo)
+    print(f"🔄 Televendas pela API · {agora:%d/%m/%Y %H:%M} · {'janela toda' if len(dias) == len(janela(hoje)) else 'últimos dias'}: "
+          f"{', '.join(d.strftime('%d/%m') for d in dias)}")
+    with httpx.Client(timeout=120) as cli:
+        tok = ma.login(cli)
+        notas, os_ = buscar(cli, tok, dias[0], dias[-1])
+        os_op = operador_das_os(os_, {o["codigo"] for o in OPERADORES})
+        dados = montar(notas, os_op, dias)
+        print(f"🎧 O.S. dos operadores: {len(os_op)} · dias com venda: {len({k[0] for k in dados})}")
+        for op in OPERADORES:
+            tot = sum(v["valor"] for (d, o), v in dados.items() if o == op["codigo"])
+            hj = (dados.get((hoje.isoformat(), op["codigo"])) or {}).get("valor", 0.0)
+            print(f"   {op['nome']:16} nos dias lidos: R$ {tot:>12,.2f} · hoje: R$ {hj:>10,.2f}")
+        if DRY:
+            print("🧪 Teste: nada gravado.")
+            return 0
+        gravar(cli, chave, dias, dados)
+    print("✅ Gravado no banco (vendas_televendas e vendas_televendas_clientes).")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:
+        print(f"❌ API do Movere falhou: {type(e).__name__}: {str(e)[:200]}")
+        sys.exit(1)

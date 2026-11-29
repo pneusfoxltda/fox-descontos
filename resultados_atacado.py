@@ -13,7 +13,7 @@ Nos 3 primeiros dias do mês também fecha o mês anterior.
 O registro do GitHub é PÚBLICO: aqui só aparecem contagens (nada de valor nem de cliente).
 Segredos: MOVERE_USER, MOVERE_PASS, SUPABASE_SERVICE_KEY. Rodar sem gravar: DRY_RUN=1.
 """
-import asyncio, os, sys
+import asyncio, os, re, sys
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
@@ -21,6 +21,7 @@ import httpx
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conferir_vendas_movere as cv
 from resultados_varejo import _n, _post, linhas_vendedores
+from movere_api import tipo_nota, _dia as ma_dia
 
 ROBO = "resultados_atacado"
 TZ = timezone(timedelta(hours=-4))
@@ -93,6 +94,77 @@ def so_equipe(vend: list) -> tuple:
     if any("pneus" in v for v in vend):
         total["pneus"], total["pneus_vendas"] = soma("pneus"), int(soma("pneus_vendas"))
     return eq, total
+
+
+# Código de cada vendedora na 553 (as metas da página são gravadas por ele: atacado_metas "v:COD", SQL 30/32)
+CODIGO_553 = {"NAYZA": "303101", "CAMILA SILVA": "309110", "CAMILA RAMOS": "318707", "NIORRANA": "291608",
+              "ALYSSANDRA": "322540", "RAFAELA": "324865", "KLEBER": "107560"}
+TIPO_ATACADO = 4    # tipo de preço 4 = ATACADO (rotina 440); conferido 29/11/2026: equipe +0,9% da 553 no mês
+_PNEU = [re.compile(r"\b(LT)?\d{3}/\d{2}\s*Z?R\s*\d{2}([.,]5)?\b", re.I), re.compile(r"\b\d{2}X\d{1,2}[.,]\d{2}\s*R\s*\d{2}\b", re.I),
+         re.compile(r"\b(\d{3,4}|\d{1,2}[.,]\d{2})\s*[-R]\s*(15|16|17|20|22|24)\b", re.I), re.compile(r"\b\d{1,2}[.,]\d{1,2}\s*-\s*(24|25|26|28|30|32|34|36|38|42)\b")]
+
+
+def eh_pneu(desc: str) -> bool:
+    """Item de pneu pela medida no nome (carro, caminhonete, caminhão, agrícola)."""
+    d = str(desc or "")
+    return not re.match(r"\s*(CAMARA|CÂMARA|PROTETOR|BICO|VALVULA|VÁLVULA)", d, re.I) and any(r.search(d) for r in _PNEU)
+
+
+def montar_api(notas: list, ini: date, fim: date) -> tuple:
+    """Linhas da equipe (tipo de preço ATACADO) e a linha TOTAL de um período, a partir das notas da API."""
+    v = {}
+    for x in notas:
+        nf = x.get("NF") or x
+        cm = nf.get("Comercial") or {}
+        if cm.get("tipopreco") != TIPO_ATACADO:
+            continue
+        nome = apelido(cm.get("nomevendedor") or "")
+        d = ma_dia(nf.get("dtaemissao"))
+        tipo = tipo_nota(nf)
+        if not nome or tipo == "outra" or not d or not (ini <= d <= fim):
+            continue
+        s = 1 if tipo == "venda" else -1
+        r = v.setdefault(nome, {"cod": CODIGO_553.get(nome, str(cm.get("idvendedor") or "")), "nome": nome, "venda": 0.0,
+                                "clientes": 0, "itens": 0.0, "pneus": 0.0, "pneus_vendas": 0})
+        prods = nf.get("Produtos") or []
+        r["venda"] += s * float(nf.get("valortotalnota") or 0)
+        r["clientes"] += s
+        r["itens"] += s * sum(float(p.get("quantidade") or 0) for p in prods)
+        pn = sum(float(p.get("quantidade") or 0) for p in prods if eh_pneu(p.get("descricao")))
+        r["pneus"] += s * pn
+        r["pneus_vendas"] += s * (1 if pn else 0)
+    eq = [dict(x, venda=round(x["venda"], 2), itens=round(x["itens"], 2), pneus=round(x["pneus"], 2)) for x in v.values()]
+    soma = lambda k: sum(x[k] for x in eq)
+    total = {"loja": TOTAL, "cod": None, "venda": round(soma("venda"), 2), "clientes": int(soma("clientes")), "itens": round(soma("itens"), 2),
+             "pneus": round(soma("pneus"), 2), "pneus_vendas": int(soma("pneus_vendas"))}
+    return eq, total
+
+
+def ler_api(hoje: date, dias: list, meses: list) -> dict:
+    """Mesmo resultado do ler() (rotina 553), mas pela API oficial do Movere: notas do tipo de preço ATACADO da equipe."""
+    import movere_api as ma
+    ini = min([m[0] for m in meses] + list(dias))
+    out = {"meses": {}, "dias": {}, "erros": []}
+    with httpx.Client(timeout=120) as cli:
+        tok = ma.login(cli)
+        notas = []
+        for loja in ma.lojas(cli, tok):
+            for p in range(1, 400):
+                l = ma._lista(ma._get(cli, tok, "/api/NotasFiscaisEmitidas", {"codigoLoja": loja, "emissaoInicial": ini.isoformat(),
+                                                                               "emissaoFinal": hoje.isoformat(), "pagina": p}))
+                notas += l
+                if len(l) < ma.POR_PAGINA:
+                    break
+    print(f"🛰️ API do Movere: {len(notas)} notas de {ini:%d/%m} a {hoje:%d/%m}")
+    for m_ini, m_fim in meses:
+        eq, total = montar_api(notas, m_ini, m_fim)
+        out["meses"][m_ini] = {"fim": m_fim, "lojas": [total], "vend": eq}
+        print(f"▶ mês {m_ini:%m/%Y}: equipe com venda {len(eq)} de {len(EQUIPE_ATACADO)}")
+    for d in dias:
+        eq, total = montar_api(notas, d, d)
+        out["dias"][d] = {"lojas": [total], "vend": eq}
+        print(f"▶ dia {d:%d/%m}: equipe com venda {len(eq)}")
+    return out
 
 
 def vendedores(r: dict) -> list:
@@ -260,7 +332,18 @@ def main() -> int:
         fim_ant = hoje.replace(day=1) - timedelta(days=1)
         meses.append((fim_ant.replace(day=1), fim_ant))
     print(f"Dias úteis no painel: {[d.strftime('%d/%m') for d in ultimos]} · a ler: {[d.strftime('%d/%m') for d in dias]}")
-    res = asyncio.run(ler(hoje, dias, meses))
+    res = None
+    if os.environ.get("FORCAR_553", "") != "1":
+        try:
+            import movere_api as ma
+            if ma.configurada():
+                res = ler_api(hoje, dias, meses)
+                print("✅ Lido pela API do Movere.")
+        except Exception as e:
+            print(f"⚠️ API do Movere falhou ({type(e).__name__}): sigo pela rotina 553.")
+            res = None
+    if res is None:
+        res = asyncio.run(ler(hoje, dias, meses))
     detalhes = {"meses": len(res["meses"]), "dias": len(res["dias"]), "erros": res["erros"][:20],
                 "vendedores_mes": sum(len(m["vend"]) for m in res["meses"].values())}
     print("Resumo:", {k: v for k, v in detalhes.items() if k != "erros"}, "· erros:", len(res["erros"]))
