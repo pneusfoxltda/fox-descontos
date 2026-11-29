@@ -16,7 +16,7 @@ import httpx
 
 import movere_api as ma
 
-PROCURAR = re.compile(r"vend|tabel|tabprec|preco|preço|price|operad|funcion|colab|represent|famil|grupo|segment|canal|fatur|comiss|meta", re.I)
+PROCURAR = re.compile(r"vend|tabel|tabprec|preco|preço|price|operad|funcion|colab|represent|famil|grupo|segment|canal|fatur|comiss|meta|cliente|lead|cotac|orcament|usuario|ia\b", re.I)
 TZ = timezone(timedelta(hours=-4))
 
 
@@ -149,6 +149,24 @@ def main():
         print(f"\n⏱️ O.S. de ontem (1ª página de cada loja): {len(os_)} em {time.monotonic() - t0:.1f}s")
         mostrar_campos("Campos da O.S. (ConsultaOrcamentos)", os_)
 
+        # Cotações/orçamentos em QUALQUER situação (sem filtro de status) e por status, para ver operador/vendedor/tabela
+        t0 = time.monotonic()
+        todos, por_status = [], {}
+        for loja in lojas:
+            for p in range(1, 6):
+                l = ma._lista(ma._get(cli, tok, "/api/ConsultaOrcamentos",
+                                      {"codigoLoja": loja, "emissaoInicial": ontem.isoformat(), "emissaoFinal": ontem.isoformat(), "pagina": p}))
+                todos += l
+                if len(l) < ma.POR_PAGINA:
+                    break
+        for x in todos:
+            o = x.get("orcamento") or x
+            k = f"{o.get('status', o.get('situacao', '?'))}"
+            por_status[k] = por_status.get(k, 0) + 1
+        print(f"\n⏱️ Cotações/orçamentos de ontem (todas as situações, até 5 páginas por loja): {len(todos)} em {time.monotonic() - t0:.1f}s · por status: {por_status}")
+        mostrar_campos("Campos das COTAÇÕES/ORÇAMENTOS (ConsultaOrcamentos sem status)", todos)
+        os_ = os_ + todos
+
         # Tabelas de preço / famílias que aparecerem (nomes de tabela, não são dados de cliente)
         for titulo, ex in (("NOTA", brutas), ("O.S.", os_)):
             v = valores_seguros(ex, r"tabel|tabprec|famil|segment|canal")
@@ -157,9 +175,12 @@ def main():
                 for k, q in sorted(cont.items(), key=lambda x: -x[1])[:25]:
                     print(f"   {q:5} × {k}")
             # Vendedor: só quantos valores diferentes e se vem preenchido (sem mostrar nomes)
-            vv = valores_seguros(ex, r"vend|operad|funcion|colab|represent")
+            vv = valores_seguros(ex, r"vend|operad|funcion|colab|represent|usuario|criad|digitad")
             for campo, cont in vv.items():
                 print(f"👤 {titulo} · {campo}: preenchido em {sum(cont.values())} · {len(cont)} pessoas/códigos diferentes")
+            cc = valores_seguros(ex, r"^(cod|id).*client|client.*(cod|id)$")
+            for campo, cont in cc.items():
+                print(f"🧾 {titulo} · {campo}: código do cliente preenchido em {sum(cont.values())} ({len(cont)} clientes diferentes)")
     print("\n✅ Fim do diagnóstico (nada foi gravado).")
     return 0
 
