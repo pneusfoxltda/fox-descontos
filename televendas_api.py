@@ -99,15 +99,11 @@ def montar(notas_brutas: list, os_op: dict, dias: list) -> dict:
 
 
 def buscar(cli, tok, ini: date, fim: date, log=print):
-    t0, notas, os_ = time.monotonic(), [], []
-    for loja in ma.lojas(cli, tok):
-        for rota, extra, destino in (("/api/NotasFiscaisEmitidas", {}, notas), ("/api/ConsultaOrcamentos", {"status": 2}, os_)):
-            for p in range(1, 400):
-                l = ma._lista(ma._get(cli, tok, rota, {"codigoLoja": loja, "emissaoInicial": ini.isoformat(),
-                                                        "emissaoFinal": fim.isoformat(), "pagina": p, **extra}))
-                destino += l
-                if len(l) < ma.POR_PAGINA:
-                    break
+    """Notas e O.S. (status 2) de todas as lojas no período, em pedaços pedidos ao mesmo tempo (ma.buscar_paralelo)."""
+    t0 = time.monotonic()
+    lojas_ = ma.lojas(cli, tok)
+    notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas_)
+    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini, fim, {"status": 2}, lojas_=lojas_)
     log(f"🛰️ API do Movere: {len(notas)} notas e {len(os_)} O.S. de {ini:%d/%m} a {fim:%d/%m} ({time.monotonic() - t0:.0f}s)")
     return notas, os_
 

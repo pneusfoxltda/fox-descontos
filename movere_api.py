@@ -96,6 +96,34 @@ def notas(cli, tok, desde: date, ate: date, log=print) -> list:
     return out
 
 
+def buscar_paralelo(cli, tok, rota: str, ini: date, fim: date, extra: dict = None, lojas_: list = None,
+                    dias_por_parte: int = 3, trabalhadores: int = 8) -> list:
+    """Busca rápida: divide o período em pedaços de poucos dias × loja e pede vários ao mesmo tempo (a API leva alguns
+    segundos por página; uma loja de cada vez, o mês inteiro levava ~12 min). Devolve a lista (bruta) de todos os registros.
+    Cada pedaço é paginado de 100 em 100. Os pedaços não se sobrepõem (dias inteiros, do primeiro ao último)."""
+    from concurrent.futures import ThreadPoolExecutor
+    lojas_ = lojas_ if lojas_ is not None else lojas(cli, tok)
+    partes, d = [], ini
+    while d <= fim:
+        f = min(fim, d + timedelta(days=dias_por_parte - 1))
+        partes += [(loja, d, f) for loja in lojas_]
+        d = f + timedelta(days=1)
+
+    def uma(parte):
+        loja, a, b = parte
+        out = []
+        for p in range(1, 400):
+            l = _lista(_get(cli, tok, rota, {"codigoLoja": loja, "emissaoInicial": a.isoformat(), "emissaoFinal": b.isoformat(),
+                                             "pagina": p, **(extra or {})}))
+            out += l
+            if len(l) < POR_PAGINA:
+                break
+        return out
+
+    with ThreadPoolExecutor(max_workers=trabalhadores) as ex:
+        return [x for bloco in ex.map(uma, partes) for x in bloco]
+
+
 def vendas_por_telefone(ns: list) -> dict:
     v = {}
     for n in ns:

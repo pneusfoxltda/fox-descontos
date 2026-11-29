@@ -280,6 +280,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Atacado** (`ler_api` no `resultados_atacado.py`): tipo de preço **4 ATACADO** da equipe (`apelido`), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
+  · **Busca em paralelo** (`ma.buscar_paralelo`, 29/11/2026): a API leva alguns segundos por página; o período é dividido em pedaços de
+    3 dias × loja, pedidos 8 ao mesmo tempo (o mês inteiro de 13 lojas levava ~12 min, uma loja de cada vez). Usada no Televendas e no
+    Atacado pela API. Teste: `python tests/test_movere_api_paralelo.py`.
   · **Varejo continua pela 553**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 
