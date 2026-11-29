@@ -283,7 +283,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Busca em paralelo** (`ma.buscar_paralelo`, 29/11/2026): a API leva alguns segundos por página; o período é dividido em pedaços de
     3 dias × loja, pedidos 8 ao mesmo tempo (o mês inteiro de 13 lojas levava ~12 min, uma loja de cada vez). Usada no Televendas e no
     Atacado pela API. Teste: `python tests/test_movere_api_paralelo.py`.
-  · **Varejo continua pela 553**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
+  · **Nota cancelada não conta** (`ma.cancelada`: bloco `Cancelamento.dtacancelamento` ou `NFe.dtacancelamentonfe`; a API devolve as
+    canceladas e o `tipo_nota` passou a chamá-las de "outra"). Provável causa da Rafaela +8,4%.
+  · **Varejo pela API** (TI, 29/11/2026; `ler_api`/`montar_varejo` no `resultados_varejo.py`, regra em `varejo_filtros.py`): 8 lojas
+    (`LOJAS_VAREJO`; Guajará-Mirim fica fora: só revenda/caminhão), tipo de preço 1/11, sem os itens `fora_do_varejo` (caminhão pela
+    medida; nome estranho "II E IPI…/COD FAB ANTIGO…" fora do cadastro de pneus de carro da API). Valor = nota × parte dos itens do
+    varejo. Pneus = itens do cadastro (as 5 famílias de pneu de carro da R1210). Lê o mês inteiro em toda rodada (grava mês e hoje).
+    Conferido em nov/2026: rede −0,35% da 553, lojas de −2,2% a +2,9%. Se a API falhar, a 553 (`FORCAR_553=1` força).
+    **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
+  · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 
 ## Número repetido — branch `cadastro-sem-duplicado`

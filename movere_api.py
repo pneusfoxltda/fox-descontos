@@ -63,8 +63,19 @@ def _dia(s):
     return date(int(a), int(b), int(c)) if len(a) == 4 else date(int(c), int(b), int(a))
 
 
+def cancelada(nf: dict) -> bool:
+    """Nota cancelada no Movere (a API devolve a nota com o bloco Cancelamento preenchido, ou a NF-e com cancelamento)."""
+    c = nf.get("Cancelamento") or nf.get("cancelamento") or {}
+    e = nf.get("NFe") or nf.get("nfe") or {}
+    return bool((isinstance(c, dict) and (c.get("dtacancelamento") or c.get("motivocancelamento")))
+                or (isinstance(e, dict) and e.get("dtacancelamentonfe")))
+
+
 def tipo_nota(nf: dict) -> str:
-    """'venda', 'devolucao' ou 'outra' (transferência, remessa, carcaça…), pela descrição de entrada/saída."""
+    """'venda', 'devolucao' ou 'outra' (transferência, remessa, carcaça… e nota CANCELADA), pela descrição de entrada/saída.
+    Nota cancelada nunca conta (29/11/2026: a API devolve as canceladas; contar elas inflava as vendas, ex.: a Rafaela +8,4%)."""
+    if cancelada(nf):
+        return "outra"
     d = str(nf.get("descricaoentradaesaida") or "").upper()
     if "DEVOLU" in d and "VENDA" in d:
         return "devolucao"

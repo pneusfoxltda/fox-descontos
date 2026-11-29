@@ -65,6 +65,13 @@ def t_os_e_cotacao_nao_se_misturam():
     assert 1 not in m and m[2]["por"] == "O.S."   # cotação 777 ≠ O.S. 777
 
 
+def t_nota_cancelada_nao_conta():
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA"}) == "venda"
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "Cancelamento": {"dtacancelamento": "2026-11-20T10:00:00"}}) == "outra"
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "NFe": {"dtacancelamentonfe": "2026-11-20"}}) == "outra"
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "Cancelamento": {"dtacancelamento": None, "idusuariocancelamento": 0}}) == "venda"
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
