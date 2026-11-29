@@ -16,7 +16,7 @@ import httpx
 
 import movere_api as ma
 
-PROCURAR = re.compile(r"vend|tabel|preco|preço|price|operad|funcion|colab|represent|famil|grupo|segment|canal", re.I)
+PROCURAR = re.compile(r"vend|tabel|tabprec|preco|preço|price|operad|funcion|colab|represent|famil|grupo|segment|canal|fatur|comiss|meta", re.I)
 TZ = timezone(timedelta(hours=-4))
 
 
@@ -84,6 +84,31 @@ def main():
                 for c in caminhos:
                     metodos = ",".join(m.upper() for m in (j["paths"][c] or {}).keys())
                     print(f"   {metodos:10} {c}{'  ⭐' if PROCURAR.search(c) else ''}")
+                # Detalhe dos endereços que falam de vendedor / faturamento / tabela: parâmetros e campos da resposta
+                defs = j.get("definitions") or (j.get("components") or {}).get("schemas") or {}
+                def campos_def(ref, nivel=0):
+                    nome = str(ref).split("/")[-1]
+                    d = defs.get(nome) or {}
+                    out = []
+                    for k, v in (d.get("properties") or {}).items():
+                        out.append(k)
+                        r2 = v.get("$ref") or (v.get("items") or {}).get("$ref")
+                        if r2 and nivel < 2:
+                            out += [f"{k}.{x}" for x in campos_def(r2, nivel + 1)]
+                    return out
+                for c in caminhos:
+                    if not PROCURAR.search(c):
+                        continue
+                    for metodo, op in (j["paths"][c] or {}).items():
+                        params = [f"{x.get('name')}{'*' if x.get('required') else ''}" for x in (op.get("parameters") or [])]
+                        resp = ((op.get("responses") or {}).get("200") or {}).get("schema") or {}
+                        ref = resp.get("$ref") or (resp.get("items") or {}).get("$ref")
+                        cps = campos_def(ref) if ref else []
+                        print(f"\n   🔎 {metodo.upper()} {c}\n      parâmetros: {', '.join(params) or '(nenhum)'}")
+                        if op.get("summary"):
+                            print(f"      resumo: {str(op['summary'])[:150]}")
+                        if cps:
+                            print(f"      campos da resposta ({len(cps)}): {', '.join(cps[:80])}")
             except Exception as e:
                 print(f"⚠️ Swagger {doc}: {type(e).__name__}")
 
@@ -126,7 +151,7 @@ def main():
 
         # Tabelas de preço / famílias que aparecerem (nomes de tabela, não são dados de cliente)
         for titulo, ex in (("NOTA", brutas), ("O.S.", os_)):
-            v = valores_seguros(ex, r"tabel|famil|segment|canal")
+            v = valores_seguros(ex, r"tabel|tabprec|famil|segment|canal")
             for campo, cont in v.items():
                 print(f"\n🏷️ {titulo} · {campo}: {len(cont)} valores diferentes")
                 for k, q in sorted(cont.items(), key=lambda x: -x[1])[:25]:
