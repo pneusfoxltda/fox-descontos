@@ -9,6 +9,7 @@ nomes de vendedores).
   3) Por vendedor (Comercial.idvendedor): quantos vendedores da 553 batem com a API (diferença < 1%).
   4) Operador: em quantas cotações/O.S. do mês aparece o operador (Comercial.idoperador) e quantos operadores diferentes.
   5) Atacado: tabelas 2 ATACADO + 5 ATACADO PREMIUM, por funcionário da equipe, API × 553 (diferença em %).
+  6) Televendas: venda → O.S. → operador (ConsultaOrcamentos), por operador, API × painel (vendas_televendas).
 """
 import os, re, time, unicodedata
 from datetime import date, datetime, timedelta, timezone
@@ -79,7 +80,7 @@ def main():
                     nf = x.get("NF") or x
                     cm = nf.get("Comercial") or {}
                     notas.append({"loja": loja, "tipo": ma.tipo_nota(nf), "tab": cm.get("tipopreco"), "vend": cm.get("idvendedor"),
-                                  "nomevend": cm.get("nomevendedor"),
+                                  "nomevend": cm.get("nomevendedor"), "os": cm.get("idorcamento"),
                                   "valor": float(nf.get("valortotalnota") or 0), "dia": ma._dia(nf.get("dtaemissao"))})
                 if len(l) < ma.POR_PAGINA:
                     break
@@ -135,6 +136,44 @@ def main():
             print(f"   notas de atacado de quem NÃO é da equipe: {'sim' if pa.get('fora da equipe') else 'não'}")
         except Exception as e:
             print(f"⚠️ Atacado: {type(e).__name__}")
+
+        # TELEVENDAS: venda (nota) → O.S. (idorcamento) → operador da O.S. (ConsultaOrcamentos status 2), comparado com o painel
+        # Os mesmos códigos do painel (sync_televendas.OPERADORES; aquele arquivo precisa do navegador, por isso a cópia)
+        OPERADORES = [{"codigo": "294862", "nome": "Graziele Garcia"}, {"codigo": "299497", "nome": "Kessya Marques"},
+                      {"codigo": "286240", "nome": "Sabrina Rocha"}, {"codigo": "298172", "nome": "Ana Clara"}]
+        try:
+            t0, op_da_os = time.monotonic(), {}
+            for cod in todas_lojas:
+                for p in range(1, 400):
+                    l = ma._lista(ma._get(cli, tok, "/api/ConsultaOrcamentos",
+                                          {"codigoLoja": cod, "emissaoInicial": mes_ini.isoformat(), "emissaoFinal": ate.isoformat(),
+                                           "status": 2, "pagina": p}))
+                    for x in l:
+                        o = x.get("orcamento") or x
+                        cm = o.get("comercial") or {}
+                        if o.get("idorcamento") and cm.get("idoperador"):
+                            op_da_os[str(o["idorcamento"])] = str(cm["idoperador"])
+                    if len(l) < ma.POR_PAGINA:
+                        break
+            print(f"\n🎧 Televendas: {len(op_da_os)} O.S. do mês com operador ({time.monotonic() - t0:.0f}s) · "
+                  f"{len(set(op_da_os.values()))} operadores diferentes")
+            codigos = {o["codigo"]: o["nome"] for o in OPERADORES}
+            print(f"   códigos do painel encontrados na API: {sum(1 for c in codigos if c in set(op_da_os.values()))} de {len(codigos)}")
+            pop = {}
+            for n in notas:
+                op = op_da_os.get(str(n.get("os") or ""))
+                if op and n["tipo"] in ("venda", "devolucao"):
+                    pop[op] = pop.get(op, 0.0) + (n["valor"] if n["tipo"] == "venda" else -n["valor"])
+            r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/vendas_televendas?select=operador_codigo,valor_venda&nome_cliente=is.null"
+                        f"&data_ref=gte.{mes_ini.isoformat()}&data_ref=lte.{ate.isoformat()}&limit=5000", headers=cv._sb_headers(chave))
+            painel = {}
+            for x in (r.json() if r.status_code == 200 else []):
+                painel[str(x["operador_codigo"])] = painel.get(str(x["operador_codigo"]), 0.0) + float(x.get("valor_venda") or 0)
+            for c, nome in codigos.items():
+                print(f"   {nome.split()[0]:10} API (venda → O.S. → operador) × painel: {pct(pop.get(c, 0), painel.get(c, 0))}")
+            print(f"   TOTAL do setor API × painel: {pct(sum(pop.get(c, 0) for c in codigos), sum(painel.get(c, 0) for c in codigos))}")
+        except Exception as e:
+            print(f"⚠️ Televendas: {type(e).__name__}: {str(e)[:80]}")
 
         # Operador nas cotações/O.S. do mês
         t0, com_op, ops, total = time.monotonic(), 0, set(), 0
