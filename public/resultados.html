@@ -362,7 +362,7 @@ function desenharVarejo() {
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
     <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje</th><th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
     </div>`
-    + metasHtml + conferencia(conf)
+    + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
     <div id="info-corpo">
       · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela rotina 553 do Movere. Durante o dia (seg a sáb, 7h45, 10h45, 13h45, 15h45 e 17h45, pronto uns 12 minutos depois) o robô lê o
@@ -439,6 +439,7 @@ function conferencia(conf) {
 }
 </script>
 <script src="/resultados-abas.js"></script>
+<script src="/conferencia-bi.js" data-sistema="varejo" data-depois="#tela" defer></script>   <!-- API × BI até ontem, nota por nota (SQL 36) -->
 <script src="/fernanda.js" defer></script>
 </body>
 </html>

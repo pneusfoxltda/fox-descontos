@@ -297,7 +297,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
     **ontem** (o BI só tem até ontem; no dia 1º o mês anterior inteiro), cliente × dia. Motivos: Cancelada no Movere e ainda no BI · Venda no
     Movere que não foi para o BI · No BI e não na API · Frete · Valor diferente, com cliente, nota, O.S., API, BI. **Televendas** feito
     (relatório 742591 + painel 744813; roda na rodada das 6h, com COMPLETO ou a entrada `conferir`; se o BI falhar não derruba o painel).
-    Varejo (1111480) e Atacado (painel do Kleber 1186670) ainda a fazer.
+    O BI do Televendas (742591) não separa por operadora: usa o atributo **NomeOperador (410825)** e casa pelo nome inteiro
+    (`casar_nome`: a outra Sabrina não entra); o dia na forma yyyy-mm-dd (a 1ª forma do atributo é mm/dd). Motivos extras: No BI com outro
+    operador · No BI sem operador. 1ª conferência (nov até 28/11): operadoras de −0,60% a +1,96%.
+    **Varejo** (`conferir_varejo`, BI 1111480 por loja, rodada `completo` do resultados_varejo ou `CONFERIR=1`): motivos extras Cliente REVENDA
+    (o BI tira o segmento) e "Loja fora do Varejo" (ex.: Guajará-Mirim no BI, mostrado à parte, não conta). Substituiu a seta vermelha
+    antiga no /resultados. Atacado (painel do Kleber 1186670) ainda a fazer.
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 
