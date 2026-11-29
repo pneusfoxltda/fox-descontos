@@ -73,11 +73,12 @@ def t_notas_atacado():
         x = nf(1, cli, "2026-11-10", valor, canc=canc)
         x["NF"]["Comercial"].update({"tipopreco": tp, "nomevendedor": vend})
         return x
-    api, outros = cb.notas_atacado([n("NAYZA MINELLI PEREIRA OLIVEIRA", 4, 100), n("NAYZA MINELLI PEREIRA OLIVEIRA", 1, 50, cli=2),
-                                    n("FULANO DE TAL", 4, 999), n("RAFAELA FERNANDES DA SILVA", 4, 70, canc=True)],
-                                   date(2026, 11, 1), date(2026, 11, 28))
-    assert [(x["grupo"], x["valor"], x["cancelada"]) for x in api] == [("NAYZA", 100, False), ("RAFAELA", 70, True)], api
-    assert outros == {("2", "2026-11-10"): [1, 50.0]}
+    api = cb.notas_atacado([n("NAYZA MINELLI PEREIRA OLIVEIRA", 4, 100), n("NAYZA MINELLI PEREIRA OLIVEIRA", 1, 50, cli=2),
+                            n("FULANO DE TAL", 4, 999), n("RAFAELA FERNANDES DA SILVA", 1, 70, canc=True)],
+                           date(2026, 11, 1), date(2026, 11, 28))
+    assert [(x["grupo"], x["valor"], x["tipopreco"]) for x in api] == [("NAYZA", 100, 4), ("NAYZA", 50, 1), ("RAFAELA", 70, 1)], api
+    m = cb.motivos_outro_tipo(api)
+    assert list(m) == ["NAYZA"] and m["NAYZA"][0]["diferenca"] == 0 and "VAREJO" in m["NAYZA"][0]["explica"]   # cancelada não entra
 
 
 def t_iso():

@@ -277,7 +277,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
     Grava igual ao sync (`vendas_televendas` + `vendas_televendas_clientes`, troca os itens do dia/operador). De hora em hora só os
     últimos 7 dias; janela toda às 6h e 17h (PVH) ou `completo`. No `sync-televendas.yml` roda primeiro; se falhar, o sync pela 553
     (`forcar_553` força). Operadores em `televendas_config.py`.
-  · **Atacado** (`ler_api` no `resultados_atacado.py`): tipo de preço **4 ATACADO** da equipe (`apelido`), código da 553 em `CODIGO_553`
+  · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
   · **Busca em paralelo** (`ma.buscar_paralelo`, 29/11/2026): a API leva alguns segundos por página; o período é dividido em pedaços de
@@ -302,7 +302,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
     operador · No BI sem operador. 1ª conferência (nov até 28/11): operadoras de −0,60% a +1,96%.
     **Varejo** (`conferir_varejo`, BI 1111480 por loja, rodada `completo` do resultados_varejo ou `CONFERIR=1`): motivos extras Cliente REVENDA
     (o BI tira o segmento) e "Loja fora do Varejo" (ex.: Guajará-Mirim no BI, mostrado à parte, não conta). Substituiu a seta vermelha
-    antiga no /resultados. **Atacado** (`conferir_atacado`, na rodada das 18h do resultados_atacado ou `conferir`): BI = "Faturamento LOJAS" (1186672) do painel do Kleber (1186670; os outros 7 relatórios são "Vendas Guajará Região …"), por Vendedor (1669) filtrado nos 7 da equipe; o BI soma TODOS os tipos de preço, o Atacado só o 4: motivo "Tipo de preço não é ATACADO". 1ª conferência: −2,51% a +0,83%.
+    antiga no /resultados. **Atacado** (`conferir_atacado`, na rodada das 18h do resultados_atacado ou `conferir`): BI = "Faturamento LOJAS" (1186672) do painel do Kleber (1186670; os outros 7 relatórios são "Vendas Guajará Região …"), por Vendedor (1669) filtrado nos 7 da equipe; o BI soma TODOS os tipos de preço. 1ª conferência: −2,51% a +0,83% (Camila Silva: 9 vendas com outro tipo). **Desde 29/11/2026 o Atacado pela API conta TODOS os tipos de preço da equipe** (TI: "pode contar") e cada venda que não é 4 ATACADO aparece na conferência como motivo informativo "Outro tipo de preço (conta)" (diferença 0, com cliente, nota e o tipo usado, para corrigir no Movere se errado).
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 

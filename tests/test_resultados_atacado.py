@@ -46,14 +46,14 @@ def t_montar_api():
     notas = [n("NAYZA MINELLI PEREIRA OLIVEIRA", "2026-11-10", 1000.0),
              n("NAYZA MINELLI PEREIRA OLIVEIRA", "2026-11-11", 300.0, itens=(("CAMARA 1000R20", 4),)),
              n("NAYZA MINELLI PEREIRA OLIVEIRA", "2026-11-12", 100.0, tipo="DEVOLUCAO DE VENDA", itens=(("295/80R22.5 X", 1),)),
-             n("NAYZA MINELLI PEREIRA OLIVEIRA", "2026-11-12", 500.0, tp=1),          # tipo VAREJO: fora
+             n("NAYZA MINELLI PEREIRA OLIVEIRA", "2026-11-12", 500.0, tp=1, itens=()),  # tipo VAREJO: conta (TI 29/11)
              n("FULANO DA LOJA", "2026-11-12", 900.0),                                # não é da equipe: fora
              n("KLEBER CAZUZA SILVA", "2026-11-13", 200.0, tipo="TRANSFERENCIA")]     # não é venda: fora
     eq, tot = ra.montar_api(notas, D(2026, 11, 1), D(2026, 11, 30))
     assert len(eq) == 1 and eq[0]["nome"] == "NAYZA" and eq[0]["cod"] == "303101"   # código da 553 (metas)
     x = eq[0]
-    assert x["venda"] == 1200.0 and x["clientes"] == 1 and x["pneus"] == 1.0 and x["pneus_vendas"] == 0, x
-    assert tot["loja"] == ra.TOTAL and tot["venda"] == 1200.0
+    assert x["venda"] == 1700.0 and x["clientes"] == 2 and x["pneus"] == 1.0 and x["pneus_vendas"] == 0, x
+    assert tot["loja"] == ra.TOTAL and tot["venda"] == 1700.0
     eq2, tot2 = ra.montar_api(notas, D(2026, 11, 10), D(2026, 11, 10))
     assert eq2[0]["venda"] == 1000.0 and eq2[0]["pneus"] == 2.0 and eq2[0]["pneus_vendas"] == 1
 

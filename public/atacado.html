@@ -514,7 +514,9 @@ function render() {
   $("info-corpo").innerHTML = `
     · Atualizado ${atual ? "em " + horaPVH(atual) : ""}: rotina 553 do Movere, 2 vezes por dia (seg a sáb, 8h e 17h30).<br>
     · Só a <b>equipe do Atacado</b> (7 funcionários) entra na página.<br>
-    · Filtros da 553: Tabela de Preço <b>2 ATACADO</b> e <b>5 ATACADO PREMIUM</b>, todas as lojas e famílias, somente base de venda, frete compõe os valores totais.<br>
+    · Pela API do Movere: todas as vendas da equipe, em todas as lojas, com <b>qualquer tipo de preço</b>. As que não são do tipo 4 ATACADO
+      contam e aparecem lá embaixo, em "🔎 Por que a API não bate com o BI?", clicando no vendedor: motivo "Outro tipo de preço (conta)", com o
+      cliente, a nota e o tipo usado (para corrigir no Movere se estiver errado). Se a API falhar, a reserva é a rotina 553 (Tabela 2 ATACADO e 5 ATACADO PREMIUM).<br>
     · Faturamento = venda líquida (vendas menos devoluções). Clientes = vendas realizadas. Ticket médio = faturamento ÷ clientes.<br>
     · ${PNEU} Pneus = pneus vendidos no mês (famílias de pneu de carro, caminhonete, caminhão e agrícola) e em quantas vendas.<br>
     · Verde: no ritmo (% atingido ≥ % desejado do dia). Vermelho: abaixo. Hoje o desejado é ${pct(pctDesejado)} (${duFechados} de ${duTotal} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).<br>
