@@ -25,7 +25,7 @@ def t_vendas_por_telefone_e_orcamento():
           ma.simplificar(nota("DEVOLUÇÃO DE VENDA", -50.0, 5501, "(69) 9 9999-0001"), 1)]
     tel, orc = ma.vendas_por_telefone(ns), ma.vendas_por_orcamento(ns)
     assert tel == {"99990001": [(date(2026, 11, 24), 1000.0)]}, tel   # transferência e devolução ficam de fora
-    assert orc == {"5501": (date(2026, 11, 24), 1000.0)}, orc
+    assert orc == {("1", "5501"): (date(2026, 11, 24), 1000.0)}, orc   # (loja, nº da O.S.)
 
 
 def t_juntar_sem_repetir():
@@ -42,8 +42,8 @@ def t_cruzar_pelo_numero_do_orcamento():
          {"id": 3, "numero": "888", "tipo": "os", "telefone_cliente": "69 91111-2222", "criado_em": "2026-11-25T13:00:00Z"}]
     tel = {"99990001": [(date(2026, 11, 24), 1000.0)]}
     # desconto 1 = "Orçamento" nº 5501 = COTAÇÃO 5501, que virou a O.S. 9001 com nota; 888 = O.S. vendida ANTES do cadastro
-    vendas_os = {"9001": (date(2026, 11, 24), 1000.0), "888": (date(2026, 11, 24), 50.0)}
-    orc = ma.por_numero(vendas_os, {"5501": "9001"})
+    vendas_os = {("1", "9001"): (date(2026, 11, 24), 1000.0), ("1", "888"): (date(2026, 11, 24), 50.0)}
+    orc = ma.por_numero(vendas_os, {"5501": ("1", "9001")})
     m = {x["id"]: x for x in cv.cruzar(d, tel, orc)}
     assert m[1]["por"] == "cotação" and m[1]["venda_movere_valor"] == 1000.0
     assert m[2]["por"] == "telefone"
@@ -57,7 +57,7 @@ def t_sem_segredos_segue_sem_api():
 
 
 def t_os_e_cotacao_nao_se_misturam():
-    vendas_os = {"777": (date(2026, 11, 24), 10.0)}
+    vendas_os = {("1", "777"): (date(2026, 11, 24), 10.0)}
     orc = ma.por_numero(vendas_os, {})
     d = [{"id": 1, "numero": "777", "tipo": "orcamento", "telefone_cliente": "", "criado_em": "2026-11-24T13:00:00Z"},
          {"id": 2, "numero": "777", "tipo": "os", "telefone_cliente": "", "criado_em": "2026-11-24T13:00:00Z"}]
@@ -70,6 +70,17 @@ def t_nota_cancelada_nao_conta():
     assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "Cancelamento": {"dtacancelamento": "2026-11-20T10:00:00"}}) == "outra"
     assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "NFe": {"dtacancelamentonfe": "2026-11-20"}}) == "outra"
     assert ma.tipo_nota({"descricaoentradaesaida": "VENDA", "Cancelamento": {"dtacancelamento": None, "idusuariocancelamento": 0}}) == "venda"
+
+
+def t_os_repetida_entre_lojas():
+    # O.S. 4321 existe em XAPURI (101) e em JI-PARANA (5): vale a da loja do desconto; sem loja conhecida, não marca pelo nº
+    vendas_os = {("101", "4321"): (date(2026, 11, 24), 900.0), ("5", "4321"): (date(2026, 11, 25), 50.0)}
+    orc = ma.por_numero(vendas_os, {"7000": ("5", "4321")})
+    assert orc[("cotacao", "7000")] == [("5", date(2026, 11, 25), 50.0)]
+    base = {"tipo": "os", "numero": "4321", "telefone_cliente": "", "criado_em": "2026-11-24T13:00:00Z"}
+    m = {x["id"]: x for x in cv.cruzar([dict(base, id=1, loja="XAPURI - RIO BRANCO"), dict(base, id=2, loja="CAUTO JIPARANA"),
+                                         dict(base, id=3, loja="")], {}, orc)}
+    assert m[1]["venda_movere_valor"] == 900.0 and m[2]["venda_movere_valor"] == 50.0 and 3 not in m
 
 
 if __name__ == "__main__":

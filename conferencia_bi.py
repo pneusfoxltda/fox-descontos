@@ -97,7 +97,8 @@ def notas_para_conferir(notas_brutas: list, os_op: dict, nomes: dict, ini: date,
     for x in notas_brutas:
         nf = x.get("NF") or x
         cm = nf.get("Comercial") or {}
-        cod = os_op.get(str(cm.get("idorcamento") or ""))
+        from televendas_api import chave_os
+        cod = os_op.get(chave_os(x.get("_loja"), cm.get("idorcamento")))
         if not cod:
             continue
         d = ma._dia(nf.get("dtaemissao"))

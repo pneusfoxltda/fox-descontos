@@ -277,6 +277,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
     Grava igual ao sync (`vendas_televendas` + `vendas_televendas_clientes`, troca os itens do dia/operador). De hora em hora só os
     últimos 7 dias; janela toda às 6h e 17h (PVH) ou `completo`. No `sync-televendas.yml` roda primeiro; se falhar, o sync pela 553
     (`forcar_553` força). Operadores em `televendas_config.py`.
+    **O nº da O.S. repete entre lojas** (30/11/2026: 504 números iguais em lojas diferentes): a ligação nota → O.S. é por **(loja, nº)**
+    (`chave_os`; `buscar_paralelo` marca `_loja`). Antes, vendas de XAPURI/ARIQUEMES iam para a operadora errada (Kessya +R$ 38 mil). Conferido
+    com a 553 do TI (nov/2026): Ana Clara e Graziele batem no centavo; Kessya +R$ 605 e Sabrina −R$ 680 (1 O.S. de ARIQUEMES). As O.S. são
+    lidas desde 30 dias antes da janela (aberta antes, faturada depois). O nº **repete só entre ARIQUEMES × ATACADO e XAPURI × JI-PARANA**; o nº da **cotação não repete** (Funil está certo). **Descontos**: `vendas_por_orcamento` = {(loja, O.S.)}, `cotacoes_para_os` = cotação → (loja, O.S.), `por_numero` devolve listas por loja e `cruzar` usa a loja do desconto (`lojas_do_desconto`) quando o nº existe em 2 lojas (sem loja conhecida, só pelo telefone). Ligações, Varejo, Atacado e Venda GM não ligam pelo nº da O.S.
   · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).

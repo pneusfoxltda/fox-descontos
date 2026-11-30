@@ -55,14 +55,20 @@ def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
     return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]
 
 
+def chave_os(loja, numero) -> tuple:
+    """O nº da O.S. REPETE entre lojas (30/11/2026: 504 números iguais em lojas diferentes desde set/2026; ex.: uma O.S. de
+    XAPURI com o mesmo nº de uma O.S. do televendas em outra loja ia para a operadora errada). Chave = (loja, nº)."""
+    return (str(loja or ""), str(numero or ""))
+
+
 def operador_das_os(os_lista: list, codigos: set) -> dict:
-    """{nº da O.S.: código do operador} só das O.S. dos operadores do painel."""
+    """{(loja, nº da O.S.): código do operador} só das O.S. dos operadores do painel."""
     out = {}
     for x in os_lista:
         o = x.get("orcamento") or x
         op = str((o.get("comercial") or {}).get("idoperador") or "")
         if o.get("idorcamento") and op in codigos:
-            out[str(o["idorcamento"])] = op
+            out[chave_os(x.get("_loja"), o["idorcamento"])] = op
     return out
 
 
@@ -72,7 +78,7 @@ def montar(notas_brutas: list, os_op: dict, dias: list) -> dict:
     out = {}
     for x in notas_brutas:
         nf = x.get("NF") or x
-        op = os_op.get(str((nf.get("Comercial") or {}).get("idorcamento") or ""))
+        op = os_op.get(chave_os(x.get("_loja"), (nf.get("Comercial") or {}).get("idorcamento")))
         if not op:
             continue
         tipo = ma.tipo_nota(nf)
@@ -103,7 +109,8 @@ def buscar(cli, tok, ini: date, fim: date, log=print):
     t0 = time.monotonic()
     lojas_ = ma.lojas(cli, tok)
     notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas_)
-    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini, fim, {"status": 2}, lojas_=lojas_)
+    # O.S. desde 30 dias antes: a O.S. pode ter sido aberta antes e faturada dentro do período
+    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini - timedelta(days=30), fim, {"status": 2}, lojas_=lojas_)
     log(f"🛰️ API do Movere: {len(notas)} notas e {len(os_)} O.S. de {ini:%d/%m} a {fim:%d/%m} ({time.monotonic() - t0:.0f}s)")
     return notas, os_
 

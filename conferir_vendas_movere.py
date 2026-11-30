@@ -134,6 +134,23 @@ def vendas_por_telefone(linhas: list) -> dict:
     return vendas
 
 
+# Loja do desconto (App) → códigos do estabelecimento no Movere (para o nº de O.S. que repete entre lojas)
+LOJAS_DESCONTO = [("MATRIZ", {"1", "8"}), ("ARIQUEMES", {"11"}), ("JIPARANA", {"5"}), ("JI-PARANA", {"5"}), ("CACOAL", {"6"}),
+                  ("VILHENA", {"9"}), ("VLH", {"9"}), ("PARINTINS", {"201"}), ("MANAUS", {"201"}), ("XAPURI", {"101"}), ("RIO BRANCO", {"101"}),
+                  ("ATACADO", {"4"})]
+
+
+def lojas_do_desconto(loja) -> set:
+    t = re.sub(r"\s+", " ", str(loja or "").upper())
+    out = set()
+    for nome, cods in LOJAS_DESCONTO:
+        if nome in t:
+            out |= cods
+    if not out and "PVH" in t:
+        out = {"1", "8"}
+    return out
+
+
 def cruzar(descontos: list, vendas: dict, por_orcamento: dict = None) -> list:
     """
     Para cada desconto, procura a venda no dia do cadastro ou depois:
@@ -151,8 +168,12 @@ def cruzar(descontos: list, vendas: dict, por_orcamento: dict = None) -> list:
         num = re.sub(r"\D", "", str(d.get("numero") or "")).lstrip("0")
         # "Orçamento" no desconto = nº da COTAÇÃO; "O.S." = nº da ordem de serviço (o que vira a nota)
         chave = ("os" if d.get("tipo") == "os" else "cotacao", num)
-        if num and chave in por_orcamento and por_orcamento[chave][0] >= base:
-            dia, valor = por_orcamento[chave]
+        cand = [c for c in (por_orcamento.get(chave) or []) if c[1] >= base] if num else []
+        if cand and len({c[0] for c in cand}) > 1:   # mesmo nº de O.S. em 2 lojas: vale só a loja do desconto
+            lojas_d = lojas_do_desconto(d.get("loja"))
+            cand = [c for c in cand if c[0] in lojas_d] if lojas_d else []
+        if cand:
+            loja_, dia, valor = min(cand, key=lambda c: c[1])
             marcar.append({"id": d["id"], "numero": d.get("numero"), "venda_movere_em": dia.isoformat(),
                            "venda_movere_valor": valor, "por": "O.S." if chave[0] == "os" else "cotação"})
             continue
@@ -211,7 +232,7 @@ def registrar_rodada(ok: bool, mensagem: str = None, teste: bool = False):
 
 def buscar_pendentes(cli: httpx.Client, chave: str, desde: date) -> list:
     url = (f"{SUPABASE_URL}/rest/v1/descontos"
-           f"?select=id,numero,tipo,telefone_cliente,criado_em"
+           f"?select=id,numero,tipo,telefone_cliente,criado_em,loja"
            f"&venda_movere=is.false&liberado=not.is.true&tipo=neq.conc&telefone_cliente=not.is.null"
            f"&criado_em=gte.{desde.isoformat()}&order=criado_em.asc&limit=5000")
     r = cli.get(url, headers=_sb_headers(chave))

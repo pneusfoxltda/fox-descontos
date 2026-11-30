@@ -21,7 +21,7 @@ def t_periodo_ate_ontem():
 def t_notas_com_canceladas():
     notas = [nf(10, 1, "2026-11-05", 500), nf(11, 2, "2026-11-06", 300, canc=True), nf(12, 3, "2026-11-07", 50, desc="DEVOLUÇÃO DE VENDA"),
              nf(99, 4, "2026-11-07", 999), nf(10, 1, "2026-11-29", 70)]   # O.S. de outro / depois de ontem: fora
-    a = cb.notas_para_conferir(notas, {"10": "A", "11": "A", "12": "B"}, {"A": "Ana", "B": "Bia"}, date(2026, 11, 1), date(2026, 11, 28))
+    a = cb.notas_para_conferir(notas, {("", "10"): "A", ("", "11"): "A", ("", "12"): "B"}, {"A": "Ana", "B": "Bia"}, date(2026, 11, 1), date(2026, 11, 28))
     assert len(a) == 3
     assert [x["cancelada"] for x in a] == [False, True, False]
     assert a[2]["valor"] == -50 and a[2]["grupo"] == "Bia"
