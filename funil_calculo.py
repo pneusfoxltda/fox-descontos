@@ -247,8 +247,10 @@ def resumo(leads, hoje, desde, ate=None):
     origens = {}
     for l in base:
         o = l.get("origem") or "(sem origem)"
-        x = origens.setdefault(o, {"entrou": 0, "comprou": 0})
+        x = origens.setdefault(o, {"entrou": 0, "cotou": 0, "agendou": 0, "comprou": 0})   # cotou/agendou: TI, 30/11/2026
         x["entrou"] += 1
+        x["cotou"] += 1 if alcancou(l, "cotou") else 0
+        x["agendou"] += 1 if alcancou(l, "agendou") else 0
         x["comprou"] += 1 if l.get("d_comprou") else 0
     fontes = {}
     for l in comp:
