@@ -404,17 +404,23 @@ def main() -> int:
         except Exception as e:
             print(f"⚠️ API do Movere falhou ({type(e).__name__}): sigo pela rotina 553.")
             res = None
+    if res is None and os.environ.get("SO_API", "") == "1":
+        print("⚠️ API não respondeu: o workflow vai instalar o navegador e rodar pela rotina 553.")
+        return 3
     if res is None:
         res = asyncio.run(ler(hoje, dias, meses))
     notas_api = res.pop("_notas", None)
-    venda_gm(notas_api, hoje, meses, chave)
-    hora = datetime.now(TZ).hour
-    if os.environ.get("ANALYTICS_LOGIN") and (hora >= 17 or os.environ.get("CONFERIR", "") == "1"):
-        try:   # API × BI do Kleber, até ontem, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada
-            import conferencia_bi as cb
-            cb.conferir_atacado(hoje, notas_api, chave, gravar_no_banco=not DRY)
-        except Exception as e:
-            print(f"⚠️ Conferência com o BI não rodou: {type(e).__name__}: {str(e)[:200]}")
+
+    def depois():   # Venda GM e conferência com o BI DEPOIS de gravar o Atacado (a página do Atacado fica pronta antes)
+        venda_gm(notas_api, hoje, meses, chave)
+        hora = datetime.now(TZ).hour
+        # Conferência 1x por dia, na rodada das 7h45 (o BI atualiza de madrugada; TI 30/11/2026), ou com CONFERIR=1
+        if os.environ.get("ANALYTICS_LOGIN") and (hora == 7 or os.environ.get("CONFERIR", "") == "1"):
+            try:   # API × BI do Kleber, até ontem, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada
+                import conferencia_bi as cb
+                cb.conferir_atacado(hoje, notas_api, chave, gravar_no_banco=not DRY)
+            except Exception as e:
+                print(f"⚠️ Conferência com o BI não rodou: {type(e).__name__}: {str(e)[:200]}")
     detalhes = {"meses": len(res["meses"]), "dias": len(res["dias"]), "erros": res["erros"][:20],
                 "vendedores_mes": sum(len(m["vend"]) for m in res["meses"].values())}
     print("Resumo:", {k: v for k, v in detalhes.items() if k != "erros"}, "· erros:", len(res["erros"]))
@@ -425,6 +431,7 @@ def main() -> int:
                          "dias": {k.isoformat(): v for k, v in res["dias"].items()}})
             for i in range(0, len(b), 900):
                 print("TRANCADO:" + b[i:i + 900])
+        depois()
         print("TESTE: nada foi gravado.")
         return 0 if not res["erros"] else 1
     if not chave:
@@ -434,6 +441,7 @@ def main() -> int:
         with httpx.Client(timeout=60) as cli:
             gravar(cli, chave, res)
         print("✅ Gravado no banco.")
+        depois()
     except httpx.HTTPStatusError as e:
         msg = f"Não gravou no banco ({e.response.status_code}). Rodou o SQL 30?"
         print("❌", msg)

@@ -560,6 +560,9 @@ def main() -> int:
             except Exception as e:
                 print(f"⚠️ API do Movere falhou ({type(e).__name__}): sigo pela rotina 553 (reserva).")
                 res = None
+        if res is None and os.environ.get("SO_API", "") == "1":
+            print("⚠️ API não respondeu: o workflow vai instalar o navegador e rodar pela rotina 553.")
+            return 3
         if res is None:
             res = asyncio.run(ler_553(hoje, modo, ao_ler, mapa_vendedores(chave, hoje) if modo == "hoje" else None))
         if modo == "completo" and hoje.day > 1 and len(res["mes"]["lojas"]) == 8 and len(res["hoje"]["lojas"]) == 8:

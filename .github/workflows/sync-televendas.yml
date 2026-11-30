@@ -22,6 +22,10 @@ on:
         description: 'Conferir com o BI agora (até ontem, com os motivos)'
         type: boolean
         default: false
+      forcar:
+        description: 'Rodar Televendas, Varejo e Atacado agora, fora do horário (à mão)'
+        type: boolean
+        default: false
       extra:
         description: 'Sync extra das 16h45 (não chame à mão): espera até 17h05 e acorda a rodada das 18h'
         type: boolean
@@ -37,17 +41,42 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    outputs:
+      resultados: ${{ steps.hora.outputs.resultados }}
+      hora: ${{ steps.hora.outputs.hora }}
 
     steps:
+      # Horário (TI, 30/11/2026): Televendas, Varejo e Atacado + Venda GM PRONTOS nas horas cheias
+      #   seg a sex: 8h 9h 10h 11h 12h 13h 14h 15h 16h 17h 18h · sábado: 8h 9h 10h 11h 12h
+      # Disparado de fora aos :45 → Televendas (~2 min) e logo depois Varejo e Atacado ao mesmo tempo (~3 min): prontos ≈ :52.
+      # Fora dessas horas (6h45, sábado à tarde) o Televendas não roda; o despertador ainda acorda Ligações e Avisos.
+      - name: Horário desta rodada (Porto Velho)
+        id: hora
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCAR: ${{ inputs.forcar == true || inputs.completo == true || inputs.conferir == true || inputs.forcar_553 == true }}
+        run: |
+          INICIO=$(gh api "repos/${{ github.repository }}/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || date -u +%FT%TZ)
+          H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
+          R=false
+          if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then R=true; fi
+          if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then R=true; fi
+          if [ "$FORCAR" = "true" ]; then R=true; fi
+          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT
+          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R"
+
       - name: Checkout do repositório
+        if: steps.hora.outputs.resultados == 'true'
         uses: actions/checkout@v4
 
       - name: Configurar Python
+        if: steps.hora.outputs.resultados == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Instalar dependências Python
+        if: steps.hora.outputs.resultados == 'true'
         run: pip install playwright httpx beautifulsoup4 holidays
 
       # Desde 29/11/2026 o painel vem pela API OFICIAL do Movere (venda → O.S. → operador), em poucos minutos.
@@ -61,7 +90,7 @@ jobs:
       - name: Televendas pela API do Movere
         id: api
         continue-on-error: true
-        if: ${{ inputs.forcar_553 != true }}
+        if: ${{ steps.hora.outputs.resultados == 'true' && inputs.forcar_553 != true }}
         env:
           PYTHONUNBUFFERED: '1'
           MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
@@ -75,12 +104,12 @@ jobs:
         run: python televendas_api.py
 
       - name: Obter versão do Playwright (para chave de cache)
-        if: steps.api.outcome != 'success'
+        if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         id: pw-ver
         run: echo "version=$(pip show playwright | grep ^Version | awk '{print $2}')" >> $GITHUB_OUTPUT
 
       - name: Cache do navegador Playwright
-        if: steps.api.outcome != 'success'
+        if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         id: cache-playwright
         uses: actions/cache@v4
         with:
@@ -88,17 +117,17 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ steps.pw-ver.outputs.version }}
 
       - name: Instalar Chromium (somente se não estiver em cache)
-        if: steps.api.outcome != 'success' && steps.cache-playwright.outputs.cache-hit != 'true'
+        if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success' && steps.cache-playwright.outputs.cache-hit != 'true'
         run: playwright install chromium
 
       - name: Instalar dependências do sistema (com retry se DNS falhar)
-        if: steps.api.outcome != 'success'
+        if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         run: |
           playwright install-deps chromium || \
           (sudo apt-get update --fix-missing -y && playwright install-deps chromium)
 
       - name: Rodar sync pela 553 (reserva, só se a API falhou)
-        if: steps.api.outcome != 'success'
+        if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         env:
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
@@ -106,7 +135,7 @@ jobs:
         run: python sync_televendas.py
 
       - name: Upload diagnóstico (HTML + screenshots)
-        if: always() && steps.api.outcome != 'success'
+        if: always() && steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         uses: actions/upload-artifact@v4
         with:
           name: movere-debug
@@ -115,6 +144,93 @@ jobs:
             /tmp/movere_ss_*.png
           if-no-files-found: ignore
           retention-days: 3
+
+  # ── Varejo e Atacado + Venda GM, logo depois do Televendas, ao mesmo tempo (pela API, ~3 min) ──
+  # Se a API falhar (sai com 3), instala o navegador e roda de novo pela rotina 553 (reserva).
+  varejo:
+    needs: sync
+    if: needs.sync.outputs.resultados == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Varejo pela API
+        id: api
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+          # 7h45: completo (mês + conferência com o BI, até ontem); nas outras horas o mês e o hoje pela API
+          MODO: ${{ needs.sync.outputs.hora == '7' && 'completo' || 'hoje' }}
+        run: python resultados_varejo.py
+      - name: Reserva pela rotina 553 (só se a API falhou)
+        if: steps.api.outcome != 'success'
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MODO: ${{ needs.sync.outputs.hora == '7' && 'completo' || 'hoje' }}
+        run: |
+          playwright install --with-deps chromium
+          python resultados_varejo.py
+
+  atacado:
+    needs: sync
+    if: needs.sync.outputs.resultados == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency: { group: resultados-atacado-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Atacado + Venda GM pela API
+        id: api
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+        run: python resultados_atacado.py
+      - name: Reserva pela rotina 553 (só se a API falhou)
+        if: steps.api.outcome != 'success'
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          playwright install --with-deps chromium
+          python resultados_atacado.py
 
   # ── Despertador dos outros robôs ────────────────────────────────────────────
   # O horário agendado do GitHub atrasa horas ou pula (em 23/11 a rodada das 7h não aconteceu).
@@ -152,24 +268,23 @@ jobs:
           # Tudo pronto às 18h: o Sync das 16h45 chama um Sync extra assim que termina (≈ 17h10); ao terminar (≈ 17h35) esse
           # acorda Ligações, Descontos, Varejo, Atacado e Funil (prontos ≈ 17h45–17h58). O Sync das 17h45 (o de sempre) fecha o
           # dia com o Varejo completo (mês + pneus + conferência com o Analytics). Os crons de cada robô ficam de reserva.
+          # Horário novo (TI, 30/11/2026). Televendas, Varejo, Atacado + Venda GM: jobs acima, toda hora (seg–sex 7h45–17h45,
+          # sáb 7h45–11h45). Descontos (venda no Movere) junto, nas mesmas horas. Estatísticas (Funil, ~10 min): prontas 7h, 12h, 17h.
+          # Ligações: 6h45, 9h45, 14h45 e 17h45 (pronta às 18h). Avisos: 8h (acordado 7h45 e espera), 9h45, 13h45, 16h45.
+          DOW=$(TZ=America/Porto_Velho date +%u)
+          RES=false
+          if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then RES=true; fi
+          if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then RES=true; fi
+          if [ "$RES" = "true" ]; then acordar conferir-vendas-movere.yml; fi
           case "$H" in
-            6)  acordar ligacoes-lojas.yml ;;
-            7)  acordar avisos-ligacoes.yml; acordar conferir-vendas-movere.yml; acordar resultados-varejo.yml hoje; acordar resultados-atacado.yml ;;
+            6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;
+            7)  acordar avisos-ligacoes.yml ;;
             9)  acordar ligacoes-lojas.yml; acordar avisos-ligacoes.yml ;;
-            10) acordar resultados-varejo.yml hoje ;;
-            12) acordar conferir-vendas-movere.yml ;;
-            13) acordar avisos-ligacoes.yml; acordar resultados-varejo.yml hoje ;;
+            11) acordar funil-televendas.yml ;;
+            13) acordar avisos-ligacoes.yml ;;
             14) acordar ligacoes-lojas.yml ;;
-            15) acordar resultados-varejo.yml hoje ;;
-            16) acordar avisos-ligacoes.yml
-                if [ "$M" -ge 40 ]; then   # só o Sync das 16h45 (o de sempre) chama o extra, e uma vez
-                  echo "→ Sync extra (espera até 17h05) para tudo estar pronto às 18h"
-                  gh workflow run sync-televendas.yml --repo "$REPO" --ref main -f extra=true || echo "⚠️ não consegui chamar o Sync extra"
-                fi ;;
-            EXTRA)
-                echo "Rodada das 18h (Sync extra)"
-                acordar ligacoes-lojas.yml; acordar conferir-vendas-movere.yml; acordar resultados-varejo.yml hoje
-                acordar resultados-atacado.yml; acordar funil-televendas.yml ;;
-            17) acordar resultados-varejo.yml completo ;;
-            *)  echo "Nenhum robô para acordar nesta hora." ;;
+            16) acordar avisos-ligacoes.yml; if [ "$DOW" -le 5 ]; then acordar funil-televendas.yml; fi ;;
+            17) acordar ligacoes-lojas.yml ;;
+            EXTRA) echo "Sync extra antigo: não é mais usado (as rodadas agora são de hora em hora)." ;;
+            *)  echo "Nenhum robô extra para acordar nesta hora." ;;
           esac

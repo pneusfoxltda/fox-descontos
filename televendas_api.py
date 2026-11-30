@@ -50,7 +50,7 @@ def janela(hoje: date) -> list:
 
 def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
     j = janela(hoje)
-    if completo or hora_pvh in (6, 17):
+    if completo or hora_pvh in (7, 12, 17):   # janela toda 3x por dia (TI 30/11/2026: rodadas de hora em hora)
         return j
     return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]
 
@@ -171,10 +171,10 @@ def main() -> int:
 
 
 def conferir_agora(hora_pvh: int, completo: bool) -> bool:
-    """Conferência com o BI 1x por dia (rodada das 6h, o BI já atualizou de madrugada), com COMPLETO ou CONFERIR=1."""
+    """Conferência com o BI 1x por dia (rodada das 7h45, o BI já atualizou de madrugada), com COMPLETO ou CONFERIR=1."""
     if not (os.environ.get("ANALYTICS_LOGIN") and os.environ.get("ANALYTICS_SENHA")):
         return False
-    return hora_pvh == 6 or completo or os.environ.get("CONFERIR", "") == "1"
+    return hora_pvh == 7 or completo or os.environ.get("CONFERIR", "") == "1"
 
 
 def conferir(cli, tok, notas, os_, dias, hoje, chave):

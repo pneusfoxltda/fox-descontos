@@ -27,15 +27,14 @@ Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
 **Horário dos robôs**: o horário agendado do GitHub atrasa horas ou pula (23/11: a rodada das 7h não
 aconteceu). O `sync-televendas.yml` é disparado de fora, em ponto (seg–sáb, :45), e no fim acorda os
 outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, não a de quando terminou; em 24/11 ele passou das 7h e pulou as Ligações).
-**Ordem: primeiro o Televendas, depois os outros** (TI, 27/11/2026; o Sync leva ≈ 25 min): 6h45 Ligações · 7h45 Avisos + Vendas Movere +
-Varejo (hoje) + Atacado · 9h45 Ligações + Avisos · 10h45 Varejo · 12h45 Vendas · 13h45 Avisos + Varejo · 14h45 Ligações · 15h45 Varejo ·
-16h45 Avisos + **Sync extra** (≈ 17h10) → **rodada das 18h** (o extra, minuto < 40): Ligações + Vendas + Varejo (hoje) + Atacado + Funil,
-tudo pronto antes das 18h (TI: "às 18h todos atualizados") · 17h45 (o de sempre): Varejo completo. **Monitor → "⏰ Horários de
-atualização"** (`HORARIOS` no monitor.html): quando cada sistema roda e fica pronto + última atualização (mudou horário: atualizar lá).
-Os crons de cada robô ficam como reserva (e valem no domingo). Avisos não repetem o turno no dia (`ja_enviado`).
-**Sem corrente** (29/11/2026: com o Televendas pela API em ~4 min, um disparo à mão às 16h virou uma corrente de Syncs extras e
-mandou o aviso do fim do dia num domingo): o Sync extra leva a entrada `extra=true`, espera até 17h05 e faz a rodada das 18h sem
-chamar outro; só o Sync das 16h45 (minuto ≥ 40) chama o extra; **domingo o despertador não acorda ninguém** e o `avisos_ligacoes.py` não manda nada.
+**Horário novo (TI, 30/11/2026), tudo pela API:** Televendas, Varejo, Atacado + Venda GM e Descontos (venda Movere) **prontos nas horas
+cheias**: seg–sex 8h, 9h … 18h · sáb 8h … 12h. O disparo de fora aos :45 roda o job `sync` (Televendas, ~2 min; fora dessas horas ele
+pula: step `hora`, entrada `forcar` roda à mão) e, logo depois, os jobs `varejo` e `atacado` no MESMO workflow, ao mesmo tempo (~3 min;
+`SO_API=1`: se a API falhar sai com 3 e o job instala o navegador e roda pela 553). Prontos ≈ :53. Conferências com o BI (Televendas,
+Varejo modo `completo`, Atacado) só na rodada das **7h45**. Despertador (`acordar-robos`): Descontos em toda hora de resultados ·
+Funil 6h45, 11h45 e 16h45 (seg–sex; sáb 6h45 e 11h45) → prontas 7h, 12h, 17h · Ligações 6h45, 9h45, 14h45, 17h45 · Avisos 7h45 (espera
+até 8h), 9h45, 13h45, 16h45. O Sync extra das 16h45 saiu (entrada `extra` não faz mais nada). **Domingo o despertador não acorda ninguém**
+e o `avisos_ligacoes.py` não manda nada. Os crons de cada robô ficam de reserva. Monitor → "⏰ Horários de atualização" (`HORARIOS`).
 Robôs: GitHub Actions `sync-televendas.yml` (Movere → Supabase, de hora em hora) e
 Google Apps Scripts fora do repositório (planilhas de ligações das lojas; e-mail de
 vendas para o televendas; `apps-script/` tem o do painel).

@@ -183,21 +183,21 @@ const ROBOS = [
 // ⏰ Quadro de horários (TI, 27/11/2026: "se alguém perguntar que horas é atualizado, eu saiba responder").
 // Ordem: primeiro o Televendas, depois os outros. Rodada das 18h: o Televendas das 16h45 chama um extra (≈ 17h10) e,
 // quando ele termina (≈ 17h35), acorda Ligações, Descontos, Varejo, Atacado e Funil: tudo pronto antes das 18h.
-const HORARIOS = [
-  {nome: "📊 Painel do Televendas", onde: "/televendas.html", arq: "sync-televendas.yml", o: "vendas e metas do televendas (Movere)",
-   rodadas: "seg a sáb, de hora em hora: começa 6h45, 7h45 … 16h45, extra ≈ 17h10 e 17h45", pronto: "≈ 25 min depois: 7h10, 8h10 … 17h10, ≈ 17h35 e ≈ 18h10", dom: "não atualiza"},
-  {nome: "🏪 Resultado Varejo", onde: "/resultados", arq: "resultados-varejo.yml", o: "vendido hoje, mês, pneus, ranking das lojas e vendedores",
-   rodadas: "seg a sáb, logo depois do Televendas das 7h45, 10h45, 13h45 e 15h45 + rodada das 18h; mês completo e conferência com o Analytics depois do Televendas das 17h45", pronto: "≈ 8h15, 11h15, 14h15, 16h15 e ≈ 17h45 · completo ≈ 18h35", dom: "não atualiza"},
-  {nome: "📦 Resultado Atacado", onde: "/atacado", arq: "resultados-atacado.yml", o: "vendas da equipe do Atacado, metas e últimos 5 dias",
-   rodadas: "seg a sáb, depois do Televendas das 7h45 + rodada das 18h (reserva 8h e 17h30)", pronto: "≈ 8h15 e ≈ 17h40", dom: "não atualiza"},
+const HORARIOS = [   // horário novo (TI, 30/11/2026): tudo pela API do Movere, prontos nas horas cheias
+  {nome: "📊 Painel do Televendas", onde: "/televendas.html", arq: "sync-televendas.yml", o: "vendas e metas do televendas (API do Movere)",
+   rodadas: "seg a sex: 7h45 … 17h45 · sáb: 7h45 … 11h45 (disparado de fora aos :45)", pronto: "seg a sex: 8h, 9h … 18h · sáb: 8h … 12h (≈ :50)", dom: "não atualiza"},
+  {nome: "🏪 Resultado Varejo", onde: "/resultados", arq: "sync-televendas.yml", o: "vendido hoje, mês, pneus, ranking das lojas e vendedores",
+   rodadas: "logo depois do Televendas, nas mesmas horas · conferência com o BI na rodada das 7h45", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza (reserva 19h10)"},
+  {nome: "📦 Resultado Atacado + 🏭 Venda GM", onde: "/atacado", arq: "sync-televendas.yml", o: "equipe do Atacado, metas, últimos 5 dias e Guajará-Mirim",
+   rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 7h45", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza"},
+  {nome: "🏷️ Descontos · venda concluída", onde: "App de descontos e /consulta.html", arq: "conferir-vendas-movere.yml", o: "descontos que viraram venda no Movere (BI 742591 + API)",
+   rodadas: "junto com o Televendas, nas mesmas horas", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h", dom: "não atualiza"},
   {nome: "📞 Ligações das lojas", onde: "/ligacoes.html", arq: "ligacoes-lojas.yml", o: "clientes novos (cotações de ontem), quem comprou, agendados do Kommo",
-   rodadas: "seg a sáb, depois do Televendas das 6h45, 9h45 e 14h45 + rodada das 18h", pronto: "≈ 7h20, 10h20, 15h20 e ≈ 17h45", dom: "7h, 10h, 15h e 18h (o GitHub pode atrasar)"},
-  {nome: "🏷️ Descontos · venda concluída", onde: "App de descontos e /consulta.html", arq: "conferir-vendas-movere.yml", o: "descontos que viraram venda no Movere",
-   rodadas: "seg a sáb, depois do Televendas das 7h45 e 12h45 + rodada das 18h", pronto: "≈ 8h20, 13h20 e ≈ 17h45", dom: "não atualiza"},
+   rodadas: "seg a sáb: 6h45, 9h45, 14h45 e 17h45", pronto: "≈ 7h, 10h, 15h e 18h", dom: "7h, 10h, 15h e 18h (o GitHub pode atrasar)"},
   {nome: "📈 Estatísticas do Televendas (funil)", onde: "/televendas.html → 📈 Estatísticas", arq: "funil-televendas.yml", o: "funil Kommo → cotação → agendamento → compra",
-   rodadas: "todo dia 6h30 e 12h30 + rodada das 18h (reserva 18h30)", pronto: "≈ 25 min depois · rodada das 18h ≈ 17h58", dom: "6h30, 12h30 e 18h30 (o GitHub pode atrasar)"},
+   rodadas: "seg a sex: 6h45, 11h45 e 16h45 · sáb: 6h45 e 11h45 (reserva 7h30, 12h30, 17h30)", pronto: "≈ 7h, 12h e 17h", dom: "não atualiza"},
   {nome: "🔔 Avisos no celular (Fernanda)", onde: "celular e computador", arq: "avisos-ligacoes.yml", o: "4 avisos por dia para cada pessoa das Ligações",
-   rodadas: "seg a sáb: bom dia às 8h em ponto, depois do Televendas das 9h45, 13h45 e 16h45", pronto: "8h, ≈ 10h10, 14h10 e 17h10", dom: "não manda"},
+   rodadas: "seg a sáb: bom dia às 8h em ponto, 9h45, 13h45 e 16h45", pronto: "8h, ≈ 9h50, 13h50 e 16h50", dom: "não manda"},
   {nome: "📗 Planilhas do Google (Apps Script)", onde: "planilhas das lojas e e-mail de vendas", arq: null, o: "planilhas de ligações e e-mail para o televendas",
    rodadas: "nos gatilhos do próprio Google Apps Script (fora do GitHub)", pronto: "conferir em script.google.com → Acionadores", dom: ""},
 ];
@@ -292,7 +292,7 @@ async function carregar() {
   const ultimaCerta = arq => { const i = ROBOS.findIndex(r => r.arq === arq); const r = i >= 0 ? ((gh[i] || {}).runs || []).find(x => x.status === "completed" && x.conclusion === "success") : null; return r ? quando(r.updated_at) : ""; };
   corpo = `<div style="overflow-x:auto"><table><tr><th>Sistema</th><th>O que atualiza</th><th>Quando roda (seg a sáb)</th><th>Fica pronto</th><th>Domingo</th><th>Última atualização</th></tr>` +
     HORARIOS.map(h => `<tr><td><b>${h.nome}</b><br><span style="color:var(--fx-tx3,#888);font-size:11px">${esc(h.onde)}</span></td><td>${esc(h.o)}</td><td>${esc(h.rodadas)}</td><td><b>${esc(h.pronto)}</b></td><td>${esc(h.dom)}</td><td>${h.arq ? ultimaCerta(h.arq) : ""}</td></tr>`).join("") +
-    `</table></div><p class="nota">Horário de Porto Velho. A ordem é sempre: primeiro o Televendas, depois os outros. Às 18h tudo já está atualizado (a "rodada das 18h" começa ≈ 17h10). O GitHub às vezes atrasa: se "Última atualização" estiver velha, veja o quadro dos robôs acima.</p>`;
+    `</table></div><p class="nota">Horário de Porto Velho. A ordem é sempre: primeiro o Televendas, depois Varejo e Atacado ao mesmo tempo. Seg a sex os números estão prontos em cada hora cheia, das 8h às 18h; sábado das 8h às 12h. O GitHub às vezes atrasa: se "Última atualização" estiver velha, veja o quadro dos robôs acima.</p>`;
   html.push(secao("⏰ Horários de atualização", "Para responder \"que horas isso atualiza?\": quando cada sistema roda e quando fica pronto.", corpo, true));
 
   // 2) Etapas da última rodada da lista (Analytics, Kommo, cruzamento)
