@@ -89,6 +89,40 @@
       <span style="background:#bfdbfe;border:1px solid #3b82f6;padding:0 6px">caixa azul</span> onde fica a maioria (a metade do meio) ·
       <b>linha cinza</b>: do cliente mais rápido ao mais demorado. Quanto mais à esquerda, mais rápido a operadora fecha.</div>`;
   }
+  // Curva de compra (Kaplan-Meier) em português simples (TI, 30/11/2026): grade, marcas em 7/15/30 dias e cartões "de cada 100"
+  function curvaCompra(curva, chance) {
+    const P = curva.map(([d, s]) => [d, 1 - s]);
+    if (P.length < 2) return "<p>Ainda sem compras suficientes.</p>";
+    const xmax = Math.max(...P.map(p => p[0]), 1), topo = Math.max(...P.map(p => p[1]), .01);
+    const passo = topo <= .05 ? .01 : topo <= .1 ? .02 : topo <= .25 ? .05 : .1, ymax = Math.ceil(topo / passo) * passo;
+    const W = 560, H = 190, x0 = 44, X = v => x0 + v / xmax * (W - x0 - 16), Y = v => 12 + (1 - v / ymax) * H;
+    const em = d => { let v = 0; P.forEach(p => { if (p[0] <= d) v = p[1]; }); return v; };
+    const de100 = v => Math.round(v * 100 * 10) / 10;
+    let g = `<svg viewBox="0 0 ${W} ${H + 44}" style="width:100%;max-width:${W}px">`;
+    for (let v = 0; v <= ymax + 1e-9; v += passo) g += `<line x1="${x0}" x2="${W - 16}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="${x0 - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#64748b">${Math.round(v * 100)}%</text>`;
+    const tx = [0, 7, 15, 30, 45, 60, 90].filter(d => d <= xmax);
+    if (!tx.includes(xmax)) tx.push(xmax);
+    tx.forEach(d => { g += `<text x="${X(d)}" y="${H + 28}" font-size="10" text-anchor="middle" fill="#64748b">${d}</text>`; });
+    g += `<text x="${(x0 + W) / 2}" y="${H + 42}" font-size="10" text-anchor="middle" fill="#64748b">dias depois de entrar</text>`;
+    let pts = "", ant = null;
+    P.forEach(p => { if (ant) pts += ` ${X(p[0])},${Y(ant[1])}`; pts += ` ${X(p[0])},${Y(p[1])}`; ant = p; });   // degraus: só sobe quando alguém compra
+    g += `<polygon fill="#dbeafe" points="${X(P[0][0])},${Y(0)}${pts} ${X(ant[0])},${Y(0)}"/><polyline fill="none" stroke="#2563eb" stroke-width="2.4" points="${pts}"/>`;
+    [7, 15, 30].filter(d => d <= xmax).forEach(d => {
+      const v = em(d);
+      g += `<line x1="${X(d)}" x2="${X(d)}" y1="${Y(v)}" y2="${Y(0)}" stroke="#0F1F3D" stroke-dasharray="3"/><circle cx="${X(d)}" cy="${Y(v)}" r="4.5" fill="#0F1F3D"/>
+        <text x="${X(d)}" y="${Y(v) - 9}" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">${String(de100(v)).replace(".", ",")} em 100</text>`;
+    });
+    g += `</svg>`;
+    const dias_ = Object.keys(chance).map(Number).sort((a, b) => a - b);
+    const cartoes = dias_.map(d => `<div class="ft-k"><span>Em até ${d} dias</span><b>${pct(chance[d], 1)}</b><small>${d > xmax ? "a curva só vai até " + xmax + " dias: pode subir" : "≈ " + String(de100(chance[d])).replace(".", ",") + " de cada 100 clientes"}</small></div>`).join("");
+    const c7 = chance["7"], c30 = chance["30"];
+    const parte = c7 != null && c30 ? Math.round(c7 / c30 * 100) : null;
+    const leitura = `<p style="font-size:12.5px;margin:8px 0 0"><b>Como ler:</b> a linha sobe cada vez que um cliente compra; quanto mais alta, mais clientes já compraram.` +
+      (parte == null ? "" : ` <b>${parte}% das compras dos primeiros 30 dias acontecem na 1ª semana</b>.` + (parte >= 60
+        ? " A linha sobe rápido no começo e depois quase para: quem não comprou em 7 dias dificilmente compra sozinho. É aí que o contato da equipe faz diferença."
+        : " As compras se espalham pelo mês: vale manter o contato com o cliente nas semanas seguintes.")) + `</p>`;
+    return `<div class="ft-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${cartoes}</div>${g}${leitura}`;
+  }
   function linha(pontos, {ymax = 1, faixa = null, W = 560, H = 160, rotX = v => v, rotY = v => pct(v)} = {}) {
     if (!pontos.length) return "";
     const xs = pontos.map(p => p[0]), xmin = Math.min(...xs), xmax = Math.max(...xs, xmin + 1);
@@ -223,8 +257,8 @@
     h += `<div class="ft-2">` + sec("6. Coortes por mês de entrada", "Compara os clientes pelo mês em que ENTRARAM. \"Em 30 dias\" só conta quem já teve 30 dias (comparação justa).",
       `<div class="ft-tw"><table><tr><th>Mês</th><th>Entraram</th><th>Cotaram</th><th>Agendaram</th><th>Compraram</th><th>Conversão até hoje</th><th>Compraram em 30 dias</th></tr>` +
       (r.coortes || []).map(c => `<tr><td>${c.mes.slice(5, 7)}/${c.mes.slice(0, 4)}</td><td>${num(c.entrou)}</td><td>${num(c.cotou)}</td><td>${num(c.agendou)}</td><td>${num(c.comprou)}</td><td>${pct(c.conversao, 1)}</td><td>${c.conv_30d != null ? pct(c.conv_30d, 1) : "ainda sem 30 dias"}</td></tr>`).join("") + `</table></div>`)
-      + sec("7. Curva de tempo até a compra (sobrevivência)", "Conta também quem ainda não comprou (Kaplan-Meier). Chance de comprar em até: " + Object.entries(r.sobrevivencia.chance || {}).map(([d, c]) => `<b>${d} dias: ${pct(c, 1)}</b>`).join(" · "),
-        linha((r.sobrevivencia.curva || []).map(([d, s]) => [d, 1 - s]), {ymax: Math.max(.05, ...(r.sobrevivencia.curva || []).map(([, s]) => 1 - s)), rotX: v => v + " dias"})) + `</div>`;
+      + sec("7. Quantos compram com o passar dos dias", "De cada <b>100 clientes</b> que entram, quantos já compraram depois de tantos dias. A conta também usa quem entrou há pouco e ainda pode comprar (não trata como perdido), por isso é mais justa que só contar as compras.",
+        curvaCompra(r.sobrevivencia.curva || [], r.sobrevivencia.chance || {})) + `</div>`;
     // Controle semanal + modelo
     const s = r.semanal || {};
     h += `<div class="ft-2">` + sec("8. Controle semanal da conversão", s.media != null ? `Conversão em até 14 dias por semana de entrada. Faixa verde = média (${pct(s.media, 1)}) ± 2 desvios (${pct(s.lim_inf, 1)} a ${pct(s.lim_sup, 1)}). Ponto vermelho = semana fora do normal (problema real, não variação).` : "Ainda são poucas semanas para o controle.",
