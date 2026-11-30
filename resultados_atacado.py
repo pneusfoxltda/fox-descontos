@@ -140,6 +140,73 @@ def montar_api(notas: list, ini: date, fim: date) -> tuple:
     return eq, total
 
 
+# ── Venda GM (Guajará-Mirim), TI 29/11/2026: todas as vendas da loja, por vendedor, sem meta ──
+def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
+    """Linhas por vendedor das notas da loja de Guajará-Mirim no período (vendas − devoluções, canceladas fora)."""
+    v = {}
+    for x in notas:
+        nf = x.get("NF") or x
+        if str(x.get("_loja", "")) != str(cod_gm):
+            continue
+        cm = nf.get("Comercial") or {}
+        d = ma_dia(nf.get("dtaemissao"))
+        tipo = tipo_nota(nf)
+        if tipo == "outra" or not d or not (ini <= d <= fim):
+            continue
+        s = 1 if tipo == "venda" else -1
+        cod = str(cm.get("idvendedor") or "0")
+        r = v.setdefault(cod, {"cod": cod, "nome": " ".join(str(cm.get("nomevendedor") or "Sem vendedor").split()).title(),
+                               "venda": 0.0, "vendas": 0, "pneus": 0.0, "pneus_vendas": 0})
+        pn = sum(float(p.get("quantidade") or 0) for p in nf.get("Produtos") or [] if eh_pneu(p.get("descricao")))
+        r["venda"] += s * float(nf.get("valortotalnota") or 0)
+        r["vendas"] += s
+        r["pneus"] += s * pn
+        r["pneus_vendas"] += s * (1 if pn else 0)
+    return [dict(x, venda=round(x["venda"], 2), pneus=round(x["pneus"], 2)) for x in v.values()]
+
+
+def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list):
+    """Grava o mês e cada dia do mês (até hoje) em gm_vendedores (SQL 37)."""
+    H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+    url, agora = f"{cv.SUPABASE_URL}/rest/v1/gm_vendedores", datetime.now(timezone.utc).isoformat()
+    for m_ini, m_fim in meses:
+        mes = m_ini.isoformat()
+        cli.delete(f"{url}?mes=eq.{mes}", headers=cv._sb_headers(chave)).raise_for_status()
+        linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim)]
+        d = m_ini
+        while d <= m_fim:
+            linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d)]
+            d += timedelta(days=1)
+        _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, linhas)
+        print(f"🏭 Venda GM {m_ini:%m/%Y}: {sum(1 for l in linhas if l['periodo'] == 'mes')} vendedor(es) · {len(linhas)} linha(s) gravadas")
+
+
+def venda_gm(notas, hoje: date, meses: list, chave: str):
+    """Nunca derruba a rodada do Atacado. Sem as notas (rodada pela 553), busca só a loja de Guajará-Mirim."""
+    import movere_api as ma
+    try:
+        with httpx.Client(timeout=120) as cli:
+            tok = ma.login(cli)
+            cod = ma.codigo_gm(cli, tok)
+            if not cod:
+                print("⚠️ Venda GM: não achei a loja de Guajará-Mirim na API")
+                return
+            if notas is None:
+                notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", min(m[0] for m in meses), hoje, lojas_=[cod])
+        print(f"🏭 Venda GM: loja {cod} · {sum(1 for x in notas if str(x.get('_loja')) == cod)} notas")
+        if DRY or not chave:
+            for m_ini, m_fim in meses:
+                tot = sum(x["venda"] for x in montar_gm(notas, cod, m_ini, m_fim))
+                print(f"   {m_ini:%m/%Y}: total R$ {tot:,.2f}")
+            return
+        with httpx.Client(timeout=60) as cli:
+            gravar_gm(cli, chave, notas, cod, hoje, meses)
+    except httpx.HTTPStatusError as e:
+        print(f"⚠️ Venda GM não gravou ({e.response.status_code}): rodou o SQL 37?")
+    except Exception as e:
+        print(f"⚠️ Venda GM não rodou: {type(e).__name__}: {str(e)[:200]}")
+
+
 def ler_api(hoje: date, dias: list, meses: list) -> dict:
     """Mesmo resultado do ler() (rotina 553), mas pela API oficial do Movere: notas do tipo de preço ATACADO da equipe."""
     import movere_api as ma
@@ -340,6 +407,7 @@ def main() -> int:
     if res is None:
         res = asyncio.run(ler(hoje, dias, meses))
     notas_api = res.pop("_notas", None)
+    venda_gm(notas_api, hoje, meses, chave)
     hora = datetime.now(TZ).hour
     if os.environ.get("ANALYTICS_LOGIN") and (hora >= 17 or os.environ.get("CONFERIR", "") == "1"):
         try:   # API × BI do Kleber, até ontem, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada

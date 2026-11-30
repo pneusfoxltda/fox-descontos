@@ -58,6 +58,22 @@ def t_montar_api():
     assert eq2[0]["venda"] == 1000.0 and eq2[0]["pneus"] == 2.0 and eq2[0]["pneus_vendas"] == 1
 
 
+def t_montar_gm():
+    from datetime import date as D
+    def n(loja, vend, dia, valor, tipo="VENDA", itens=(("295/80R22.5 X", 2),), canc=False):
+        x = {"_loja": loja, "NF": {"dtaemissao": f"{dia}T09:00:00", "valortotalnota": valor, "descricaoentradaesaida": tipo,
+                                    "Comercial": {"tipopreco": 1, "nomevendedor": vend, "idvendedor": 7},
+                                    "Produtos": [{"descricao": d, "quantidade": q} for d, q in itens]}}
+        if canc:
+            x["NF"]["Cancelamento"] = {"dtacancelamento": f"{dia}T10:00:00"}
+        return x
+    notas = [n("10", "JOAO DA SILVA", "2026-11-10", 1000.0), n("10", "JOAO DA SILVA", "2026-11-11", 200.0, itens=(("CAMARA", 3),)),
+             n("10", "JOAO DA SILVA", "2026-11-11", 50.0, canc=True), n("1", "JOAO DA SILVA", "2026-11-11", 999.0)]
+    m = ra.montar_gm(notas, "10", D(2026, 11, 1), D(2026, 11, 30))
+    assert m == [{"cod": "7", "nome": "Joao Da Silva", "venda": 1200.0, "vendas": 2, "pneus": 2.0, "pneus_vendas": 1}], m
+    assert ra.montar_gm(notas, "10", D(2026, 11, 11), D(2026, 11, 11))[0]["pneus"] == 0
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
