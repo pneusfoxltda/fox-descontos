@@ -545,7 +545,10 @@ def main() -> int:
     # Horário (TI, 30/11/2026): RODADA=completo (7h45 e a última do dia) lê o mês; RODADA=hoje (as outras horas) só hoje, e a
     # página soma o mês (retrato) + hoje. O retrato da manhã vai até ONTEM; o da última rodada até hoje.
     rodada = os.environ.get("RODADA", "").strip() or "completo"
-    manha = datetime.now(TZ).hour < 12 and hoje.day > 1
+    # Retrato do mês até ONTEM em toda rodada completa, menos a última do dia (seg-sex 17h45, sáb 11h45): assim as rodadas de
+    # "só hoje" somam certinho na página. (30/11/2026: a rodada das 8h45 gravou o mês até hoje e o mês/pneus ficaram parados.)
+    _ag = datetime.now(TZ)
+    manha = not (_ag.hour >= 17 or (_ag.weekday() == 5 and _ag.hour >= 11)) and hoje.day > 1
     meses = [(hoje.replace(day=1), hoje - timedelta(days=1) if manha else hoje)]
     if hoje.day <= 3:   # fecha o mês anterior com o último dia
         fim_ant = hoje.replace(day=1) - timedelta(days=1)
