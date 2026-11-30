@@ -365,14 +365,14 @@ function desenharVarejo() {
     + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
     <div id="info-corpo">
-      · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela rotina 553 do Movere. Durante o dia (seg a sáb, 7h45, 10h45, 13h45, 15h45 e 17h45, pronto uns 12 minutos depois) o robô lê o
-        <b>vendido hoje</b> e os ${PNEU} <b>pneus de hoje</b>, e o mês na tela = mês até ontem + hoje. Por volta das 18h10 (e de novo às 19h) ele lê o <b>mês completo</b>, os ${PNEU} pneus e confere com o Analytics
-        (por isso a coluna Pneus e a seta vermelha mudam uma vez por dia). Se o Movere não entregar o relatório de uma loja, fica o último número certo.<br>
-      · Clique na loja para ver os vendedores. Ordem pela venda do mês. Passe o mouse no número de pneus para ver Meta, Super, Mega, em quantas vendas e quanto a loja fecha no ritmo de hoje.<br>
-      · Venda líquida (vendas menos devoluções) com o frete, das tabelas de preço e famílias do Varejo. Vendas = quantidade de vendas (clientes atendidos).<br>
-      · ${PNEU} Pneus = pneus vendidos no mês (só as famílias de pneu) e em quantas vendas. Com metas de pneus: o % é sobre a <b>Meta</b>
-        (verde no ritmo do dia, vermelho abaixo); a barrinha tem 3 marcas (Meta, Super, Mega) e o selo mostra a faixa já alcançada
-        (✅ Meta · ⭐ Super · 🏆 Mega). "No ritmo" = quantos pneus a loja fecha o mês se continuar vendendo como até hoje.<br>
+      · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela <b>API oficial do Movere</b> (se a API falhar, a reserva é a rotina 553). Seg a sáb, às 7h45, 10h45, 13h45, 15h45 e na rodada das 18h
+        (pronto em poucos minutos), o robô lê o <b>mês inteiro</b> e o <b>vendido hoje</b>, com os ${PNEU} pneus. Por volta das 18h10 ele também confere com o BI (até ontem): veja lá embaixo
+        "🔎 Por que a API não bate com o BI?".<br>
+      · Clique na loja para ver os vendedores. Ordem pela venda do mês.<br>
+      · Entram as <b>8 lojas do Varejo</b> (Guajará-Mirim fica fora: é revenda, caminhão e atacado; ela aparece no Atacado, botão "🏭 Venda GM"), as vendas com
+        <b>tipo de preço VAREJO</b>, sem pneu de caminhão. Venda líquida (vendas menos devoluções) com o frete; notas canceladas não contam. Vendas = quantidade de vendas (clientes atendidos).<br>
+      · ${PNEU} Pneus = pneus de carro vendidos (hoje e no mês) e em quantas vendas. Com metas de pneus: o % é sobre a <b>Meta</b> (verde no ritmo do dia, vermelho abaixo),
+        com as faixas ✅ Meta · ⭐ Super · 🏆 Mega.<br>
       · % meta: <span class="pb vd">verde</span> no ritmo (% atingido ≥ % desejado do dia) · <span class="pb vm">vermelho</span> abaixo do ritmo. Hoje o desejado é ${desejado}% (${duFech} de ${du.length} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).
     </div>`;
 }
