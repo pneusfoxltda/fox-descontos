@@ -8,6 +8,11 @@
   const eu = document.currentScript;
   const SISTEMA = (eu && eu.dataset.sistema) || "televendas";
   const DEPOIS = (eu && eu.dataset.depois) || "";
+  // data-rota="varejo": só aparece na aba com esse #endereço (TI, 30/11/2026: aparecia também no Início do /resultados)
+  const ROTA = (eu && eu.dataset.rota) || "";
+  const naRota = () => !ROTA || (location.hash || "").replace("#", "") === ROTA;
+  function mostrar() { const b = document.getElementById("conf-bi"); if (b) b.style.display = naRota() ? "" : "none"; }
+  window.addEventListener("hashchange", mostrar);
   const ROTULO = {televendas: "Operadora", varejo: "Loja", atacado: "Vendedor"}[SISTEMA] || "Grupo";
   const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const brl = v => Number(v || 0).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
@@ -122,6 +127,7 @@
       if (ref) ref.insertAdjacentElement("afterend", box); else (document.querySelector(".container") || document.body).appendChild(box);
     }
     desenhar();
+    mostrar();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
   // entrou depois de abrir a página: tenta de novo
