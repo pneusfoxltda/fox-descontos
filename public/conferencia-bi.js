@@ -14,7 +14,7 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Devolução": "#0369a1", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Valor diferente": "#475569"};
   const URL_ = typeof SB_URL !== "undefined" ? SB_URL : (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
   const KEY_ = typeof SB_KEY !== "undefined" ? SB_KEY : (typeof SUPA_KEY !== "undefined" ? SUPA_KEY : "");
   let LINHAS = [], mesSel = "", aberto = "";
@@ -51,7 +51,7 @@
   function tabelaMotivos(g) {
     if (!g.motivos || !g.motivos.length) return `<tr class="cb-mot"><td colspan="5">Tudo bate com o BI.</td></tr>`;
     const linhas = g.motivos.map(m => `<tr>
-      <td><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}" title="${E(m.explica)}">${E(m.motivo)}</span></td>
+      <td><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}">${E(m.motivo)}</span>${m.explica && m.motivo !== "Loja fora do Varejo" ? `<div style="font-size:11px;opacity:.75;margin-top:4px;max-width:300px;line-height:1.35">${E(m.explica)}</div>` : ""}</td>
       <td>${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<br><small>vendedor: ${E(m.vendedor)}</small>` : ""}${m.motivo === "Loja fora do Varejo" ? E(m.explica) : ""}</td><td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
       <td class="n">${brl(m.api)}</td><td class="n">${brl(m.bi)}</td><td class="n ${m.diferenca < 0 ? "ruim" : ""}">${brl(m.diferenca)}</td></tr>`).join("");
     const conta = {};
@@ -60,7 +60,7 @@
     return `<tr class="cb-mot"><td colspan="5"><div style="margin:4px 0 8px;display:flex;gap:6px;flex-wrap:wrap">${resumo}</div>
       <div class="cb-tw"><table><thead><tr><th>Motivo</th><th>Cliente</th><th>Dia</th><th>Nota</th><th>O.S.</th><th class="n">API</th><th class="n">BI</th><th class="n">Diferença</th></tr></thead>
       <tbody>${linhas}</tbody></table></div>
-      <div class="cb-sub">Passe o mouse no motivo para a explicação. Diferença = API menos BI.</div></td></tr>`;
+      <div class="cb-sub">Diferença = API menos BI. Valor negativo na API = devolução.</div></td></tr>`;
   }
 
   function desenhar() {

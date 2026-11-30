@@ -135,6 +135,9 @@ def comparar(api: list, bi: list, grupo_do_bi=None) -> dict:
     def g(nome):
         return out.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
 
+    api_cli = {}
+    for x in api:
+        api_cli.setdefault(str(x["cliente"]), []).append(x)
     for (cli_, dia), c in sorted(chaves.items(), key=lambda kv: kv[0][1]):
         validas = [x for x in c["api"] if not x.get("cancelada")]
         canceladas = [x for x in c["api"] if x.get("cancelada")]
@@ -148,10 +151,17 @@ def comparar(api: list, bi: list, grupo_do_bi=None) -> dict:
         if abs(dif) < 0.05:
             continue
         frete = round(sum(x.get("frete") or 0 for x in validas), 2)
+        devs = round(sum(x["valor"] for x in validas if x["valor"] < 0), 2)
         if not c["api"]:
             m, e = "No BI e não na API", "O BI conta esta venda e o Movere não tem nota de venda para este cliente neste dia (cancelada, de outra loja/operador ou trocada)."
         elif not validas and canceladas and b:
             m, e = "Cancelada no Movere e ainda no BI", "A nota foi cancelada no Movere; o BI ainda conta (ele atualiza de madrugada)."
+        elif validas and all(x["valor"] < 0 for x in validas) and not c["bi"] or devs and abs(dif - devs) < 0.05:
+            # 30/11/2026 (TI): devolução (nota negativa) aparecia como "No BI com outro operador"
+            orig = sorted({x["dia"] for x in api_cli.get(cli_, []) if x["valor"] > 0 and x["dia"] < dia})
+            m, e = "Devolução", (f"Devolução em {dia[8:10]}/{dia[5:7]}" + (f" de uma venda de {orig[-1][8:10]}/{orig[-1][5:7]}" if orig else "") +
+                                 ". O painel e a rotina 553 descontam a devolução; o BI não desconta deste grupo (no BI ela fica sem operador, "
+                                 "com outro ou de fora).")
         elif not c["bi"]:
             m, e = "Venda no Movere que não foi para o BI", "A nota está no Movere e o BI não tem venda deste cliente neste dia (o BI não pegou ou filtra diferente)."
         elif frete and abs(abs(dif) - frete) < 0.05:

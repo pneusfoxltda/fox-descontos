@@ -81,6 +81,14 @@ def t_notas_atacado():
     assert list(m) == ["NAYZA"] and m["NAYZA"][0]["diferenca"] == 0 and "VAREJO" in m["NAYZA"][0]["explica"]   # cancelada não entra
 
 
+def t_devolucao_nao_e_outro_operador():
+    api = [{"grupo": "Gra", "cliente": "9", "nome": "X", "dia": "2026-11-24", "nota": "83112", "os": "1", "valor": 5358.23, "frete": 0, "cancelada": False},
+           {"grupo": "Gra", "cliente": "9", "nome": "X", "dia": "2026-11-27", "nota": "83242", "os": "1", "valor": -5358.23, "frete": 0, "cancelada": False}]
+    bi = [{"cliente": "9", "dia": "2026-11-24", "nota": "83112", "grupo": "Gra", "valor": 5358.23}]
+    m = cb.comparar(api, bi)["Gra"]["motivos"]
+    assert len(m) == 1 and m[0]["motivo"] == "Devolução" and "24/11" in m[0]["explica"], m
+
+
 def t_iso():
     assert cb._iso("2026-11-13") == "2026-11-13"
     assert cb._iso("13/11/2026") == "2026-11-13"
