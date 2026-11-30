@@ -45,6 +45,7 @@ jobs:
       resultados: ${{ steps.hora.outputs.resultados }}
       hora: ${{ steps.hora.outputs.hora }}
       rodada: ${{ steps.hora.outputs.rodada }}
+      fechar: ${{ steps.hora.outputs.fechar }}
 
     steps:
       # Horário (TI, 30/11/2026): Televendas, Varejo e Atacado + Venda GM PRONTOS nas horas cheias
@@ -63,12 +64,16 @@ jobs:
           if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then R=true; fi
           if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then R=true; fi
           if [ "$FORCAR" = "true" ]; then R=true; fi
-          # Rodada COMPLETA (mês inteiro, API rápida de manhã) às 7h45 e na última do dia (seg-sex 17h45, sáb 11h45);
-          # nas outras horas só as vendas de HOJE (TI, 30/11/2026: menos carga na API do Movere, que fica lenta no horário comercial)
-          RD=hoje
-          if [ "$H" = "7" ] || { [ "$DOW" -le 5 ] && [ "$H" = "17" ]; } || { [ "$DOW" = "6" ] && [ "$H" = "11" ]; } || [ "$FORCAR" = "true" ]; then RD=completo; fi
-          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT
-          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD"
+          # Rodada COMPLETA (mês inteiro, API rápida de manhã) às 7h45; nas outras horas só as vendas de HOJE
+          # (TI, 30/11/2026: menos carga na API do Movere, que fica lenta no horário comercial).
+          # Na última do dia (seg-sex 17h45, sáb 11h45) a rodada é "hoje" (pronta na hora cheia) e DEPOIS roda o
+          # FECHAMENTO com o mês inteiro (jobs fech-*): à tarde o mês inteiro leva ~35 min e atrasaria os números das 18h.
+          RD=hoje; FE=false
+          if [ "$H" = "7" ] || [ "$FORCAR" = "true" ]; then RD=completo; fi
+          if { [ "$DOW" -le 5 ] && [ "$H" = "17" ]; } || { [ "$DOW" = "6" ] && [ "$H" = "11" ]; }; then FE=true; fi
+          if [ "$FORCAR" = "true" ]; then FE=false; fi
+          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
+          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD · fechamento depois: $FE"
 
       - name: Checkout do repositório
         if: steps.hora.outputs.resultados == 'true'
@@ -244,6 +249,90 @@ jobs:
         run: |
           playwright install --with-deps chromium
           python resultados_atacado.py
+
+  # ── Fechamento do dia (seg-sex depois da rodada das 17h45, sáb depois da 11h45) ──────────────────────
+  # Os números de HOJE já ficaram prontos na hora cheia (jobs acima). Aqui relê o MÊS INTEIRO pela API, com o dia de hoje
+  # (pega notas canceladas ou corrigidas durante o dia). À tarde a API é lenta (~35 min): por isso roda DEPOIS, sem atrasar
+  # ninguém. Se falhar, nada se perde: os números da rodada de hoje continuam e o mês é relido às 7h45 do dia seguinte.
+
+  fech-televendas:
+    needs: [sync, varejo, atacado]
+    if: always() && needs.sync.outputs.fechar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency: { group: sync-televendas-fechamento, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Fechamento do Televendas (mês inteiro)
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RODADA: completo
+        run: python televendas_api.py
+
+  fech-varejo:
+    needs: [sync, varejo, atacado]
+    if: always() && needs.sync.outputs.fechar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Cadastro de pneus de carro (guardado entre rodadas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-f
+          restore-keys: cadastro-carro-
+      - name: Fechamento do Varejo (mês inteiro)
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+          MODO: completo
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+        run: python resultados_varejo.py
+
+  fech-atacado:
+    needs: [sync, varejo, atacado]
+    if: always() && needs.sync.outputs.fechar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency: { group: resultados-atacado-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Fechamento do Atacado + Venda GM (mês inteiro)
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+          RODADA: completo
+        run: python resultados_atacado.py
 
   # ── Despertador dos outros robôs ────────────────────────────────────────────
   # O horário agendado do GitHub atrasa horas ou pula (em 23/11 a rodada das 7h não aconteceu).
