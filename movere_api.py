@@ -158,18 +158,21 @@ def vendas_por_telefone(ns: list) -> dict:
 
 
 def vendas_por_orcamento(ns: list) -> dict:
+    """{(loja, nº da O.S.): (1º dia, valor)}. O nº da O.S. REPETE entre lojas (ARIQUEMES × ATACADO e XAPURI × JI-PARANA,
+    conferido em 30/11/2026), por isso a chave leva a loja."""
     v = {}
     for n in ns:
         if n["tipo"] != "venda" or not n["dia"] or not n["orcamento"]:
             continue
-        k = str(n["orcamento"])
+        k = (str(n.get("loja") or ""), str(n["orcamento"]))
         dia, val = v.get(k, (n["dia"], 0.0))
         v[k] = (min(dia, n["dia"]), round(val + n["valor"], 2))
     return v
 
 
 def cotacoes_para_os(cli, tok, desde: date, ate: date, log=print) -> dict:
-    """{nº da cotação: nº da O.S.} das O.S. que viraram nota no período (ConsultaOrcamentos com status 2 = Nota gerada).
+    """{nº da cotação: (loja, nº da O.S.)} das O.S. que viraram nota no período (ConsultaOrcamentos com status 2 = Nota gerada).
+    O nº da cotação não repete entre lojas (conferido em 30/11/2026); o da O.S. repete, por isso vai junto a loja.
     Nos descontos, "Orçamento" = nº da COTAÇÃO e "O.S." = nº da ordem de serviço (a nota traz o nº da O.S.)."""
     out = {}
     for loja in lojas(cli, tok):
@@ -180,7 +183,7 @@ def cotacoes_para_os(cli, tok, desde: date, ate: date, log=print) -> dict:
             for x in l:
                 o = x.get("orcamento") or x
                 if o.get("idcotacao") and o.get("idorcamento"):
-                    out[str(o["idcotacao"])] = str(o["idorcamento"])
+                    out[str(o["idcotacao"])] = (str(loja), str(o["idorcamento"]))
             if len(l) < POR_PAGINA:
                 break
     log(f"🛰️ API do Movere: {len(out)} cotações que viraram O.S. com nota")
@@ -217,11 +220,16 @@ def cotacoes_que_viraram_os(cli, tok, desde: date, ate: date, log=print) -> dict
 
 
 def por_numero(vendas_os: dict, cot_os: dict) -> dict:
-    """{('os', nº): (dia, valor), ('cotacao', nº): (dia, valor)} para achar o desconto pelo número certo do seu tipo."""
-    out = {("os", k): v for k, v in vendas_os.items()}
-    for cot, os_ in cot_os.items():
-        if os_ in vendas_os:
-            out[("cotacao", cot)] = vendas_os[os_]
+    """{('os', nº): [(loja, dia, valor), ...], ('cotacao', nº): [(loja, dia, valor)]} para achar o desconto pelo número certo do
+    seu tipo. A O.S. pode ter mais de uma loja (o nº repete); a cotação leva à O.S. da MESMA loja (sem confusão)."""
+    out = {}
+    for (loja, n), (dia, val) in vendas_os.items():
+        out.setdefault(("os", n), []).append((loja, dia, val))
+    for cot, alvo in cot_os.items():
+        loja, os_ = alvo if isinstance(alvo, tuple) else ("", alvo)
+        if (loja, os_) in vendas_os:
+            dia, val = vendas_os[(loja, os_)]
+            out[("cotacao", cot)] = [(loja, dia, val)]
     return out
 
 
