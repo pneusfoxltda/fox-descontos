@@ -72,6 +72,8 @@ def t_montar_gm():
     m = ra.montar_gm(notas, "10", D(2026, 11, 1), D(2026, 11, 30))
     assert m == [{"cod": "7", "nome": "Joao Da Silva", "venda": 1200.0, "vendas": 2, "pneus": 2.0, "pneus_vendas": 1}], m
     assert ra.montar_gm(notas, "10", D(2026, 11, 11), D(2026, 11, 11))[0]["pneus"] == 0
+    assert ra.montar_gm(notas, "10", D(2026, 11, 1), D(2026, 11, 30), {"OUTRO NOME"}) == []          # só a equipe do posto
+    assert len(ra.montar_gm(notas, "10", D(2026, 11, 1), D(2026, 11, 30), {"JOAO DA SILVA"})) == 1
 
 
 if __name__ == "__main__":

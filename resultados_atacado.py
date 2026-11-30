@@ -141,8 +141,46 @@ def montar_api(notas: list, ini: date, fim: date) -> tuple:
 
 
 # ── Venda GM (Guajará-Mirim), TI 29/11/2026: todas as vendas da loja, por vendedor, sem meta ──
-def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
-    """Linhas por vendedor das notas da loja de Guajará-Mirim no período (vendas − devoluções, canceladas fora)."""
+DASH_KLEBER = 1186670   # "Kleber - Faturamento Geral Lojas": relatórios "Vendas Guajará Região …" (um por região)
+
+
+def equipe_gm(log=print) -> set:
+    """Quem trabalha no posto de Guajará-Mirim (TI, 30/11/2026): os vendedores dos filtros dos relatórios
+    "Vendas Guajará Região …" do painel do Kleber no BI (nomes sem acento, em maiúsculas). Vazio se o BI falhar."""
+    import re
+    try:
+        with httpx.Client(timeout=120) as cli:
+            tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
+            md = f"/gdc/md/{cv.PID}"
+            pd = cv._gd_json(cli, tt, f"{md}/obj/{DASH_KLEBER}")["projectDashboard"]
+            rels = {it["reportItem"]["obj"] for tab in pd["content"].get("tabs") or [] for it in tab.get("items") or [] if it.get("reportItem")}
+            ids = set()
+            for r in rels:
+                rep = cv._gd_json(cli, tt, r)["report"]
+                if "GUAJAR" not in _nome(rep["meta"]["title"]):
+                    continue
+                base = cv._gd_json(cli, tt, rep["content"]["definitions"][-1])["reportDefinition"]["content"]
+                for f in base.get("filters") or []:
+                    e = f.get("expression", "")
+                    if "/obj/1669]" in e and not e.strip().upper().startswith("NOT"):
+                        ids |= set(re.findall(r"obj/1669/elements\?id=(\d+)", e))
+            nomes = set()
+            dfv = cv._gd_json(cli, tt, f"{md}/obj/1669")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
+            lista = sorted(ids)
+            for i in range(0, len(lista), 50):
+                q = "&".join(f"id={x}" for x in lista[i:i + 50])
+                j = cv._gd_json(cli, tt, f"{dfv}/elements?{q}")
+                nomes |= {_nome(e.get("title")) for e in (j.get("attributeElements") or {}).get("elements") or [] if e.get("title")}
+        log(f"🏭 Equipe do posto de Guajará-Mirim (BI do Kleber): {len(nomes)} vendedor(es) em {len(rels)} relatório(s) do painel")
+        return nomes
+    except Exception as e:
+        log(f"⚠️ Não li a equipe do posto no BI ({type(e).__name__}): a Venda GM mostra todos os vendedores da loja")
+        return set()
+
+
+def montar_gm(notas: list, cod_gm: str, ini: date, fim: date, equipe: set = None) -> list:
+    """Linhas por vendedor das notas da loja de Guajará-Mirim no período (vendas − devoluções, canceladas fora).
+    equipe = nomes de quem trabalha no posto (equipe_gm); vazio/None = todos."""
     v = {}
     for x in notas:
         nf = x.get("NF") or x
@@ -154,6 +192,8 @@ def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
         if tipo == "outra" or not d or not (ini <= d <= fim):
             continue
         s = 1 if tipo == "venda" else -1
+        if equipe and _nome(cm.get("nomevendedor") or "") not in equipe:
+            continue
         cod = str(cm.get("idvendedor") or "0")
         r = v.setdefault(cod, {"cod": cod, "nome": " ".join(str(cm.get("nomevendedor") or "Sem vendedor").split()).title(),
                                "venda": 0.0, "vendas": 0, "pneus": 0.0, "pneus_vendas": 0})
@@ -165,17 +205,17 @@ def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
     return [dict(x, venda=round(x["venda"], 2), pneus=round(x["pneus"], 2)) for x in v.values()]
 
 
-def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list):
+def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equipe: set = None):
     """Grava o mês e cada dia do mês (até hoje) em gm_vendedores (SQL 37)."""
     H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
     url, agora = f"{cv.SUPABASE_URL}/rest/v1/gm_vendedores", datetime.now(timezone.utc).isoformat()
     for m_ini, m_fim in meses:
         mes = m_ini.isoformat()
         cli.delete(f"{url}?mes=eq.{mes}", headers=cv._sb_headers(chave)).raise_for_status()
-        linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim)]
+        linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim, equipe)]
         d = m_ini
         while d <= m_fim:
-            linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d)]
+            linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d, equipe)]
             d += timedelta(days=1)
         _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, linhas)
         print(f"🏭 Venda GM {m_ini:%m/%Y}: {sum(1 for l in linhas if l['periodo'] == 'mes')} vendedor(es) · {len(linhas)} linha(s) gravadas")
@@ -194,13 +234,16 @@ def venda_gm(notas, hoje: date, meses: list, chave: str):
             if notas is None:
                 notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", min(m[0] for m in meses), hoje, lojas_=[cod])
         print(f"🏭 Venda GM: loja {cod} · {sum(1 for x in notas if str(x.get('_loja')) == cod)} notas")
+        equipe = equipe_gm() if os.environ.get("ANALYTICS_LOGIN") else set()
         if DRY or not chave:
             for m_ini, m_fim in meses:
-                tot = sum(x["venda"] for x in montar_gm(notas, cod, m_ini, m_fim))
-                print(f"   {m_ini:%m/%Y}: total R$ {tot:,.2f}")
+                todos = montar_gm(notas, cod, m_ini, m_fim)
+                so = montar_gm(notas, cod, m_ini, m_fim, equipe)
+                print(f"   {m_ini:%m/%Y}: loja inteira R$ {sum(x['venda'] for x in todos):,.2f} ({len(todos)} vendedores) · "
+                      f"só a equipe do posto R$ {sum(x['venda'] for x in so):,.2f} ({len(so)} vendedores)")
             return
         with httpx.Client(timeout=60) as cli:
-            gravar_gm(cli, chave, notas, cod, hoje, meses)
+            gravar_gm(cli, chave, notas, cod, hoje, meses, equipe)
     except httpx.HTTPStatusError as e:
         print(f"⚠️ Venda GM não gravou ({e.response.status_code}): rodou o SQL 37?")
     except Exception as e:
