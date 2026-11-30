@@ -194,6 +194,8 @@ def equipe_gm(log=print) -> tuple:
                         reg["cid"] = {_cidade(t) for t in titulos("1527", re.findall(r"obj/1527/elements\?id=(\d+)", e))}
                     if "/obj/1637]" in e:   # filtro de família (Auto Center VLH): as famílias de pneu de carro
                         reg["pneu_carro"] = True
+                        reg["familias"] = sorted(titulos("1637", re.findall(r"obj/1637/elements\?id=(\d+)", e)))
+                        log(f"   {reg['nome']}: famílias {reg['familias']}")
                 if reg["vend"]:
                     regioes.append(reg)
                     nomes |= reg["vend"]
@@ -327,6 +329,8 @@ def venda_gm(notas, hoje: date, meses: list, chave: str):
                 print(f"   {m_ini:%m/%Y}: loja inteira R$ {sum(x['venda'] for x in todos):,.2f} ({len(todos)} vendedores) · "
                       f"só a equipe do posto R$ {sum(x['venda'] for x in so):,.2f} ({len(so)} vendedores)")
                 rg = montar_regioes(notas, cod, m_ini, m_fim, regioes, cad)
+                sem = montar_regioes(notas, cod, m_ini, m_fim, [dict(g, pneu_carro=False) for g in regioes if g["pneu_carro"]], cad)
+                print(f"      (sem o filtro de família: R$ {sum(x['venda'] for x in sem):,.2f})")
                 for g in regioes:
                     print(f"      região {g['nome']:28} R$ {sum(x['venda'] for x in rg if x['regiao'] == g['nome']):>12,.2f}"
                           f" ({sum(1 for x in rg if x['regiao'] == g['nome'])} vendedores com venda)")
