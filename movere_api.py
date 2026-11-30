@@ -55,6 +55,15 @@ def lojas(cli, tok) -> list:
             if x.get("codigoEstabelecimento") is not None and x.get("ativo") is not False]
 
 
+def codigo_gm(cli, tok) -> str:
+    """Código da loja de Guajará-Mirim (FOX-GM) na lista de estabelecimentos da API (pelo nome)."""
+    for x in _lista(_get(cli, tok, "/api/Estabelecimentos")):
+        texto = " ".join(str(v) for v in x.values() if isinstance(v, str)).upper()
+        if "GUAJAR" in texto or re.search(r"\bFOX[- ]?GM\b", texto):
+            return str(x.get("codigoEstabelecimento"))
+    return ""
+
+
 def _dia(s):
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(s or "")) or re.match(r"(\d{2})/(\d{2})/(\d{4})", str(s or ""))
     if not m:
@@ -126,6 +135,9 @@ def buscar_paralelo(cli, tok, rota: str, ini: date, fim: date, extra: dict = Non
         for p in range(1, 400):
             l = _lista(_get(cli, tok, rota, {"codigoLoja": loja, "emissaoInicial": a.isoformat(), "emissaoFinal": b.isoformat(),
                                              "pagina": p, **(extra or {})}))
+            for x in l:
+                if isinstance(x, dict):
+                    x.setdefault("_loja", loja)   # de que loja veio (Venda GM, Varejo)
             out += l
             if len(l) < POR_PAGINA:
                 break

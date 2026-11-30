@@ -290,7 +290,10 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
         <div class="page-title">Atacado <span>Fox Pneus</span></div>
         <div class="page-meta" id="page-meta">Carregando…</div>
       </div>
-      <div class="filtro-data-wrap"><span class="filtro-data-label">📅</span><select class="sel-mes" id="sel-mes" onchange="mesSel=this.value;carregar()"></select></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+        <div class="filtro-data-wrap"><span class="filtro-data-label">📅</span><select class="sel-mes" id="sel-mes" onchange="mesSel=this.value;carregar()"></select></div>
+        <button class="btn-editar-meta" id="btn-gm" onclick="trocarGM()" style="background:var(--fx-hd,#0F1F3D);color:#fff;font-weight:700;font-size:13px;padding:8px 14px;border-color:var(--fx-hd,#0F1F3D)" title="Vendas da loja de Guajará-Mirim (sem meta)">🏭 Venda GM</button>
+      </div>
     </div>
 
     <div class="metas-row" id="metas-row">
@@ -303,6 +306,7 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
     <div class="kpis" id="kpis"><div class="loading"><div class="spinner"></div>Buscando dados…</div></div>
     <p class="scroll-hint">← deslize para ver mais →</p>
     <div id="tabela-wrap"></div>
+    <div id="gm-wrap" style="display:none"></div>
 
 
     <button class="info-bt" onclick="const c=document.getElementById('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
@@ -403,7 +407,79 @@ async function carregar() {
   render();
 }
 
+// ── 🏭 Venda GM (Guajará-Mirim), TI 30/11/2026: painel à parte, sem meta: venda e pneus do dia e do mês, por vendedor ──
+let modoGM = false, GM = null;
+function trocarGM() {
+  modoGM = !modoGM;
+  $("btn-gm").textContent = modoGM ? "← Voltar ao Atacado" : "🏭 Venda GM";
+  ["metas-row", "kpis", "tabela-wrap"].forEach(id => { $(id).style.display = modoGM ? "none" : ""; });
+  document.querySelectorAll(".scroll-hint, #conf-bi").forEach(e => { e.style.display = modoGM ? "none" : ""; });
+  $("gm-wrap").style.display = modoGM ? "" : "none";
+  if (modoGM) carregarGM(); else render();
+}
+async function carregarGM() {
+  $("gm-wrap").innerHTML = '<div class="loading"><div class="spinner"></div>Buscando as vendas de Guajará-Mirim…</div>';
+  const mes = mesSel + "-01";
+  const r = await sb.from("gm_vendedores").select("*").eq("mes", mes);
+  if (r.error) {
+    const e = r.error.message || "";
+    $("gm-wrap").innerHTML = `<div class="erro">${/gm_vendedores|does not exist|schema cache/i.test(e) ? "A Venda GM ainda não está pronta: falta rodar o passo 37 no Supabase. Avise o TI." : "Não consegui carregar: " + esc(e)}</div>`;
+    return;
+  }
+  GM = {mes, linhas: r.data || []};
+  renderGM();
+}
+function renderGM() {
+  const {mes, linhas} = GM;
+  const ano = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)), hoje = hojePVH();
+  const mesCompleto = mes.slice(0, 7) < hoje.slice(0, 7);
+  const diaRef = mesCompleto ? `${mes.slice(0, 8)}${String(new Date(ano, m, 0).getDate()).padStart(2, "0")}` : hoje;
+  const du = diasUteis(ano, m, (D && D.fer) || new Set());
+  const datas5 = du.filter(d => d <= Number(diaRef.slice(8, 10))).slice(-5).map(d => `${mes.slice(0, 8)}${String(d).padStart(2, "0")}`);
+  const vMes = linhas.filter(x => x.periodo === "mes").sort((a, b) => b.venda - a.venda);
+  const porDia = {};
+  linhas.filter(x => x.periodo === "dia").forEach(x => { (porDia[x.cod] = porDia[x.cod] || {})[x.dia] = x; });
+  const soma = (arr, k) => arr.reduce((s2, x) => s2 + Number(x[k] || 0), 0);
+  const doDia = d => linhas.filter(x => x.periodo === "dia" && x.dia === d);
+  const hj = doDia(diaRef), atual = linhas.reduce((a, x) => x.atualizado_em > a ? x.atualizado_em : a, "");
+  const rotHoje = mesCompleto ? "Último dia" : "Hoje";
+  const cel = x => {
+    if (!x || !Number(x.venda)) return `<td class="dia-col" style="font-size:13px"></td>`;
+    const tip = `${num(x.vendas)} venda${Number(x.vendas) === 1 ? "" : "s"}\n${num(x.pneus)} pneus\n${brl2(x.venda)}`;
+    return `<td class="dia-col dia-tip" style="font-size:13px" data-tip="${esc(tip)}">${brl(x.venda)}</td>`;
+  };
+  const totDia = d => { const l = doDia(d); return l.length ? {venda: soma(l, "venda"), vendas: soma(l, "vendas"), pneus: soma(l, "pneus")} : null; };
+  if (!vMes.length) {
+    $("gm-wrap").innerHTML = `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>Venda GM · ${MESES[m - 1]} ${ano}</strong>: aguardando a primeira rodada do robô (junto com o Atacado, seg a sáb, às 8h e às 18h).</div>`;
+    return;
+  }
+  $("gm-wrap").innerHTML = `
+    <div class="page-meta" style="margin:4px 0 12px">🏭 <b>Venda GM · Guajará-Mirim</b> · ${MESES[m - 1]} ${ano} · sem meta · atualizado em ${horaPVH(atual)} · fonte: API do Movere</div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Vendido ${rotHoje.toLowerCase()}</div><div class="kpi-valor">${brl(soma(hj, "venda"))}</div><div class="kpi-sub">${num(soma(hj, "vendas"))} vendas · ${num(soma(hj, "pneus"))} pneus</div></div>
+      <div class="kpi"><div class="kpi-label">Vendido no mês</div><div class="kpi-valor">${brl(soma(vMes, "venda"))}</div><div class="kpi-sub">${num(soma(vMes, "vendas"))} vendas</div></div>
+      <div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">${num(soma(vMes, "pneus"))}</div><div class="kpi-sub">${rotHoje}: ${num(soma(hj, "pneus"))} pneus · em ${num(soma(vMes, "pneus_vendas"))} vendas no mês</div></div>
+    </div>
+    <div class="table-wrap" style="margin-top:16px;"><table>
+      <thead><tr><th rowspan="2">Vendedor</th><th rowspan="2">${rotHoje}</th><th rowspan="2">${PNEU} Pneus<br>${rotHoje.toLowerCase()}</th>
+        <th colspan="${datas5.length}" class="th-dias">Últimos ${datas5.length} dias úteis</th>
+        <th rowspan="2">Vendido<br>no mês</th><th rowspan="2">${PNEU} Pneus<br>no mês</th></tr>
+        <tr>${datas5.map(d => `<th class="th-dias">${dataBR(d)}</th>`).join("")}</tr></thead>
+      <tbody>${vMes.map(x => { const h = (porDia[x.cod] || {})[diaRef]; return `<tr>
+        <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">${esc(String(x.nome || "").toUpperCase())}</td>
+        <td style="font-size:15px;font-weight:700">${h && Number(h.venda) ? brl(h.venda) : ""}</td>
+        <td style="font-size:14px;font-weight:700">${h && Number(h.pneus) ? num(h.pneus) : ""}</td>
+        ${datas5.map(d => cel((porDia[x.cod] || {})[d])).join("")}
+        <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(x.venda)}</td>
+        <td style="font-size:14px;font-weight:700">${num(x.pneus)}<span class="pneus-sub">em ${num(x.pneus_vendas)} vendas</span></td></tr>`; }).join("")}
+        <tr class="total-row"><td style="font-size:16px;font-weight:800">TOTAL GM</td><td>${brl(soma(hj, "venda"))}</td><td>${num(soma(hj, "pneus"))}</td>
+          ${datas5.map(d => cel(totDia(d))).join("")}<td>${brl(soma(vMes, "venda"))}</td><td>${num(soma(vMes, "pneus"))}</td></tr>
+      </tbody></table>
+      <div class="legenda"><span>Vendas menos devoluções, de todos os vendedores que venderam pela loja de Guajará-Mirim (revenda, caminhão e atacado; não entra no Varejo). Notas canceladas não contam. Passe o mouse no valor do dia para ver vendas e pneus.</span></div></div>`;
+}
+
 function render() {
+  if (modoGM) { carregarGM(); return; }
   const {mes, vend, lojas, metas, fer} = D;
   const ano = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)), hoje = hojePVH();
   const mesCompleto = mes.slice(0, 7) < hoje.slice(0, 7);
@@ -438,7 +514,7 @@ function render() {
   META_MULT.forEach((mm, i) => { $(`meta-btn-val-${i}`).textContent = brl(comMeta.reduce((s, x) => s + metas[x.cod].meta * mm, 0)); $(`meta-btn-${i}`).classList.toggle("active", i === metaIdx); });
   const ultDia = [...Object.keys(totDia)].sort().pop();
   $("page-meta").textContent = semDados ? `${MESES[m - 1]} ${ano} · aguardando a primeira rodada do robô` :
-    `Vendas até ${dataBR(tMes.dia)} · atualizado em ${horaPVH(atual)} · fonte: Movere (rotina 553, tabelas Atacado)`;
+    `Vendas até ${dataBR(tMes.dia)} · atualizado em ${horaPVH(atual)} · fonte: API do Movere (reserva: rotina 553)`;
   $("sync-info").textContent = atual ? "Atualizado " + horaPVH(atual) : "";
 
   $("kpis").innerHTML = `
@@ -448,13 +524,15 @@ function render() {
     <div class="kpi"><div class="kpi-label">% desejado do dia</div><div class="kpi-valor">${pct(pctDesejado)}</div><div class="kpi-sub">${duFechados} de ${duTotal} dias úteis fechados</div></div>
     <div class="kpi"><div class="kpi-label">Falta para a meta</div><div class="kpi-valor vermelho">${brl(faltaMeta)}</div><div class="kpi-sub">${duRestantes} dia${duRestantes !== 1 ? "s" : ""} út${duRestantes !== 1 ? "eis" : "il"} restante${duRestantes !== 1 ? "s" : ""}</div></div>
     <div class="kpi"><div class="kpi-label">Setor precisa por dia</div><div class="kpi-valor">${brl(precisaPorDia)}</div><div class="kpi-sub">meta diária original ${brl(duTotal ? metaSetor / duTotal : 0)}</div></div>
-    <div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">${tMes && tMes.pneus != null ? num(tMes.pneus) : "…"}</div><div class="kpi-sub">${tMes && tMes.pneus != null ? `em ${num(tMes.pneus_vendas)} vendas · ${num(tMes.clientes)} clientes` : "aguardando o robô"}</div></div>`;
+    <div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">${tMes && tMes.pneus != null ? num(tMes.pneus) : "…"}</div><div class="kpi-sub">${tMes && tMes.pneus != null ? `Hoje: ${num((totDia[hoje] || {}).pneus || 0)} pneus · no mês em ${num(tMes.pneus_vendas)} vendas` : "aguardando o robô"}</div></div>`;
 
   const celDia = (x, d) => {
     if (!x || !Number(x.venda)) return `<td class="dia-col" style="font-size:13px"></td>`;
-    const tip = `${num(x.clientes)} cliente${Number(x.clientes) === 1 ? "" : "s"}\n${num(x.itens)} itens vendidos\n${brl2(x.venda)}`;
+    const tip = `${num(x.clientes)} cliente${Number(x.clientes) === 1 ? "" : "s"}\n${num(x.itens)} itens vendidos${x.pneus != null ? `\n${num(x.pneus)} pneus` : ""}\n${brl2(x.venda)}`;
     return `<td class="dia-col dia-tip" style="font-size:13px" data-tip="${esc(tip)}">${brl(x.venda)}</td>`;
   };
+  // Pneus de hoje (TI, 30/11/2026: "vendas por pneus também, conforme o Varejo")
+  const celPneusHoje = x => `<td style="font-size:14px;font-weight:700">${x && x.pneus != null && Number(x.pneus) ? num(x.pneus) : ""}</td>`;
   const celPneus = x => x.pneus == null ? `<td></td>` : `<td style="font-size:14px;font-weight:700">${num(x.pneus)}<span class="pneus-sub">em ${num(x.pneus_vendas)} vendas</span></td>`;
   const linhas = comMeta.map(op => {
     const on = !semDados && Math.round(op.pctOp) >= pctDesejado;
@@ -464,7 +542,7 @@ function render() {
       <td class="meta-col" style="font-size:15px;font-weight:700">${brl(op.metaOp)}</td>
       ${datas5.map(d => celDia((porDia[op.cod] || {})[d], d)).join("")}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(op.venda)}</td>
-      ${celPneus(op)}
+      ${celPneusHoje((porDia[op.cod] || {})[hoje])}${celPneus(op)}
       <td style="font-size:13px;font-weight:600;color:var(--fx-tx,#1a2332)">${mesCompleto ? "" : brl(op.precisa)}</td>
       <td><span class="pct-badge ${badge}" style="font-size:14px;padding:5px 12px">${pct(op.pctOp)}</span></td></tr>`;
   }).join("");
@@ -474,7 +552,7 @@ function render() {
       <td class="meta-col" style="font-size:12px;font-weight:700;color:var(--fx-tx3,#6b7280)">SEM META</td>
       ${datas5.map(d => celDia((porDia[x.cod] || {})[d], d)).join("")}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(x.venda)}</td>
-      ${celPneus(x)}<td></td><td></td></tr>`).join("");
+      ${celPneusHoje((porDia[x.cod] || {})[hoje])}${celPneus(x)}<td></td><td></td></tr>`).join("");
   const somaOutros = outros.reduce((s, x) => s + Number(x.venda), 0);
   // "Outros vendedores" (sem meta: quase sempre devoluções) ficam lá embaixo, no 🔻 Mais informações (pedido do TI, 25/11/2026)
   const outrosHtml = !outros.length ? "" : `<button class="info-bt" style="padding-top:8px" onclick="outrosAbertos=!outrosAbertos;render()">${outrosAbertos ? "▾" : "▸"} ↩️ Devoluções e outros vendedores (${outros.length}, sem meta): ${brl(somaOutros)}</button>
@@ -493,6 +571,7 @@ function render() {
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Meta</th>
       <th colspan="${datas5.length}" class="th-dias">Últimos ${datas5.length} dias úteis</th>
       <th rowspan="2" style="border-left:1px solid rgba(255,255,255,0.15);border-right:1px solid rgba(255,255,255,0.15)">Faturamento<br>do mês</th>
+      <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>hoje</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>no mês</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Precisa por dia<br>(${duRestantes} restantes)</th>
       <th rowspan="2">% atingido</th></tr>
@@ -502,7 +581,7 @@ function render() {
         <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">TOTAL SETOR</td>
         <td class="meta-col">${brl(metaSetor)}</td>
         ${datas5.map(d => celDia(totDia[d], d)).join("")}
-        <td>${brl(totalMes)}</td>${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
+        <td>${brl(totalMes)}</td>${celPneusHoje(totDia[hoje])}${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
         <td><span class="pct-badge ${onT ? "verde" : "vermelho"}">${pct(pctMeta)}</span></td></tr>
     </tbody></table>
     <div class="legenda"><div class="leg-item"><span class="leg-dot" style="background:#16a34a"></span> No ritmo (% atingido ≥ % desejado do dia)</div>
