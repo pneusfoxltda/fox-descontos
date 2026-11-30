@@ -44,6 +44,7 @@ jobs:
     outputs:
       resultados: ${{ steps.hora.outputs.resultados }}
       hora: ${{ steps.hora.outputs.hora }}
+      rodada: ${{ steps.hora.outputs.rodada }}
 
     steps:
       # Horário (TI, 30/11/2026): Televendas, Varejo e Atacado + Venda GM PRONTOS nas horas cheias
@@ -62,8 +63,12 @@ jobs:
           if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then R=true; fi
           if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then R=true; fi
           if [ "$FORCAR" = "true" ]; then R=true; fi
-          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT
-          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R"
+          # Rodada COMPLETA (mês inteiro, API rápida de manhã) às 7h45 e na última do dia (seg-sex 17h45, sáb 11h45);
+          # nas outras horas só as vendas de HOJE (TI, 30/11/2026: menos carga na API do Movere, que fica lenta no horário comercial)
+          RD=hoje
+          if [ "$H" = "7" ] || { [ "$DOW" -le 5 ] && [ "$H" = "17" ]; } || { [ "$DOW" = "6" ] && [ "$H" = "11" ]; } || [ "$FORCAR" = "true" ]; then RD=completo; fi
+          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT
+          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD"
 
       - name: Checkout do repositório
         if: steps.hora.outputs.resultados == 'true'
@@ -100,6 +105,7 @@ jobs:
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           COMPLETO: ${{ inputs.completo && '1' || '' }}
+          RODADA: ${{ steps.hora.outputs.rodada }}
           CONFERIR: ${{ inputs.conferir && '1' || '' }}
         run: python televendas_api.py
 
@@ -158,6 +164,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Cadastro de pneus de carro (guardado entre rodadas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}
+          restore-keys: cadastro-carro-
       - name: Varejo pela API
         id: api
         continue-on-error: true
@@ -173,7 +185,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           SO_API: '1'
           # 7h45: completo (mês + conferência com o BI, até ontem); nas outras horas o mês e o hoje pela API
-          MODO: ${{ needs.sync.outputs.hora == '7' && 'completo' || 'hoje' }}
+          MODO: ${{ needs.sync.outputs.rodada }}
         run: python resultados_varejo.py
       - name: Reserva pela rotina 553 (só se a API falhou)
         if: steps.api.outcome != 'success'
@@ -187,7 +199,7 @@ jobs:
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          MODO: ${{ needs.sync.outputs.hora == '7' && 'completo' || 'hoje' }}
+          MODO: ${{ needs.sync.outputs.rodada }}
         run: |
           playwright install --with-deps chromium
           python resultados_varejo.py
@@ -215,6 +227,7 @@ jobs:
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           SO_API: '1'
+          RODADA: ${{ needs.sync.outputs.rodada }}
         run: python resultados_atacado.py
       - name: Reserva pela rotina 553 (só se a API falhou)
         if: steps.api.outcome != 'success'

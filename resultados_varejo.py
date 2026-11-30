@@ -294,8 +294,31 @@ async def ler_553(hoje: date, modo: str = "completo", ao_ler=None, mapa=None) ->
 
 
 # ── API do Movere (desde 29/11/2026; a 553 fica de reserva) ───────────────────────────────────────────────────
+CACHE_CAD = os.path.join(".cache", "cadastro_carro.json")
+
+
 def cadastro_carro(cli, tok) -> set:
-    """Códigos dos itens que a API mostra no cadastro = pneus de carro (os "Itens Participantes" da R1210)."""
+    """Códigos dos itens que a API mostra no cadastro = pneus de carro (os "Itens Participantes" da R1210).
+    Guardado em .cache (actions/cache) e relido da API 1x por dia: são ~32 páginas a cada leitura (TI, 30/11/2026)."""
+    import json
+    try:
+        with open(CACHE_CAD) as f:
+            c = json.load(f)
+        if c.get("dia") == datetime.now(TZ).date().isoformat() and c.get("itens"):
+            return set(c["itens"])
+    except Exception:
+        pass
+    cods = _cadastro_api(cli, tok)
+    try:
+        os.makedirs(".cache", exist_ok=True)
+        with open(CACHE_CAD, "w") as f:
+            json.dump({"dia": datetime.now(TZ).date().isoformat(), "itens": sorted(cods)}, f)
+    except Exception:
+        pass
+    return cods
+
+
+def _cadastro_api(cli, tok) -> set:
     import movere_api as ma
     cods = set()
     for p in range(1, 3000):
@@ -372,28 +395,36 @@ def comparar_com_banco(res: dict, hoje: date):
 
 
 def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
-    """Mesmo resultado do ler_553(), pela API: o mês inteiro (e o hoje) em poucos minutos, em todas as rodadas."""
+    """Mesmo resultado do ler_553(), pela API. Horário (TI, 30/11/2026): modo 'completo' (7h45 e a última do dia) lê o mês
+    inteiro; modo 'hoje' (as outras horas) lê só as notas de hoje, e a página soma o mês (retrato) + hoje. O retrato da manhã
+    vai até ONTEM (a página soma o hoje de hora em hora); o da última rodada vai até hoje."""
     import movere_api as ma
     from varejo_filtros import LOJAS_VAREJO
     t0 = time.monotonic()
+    ini = hoje if modo == "hoje" else hoje.replace(day=1)
     with httpx.Client(timeout=120) as cli:
         tok = ma.login(cli)
         cad = cadastro_carro(cli, tok)
         notas = []
         for cod in LOJAS_VAREJO:                       # só as 8 lojas do varejo (Guajará-Mirim e as outras ficam fora)
-            for x in ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", hoje.replace(day=1), hoje, lojas_=[cod]):
+            for x in ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, hoje, lojas_=[cod]):
                 x["_loja"] = cod
                 notas.append(x)
-    print(f"🛰️ API do Movere: {len(notas)} notas das 8 lojas (01 a {hoje:%d/%m}) · cadastro de pneus de carro: {len(cad)} itens "
-          f"({time.monotonic() - t0:.0f}s)")
+    print(f"🛰️ API do Movere ({modo}): {len(notas)} notas das 8 lojas ({ini:%d/%m} a {hoje:%d/%m}) · cadastro de pneus de carro: "
+          f"{len(cad)} itens ({time.monotonic() - t0:.0f}s)")
     res = {"mes": {"lojas": [], "vend": []}, "hoje": {"lojas": [], "vend": []}, "erros": [], "sem_hoje": [], "repescados": 0,
            "juntas": None, "fonte": "api", "_notas": notas, "_cad": cad}
-    for periodo, a in (("hoje", hoje), ("mes", hoje.replace(day=1))):
-        lj, vd = montar_varejo(notas, cad, a, hoje)
+    manha = datetime.now(TZ).hour < 12 and hoje.day > 1   # rodada da manhã: retrato até ontem (a página soma o hoje)
+    fim_mes = hoje - timedelta(days=1) if manha else hoje
+    periodos = [("hoje", hoje, hoje)] + ([] if modo == "hoje" else [("mes", hoje.replace(day=1), fim_mes)])
+    for periodo, a, b in periodos:
+        lj, vd = montar_varejo(notas, cad, a, b)
         res[periodo]["lojas"], res[periodo]["vend"] = lj, vd
+        if periodo == "mes":
+            res["mes"]["dia"] = b
         for l in lj:
             if ao_ler:
-                ao_ler(periodo, l, [v for v in vd if v["loja"] == l["loja"]])
+                ao_ler(periodo, l, [v for v in vd if v["loja"] == l["loja"]], b)
     lidas = {l["loja"] for l in res["hoje"]["lojas"]}
     for loja in LOJAS_VAREJO.values():          # loja sem venda hoje: zero (a API não esconde: sem nota = sem venda)
         if loja not in lidas:
@@ -401,7 +432,7 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
                  "itens": 0.0, "ticket": 0.0, "pneus": 0.0, "pneus_vendas": 0}
             res["hoje"]["lojas"].append(z)
             if ao_ler:
-                ao_ler("hoje", z, [])
+                ao_ler("hoje", z, [], hoje)
     print(f"▶ mês: {len(res['mes']['lojas'])} lojas, {len(res['mes']['vend'])} vendedores · hoje: "
           f"{sum(1 for l in res['hoje']['lojas'] if l['venda'])} loja(s) com venda")
     comparar_com_banco(res, hoje)
@@ -450,18 +481,19 @@ def _post(cli, url, headers, rows):
     r.raise_for_status()
 
 
-def gravar_loja(cli, chave, hoje: date, periodo: str, lj: dict, vd: list):
-    """Grava UMA loja (e os vendedores dela) num período: chamado assim que a loja chega."""
+def gravar_loja(cli, chave, hoje: date, periodo: str, lj: dict, vd: list, dia: date = None):
+    """Grava UMA loja (e os vendedores dela) num período: chamado assim que a loja chega. dia = até que dia vai o retrato."""
+    dia = dia or hoje
     H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
     url = f"{cv.SUPABASE_URL}/rest/v1"
     mes, agora = hoje.replace(day=1).isoformat(), datetime.now(timezone.utc).isoformat()
-    _post(cli, f"{url}/varejo_lojas?on_conflict=mes,periodo,loja", H, [dict(lj, mes=mes, periodo=periodo, dia=hoje.isoformat(), atualizado_em=agora)])
+    _post(cli, f"{url}/varejo_lojas?on_conflict=mes,periodo,loja", H, [dict(lj, mes=mes, periodo=periodo, dia=dia.isoformat(), atualizado_em=agora)])
     # vendedores: troca os da loja inteira (quem saiu da lista some)
     cli.delete(f"{url}/varejo_vendedores?mes=eq.{mes}&periodo=eq.{periodo}&loja=eq.{lj['loja']}",
                headers=cv._sb_headers(chave)).raise_for_status()
     if vd:
         _post(cli, f"{url}/varejo_vendedores?on_conflict=mes,periodo,loja,cod", H,
-              [dict(v, mes=mes, periodo=periodo, dia=hoje.isoformat(), atualizado_em=agora) for v in vd])
+              [dict(v, mes=mes, periodo=periodo, dia=dia.isoformat(), atualizado_em=agora) for v in vd])
 
 
 def gravar(cli, chave, hoje: date, res: dict, conf: dict):
@@ -540,11 +572,11 @@ def main() -> int:
     cli = None if DRY else httpx.Client(timeout=60)
     falhas_gravar = []
 
-    def ao_ler(periodo, lj, vd):
+    def ao_ler(periodo, lj, vd, dia=None):
         if cli is None:
             return
         try:
-            gravar_loja(cli, chave, hoje, periodo, lj, vd)
+            gravar_loja(cli, chave, hoje, periodo, lj, vd, dia)
         except httpx.HTTPStatusError as e:
             falhas_gravar.append(f"{periodo} {lj['loja']} ({e.response.status_code})")
 
@@ -569,7 +601,8 @@ def main() -> int:
             try:
                 analytics, revenda = ler_analytics(hoje)
                 hj = {l["loja"]: l["venda"] for l in res["hoje"]["lojas"]}
-                ate_ontem = {l["loja"]: round(l["venda"] - hj.get(l["loja"], 0), 2) for l in res["mes"]["lojas"]}
+                ja_ate_ontem = res["mes"].get("dia") is not None and res["mes"]["dia"] < hoje   # retrato da manhã já vai até ontem
+                ate_ontem = {l["loja"]: round(l["venda"] - (0 if ja_ate_ontem else hj.get(l["loja"], 0)), 2) for l in res["mes"]["lojas"]}
                 conf = conferir(ate_ontem, analytics, revenda) if analytics else {}
                 print(f"🔎 Conferência com o Analytics: {sum(1 for c in conf.values() if abs(c['diferenca']) >= 0.05)} loja(s) com diferença"
                       f" · {len(revenda)} lançamento(s) de REVENDA")

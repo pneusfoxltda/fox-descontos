@@ -49,8 +49,15 @@ def janela(hoje: date) -> list:
 
 
 def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
+    """RODADA=completo (7h45 e última do dia): a janela toda · RODADA=hoje (as outras horas): só hoje (TI, 30/11/2026).
+    Sem RODADA (rodada à mão ou antiga): janela toda às 7h, 12h e 17h; senão os últimos DIAS_RAPIDO dias."""
     j = janela(hoje)
-    if completo or hora_pvh in (7, 12, 17):   # janela toda 3x por dia (TI 30/11/2026: rodadas de hora em hora)
+    rodada = os.environ.get("RODADA", "").strip()
+    if completo or rodada == "completo":
+        return j
+    if rodada == "hoje":
+        return [hoje]
+    if hora_pvh in (7, 12, 17):
         return j
     return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]
 

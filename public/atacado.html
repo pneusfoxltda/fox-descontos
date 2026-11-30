@@ -437,7 +437,11 @@ function renderGM() {
   const diaRef = mesCompleto ? `${mes.slice(0, 8)}${String(new Date(ano, m, 0).getDate()).padStart(2, "0")}` : hoje;
   const du = diasUteis(ano, m, (D && D.fer) || new Set());
   const datas5 = du.filter(d => d <= Number(diaRef.slice(8, 10))).slice(-5).map(d => `${mes.slice(0, 8)}${String(d).padStart(2, "0")}`);
-  const vMes = linhas.filter(x => x.periodo === "mes").sort((a, b) => b.venda - a.venda);
+  const somaG = (m, h) => { if (!m || !h || !(m.dia < diaRef)) return m; const r = {...m}; ["venda", "vendas", "pneus", "pneus_vendas"].forEach(k => r[k] = Number(r[k] || 0) + Number(h[k] || 0)); return r; };
+  const hojeG = Object.fromEntries(linhas.filter(x => x.periodo === "dia" && x.dia === diaRef).map(x => [x.cod, x]));
+  const mesBase = linhas.filter(x => x.periodo === "mes"), atrasadoG = mesBase.length && mesBase[0].dia < diaRef;
+  const vMes = mesBase.map(x => somaG(x, hojeG[x.cod])).concat(atrasadoG ? Object.values(hojeG).filter(h => !mesBase.some(x => x.cod === h.cod)).map(h => ({...h, periodo: "mes"})) : [])
+    .sort((a, b) => b.venda - a.venda);
   const porDia = {};
   linhas.filter(x => x.periodo === "dia").forEach(x => { (porDia[x.cod] = porDia[x.cod] || {})[x.dia] = x; });
   const soma = (arr, k) => arr.reduce((s2, x) => s2 + Number(x[k] || 0), 0);
@@ -481,7 +485,11 @@ function renderGM() {
 }
 // Por região, igual às planilhas "Vendas Guajará Região …" do BI do Kleber (TI, 30/11/2026): vendedor + cidade do cliente, pela API
 function regioesGM(linhas, rotHoje) {
-  const R = linhas.filter(x => x.periodo === "regiao"), H = linhas.filter(x => x.periodo === "regiao_hoje");
+  const H = linhas.filter(x => x.periodo === "regiao_hoje"), Rb = linhas.filter(x => x.periodo === "regiao");
+  const hj = Object.fromEntries(H.map(x => [x.cod, x]));
+  // retrato das regiões até ontem (manhã) + hoje
+  const R = Rb.map(x => x.dia < hojePVH() && hj[x.cod] ? {...x, venda: Number(x.venda) + Number(hj[x.cod].venda || 0), pneus: Number(x.pneus || 0) + Number(hj[x.cod].pneus || 0)} : x)
+    .concat(Rb.length && Rb[0].dia < hojePVH() ? H.filter(h => !Rb.some(x => x.cod === h.cod)).map(h => ({...h, periodo: "regiao"})) : []);
   if (!R.length) return "";
   const nomes = [...new Set(R.map(x => x.regiao))].sort();
   const hoje = Object.fromEntries(H.map(x => [x.cod, x]));
@@ -512,7 +520,13 @@ function render() {
   const duFechados = mesCompleto ? duTotal : du.filter(d => d < diaHoje).length;
   const pctDesejado = duTotal ? Math.round(duFechados / duTotal * 100) : 0;
   const mult = META_MULT[metaIdx];
-  const vMes = vend.filter(x => x.periodo === "mes"), tMes = lojas.find(x => x.periodo === "mes" && x.loja === "TOTAL");
+  // Horário novo (TI, 30/11/2026): de manhã o robô grava o mês até ONTEM e de hora em hora só o dia de hoje; aqui soma os dois
+  const somaH = (m, h) => { if (!m || !h || !(m.dia < hoje)) return m; const r = {...m};
+    ["venda", "clientes", "itens", "pneus", "pneus_vendas"].forEach(k => { if (r[k] != null || h[k] != null) r[k] = Number(r[k] || 0) + Number(h[k] || 0); }); return r; };
+  const hojeV = Object.fromEntries(vend.filter(x => x.periodo === "dia" && x.dia === hoje).map(x => [x.cod, x]));
+  const vMesBase = vend.filter(x => x.periodo === "mes");
+  const vMes = vMesBase.map(x => somaH(x, hojeV[x.cod])).concat(Object.values(hojeV).filter(h => !vMesBase.some(x => x.cod === h.cod) && vMesBase.length && vMesBase[0].dia < hoje).map(h => ({...h, periodo: "mes"})));
+  const tMes = somaH(lojas.find(x => x.periodo === "mes" && x.loja === "TOTAL"), lojas.find(x => x.periodo === "dia" && x.loja === "TOTAL" && x.dia === hoje));
   const semDados = !tMes;
   // Últimos 5 dias úteis (até hoje), com os valores do robô (passando o mouse: clientes e itens)
   const datas5 = du.filter(d => d <= diaHoje).slice(-5).map(d => `${mes.slice(0, 8)}${String(d).padStart(2, "0")}`);
