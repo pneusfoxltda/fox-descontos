@@ -1,6 +1,5 @@
-"""Diagnóstico 2 (só leitura): por que XAPURI, ATACADO e ARIQUEMES dão mais na API que na 553? Só contagens e totais."""
+"""Diagnóstico 3 (só leitura): nº de O.S. repete entre lojas? Conta o Televendas por (loja, O.S.) e compara. Só totais."""
 from datetime import date
-from collections import Counter
 import httpx
 import movere_api as ma
 from televendas_config import OPERADORES
@@ -11,42 +10,43 @@ with httpx.Client(timeout=120) as cli:
     tok = ma.login(cli)
     lojas = ma.lojas(cli, tok)
     notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas)
-    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", date(2026, 9, 1), fim, {"status": 2}, lojas_=lojas)
-OS = {}
-for x in os_:
+    os_largo = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", date(2026, 9, 1), fim, {"status": 2}, lojas_=lojas)
+so_num, por_loja, repetidos = {}, {}, {}
+for x in os_largo:
     o = x.get("orcamento") or x
-    if o.get("idorcamento"):
-        OS[str(o["idorcamento"])] = (o, x.get("_loja"))
-ex = next(iter(OS.values()))[0]
-print("campos da O.S.:", sorted(ex.keys()))
-print("campos comercial da O.S.:", sorted((ex.get("comercial") or {}).keys()))
-n0 = (notas[0].get("NF") or notas[0])
-print("campos comercial da nota:", sorted((n0.get("Comercial") or {}).keys()))
-grupos = {}
-for x in notas:
-    nf = x.get("NF") or x
-    cm = nf.get("Comercial") or {}
-    oo = OS.get(str(cm.get("idorcamento") or ""))
-    if not oo:
+    n = str(o.get("idorcamento") or "")
+    if not n:
         continue
-    o, loja_os = oo
     op = str((o.get("comercial") or {}).get("idoperador") or "")
-    if op not in cods or ma.cancelada(nf) or ma.tipo_nota(nf) != "venda":
-        continue
-    loja = str(x.get("_loja"))
-    d_os = str(o.get("dtaorcamento") or o.get("dtacadastro") or o.get("data") or "")[:7]
-    k = (cods[op], loja)
-    g = grupos.setdefault(k, Counter())
-    g[f"OS criada {d_os}"] += 1
-    g[f"loja da O.S. {loja_os}"] += 1
-    g[f"tipopreco {cm.get('tipopreco')}"] += 1
-    g[f"nota tem operador: {'sim' if cm.get('idoperador') else 'não'}"] += 1
-    if cm.get("idoperador"):
-        g[f"operador da nota = da O.S.: {'sim' if str(cm.get('idoperador')) == op else 'não'}"] += 1
-    oc = o.get("comercial") or {}
-    g[f"vendedor O.S. = vendedor nota: {'sim' if str(oc.get('idvendedor')) == str(cm.get('idvendedor')) else 'não'}"] += 1
-for (op, l), g in sorted(grupos.items()):
-    if l in ("101", "4", "11") or op == "Ana Clara" and l == "1":
-        print(f"\n== {op} · loja {l}:")
-        for k, v in sorted(g.items()):
-            print(f"   {k}: {v}")
+    if n in so_num and so_num[n][1] != str(x.get("_loja")):
+        repetidos[n] = 1
+    so_num[n] = (op, str(x.get("_loja")), str(o.get("datacricaoos") or "")[:10])
+    por_loja[(str(x.get("_loja")), n)] = (op, str(o.get("datacricaoos") or "")[:10])
+print(f"O.S. lidas: {len(os_largo)} · números que se repetem em lojas diferentes: {len(repetidos)}")
+def somar(chave, desde=None):
+    t = {}
+    for x in notas:
+        nf = x.get("NF") or x
+        cm = nf.get("Comercial") or {}
+        d = ma._dia(nf.get("dtaemissao"))
+        if not d or ma.cancelada(nf):
+            continue
+        tp = ma.tipo_nota(nf)
+        if tp == "outra":
+            continue
+        n = str(cm.get("idorcamento") or "")
+        v = chave(str(x.get("_loja")), n)
+        if not v or v[0] not in cods:
+            continue
+        if desde and v[-1] and v[-1] < desde:
+            continue
+        k = (cods[v[0]], str(x.get("_loja")))
+        t[k] = t.get(k, 0) + (1 if tp == "venda" else -1) * float(nf.get("valortotalnota") or 0)
+    return t
+A = somar(lambda l, n: so_num.get(n))
+B = somar(lambda l, n: por_loja.get((l, n)))
+C = somar(lambda l, n: por_loja.get((l, n)), desde="2026-11-01")
+for op in sorted(cods.values()):
+    print(f"\n== {op}: só pelo nº R$ {sum(v for (o, _), v in A.items() if o == op):,.2f} · por loja+nº R$ {sum(v for (o, _), v in B.items() if o == op):,.2f} · por loja+nº só O.S. de nov R$ {sum(v for (o, _), v in C.items() if o == op):,.2f}")
+    for l in sorted({l for (o, l) in B if o == op} | {l for (o, l) in A if o == op}):
+        print(f"   loja {l:>4}: só nº {A.get((op, l), 0):>11,.2f} · loja+nº {B.get((op, l), 0):>11,.2f} · nov {C.get((op, l), 0):>11,.2f}")
