@@ -370,6 +370,7 @@ def ler_api(hoje: date, dias: list, meses: list) -> dict:
         tok = ma.login(cli)
         notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, hoje)   # pedaços ao mesmo tempo (~12 min → poucos)
     print(f"🛰️ API do Movere: {len(notas)} notas de {ini:%d/%m} a {hoje:%d/%m} ({time.monotonic() - t0:.0f}s)")
+    notas += devolucoes_do_cliente(notas, ini, hoje) if meses else []
     for m_ini, m_fim in meses:
         eq, total = montar_api(notas, m_ini, m_fim)
         out["meses"][m_ini] = {"fim": m_fim, "lojas": [total], "vend": eq}
@@ -380,6 +381,22 @@ def ler_api(hoje: date, dias: list, meses: list) -> dict:
         print(f"▶ dia {d:%d/%m}: equipe com venda {len(eq)}")
     out["_notas"] = notas
     return out
+
+
+def devolucoes_do_cliente(notas: list, ini: date, hoje: date) -> list:
+    """Devoluções que o cliente (empresa) emitiu com a nota dele: a API não traz notas de entrada, então vêm do BI do Kleber
+    (até ontem; a de hoje entra amanhã). TI, 30/11/2026: notas 7480 (−R$ 4.152) e 10040 (−R$ 572) da Alyssandra.
+    Se o BI falhar, segue sem elas (a conferência mostra a diferença)."""
+    if not os.environ.get("ANALYTICS_LOGIN") or ini >= hoje:
+        return []
+    try:
+        import conferencia_bi as cb
+        devs = cb.devolucoes_do_cliente(notas, cb.bi_atacado(ini, hoje - timedelta(days=1), print))
+        print(f"↩️ Devoluções emitidas pelo cliente (do BI): {len(devs)} · R$ {sum(x['NF']['valortotalnota'] for x in devs):,.2f}")
+        return devs
+    except Exception as e:
+        print(f"⚠️ Não li as devoluções emitidas pelo cliente no BI ({type(e).__name__}: {str(e)[:150]})")
+        return []
 
 
 def vendedores(r: dict) -> list:

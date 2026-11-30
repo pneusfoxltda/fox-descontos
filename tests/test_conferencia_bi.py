@@ -94,6 +94,32 @@ def t_iso():
     assert cb._iso("13/11/2026") == "2026-11-13"
 
 
+def t_devolucao_emitida_pelo_cliente():
+    """TI 30/11/2026: cliente empresa devolve com a nota DELE (7480, 10040); a API não tem, o BI tem (negativo)."""
+    from resultados_atacado import montar_api
+    def v(cli, dia, valor, nota, desc="VENDA DE MERCADORIA ADQUIRIDA DE TERCEIROS"):
+        return {"NF": {"descricaoentradaesaida": desc, "valortotalnota": valor, "dtaemissao": f"{dia}T00:00:00", "idnotafiscal": nota,
+                       "Comercial": {"nomevendedor": "ALYSSANDRA SALES MARINHO", "tipopreco": 4}, "Cliente": {"idclifor": cli}, "Produtos": []}}
+    notas = [v("326147", "2026-11-24", 5097, 83129), v("263197", "2026-11-16", 572, 82921), v("263197", "2026-11-23", 390, 83063),
+             v("999", "2026-11-20", 100, 83000), v("999", "2026-11-21", 100, 83001, desc="DEVOLUÇÃO DE VENDA")]
+    bi = [{"cliente": "326147", "dia": "2026-11-24", "nota": "83129", "grupo": "ALYSSANDRA", "grupo_bi": "ALYSSANDRA SALES MARINHO", "valor": 5097},
+          {"cliente": "326147", "dia": "2026-11-27", "nota": "7480", "grupo": "ALYSSANDRA", "grupo_bi": "ALYSSANDRA SALES MARINHO", "valor": -4152},
+          {"cliente": "263197", "dia": "2026-11-23", "nota": "83063", "grupo": "ALYSSANDRA", "grupo_bi": "ALYSSANDRA SALES MARINHO", "valor": 390},
+          {"cliente": "263197", "dia": "2026-11-23", "nota": "10040", "grupo": "ALYSSANDRA", "grupo_bi": "ALYSSANDRA SALES MARINHO", "valor": -572},
+          # devolução que a Fox emitiu (está na API): não entra de novo
+          {"cliente": "999", "dia": "2026-11-21", "nota": "83001", "grupo": "ALYSSANDRA", "grupo_bi": "ALYSSANDRA SALES MARINHO", "valor": -100}]
+    devs = cb.devolucoes_do_cliente(notas, bi)
+    assert sorted((d["NF"]["idnotafiscal"], d["NF"]["valortotalnota"]) for d in devs) == [("10040", 572), ("7480", 4152)], devs
+    assert cb.devolucoes_do_cliente(notas + devs, bi) == []   # rodar de novo não duplica
+    eq, total = montar_api(notas + devs, date(2026, 11, 1), date(2026, 11, 28))
+    assert round(eq[0]["venda"], 2) == 5097 + 572 + 390 + 100 - 100 - 4152 - 572, eq
+    api = cb.notas_atacado(notas + devs, date(2026, 11, 1), date(2026, 11, 28))
+    conf = cb.comparar(api, bi)
+    assert not [m for m in conf["ALYSSANDRA"]["motivos"] if m["dia"] in ("2026-11-27", "2026-11-23")], conf   # os dois casos batem
+    ms = cb.motivos_devolucao_cliente(api)["ALYSSANDRA"]
+    assert len(ms) == 2 and all(m["diferenca"] == 0 for m in ms)
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

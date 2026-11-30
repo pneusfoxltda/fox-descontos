@@ -401,7 +401,7 @@ def notas_atacado(notas_brutas: list, ini: date, fim: date) -> list:
                     "nome": str(cl.get("razaosocial") or cl.get("nome") or "").strip(),
                     "dia": d.isoformat(), "nota": str(nf.get("idnotafiscal") or "").strip(), "os": str(cm.get("idorcamento") or ""),
                     "valor": s * float(nf.get("valortotalnota") or 0), "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0),
-                    "cancelada": ma.cancelada(nf), "tipopreco": cm.get("tipopreco")})
+                    "cancelada": ma.cancelada(nf), "tipopreco": cm.get("tipopreco"), "terceiros": bool(nf.get(TERCEIROS))})
     return api
 
 
@@ -422,6 +422,79 @@ def motivos_outro_tipo(api: list) -> dict:
     return out
 
 
+def _filtro_equipe_atacado(cli, tt, log=print) -> tuple:
+    """Filtro do BI com os vendedores da equipe do Atacado (sem ele o BI devolve os clientes de todos os vendedores)."""
+    from resultados_atacado import apelido, EQUIPE_ATACADO
+    dfv = _df(cli, tt, f"{MD()}/obj/{A_VENDEDOR}")
+    els = set()
+    for completo in EQUIPE_ATACADO:
+        j = cv._gd_json(cli, tt, f"{dfv}/elements?filter={completo.split()[0]}")
+        els |= {e["uri"] for e in (j.get("attributeElements") or {}).get("elements") or [] if apelido(e.get("title", ""))}
+    log(f"   BI: filtro com {len(els)} vendedor(es) da equipe")
+    return (f"[{MD()}/obj/{A_VENDEDOR}] IN ({', '.join('[' + u + ']' for u in sorted(els))})",) if els else ()
+
+
+def bi_atacado(ini: date, fim: date, log=print) -> list:
+    """Linhas do BI do Atacado (Faturamento LOJAS do Kleber), só a equipe: [{cliente, dia, nota, grupo (nome curto), valor}]."""
+    import httpx
+    from resultados_atacado import apelido
+    with httpx.Client(timeout=180) as cli:
+        tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
+        bi = bi_por_cliente_dia(cli, tt, REL_ATACADO, ini, fim, attr_grupo=A_VENDEDOR, log=log,
+                                filtros=_filtro_equipe_atacado(cli, tt, log))
+    for x in bi:
+        x["grupo_bi"] = x["grupo"]
+        x["grupo"] = apelido(x["grupo"]) or ""
+    return [x for x in bi if x["grupo"]]
+
+
+TERCEIROS = "_devolucao_do_cliente"
+
+
+def devolucoes_do_cliente(notas_brutas: list, bi: list) -> list:
+    """Devoluções que o CLIENTE emitiu (nota de entrada de terceiros: cliente empresa devolve com a nota DELE, ex.: 7480 e 10040 em
+    JI-PARANA, nov/2026). A API do Movere só tem as notas que a Fox emite (NotasFiscaisEmitidas; não há rota de notas de entrada),
+    então elas só existem no BI. Devolve notas no formato da API (DEVOLUÇÃO DE VENDA, valor positivo, marcadas com TERCEIROS) para
+    somar às notas da API: assim o painel desconta a devolução igual ao BI e à rotina 553.
+    Entra só a linha NEGATIVA do BI cuja nota não é uma nota da API deste cliente e sem devolução da API igual no mesmo dia."""
+    import movere_api as ma
+    api_notas, api_devs = set(), set()
+    for x in notas_brutas:
+        nf = x.get("NF") or x
+        c = str((nf.get("Cliente") or {}).get("idclifor") or "").strip()
+        api_notas.add((c, str(nf.get("idnotafiscal") or "").strip()))
+        if ma.tipo_nota(nf) == "devolucao":
+            api_devs.add((c, str(ma._dia(nf.get("dtaemissao"))), round(float(nf.get("valortotalnota") or 0), 2)))
+    junta = {}
+    for x in bi:
+        if x["valor"] >= 0 or not x.get("nota") or (x["cliente"], x["nota"]) in api_notas:
+            continue
+        k = (x["cliente"], x["dia"], x["nota"], x.get("grupo_bi") or x["grupo"])
+        junta[k] = junta.get(k, 0.0) + x["valor"]
+    out = []
+    for (c, dia, nota, vend), v in sorted(junta.items()):
+        v = round(-v, 2)
+        if v <= 0 or (c, dia, v) in api_devs:
+            continue
+        out.append({"NF": {TERCEIROS: True, "idnotafiscal": nota, "dtaemissao": f"{dia}T00:00:00", "descricaoentradaesaida": "DEVOLUÇÃO DE VENDA",
+                           "valortotalnota": v, "Cliente": {"idclifor": c}, "Comercial": {"nomevendedor": vend, "tipopreco": 4},
+                           "Produtos": []}})
+    return out
+
+
+def motivos_devolucao_cliente(api: list) -> dict:
+    """{vendedor: [motivo informativo]} das devoluções emitidas pelo cliente (vieram do BI e já estão descontadas no painel)."""
+    out = {}
+    for x in api:
+        if x.get("terceiros"):
+            out.setdefault(x["grupo"], []).append({
+                "motivo": "Devolução emitida pelo cliente (desconta)", "cliente": x["cliente"], "nome": x.get("nome") or "", "dia": x["dia"],
+                "nota": x["nota"], "os": "", "api": x["valor"], "bi": x["valor"], "diferenca": 0.0,
+                "explica": f"O cliente devolveu com a nota dele ({x['nota']}). A API do Movere não traz notas de entrada; o painel pega "
+                           f"esta devolução do BI e desconta de quem vendeu, igual ao BI e à rotina 553."})
+    return out
+
+
 def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_no_banco: bool = True) -> dict:
     """Atacado da API (equipe, todos os tipos de preço) × BI "Faturamento LOJAS" do painel do Kleber (por vendedor, todas as
     lojas, inclusive Guajará-Mirim), do dia 1º até ontem, cliente × dia. As vendas com tipo de preço que não é 4 ATACADO contam
@@ -433,25 +506,16 @@ def conferir_atacado(hoje: date, notas=None, chave: str = "", log=print, gravar_
         import movere_api as ma
         with httpx.Client(timeout=120) as c:
             notas = ma.buscar_paralelo(c, ma.login(c), "/api/NotasFiscaisEmitidas", ini, ate)
+    bi = bi_atacado(ini, ate, log)
+    if not any((x.get("NF") or x).get(TERCEIROS) for x in notas):   # a rodada não trouxe as devoluções do cliente: põe agora
+        notas = list(notas) + devolucoes_do_cliente(notas, bi)
     api = notas_atacado(notas, ini, ate)
-    with httpx.Client(timeout=180) as cli:
-        tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
-        # só a equipe (sem isso o BI devolve os clientes de todos os vendedores da empresa)
-        dfv = _df(cli, tt, f"{MD()}/obj/{A_VENDEDOR}")
-        els = set()
-        for completo in EQUIPE_ATACADO:
-            j = cv._gd_json(cli, tt, f"{dfv}/elements?filter={completo.split()[0]}")
-            els |= {e["uri"] for e in (j.get("attributeElements") or {}).get("elements") or [] if apelido(e.get("title", ""))}
-        filt = (f"[{MD()}/obj/{A_VENDEDOR}] IN ({', '.join('[' + u + ']' for u in sorted(els))})",) if els else ()
-        log(f"   BI: filtro com {len(els)} vendedor(es) da equipe")
-        bi = bi_por_cliente_dia(cli, tt, REL_ATACADO, ini, ate, attr_grupo=A_VENDEDOR, log=log, filtros=filt)
-    for x in bi:
-        x["grupo"] = apelido(x["grupo"]) or ""
-    bi = [x for x in bi if x["grupo"]]
     conf = comparar(api, bi)
     for nome in set(EQUIPE_ATACADO.values()):
         conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
     for nome, ms in motivos_outro_tipo(api).items():   # informativo, depois dos motivos de verdade
+        conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})["motivos"] += ms
+    for nome, ms in motivos_devolucao_cliente(api).items():
         conf.setdefault(nome, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})["motivos"] += ms
     log(f"🔎 Atacado × BI (Kleber) de {ini:%d/%m} a {ate:%d/%m}: API {len(api)} notas · BI {len(bi)} linhas")
     for g, v in sorted(conf.items()):

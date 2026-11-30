@@ -19,7 +19,7 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Devolução": "#0369a1", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Devolução": "#0369a1", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Devolução emitida pelo cliente (desconta)": "#0369a1", "Valor diferente": "#475569"};
   const URL_ = typeof SB_URL !== "undefined" ? SB_URL : (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
   const KEY_ = typeof SB_KEY !== "undefined" ? SB_KEY : (typeof SUPA_KEY !== "undefined" ? SUPA_KEY : "");
   let LINHAS = [], mesSel = "", aberto = "";
@@ -64,7 +64,8 @@
   // na linha fica só a etiqueta e, quando muda de linha para linha (devolução, outro operador), o detalhe embaixo do cliente.
   const GERAL = {"Devolução": "Nota de devolução: o painel e a rotina 553 descontam; o BI não desconta deste grupo.",
                  "No BI com outro operador": "O BI pôs a venda em outra pessoa; no Movere a O.S. é desta operadora.",
-                 "No BI sem operador": "O BI tem a venda sem operador (Não informado); no Movere a O.S. é desta operadora."};
+                 "No BI sem operador": "O BI tem a venda sem operador (Não informado); no Movere a O.S. é desta operadora.",
+                 "Devolução emitida pelo cliente (desconta)": "O cliente (empresa) devolveu com a nota dele; a API não traz notas de entrada, então o painel pega a devolução do BI e desconta de quem vendeu."};
   const primeiraFrase = t => String(t || "").split(/(?<=\.)\s/)[0];
   function tabelaMotivos(g) {
     if (!g.motivos || !g.motivos.length) return `<tr class="cb-mot"><td colspan="5">Tudo bate com o BI.</td></tr>`;
