@@ -141,8 +141,113 @@ def montar_api(notas: list, ini: date, fim: date) -> tuple:
 
 
 # ── Venda GM (Guajará-Mirim), TI 29/11/2026: todas as vendas da loja, por vendedor, sem meta ──
-def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
-    """Linhas por vendedor das notas da loja de Guajará-Mirim no período (vendas − devoluções, canceladas fora)."""
+DASH_KLEBER = 1186670   # "Kleber - Faturamento Geral Lojas": relatórios "Vendas Guajará Região …" (um por região)
+
+
+def _cidade(c) -> str:
+    """Cidade comparável: sem acento/pontuação, "D'OESTE"/"D OESTE"/"DOESTE" = "DO OESTE", só a parte antes de "(" ."""
+    import re
+    t = _nome(str(c or "").split("(")[0]).replace("?", " ").replace("'", " ").replace("-", " ")
+    t = re.sub(r"\bD\s*OESTE\b|\bDOESTE\b", "DO OESTE", t)
+    t = re.sub(r"\bJIPARANA\b", "JI PARANA", t)
+    return " ".join(t.split())
+
+
+def equipe_gm(log=print) -> tuple:
+    """Quem trabalha no posto de Guajará-Mirim e as regiões (TI, 30/11/2026), dos relatórios "Vendas Guajará Região …" do painel
+    do Kleber no BI: (nomes de todos, [{"nome": região, "vend": {nomes}, "cid": {cidades} | None, "pneu_carro": bool}]).
+    ({}, []) se o BI falhar. Os valores são calculados pela API (venda_gm)."""
+    import re
+    try:
+        with httpx.Client(timeout=120) as cli:
+            tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
+            md = f"/gdc/md/{cv.PID}"
+            pd = cv._gd_json(cli, tt, f"{md}/obj/{DASH_KLEBER}")["projectDashboard"]
+            rels = [it["reportItem"]["obj"] for tab in pd["content"].get("tabs") or [] for it in tab.get("items") or [] if it.get("reportItem")]
+            dfs, cache = {}, {}
+
+            def titulos(attr, ids):
+                if attr not in dfs:
+                    dfs[attr] = cv._gd_json(cli, tt, f"{md}/obj/{attr}")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
+                out = set()
+                for x in ids:   # um por um: o BI devolve só o 1º quando se pede vários ids juntos
+                    if (attr, x) not in cache:
+                        j = cv._gd_json(cli, tt, f"{dfs[attr]}/elements?id={x}")
+                        cache[(attr, x)] = [e["title"] for e in (j.get("attributeElements") or {}).get("elements") or [] if e.get("title")]
+                    out |= set(cache[(attr, x)])
+                return out
+            regioes, nomes = [], set()
+            for r in rels:
+                rep = cv._gd_json(cli, tt, r)["report"]
+                tit = rep["meta"]["title"]
+                if "GUAJAR" not in _nome(tit):
+                    continue
+                base = cv._gd_json(cli, tt, rep["content"]["definitions"][-1])["reportDefinition"]["content"]
+                reg = {"nome": re.sub(r"(?i)^\s*vendas\s+guajar.\s+regi.o\s+", "", tit).strip(" -"), "vend": set(), "cid": None, "pneu_carro": False}
+                for f in base.get("filters") or []:
+                    e = f.get("expression", "")
+                    if e.strip().upper().startswith("NOT"):
+                        continue
+                    if "/obj/1669]" in e:
+                        reg["vend"] |= {_nome(t) for t in titulos("1669", re.findall(r"obj/1669/elements\?id=(\d+)", e))}
+                    if "/obj/1527]" in e:
+                        reg["cid"] = {_cidade(t) for t in titulos("1527", re.findall(r"obj/1527/elements\?id=(\d+)", e))}
+                    # Filtro de família (Auto Center VLH: MULTIMARCAS CAR/TRUCK, PASSEIO BRIDGESTONE, IMPORTADOS CAR/TRUCK): NÃO aplicado.
+                    # A API não traz a família dos itens de caminhão; sem o filtro a região bate com o BI no centavo (nov/2026).
+                if reg["vend"]:
+                    regioes.append(reg)
+                    nomes |= reg["vend"]
+        regioes.sort(key=lambda g: g["nome"])
+        log(f"🏭 Equipe do posto de Guajará-Mirim (BI do Kleber): {len(nomes)} vendedor(es) em {len(regioes)} região(ões)")
+        return nomes, regioes
+    except Exception as e:
+        log(f"⚠️ Não li a equipe do posto no BI ({type(e).__name__}): a Venda GM mostra todos os vendedores da loja")
+        return set(), []
+
+
+def montar_regioes(notas: list, cod_gm: str, ini: date, fim: date, regioes: list, cad: set = None) -> list:
+    """Uma linha por região × vendedor (igual às planilhas "Vendas Guajará Região …"): vendedor da região E cidade do cliente
+    na lista da região (sem lista = qualquer cidade). Região com filtro de família (pneu de carro) conta só a parte da nota dos
+    itens do cadastro de pneus de carro da API. Uma venda pode entrar em 2 regiões, como no BI."""
+    out = {}
+    for x in notas:
+        nf = x.get("NF") or x
+        if str(x.get("_loja", "")) != str(cod_gm):
+            continue
+        cm, cl = nf.get("Comercial") or {}, nf.get("Cliente") or {}
+        d = ma_dia(nf.get("dtaemissao"))
+        tipo = tipo_nota(nf)
+        if tipo == "outra" or not d or not (ini <= d <= fim):
+            continue
+        v, cid = _nome(cm.get("nomevendedor") or ""), _cidade(cl.get("cidade"))
+        s = 1 if tipo == "venda" else -1
+        prods = nf.get("Produtos") or []
+        for g in regioes:
+            if v not in g["vend"] or (g["cid"] is not None and cid not in g["cid"]):
+                continue
+            valor, pn = s * float(nf.get("valortotalnota") or 0), [p for p in prods if eh_pneu(p.get("descricao"))]
+            if g["pneu_carro"] and cad is not None:
+                tot = sum(float(p.get("valortotalitem") or 0) for p in prods)
+                dentro = [p for p in prods if str(p.get("codigo")) in cad]
+                if not dentro:
+                    continue
+                valor *= (sum(float(p.get("valortotalitem") or 0) for p in dentro) / tot) if tot else 1
+                pn = dentro
+            cod = str(cm.get("idvendedor") or "0")
+            r = out.setdefault((g["nome"], cod), {"regiao": g["nome"], "cod": cod,
+                                                   "nome": " ".join(str(cm.get("nomevendedor") or "").split()).title(),
+                                                   "venda": 0.0, "vendas": 0, "pneus": 0.0, "pneus_vendas": 0})
+            q = sum(float(p.get("quantidade") or 0) for p in pn)
+            r["venda"] += valor
+            r["vendas"] += s
+            r["pneus"] += s * q
+            r["pneus_vendas"] += s * (1 if q else 0)
+    return [dict(x, venda=round(x["venda"], 2), pneus=round(x["pneus"], 2)) for x in out.values()]
+
+
+def montar_gm(notas: list, cod_gm: str, ini: date, fim: date, equipe: set = None) -> list:
+    """Linhas por vendedor das notas da loja de Guajará-Mirim no período (vendas − devoluções, canceladas fora).
+    equipe = nomes de quem trabalha no posto (equipe_gm); vazio/None = todos."""
     v = {}
     for x in notas:
         nf = x.get("NF") or x
@@ -154,6 +259,8 @@ def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
         if tipo == "outra" or not d or not (ini <= d <= fim):
             continue
         s = 1 if tipo == "venda" else -1
+        if equipe and _nome(cm.get("nomevendedor") or "") not in equipe:
+            continue
         cod = str(cm.get("idvendedor") or "0")
         r = v.setdefault(cod, {"cod": cod, "nome": " ".join(str(cm.get("nomevendedor") or "Sem vendedor").split()).title(),
                                "venda": 0.0, "vendas": 0, "pneus": 0.0, "pneus_vendas": 0})
@@ -165,19 +272,29 @@ def montar_gm(notas: list, cod_gm: str, ini: date, fim: date) -> list:
     return [dict(x, venda=round(x["venda"], 2), pneus=round(x["pneus"], 2)) for x in v.values()]
 
 
-def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list):
+def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equipe: set = None, regioes: list = None, cad: set = None):
     """Grava o mês e cada dia do mês (até hoje) em gm_vendedores (SQL 37)."""
     H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
     url, agora = f"{cv.SUPABASE_URL}/rest/v1/gm_vendedores", datetime.now(timezone.utc).isoformat()
     for m_ini, m_fim in meses:
         mes = m_ini.isoformat()
         cli.delete(f"{url}?mes=eq.{mes}", headers=cv._sb_headers(chave)).raise_for_status()
-        linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim)]
+        linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim, equipe)]
         d = m_ini
         while d <= m_fim:
-            linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d)]
+            linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d, equipe)]
             d += timedelta(days=1)
-        _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, linhas)
+        if regioes:   # SQL 38: periodo 'regiao' (mês) e 'regiao_hoje', cod = "região|código"
+            for per, a, b in (("regiao", m_ini, m_fim), ("regiao_hoje", max(m_ini, min(hoje, m_fim)), min(hoje, m_fim))):
+                linhas += [dict(x, cod=f"{x['regiao']}|{x['cod']}", mes=mes, periodo=per, dia=b.isoformat(), atualizado_em=agora)
+                           for x in montar_regioes(notas, cod_gm, a, b, regioes, cad)]
+        try:
+            _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, linhas)
+        except httpx.HTTPStatusError:
+            if not regioes:
+                raise
+            print("⚠️ Regiões não gravaram (falta o SQL 38?): grava só o geral")
+            _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, [l for l in linhas if not l["periodo"].startswith("regiao")])
         print(f"🏭 Venda GM {m_ini:%m/%Y}: {sum(1 for l in linhas if l['periodo'] == 'mes')} vendedor(es) · {len(linhas)} linha(s) gravadas")
 
 
@@ -194,13 +311,28 @@ def venda_gm(notas, hoje: date, meses: list, chave: str):
             if notas is None:
                 notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", min(m[0] for m in meses), hoje, lojas_=[cod])
         print(f"🏭 Venda GM: loja {cod} · {sum(1 for x in notas if str(x.get('_loja')) == cod)} notas")
+        equipe, regioes = equipe_gm() if os.environ.get("ANALYTICS_LOGIN") else (set(), [])
+        cad = None
+        if any(g["pneu_carro"] for g in regioes):
+            try:
+                from resultados_varejo import cadastro_carro
+                with httpx.Client(timeout=120) as cli:
+                    cad = cadastro_carro(cli, ma.login(cli))
+            except Exception as e:
+                print(f"⚠️ Cadastro de pneus de carro não lido ({type(e).__name__})")
         if DRY or not chave:
             for m_ini, m_fim in meses:
-                tot = sum(x["venda"] for x in montar_gm(notas, cod, m_ini, m_fim))
-                print(f"   {m_ini:%m/%Y}: total R$ {tot:,.2f}")
+                todos = montar_gm(notas, cod, m_ini, m_fim)
+                so = montar_gm(notas, cod, m_ini, m_fim, equipe)
+                print(f"   {m_ini:%m/%Y}: loja inteira R$ {sum(x['venda'] for x in todos):,.2f} ({len(todos)} vendedores) · "
+                      f"só a equipe do posto R$ {sum(x['venda'] for x in so):,.2f} ({len(so)} vendedores)")
+                rg = montar_regioes(notas, cod, m_ini, m_fim, regioes, cad)
+                for g in regioes:
+                    print(f"      região {g['nome']:28} R$ {sum(x['venda'] for x in rg if x['regiao'] == g['nome']):>12,.2f}"
+                          f" ({sum(1 for x in rg if x['regiao'] == g['nome'])} vendedores com venda)")
             return
         with httpx.Client(timeout=60) as cli:
-            gravar_gm(cli, chave, notas, cod, hoje, meses)
+            gravar_gm(cli, chave, notas, cod, hoje, meses, equipe, regioes, cad)
     except httpx.HTTPStatusError as e:
         print(f"⚠️ Venda GM não gravou ({e.response.status_code}): rodou o SQL 37?")
     except Exception as e:
