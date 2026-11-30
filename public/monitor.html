@@ -185,11 +185,11 @@ const ROBOS = [
 // quando ele termina (≈ 17h35), acorda Ligações, Descontos, Varejo, Atacado e Funil: tudo pronto antes das 18h.
 const HORARIOS = [   // horário novo (TI, 30/11/2026): tudo pela API do Movere, prontos nas horas cheias
   {nome: "📊 Painel do Televendas", onde: "/televendas.html", arq: "sync-televendas.yml", o: "vendas e metas do televendas (API do Movere)",
-   rodadas: "seg a sex: 7h45 … 17h45 · sáb: 7h45 … 11h45 (disparado de fora aos :45)", pronto: "seg a sex: 8h, 9h … 18h · sáb: 8h … 12h (≈ :50)", dom: "não atualiza"},
+   rodadas: "seg a sex: 7h45 … 17h45 · sáb: 7h45 … 11h45 (disparado de fora aos :45) · mês inteiro às 7h45 e no fechamento, depois da última", pronto: "seg a sex: 8h, 9h … 18h · sáb: 8h … 12h (≈ :50)", dom: "não atualiza"},
   {nome: "🏪 Resultado Varejo", onde: "/resultados", arq: "sync-televendas.yml", o: "vendido hoje, mês, pneus, ranking das lojas e vendedores",
-   rodadas: "logo depois do Televendas, nas mesmas horas · conferência com o BI na rodada das 7h45", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza (reserva 19h10)"},
+   rodadas: "logo depois do Televendas, nas mesmas horas · conferência com o BI na rodada das 7h45 · fechamento do mês depois da última (≈ 18h30)", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza (reserva 19h10)"},
   {nome: "📦 Resultado Atacado + 🏭 Venda GM", onde: "/atacado", arq: "sync-televendas.yml", o: "equipe do Atacado, metas, últimos 5 dias e Guajará-Mirim",
-   rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 7h45", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza"},
+   rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 7h45 · fechamento do mês depois da última", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h (≈ :53)", dom: "não atualiza"},
   {nome: "🏷️ Descontos · venda concluída", onde: "App de descontos e /consulta.html", arq: "conferir-vendas-movere.yml", o: "descontos que viraram venda no Movere (BI 742591 + API)",
    rodadas: "junto com o Televendas, nas mesmas horas", pronto: "seg a sex: 8h … 18h · sáb: 8h … 12h", dom: "não atualiza"},
   {nome: "📞 Ligações das lojas", onde: "/ligacoes.html", arq: "ligacoes-lojas.yml", o: "clientes novos (cotações de ontem), quem comprou, agendados do Kommo",
