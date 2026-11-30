@@ -255,6 +255,7 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
 .modal-row small{display:block;font-size:11px;color:var(--fx-tx4,#9aabb8)}
 </style>
 <script src="/tema-comum.js"></script>
+<script src="/pneus-card.js"></script>
 <script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
 </head>
 <body>
@@ -458,7 +459,7 @@ function renderGM() {
     <div class="kpis">
       <div class="kpi"><div class="kpi-label">Vendido ${rotHoje.toLowerCase()}</div><div class="kpi-valor">${brl(soma(hj, "venda"))}</div><div class="kpi-sub">${num(soma(hj, "vendas"))} vendas · ${num(soma(hj, "pneus"))} pneus</div></div>
       <div class="kpi"><div class="kpi-label">Vendido no mês</div><div class="kpi-valor">${brl(soma(vMes, "venda"))}</div><div class="kpi-sub">${num(soma(vMes, "vendas"))} vendas</div></div>
-      <div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">${num(soma(vMes, "pneus"))}</div><div class="kpi-sub">${rotHoje}: ${num(soma(hj, "pneus"))} pneus · em ${num(soma(vMes, "pneus_vendas"))} vendas no mês</div></div>
+      ${window.cartaoPneus ? cartaoPneus({classe: "kpi", icone: PNEU, mes: soma(vMes, "pneus"), vendas: soma(vMes, "pneus_vendas"), hoje: soma(hj, "pneus"), metas: null, duPass: du.filter(d => d <= Number(diaRef.slice(8, 10))).length, duTotal: du.length}) : ""}
     </div>
     <div class="table-wrap" style="margin-top:16px;"><table>
       <thead><tr><th rowspan="2">Vendedor</th><th rowspan="2">${rotHoje}</th><th rowspan="2">${PNEU} Pneus<br>${rotHoje.toLowerCase()}</th>
@@ -524,7 +525,7 @@ function render() {
     <div class="kpi"><div class="kpi-label">% desejado do dia</div><div class="kpi-valor">${pct(pctDesejado)}</div><div class="kpi-sub">${duFechados} de ${duTotal} dias úteis fechados</div></div>
     <div class="kpi"><div class="kpi-label">Falta para a meta</div><div class="kpi-valor vermelho">${brl(faltaMeta)}</div><div class="kpi-sub">${duRestantes} dia${duRestantes !== 1 ? "s" : ""} út${duRestantes !== 1 ? "eis" : "il"} restante${duRestantes !== 1 ? "s" : ""}</div></div>
     <div class="kpi"><div class="kpi-label">Setor precisa por dia</div><div class="kpi-valor">${brl(precisaPorDia)}</div><div class="kpi-sub">meta diária original ${brl(duTotal ? metaSetor / duTotal : 0)}</div></div>
-    <div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">${tMes && tMes.pneus != null ? num(tMes.pneus) : "…"}</div><div class="kpi-sub">${tMes && tMes.pneus != null ? `Hoje: ${num((totDia[hoje] || {}).pneus || 0)} pneus · no mês em ${num(tMes.pneus_vendas)} vendas` : "aguardando o robô"}</div></div>`;
+    ${tMes && tMes.pneus != null && window.cartaoPneus ? cartaoPneus({classe: "kpi", icone: PNEU, mes: tMes.pneus, vendas: tMes.pneus_vendas, hoje: totDia[hoje] ? Number(totDia[hoje].pneus || 0) : 0, metas: null, duPass: duPassados, duTotal}) : `<div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">…</div><div class="kpi-sub">aguardando o robô</div></div>`}`;
 
   const celDia = (x, d) => {
     if (!x || !Number(x.venda)) return `<td class="dia-col" style="font-size:13px"></td>`;
