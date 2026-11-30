@@ -123,6 +123,36 @@
         : " As compras se espalham pelo mês: vale manter o contato com o cliente nas semanas seguintes.")) + `</p>`;
     return `<div class="ft-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${cartoes}</div>${g}${leitura}`;
   }
+  // Conversão semana a semana em português simples (TI, 30/11/2026): cartões, grade, todas as semanas no eixo e mouse em cada ponto
+  function controleSemanal(s) {
+    const S = s.semanas || [];
+    if (!S.length || s.media == null) return "";
+    const fora = new Set(s.fora || []), topo = Math.max(s.lim_sup || 0, ...S.map(w => w.taxa), .02);
+    const passo = topo <= .05 ? .01 : topo <= .15 ? .02 : topo <= .3 ? .05 : .1, ymax = Math.ceil(topo * 1.08 / passo) * passo;
+    const W = 560, H = 170, x0 = 40, X = i => x0 + 10 + i / Math.max(1, S.length - 1) * (W - x0 - 30), Y = v => 10 + (1 - v / ymax) * H;
+    let g = `<svg viewBox="0 0 ${W} ${H + 44}" style="width:100%;max-width:${W}px">`;
+    for (let v = 0; v <= ymax + 1e-9; v += passo) g += `<line x1="${x0}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef2f7"/><text x="${x0 - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#64748b">${Math.round(v * 100)}%</text>`;
+    g += `<rect x="${x0}" y="${Y(s.lim_sup)}" width="${W - x0 - 10}" height="${Math.max(1, Y(s.lim_inf) - Y(s.lim_sup))}" fill="#dcfce7"/>
+      <line x1="${x0}" x2="${W - 10}" y1="${Y(s.media)}" y2="${Y(s.media)}" stroke="#16a34a" stroke-dasharray="4"/>
+      <text x="${x0 + 4}" y="${Y(s.media) - 4}" font-size="10" fill="#15803d">média ${pct(s.media, 1)}</text>`;
+    g += `<polyline fill="none" stroke="#0F1F3D" stroke-width="2.2" points="${S.map((w, i) => X(i) + "," + Y(w.taxa)).join(" ")}"/>`;
+    const passoX = S.length > 10 ? 2 : 1;
+    S.forEach((w, i) => {
+      const vm = fora.has(w.semana), cor = !vm ? "#0F1F3D" : w.taxa > s.media ? "#16a34a" : "#CC1F1F";
+      g += `<circle cx="${X(i)}" cy="${Y(w.taxa)}" r="${vm ? 5.5 : 3.5}" fill="${cor}"><title>Semana de ${fmtD(w.semana)}: ${pct(w.taxa, 1)} compraram em até 14 dias (${num(w.n)} clientes)${vm ? " · fora do normal" : ""}</title></circle>`;
+      if (vm) g += `<text x="${X(i)}" y="${Y(w.taxa) + (w.taxa > s.media ? -9 : 17)}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${cor}">${pct(w.taxa, 1)}</text>`;
+      if (i % passoX === 0 || i === S.length - 1) g += `<text x="${X(i)}" y="${H + 26}" font-size="9.5" text-anchor="middle" fill="#64748b">${fmtD(w.semana)}</text>`;
+    });
+    g += `<text x="${(x0 + W) / 2}" y="${H + 40}" font-size="10" text-anchor="middle" fill="#64748b">semana em que o cliente entrou (começa na segunda-feira) · passe o mouse nos pontos</text></svg>`;
+    const ult = S[S.length - 1], melhor = S.reduce((a, w) => w.taxa > a.taxa ? w : a), pior = S.reduce((a, w) => w.taxa < a.taxa ? w : a);
+    const situ = fora.has(ult.semana) ? (ult.taxa > s.media ? "acima do normal 🎉" : "abaixo do normal ⚠️") : "dentro do normal";
+    return `<div class="ft-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+      <div class="ft-k"><span>Última semana</span><b>${pct(ult.taxa, 1)}</b><small>sem. de ${fmtD(ult.semana)} · ${situ}</small></div>
+      <div class="ft-k"><span>Média</span><b>${pct(s.media, 1)}</b><small>normal: ${pct(s.lim_inf, 1)} a ${pct(s.lim_sup, 1)}</small></div>
+      <div class="ft-k"><span>Melhor semana</span><b>${pct(melhor.taxa, 1)}</b><small>sem. de ${fmtD(melhor.semana)}</small></div>
+      <div class="ft-k"><span>Pior semana</span><b>${pct(pior.taxa, 1)}</b><small>sem. de ${fmtD(pior.semana)}</small></div></div>${g}
+      <p style="font-size:12px;color:#64748b;margin:6px 0 0">Só aparecem semanas que já tiveram 14 dias para o cliente comprar (a semana atual e a anterior ainda não).</p>`;
+  }
   function linha(pontos, {ymax = 1, faixa = null, W = 560, H = 160, rotX = v => v, rotY = v => pct(v)} = {}) {
     if (!pontos.length) return "";
     const xs = pontos.map(p => p[0]), xmin = Math.min(...xs), xmax = Math.max(...xs, xmin + 1);
@@ -261,8 +291,8 @@
         curvaCompra(r.sobrevivencia.curva || [], r.sobrevivencia.chance || {})) + `</div>`;
     // Controle semanal + modelo
     const s = r.semanal || {};
-    h += `<div class="ft-2">` + sec("8. Controle semanal da conversão", s.media != null ? `Conversão em até 14 dias por semana de entrada. Faixa verde = média (${pct(s.media, 1)}) ± 2 desvios (${pct(s.lim_inf, 1)} a ${pct(s.lim_sup, 1)}). Ponto vermelho = semana fora do normal (problema real, não variação).` : "Ainda são poucas semanas para o controle.",
-      linha((s.semanas || []).map((w, i) => [i, w.taxa, (s.fora || []).includes(w.semana)]), {ymax: Math.max(.05, s.lim_sup || 0, ...(s.semanas || []).map(w => w.taxa)) * 1.1, faixa: s.media != null ? [s.lim_inf, s.lim_sup, s.media] : null, rotX: i => (s.semanas[i] ? "sem. " + fmtD(s.semanas[i].semana) : "")}))
+    h += `<div class="ft-2">` + sec("8. Conversão semana a semana", s.media != null ? `Cada ponto é uma <b>semana</b>: de cada 100 clientes que entraram naquela semana, quantos compraram em até 14 dias. A <b>faixa verde</b> é o normal da equipe (${pct(s.lim_inf, 1)} a ${pct(s.lim_sup, 1)}): subir e descer dentro dela é variação comum. <b>Ponto vermelho</b> = fora da faixa: algo mudou de verdade naquela semana, para melhor ou para pior, e vale investigar.` : "Ainda são poucas semanas para comparar.",
+      controleSemanal(s))
       + sec("9. Lead scoring (chance de compra)", r.modelo ? `Modelo treinado com ${num(r.modelo.n_treino)} clientes que já tiveram 30 dias (${pct(r.modelo.base, 1)} compraram). Validação nos 20% mais recentes: AUC ${r.modelo.auc != null ? r.modelo.auc.toFixed(2).replace(".", ",") : ""} (0,5 = chute · 1 = perfeito).` : "Ainda sem dados suficientes para o modelo.",
         r.modelo ? `<div class="ft-tw"><table><tr><th>O que mais pesa</th><th>Efeito</th></tr>${r.modelo.fatores.map(([n, w]) => `<tr><td style="text-align:left">${E(n)}</td><td style="color:${w >= 0 ? "#16a34a" : "#CC1F1F"};font-weight:700">${w >= 0 ? "aumenta" : "diminui"} a chance</td></tr>`).join("")}</table></div>` : "") + `</div>`;
     // Origem
