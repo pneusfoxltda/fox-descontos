@@ -28,6 +28,13 @@
   #conf-bi table{width:100%;border-collapse:collapse;font-size:13px}
   #conf-bi th{background:var(--fx-hd,#0F1F3D);color:#fff;font-size:11px;padding:8px;text-align:left;white-space:nowrap}
   #conf-bi td{padding:8px;border-top:1px solid var(--fx-bd,#eef2f7);color:var(--fx-tx,#1a2332)}
+  #conf-bi .cb-tab td,#conf-bi .cb-tab th{white-space:normal;vertical-align:top;text-align:left}
+  #conf-bi .cb-tab td.n,#conf-bi .cb-tab th.n{text-align:right;white-space:nowrap}
+  #conf-bi .cb-mt{white-space:nowrap!important;width:1%}
+  #conf-bi .cb-cl{min-width:240px}
+  #conf-bi .cb-det{font-size:11px;opacity:.7;margin-top:3px;line-height:1.35}
+  #conf-bi .cb-leg{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12px;line-height:1.4}
+  #conf-bi .cb-leg .cb-tag{flex:none}
   #conf-bi td.n,#conf-bi th.n{text-align:right;white-space:nowrap}
   #conf-bi tr.cb-g{cursor:pointer}#conf-bi tr.cb-g:hover{background:var(--fx-s2,#f5f8fc)}
   #conf-bi .ok{color:var(--fx-oktx,#15803d);font-weight:700}#conf-bi .ruim{color:var(--fx-ertx,#b91c1c);font-weight:700}
@@ -48,17 +55,26 @@
 
   function pct(api, bi) { return bi ? ((api / bi - 1) * 100) : 0; }
 
+  // Layout (TI, 30/11/2026: "ficou meio desconfigurado"): a explicação de cada motivo aparece UMA vez, na legenda de cima;
+  // na linha fica só a etiqueta e, quando muda de linha para linha (devolução, outro operador), o detalhe embaixo do cliente.
+  const GERAL = {"Devolução": "Nota de devolução: o painel e a rotina 553 descontam; o BI não desconta deste grupo.",
+                 "No BI com outro operador": "O BI pôs a venda em outra pessoa; no Movere a O.S. é desta operadora.",
+                 "No BI sem operador": "O BI tem a venda sem operador (Não informado); no Movere a O.S. é desta operadora."};
+  const primeiraFrase = t => String(t || "").split(/(?<=\.)\s/)[0];
   function tabelaMotivos(g) {
     if (!g.motivos || !g.motivos.length) return `<tr class="cb-mot"><td colspan="5">Tudo bate com o BI.</td></tr>`;
+    const detalhe = m => (m.motivo in GERAL) ? `<div class="cb-det">${E(primeiraFrase(m.explica))}</div>` : m.motivo === "Loja fora do Varejo" ? `<div class="cb-det">${E(m.explica)}</div>` : "";
     const linhas = g.motivos.map(m => `<tr>
-      <td><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}">${E(m.motivo)}</span>${m.explica && m.motivo !== "Loja fora do Varejo" ? `<div style="font-size:11px;opacity:.75;margin-top:4px;max-width:300px;line-height:1.35">${E(m.explica)}</div>` : ""}</td>
-      <td>${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<br><small>vendedor: ${E(m.vendedor)}</small>` : ""}${m.motivo === "Loja fora do Varejo" ? E(m.explica) : ""}</td><td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
+      <td class="cb-mt"><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}">${E(m.motivo)}</span></td>
+      <td class="cb-cl">${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<div class="cb-det">vendedor: ${E(m.vendedor)}</div>` : ""}${detalhe(m)}</td>
+      <td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
       <td class="n">${brl(m.api)}</td><td class="n">${brl(m.bi)}</td><td class="n ${m.diferenca < 0 ? "ruim" : ""}">${brl(m.diferenca)}</td></tr>`).join("");
     const conta = {};
-    g.motivos.forEach(m => { const c = conta[m.motivo] || (conta[m.motivo] = {n: 0, v: 0}); c.n++; c.v += m.diferenca; });
-    const resumo = Object.entries(conta).map(([k, c]) => `<span class="cb-tag" style="background:${COR[k] || "#475569"}">${E(k)}: ${c.n} · ${brl(c.v)}</span>`).join(" ");
-    return `<tr class="cb-mot"><td colspan="5"><div style="margin:4px 0 8px;display:flex;gap:6px;flex-wrap:wrap">${resumo}</div>
-      <div class="cb-tw"><table><thead><tr><th>Motivo</th><th>Cliente</th><th>Dia</th><th>Nota</th><th>O.S.</th><th class="n">API</th><th class="n">BI</th><th class="n">Diferença</th></tr></thead>
+    g.motivos.forEach(m => { const c = conta[m.motivo] || (conta[m.motivo] = {n: 0, v: 0, ex: m.explica}); c.n++; c.v += m.diferenca; });
+    const legenda = Object.entries(conta).map(([k, c]) => `<div class="cb-leg"><span class="cb-tag" style="background:${COR[k] || "#475569"}">${E(k)}: ${c.n} · ${brl(c.v)}</span>
+      <span>${E(GERAL[k] || c.ex || "")}</span></div>`).join("");
+    return `<tr class="cb-mot"><td colspan="5"><div style="margin:4px 0 10px">${legenda}</div>
+      <div class="cb-tw"><table class="cb-tab"><thead><tr><th>Motivo</th><th>Cliente</th><th>Dia</th><th>Nota</th><th>O.S.</th><th class="n">API</th><th class="n">BI</th><th class="n">Diferença</th></tr></thead>
       <tbody>${linhas}</tbody></table></div>
       <div class="cb-sub">Diferença = API menos BI. Valor negativo na API = devolução.</div></td></tr>`;
   }
