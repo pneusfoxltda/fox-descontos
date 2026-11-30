@@ -451,7 +451,7 @@ function renderGM() {
   };
   const totDia = d => { const l = doDia(d); return l.length ? {venda: soma(l, "venda"), vendas: soma(l, "vendas"), pneus: soma(l, "pneus")} : null; };
   if (!vMes.length) {
-    $("gm-wrap").innerHTML = `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>Venda GM · ${MESES[m - 1]} ${ano}</strong>: aguardando a primeira rodada do robô (junto com o Atacado, seg a sáb, às 8h e às 18h).</div>`;
+    $("gm-wrap").innerHTML = `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>Venda GM · ${MESES[m - 1]} ${ano}</strong>: aguardando a primeira rodada do robô (junto com o Atacado, de hora em hora).</div>`;
     return;
   }
   $("gm-wrap").innerHTML = `
@@ -565,7 +565,7 @@ function render() {
       </tbody></table></div>
       <p style="font-size:11.5px;color:var(--fx-tx3,#6b7280)">Valor negativo = devolução (a venda foi feita antes com preço de Atacado e o cliente devolveu agora). Já está descontado no TOTAL SETOR, igual na rotina 553. Para alguém sair daqui e ir para a tabela de cima, é só dar uma meta em "Editar metas".</p>` : ""}`;
   const onT = Math.round(pctMeta) >= pctDesejado;
-  $("tabela-wrap").innerHTML = semDados ? `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>${MESES[m - 1]} ${ano}</strong> · Aguardando dados do mês. As vendas aparecem aqui depois da primeira rodada do robô (seg a sáb, às 7h45 e às 18h).</div>` : `
+  $("tabela-wrap").innerHTML = semDados ? `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>${MESES[m - 1]} ${ano}</strong> · Aguardando dados do mês. As vendas aparecem aqui depois da primeira rodada do robô (de hora em hora: seg a sex 8h às 18h, sábado 8h às 12h).</div>` : `
   <div class="table-wrap" style="margin-top:16px;"><table>
     <thead><tr>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Vendedor</th>
@@ -592,7 +592,7 @@ function render() {
   // Sem "Por loja" (decisão do TI, 26/11/2026): só a equipe do Atacado conta, e o Movere soma todo mundo na loja.
 
   $("info-corpo").innerHTML = `
-    · Atualizado ${atual ? "em " + horaPVH(atual) : ""}: API oficial do Movere, 2 vezes por dia (seg a sáb, 7h45 e na rodada das 18h, pronto em poucos minutos). Na rodada das 18h também confere com o BI do Kleber (até ontem), lá embaixo.<br>
+    · Atualizado ${atual ? "em " + horaPVH(atual) : ""}: API oficial do Movere, <b>de hora em hora</b> (seg a sex, prontos às 8h, 9h … 18h; sábado, às 8h … 12h), junto com a Venda GM. Na rodada das 8h também confere com o BI do Kleber (até ontem), lá embaixo.<br>
     · Só a <b>equipe do Atacado</b> (7 funcionários) entra na página.<br>
     · Pela API do Movere: todas as vendas da equipe, em todas as lojas, com <b>qualquer tipo de preço</b>. As que não são do tipo 4 ATACADO
       contam e aparecem lá embaixo, em "🔎 Por que a API não bate com o BI?", clicando no vendedor: motivo "Outro tipo de preço (conta)", com o

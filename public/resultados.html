@@ -269,7 +269,7 @@ function somarHoje(lojas, vend, hoje) {
 function desenharVarejo() {
   const {hoje, lojas, vend, conf, metas} = V;
   const mesL = lojas.filter(x => x.periodo === "mes"), hojeL = lojas.filter(x => x.periodo === "hoje" && x.dia === hoje);
-  if (!mesL.length) { $("tela").innerHTML = '<div class="vazio">Ainda não há números deste mês. O robô atualiza de hora em hora, de segunda a sábado (7h45 às 17h45).</div>'; return; }
+  if (!mesL.length) { $("tela").innerHTML = '<div class="vazio">Ainda não há números deste mês. O robô atualiza de hora em hora (seg a sex 8h às 18h, sábado 8h às 12h).</div>'; return; }
   const meta = Object.fromEntries(metas.map(x => [x.loja, Number(x.meta)]));
   const metaP = Object.fromEntries(metas.filter(x => x.meta_pneus).map(x => [x.loja, {m: Number(x.meta_pneus), s: Number(x.super_pneus) || 0, g: Number(x.mega_pneus) || 0}]));
   const porLoja = {};
@@ -364,8 +364,8 @@ function desenharVarejo() {
     + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
     <div id="info-corpo">
-      · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela <b>API oficial do Movere</b> (se a API falhar, a reserva é a rotina 553). Seg a sáb, às 7h45, 10h45, 13h45, 15h45 e na rodada das 18h
-        (pronto em poucos minutos), o robô lê o <b>mês inteiro</b> e o <b>vendido hoje</b>, com os ${PNEU} pneus. Por volta das 18h10 ele também confere com o BI (até ontem): veja lá embaixo
+      · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela <b>API oficial do Movere</b> (se a API falhar, a reserva é a rotina 553). <b>De hora em hora</b>: seg a sex, prontos às 8h, 9h … 18h; sábado, às 8h … 12h.
+        O robô lê o <b>mês inteiro</b> e o <b>vendido hoje</b>, com os ${PNEU} pneus. Na rodada das 8h ele também confere com o BI (até ontem): veja lá embaixo
         "🔎 Por que a API não bate com o BI?".<br>
       · Clique na loja para ver os vendedores. Ordem pela venda do mês.<br>
       · Entram as <b>8 lojas do Varejo</b> (Guajará-Mirim fica fora: é revenda, caminhão e atacado; ela aparece no Atacado, botão "🏭 Venda GM"), as vendas com

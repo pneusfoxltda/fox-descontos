@@ -6,7 +6,7 @@ name: Funil do televendas
 # 3 vezes por dia: 6h30, 12h30 e 18h30 de Porto Velho (UTC−4), todos os dias.
 on:
   schedule:
-    - cron: '30 10,16,22 * * *'
+    - cron: '30 11,16,21 * * 1-6'   # reserva: 7h30, 12h30 e 17h30 (o despertador acorda às 6h45, 11h45 e 16h45)
   workflow_dispatch:
     inputs:
       teste:
