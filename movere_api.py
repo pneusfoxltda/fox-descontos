@@ -36,10 +36,23 @@ def login(cli: httpx.Client) -> str:
     return tok
 
 
-def _get(cli, tok, rota, params=None):
-    r = cli.get(f"{BASE}{rota}", headers={"Authorization": f"Bearer {tok}", "Accept": "application/json"}, params=params or {})
-    r.raise_for_status()
-    return r.json()
+def _get(cli, tok, rota, params=None, tentativas=4):
+    """GET na API com nova tentativa quando ela demora ou falha de passagem (30/11/2026: das 9h45 em diante a API do Movere
+    estourou o tempo em toda rodada, e um único pedido lento derrubava tudo para a rotina 553, que leva ~40 min)."""
+    import time
+    for t in range(tentativas):
+        try:
+            r = cli.get(f"{BASE}{rota}", headers={"Authorization": f"Bearer {tok}", "Accept": "application/json"},
+                        params=params or {}, timeout=httpx.Timeout(240.0, connect=30.0))
+            if r.status_code in (429, 500, 502, 503, 504) and t < tentativas - 1:
+                time.sleep(10 * (t + 1))
+                continue
+            r.raise_for_status()
+            return r.json()
+        except (httpx.TimeoutException, httpx.TransportError):
+            if t == tentativas - 1:
+                raise
+            time.sleep(10 * (t + 1))
 
 
 def _lista(j):
@@ -117,7 +130,7 @@ def notas(cli, tok, desde: date, ate: date, log=print) -> list:
 
 
 def buscar_paralelo(cli, tok, rota: str, ini: date, fim: date, extra: dict = None, lojas_: list = None,
-                    dias_por_parte: int = 3, trabalhadores: int = 8) -> list:
+                    dias_por_parte: int = 3, trabalhadores: int = 5) -> list:
     """Busca rápida: divide o período em pedaços de poucos dias × loja e pede vários ao mesmo tempo (a API leva alguns
     segundos por página; uma loja de cada vez, o mês inteiro levava ~12 min). Devolve a lista (bruta) de todos os registros.
     Cada pedaço é paginado de 100 em 100. Os pedaços não se sobrepõem (dias inteiros, do primeiro ao último)."""

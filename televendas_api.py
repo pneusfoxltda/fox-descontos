@@ -109,8 +109,10 @@ def buscar(cli, tok, ini: date, fim: date, log=print):
     t0 = time.monotonic()
     lojas_ = ma.lojas(cli, tok)
     notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas_)
-    # O.S. desde 30 dias antes: a O.S. pode ter sido aberta antes e faturada dentro do período
-    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini - timedelta(days=30), fim, {"status": 2}, lojas_=lojas_)
+    # O.S. desde antes do período: pode ter sido aberta antes e faturada dentro dele. Nas rodadas de hora em hora (7 dias) volta
+    # 10 dias (menos carga na API); na janela toda (7h, 12h, 17h) volta 30.
+    antes = 30 if (fim - ini).days > 10 else 10
+    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini - timedelta(days=antes), fim, {"status": 2}, lojas_=lojas_)
     log(f"🛰️ API do Movere: {len(notas)} notas e {len(os_)} O.S. de {ini:%d/%m} a {fim:%d/%m} ({time.monotonic() - t0:.0f}s)")
     return notas, os_
 
