@@ -26,6 +26,10 @@ on:
         description: 'Rodar Televendas, Varejo e Atacado agora, fora do horário (à mão)'
         type: boolean
         default: false
+      hoje:
+        description: 'Atualizar agora só as vendas de HOJE (Televendas, Varejo, Atacado), pela API, a qualquer hora'
+        type: boolean
+        default: false
       extra:
         description: 'Sync extra das 16h45 (não chame à mão): espera até 17h05 e acorda a rodada das 18h'
         type: boolean
@@ -72,6 +76,8 @@ jobs:
           if [ "$H" = "7" ] || [ "$FORCAR" = "true" ]; then RD=completo; fi
           if { [ "$DOW" -le 5 ] && [ "$H" = "17" ]; } || { [ "$DOW" = "6" ] && [ "$H" = "11" ]; }; then FE=true; fi
           if [ "$FORCAR" = "true" ]; then FE=false; fi
+          # Entrada "hoje" (à mão): só as vendas de hoje, a qualquer hora, sem fechamento
+          if [ "${{ inputs.hoje }}" = "true" ]; then R=true; RD=hoje; FE=false; fi
           echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
           echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD · fechamento depois: $FE"
 
