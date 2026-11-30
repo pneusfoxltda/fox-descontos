@@ -31,7 +31,11 @@ def t_operador_e_montar():
            {"orcamento": {"idorcamento": 501, "comercial": {"idoperador": 999}}},          # operador que não é do painel
            {"orcamento": {"idorcamento": 502, "comercial": {}}}]
     m = tv.operador_das_os(os_, OPS)
-    assert m == {"500": GRAZI}
+    assert m == {("", "500"): GRAZI}
+    # o mesmo nº de O.S. em outra loja é outra O.S. (30/11/2026)
+    m2 = tv.operador_das_os([{"_loja": 101, "orcamento": {"idorcamento": 500, "comercial": {"idoperador": int(GRAZI)}}}], OPS)
+    assert m2 == {("101", "500"): GRAZI}
+    assert tv.montar([dict(nota(500, "2026-11-27", 10.0), _loja=1)], m2, [date(2026, 11, 27)]) == {}
     dias = [date(2026, 11, 26), date(2026, 11, 27)]
     notas = [nota(500, "2026-11-27", 1000.0, itens=(("A1", "175/70R14", 2, 600.0), ("S9", "ALINHAMENTO", 1, 400.0))),
              nota(500, "2026-11-27", 200.0, cli=11, itens=(("A1", "175/70R14", 1, 200.0),)),
