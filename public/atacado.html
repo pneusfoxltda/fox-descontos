@@ -455,10 +455,10 @@ function renderGM() {
     return;
   }
   $("gm-wrap").innerHTML = `
-    <div class="page-meta" style="margin:4px 0 12px">🏭 <b>Venda GM · Guajará-Mirim</b> · ${MESES[m - 1]} ${ano} · sem meta · atualizado em ${horaPVH(atual)} · fonte: API do Movere</div>
+    <div class="page-meta" style="margin:4px 0 12px">🏭 <b>Venda GM · Guajará-Mirim</b> · ${MESES[m - 1]} ${ano} · equipe do posto · sem meta · atualizado em ${horaPVH(atual)} · fonte: API do Movere (vendedores e regiões das planilhas do BI)</div>
     <div class="kpis">
       <div class="kpi"><div class="kpi-label">Vendido ${rotHoje.toLowerCase()}</div><div class="kpi-valor">${brl(soma(hj, "venda"))}</div><div class="kpi-sub">${num(soma(hj, "vendas"))} vendas · ${num(soma(hj, "pneus"))} pneus</div></div>
-      <div class="kpi"><div class="kpi-label">Vendido no mês</div><div class="kpi-valor">${brl(soma(vMes, "venda"))}</div><div class="kpi-sub">${num(soma(vMes, "vendas"))} vendas</div></div>
+      <div class="kpi"><div class="kpi-label">Geral FOX-GM no mês</div><div class="kpi-valor">${brl(soma(vMes, "venda"))}</div><div class="kpi-sub">${num(soma(vMes, "vendas"))} vendas</div></div>
       ${window.cartaoPneus ? cartaoPneus({classe: "kpi", icone: PNEU, mes: soma(vMes, "pneus"), vendas: soma(vMes, "pneus_vendas"), hoje: soma(hj, "pneus"), metas: null, duPass: du.filter(d => d <= Number(diaRef.slice(8, 10))).length, duTotal: du.length}) : ""}
     </div>
     <div class="table-wrap" style="margin-top:16px;"><table>
@@ -476,7 +476,28 @@ function renderGM() {
         <tr class="total-row"><td style="font-size:16px;font-weight:800">TOTAL GM</td><td>${brl(soma(hj, "venda"))}</td><td>${num(soma(hj, "pneus"))}</td>
           ${datas5.map(d => cel(totDia(d))).join("")}<td>${brl(soma(vMes, "venda"))}</td><td>${num(soma(vMes, "pneus"))}</td></tr>
       </tbody></table>
-      <div class="legenda"><span>Vendas menos devoluções, de todos os vendedores que venderam pela loja de Guajará-Mirim (revenda, caminhão e atacado; não entra no Varejo). Notas canceladas não contam. Passe o mouse no valor do dia para ver vendas e pneus.</span></div></div>`;
+      <div class="legenda"><span>Geral FOX-GM: vendas menos devoluções da equipe do posto de Guajará-Mirim (os vendedores das planilhas "Vendas Guajará Região …" do BI), com os valores da API do Movere. Notas canceladas não contam. Passe o mouse no valor do dia para ver vendas e pneus.</span></div></div>
+    ${regioesGM(linhas, rotHoje)}`;
+}
+// Por região, igual às planilhas "Vendas Guajará Região …" do BI do Kleber (TI, 30/11/2026): vendedor + cidade do cliente, pela API
+function regioesGM(linhas, rotHoje) {
+  const R = linhas.filter(x => x.periodo === "regiao"), H = linhas.filter(x => x.periodo === "regiao_hoje");
+  if (!R.length) return "";
+  const nomes = [...new Set(R.map(x => x.regiao))].sort();
+  const hoje = Object.fromEntries(H.map(x => [x.cod, x]));
+  const soma = (arr, k) => arr.reduce((t, x) => t + Number(x[k] || 0), 0);
+  const cartoes = nomes.map(n => {
+    const L = R.filter(x => x.regiao === n).sort((a, b) => b.venda - a.venda);
+    return `<div class="table-wrap" style="margin:0"><table>
+      <thead><tr><th colspan="4" style="text-align:left">📍 ${esc(n)}</th></tr>
+        <tr><th>Vendedor</th><th>${rotHoje}</th><th>Mês</th><th>${PNEU} Pneus</th></tr></thead>
+      <tbody>${L.map(x => `<tr><td style="font-weight:700;text-align:left">${esc(String(x.nome || "").toUpperCase())}</td>
+        <td>${hoje[x.cod] && Number(hoje[x.cod].venda) ? brl(hoje[x.cod].venda) : ""}</td><td style="font-weight:700">${brl(x.venda)}</td><td>${num(x.pneus)}</td></tr>`).join("")}
+      <tr class="total-row"><td style="text-align:left">Soma</td><td>${brl(soma(H.filter(x => x.regiao === n), "venda"))}</td><td>${brl(soma(L, "venda"))}</td><td>${num(soma(L, "pneus"))}</td></tr></tbody></table></div>`;
+  }).join("");
+  return `<div style="margin-top:22px"><div class="page-title" style="font-size:18px">📍 Por região <span style="font-size:13px;font-weight:600;color:var(--fx-tx3,#6b7280)">igual às planilhas "Vendas Guajará Região …" do BI</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:10px">${cartoes}</div>
+    <p style="font-size:11.5px;color:var(--fx-tx3,#6b7280);margin-top:8px">Cada região = os vendedores dela + os clientes das cidades dela (como no BI). Uma venda pode aparecer em 2 regiões quando o vendedor e a cidade estão nas duas, igual às planilhas do BI; por isso a soma das regiões pode passar do Geral FOX-GM.</p></div>`;
 }
 
 function render() {
