@@ -285,6 +285,8 @@ def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equ
             linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d, equipe)]
             d += timedelta(days=1)
         if regioes:   # SQL 38: periodo 'regiao' (mês) e 'regiao_hoje', cod = "região|código"
+            for l in linhas:              # o banco exige as mesmas colunas em todas as linhas enviadas juntas
+                l.setdefault("regiao", "")
             for per, a, b in (("regiao", m_ini, m_fim), ("regiao_hoje", max(m_ini, min(hoje, m_fim)), min(hoje, m_fim))):
                 linhas += [dict(x, cod=f"{x['regiao']}|{x['cod']}", mes=mes, periodo=per, dia=b.isoformat(), atualizado_em=agora)
                            for x in montar_regioes(notas, cod_gm, a, b, regioes, cad)]
@@ -294,7 +296,8 @@ def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equ
             if not regioes:
                 raise
             print("⚠️ Regiões não gravaram (falta o SQL 38?): grava só o geral")
-            _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, [l for l in linhas if not l["periodo"].startswith("regiao")])
+            _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H,
+                  [{k: v for k, v in l.items() if k != "regiao"} for l in linhas if not l["periodo"].startswith("regiao")])
         print(f"🏭 Venda GM {m_ini:%m/%Y}: {sum(1 for l in linhas if l['periodo'] == 'mes')} vendedor(es) · {len(linhas)} linha(s) gravadas")
 
 
