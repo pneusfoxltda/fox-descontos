@@ -280,14 +280,14 @@ def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equ
         mes = m_ini.isoformat()
         cli.delete(f"{url}?mes=eq.{mes}", headers=cv._sb_headers(chave)).raise_for_status()
         linhas = [dict(x, mes=mes, periodo="mes", dia=m_fim.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, m_ini, m_fim, equipe)]
-        d = m_ini
-        while d <= m_fim:
+        d, ate_dia = m_ini, (hoje if m_ini <= hoje and hoje.replace(day=1) == m_ini else m_fim)
+        while d <= ate_dia:
             linhas += [dict(x, mes=mes, periodo="dia", dia=d.isoformat(), atualizado_em=agora) for x in montar_gm(notas, cod_gm, d, d, equipe)]
             d += timedelta(days=1)
         if regioes:   # SQL 38: periodo 'regiao' (mês) e 'regiao_hoje', cod = "região|código"
             for l in linhas:              # o banco exige as mesmas colunas em todas as linhas enviadas juntas
                 l.setdefault("regiao", "")
-            for per, a, b in (("regiao", m_ini, m_fim), ("regiao_hoje", max(m_ini, min(hoje, m_fim)), min(hoje, m_fim))):
+            for per, a, b in (("regiao", m_ini, m_fim), ("regiao_hoje", max(m_ini, min(hoje, ate_dia)), min(hoje, ate_dia))):
                 linhas += [dict(x, cod=f"{x['regiao']}|{x['cod']}", mes=mes, periodo=per, dia=b.isoformat(), atualizado_em=agora)
                            for x in montar_regioes(notas, cod_gm, a, b, regioes, cad)]
         try:
@@ -301,7 +301,22 @@ def gravar_gm(cli, chave, notas: list, cod_gm: str, hoje: date, meses: list, equ
         print(f"🏭 Venda GM {m_ini:%m/%Y}: {sum(1 for l in linhas if l['periodo'] == 'mes')} vendedor(es) · {len(linhas)} linha(s) gravadas")
 
 
-def venda_gm(notas, hoje: date, meses: list, chave: str):
+def gravar_gm_hoje(cli, chave, notas: list, cod_gm: str, hoje: date, equipe: set, regioes: list, cad: set = None):
+    """Rodadas do dia (RODADA=hoje): troca só as linhas de hoje (dia de hoje e regiao_hoje); o retrato do mês fica o da manhã."""
+    H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+    url, agora, mes = f"{cv.SUPABASE_URL}/rest/v1/gm_vendedores", datetime.now(timezone.utc).isoformat(), hoje.replace(day=1).isoformat()
+    cli.delete(f"{url}?mes=eq.{mes}&periodo=eq.dia&dia=eq.{hoje.isoformat()}", headers=cv._sb_headers(chave)).raise_for_status()
+    linhas = [dict(x, mes=mes, periodo="dia", dia=hoje.isoformat(), atualizado_em=agora, regiao="") for x in montar_gm(notas, cod_gm, hoje, hoje, equipe)]
+    if regioes:
+        cli.delete(f"{url}?mes=eq.{mes}&periodo=eq.regiao_hoje", headers=cv._sb_headers(chave)).raise_for_status()
+        linhas += [dict(x, cod=f"{x['regiao']}|{x['cod']}", mes=mes, periodo="regiao_hoje", dia=hoje.isoformat(), atualizado_em=agora)
+                   for x in montar_regioes(notas, cod_gm, hoje, hoje, regioes, cad)]
+    if linhas:
+        _post(cli, f"{url}?on_conflict=mes,periodo,dia,cod", H, linhas)
+    print(f"🏭 Venda GM hoje: {len(linhas)} linha(s) gravadas")
+
+
+def venda_gm(notas, hoje: date, meses: list, chave: str, so_hoje: bool = False):
     """Nunca derruba a rodada do Atacado. Sem as notas (rodada pela 553), busca só a loja de Guajará-Mirim."""
     import movere_api as ma
     try:
@@ -312,7 +327,7 @@ def venda_gm(notas, hoje: date, meses: list, chave: str):
                 print("⚠️ Venda GM: não achei a loja de Guajará-Mirim na API")
                 return
             if notas is None:
-                notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", min(m[0] for m in meses), hoje, lojas_=[cod])
+                notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", hoje if so_hoje else min(m[0] for m in meses), hoje, lojas_=[cod])
         print(f"🏭 Venda GM: loja {cod} · {sum(1 for x in notas if str(x.get('_loja')) == cod)} notas")
         equipe, regioes = equipe_gm() if os.environ.get("ANALYTICS_LOGIN") else (set(), [])
         cad = None
@@ -335,7 +350,10 @@ def venda_gm(notas, hoje: date, meses: list, chave: str):
                           f" ({sum(1 for x in rg if x['regiao'] == g['nome'])} vendedores com venda)")
             return
         with httpx.Client(timeout=60) as cli:
-            gravar_gm(cli, chave, notas, cod, hoje, meses, equipe, regioes, cad)
+            if so_hoje:
+                gravar_gm_hoje(cli, chave, notas, cod, hoje, equipe, regioes, cad)
+            else:
+                gravar_gm(cli, chave, notas, cod, hoje, meses, equipe, regioes, cad)
     except httpx.HTTPStatusError as e:
         print(f"⚠️ Venda GM não gravou ({e.response.status_code}): rodou o SQL 37?")
     except Exception as e:
@@ -524,10 +542,17 @@ def main() -> int:
             print(f"⚠️ Não li feriados/dias já lidos ({e.response.status_code}). Rodou o SQL 30?")
     ultimos = dias_uteis(hoje, feriados)
     dias = dias_a_ler(ultimos, hoje, ja_lidos)
-    meses = [(hoje.replace(day=1), hoje)]
+    # Horário (TI, 30/11/2026): RODADA=completo (7h45 e a última do dia) lê o mês; RODADA=hoje (as outras horas) só hoje, e a
+    # página soma o mês (retrato) + hoje. O retrato da manhã vai até ONTEM; o da última rodada até hoje.
+    rodada = os.environ.get("RODADA", "").strip() or "completo"
+    manha = datetime.now(TZ).hour < 12 and hoje.day > 1
+    meses = [(hoje.replace(day=1), hoje - timedelta(days=1) if manha else hoje)]
     if hoje.day <= 3:   # fecha o mês anterior com o último dia
         fim_ant = hoje.replace(day=1) - timedelta(days=1)
         meses.append((fim_ant.replace(day=1), fim_ant))
+    if rodada == "hoje":
+        dias, meses = [hoje], []
+    print(f"Rodada: {rodada}{' (retrato do mês até ontem)' if manha and rodada != 'hoje' else ''}")
     print(f"Dias úteis no painel: {[d.strftime('%d/%m') for d in ultimos]} · a ler: {[d.strftime('%d/%m') for d in dias]}")
     res = None
     if os.environ.get("FORCAR_553", "") != "1":
@@ -547,7 +572,7 @@ def main() -> int:
     notas_api = res.pop("_notas", None)
 
     def depois():   # Venda GM e conferência com o BI DEPOIS de gravar o Atacado (a página do Atacado fica pronta antes)
-        venda_gm(notas_api, hoje, meses, chave)
+        venda_gm(notas_api, hoje, meses, chave, so_hoje=(rodada == "hoje"))
         hora = datetime.now(TZ).hour
         # Conferência 1x por dia, na rodada das 7h45 (o BI atualiza de madrugada; TI 30/11/2026), ou com CONFERIR=1
         if os.environ.get("ANALYTICS_LOGIN") and (hora == 7 or os.environ.get("CONFERIR", "") == "1"):

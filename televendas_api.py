@@ -49,8 +49,15 @@ def janela(hoje: date) -> list:
 
 
 def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
+    """RODADA=completo (7h45 e última do dia): a janela toda · RODADA=hoje (as outras horas): só hoje (TI, 30/11/2026).
+    Sem RODADA (rodada à mão ou antiga): janela toda às 7h, 12h e 17h; senão os últimos DIAS_RAPIDO dias."""
     j = janela(hoje)
-    if completo or hora_pvh in (7, 12, 17):   # janela toda 3x por dia (TI 30/11/2026: rodadas de hora em hora)
+    rodada = os.environ.get("RODADA", "").strip()
+    if completo or rodada == "completo":
+        return j
+    if rodada == "hoje":
+        return [hoje]
+    if hora_pvh in (7, 12, 17):
         return j
     return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]
 
@@ -109,8 +116,10 @@ def buscar(cli, tok, ini: date, fim: date, log=print):
     t0 = time.monotonic()
     lojas_ = ma.lojas(cli, tok)
     notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas_)
-    # O.S. desde 30 dias antes: a O.S. pode ter sido aberta antes e faturada dentro do período
-    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini - timedelta(days=30), fim, {"status": 2}, lojas_=lojas_)
+    # O.S. desde antes do período: pode ter sido aberta antes e faturada dentro dele. Nas rodadas de hora em hora (7 dias) volta
+    # 10 dias (menos carga na API); na janela toda (7h, 12h, 17h) volta 30.
+    antes = 30 if (fim - ini).days > 10 else 10
+    os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini - timedelta(days=antes), fim, {"status": 2}, lojas_=lojas_)
     log(f"🛰️ API do Movere: {len(notas)} notas e {len(os_)} O.S. de {ini:%d/%m} a {fim:%d/%m} ({time.monotonic() - t0:.0f}s)")
     return notas, os_
 
