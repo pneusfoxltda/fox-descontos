@@ -61,25 +61,33 @@
     }).join("") + `</svg>`;
   }
   function histograma(h) {
-    const max = Math.max(1, ...h.map(x => x.n)), W = 520, H = 150, bw = W / h.length;
-    return `<svg viewBox="0 0 ${W} ${H + 30}" style="width:100%;max-width:${W}px">` + h.map((x, i) => {
+    // TI, 30/11/2026: títulos e faixas em português simples; número de cima não pode ficar cortado (T = folga no topo)
+    const max = Math.max(1, ...h.map(x => x.n)), W = 520, H = 150, T = 18, bw = W / h.length;
+    const faixa = x => x.ate == null ? x.de + " ou mais" : x.ate - 1 === x.de ? (x.de === 0 ? "mesmo dia" : x.de + " dia" + (x.de > 1 ? "s" : "")) : x.de + " a " + (x.ate - 1);
+    return `<div style="font-size:12px;font-weight:700;margin-bottom:4px">Em quantos dias os clientes compraram (da entrada à compra)</div>
+      <svg viewBox="0 0 ${W} ${H + T + 30}" style="width:100%;max-width:${W}px">` + h.map((x, i) => {
       const hh = x.n / max * H;
-      return `<rect x="${i * bw + 3}" y="${H - hh}" width="${bw - 6}" height="${hh}" fill="#3b82f6" rx="3"/>
-        <text x="${i * bw + bw / 2}" y="${H - hh - 4}" font-size="11" text-anchor="middle" fill="currentColor">${x.n || ""}</text>
-        <text x="${i * bw + bw / 2}" y="${H + 16}" font-size="10" text-anchor="middle" fill="#64748b">${x.ate == null ? x.de + "+" : x.de + "–" + (x.ate - 1)}</text>`;
-    }).join("") + `<text x="${W / 2}" y="${H + 29}" font-size="10" text-anchor="middle" fill="#64748b">dias entre a entrada e a compra</text></svg>`;
+      return `<rect x="${i * bw + 3}" y="${T + H - hh}" width="${bw - 6}" height="${hh}" fill="#3b82f6" rx="3"/>
+        <text x="${i * bw + bw / 2}" y="${T + H - hh - 4}" font-size="11" text-anchor="middle" fill="currentColor">${x.n ? num(x.n) : ""}</text>
+        <text x="${i * bw + bw / 2}" y="${T + H + 16}" font-size="10" text-anchor="middle" fill="#64748b">${faixa(x)}</text>`;
+    }).join("") + `<text x="${W / 2}" y="${T + H + 29}" font-size="10" text-anchor="middle" fill="#64748b">dias · o número em cima de cada barra = quantos clientes</text></svg>`;
   }
   function boxplot(ops) {
     const L = Object.entries(ops).filter(([, x]) => x.q1 != null);
     if (!L.length) return "<p>Ainda sem compras suficientes.</p>";
     const max = Math.max(...L.map(([, x]) => x.max || 0), 1), W = 560, x0 = 120, esc = v => x0 + v / max * (W - x0 - 20);
-    return `<svg viewBox="0 0 ${W} ${L.length * 34 + 20}" style="width:100%;max-width:${W}px">` + L.map(([n, x], i) => {
+    const marcas = [0, Math.round(max / 2), max], yb = L.length * 34 + 6;
+    return `<div style="font-size:12px;font-weight:700;margin-bottom:4px">Dias até a compra, por operadora</div>
+      <svg viewBox="0 0 ${W} ${L.length * 34 + 26}" style="width:100%;max-width:${W}px">` + marcas.map(v => `<line x1="${esc(v)}" x2="${esc(v)}" y1="4" y2="${yb}" stroke="#e2e8f0"/>
+        <text x="${esc(v)}" y="${yb + 14}" font-size="10" text-anchor="middle" fill="#64748b">${num(v)} d</text>`).join("") + L.map(([n, x], i) => {
       const y = i * 34 + 16;
       return `<text x="0" y="${y + 4}" font-size="12" fill="currentColor">${E(n)}</text>
         <line x1="${esc(x.min)}" x2="${esc(x.max)}" y1="${y}" y2="${y}" stroke="#94a3b8"/>
         <rect x="${esc(x.q1)}" y="${y - 9}" width="${Math.max(2, esc(x.q3) - esc(x.q1))}" height="18" fill="#bfdbfe" stroke="#3b82f6"/>
         <line x1="${esc(x.tempo_mediano)}" x2="${esc(x.tempo_mediano)}" y1="${y - 9}" y2="${y + 9}" stroke="#0F1F3D" stroke-width="2.5"/>`;
-    }).join("") + `<text x="${W - 20}" y="${L.length * 34 + 16}" font-size="10" text-anchor="end" fill="#64748b">0 a ${num(max)} dias · caixa = Q1 a Q3 · traço = mediana</text></svg>`;
+    }).join("") + `</svg><div style="font-size:11px;color:#64748b;line-height:1.5">▮ <b>Traço escuro</b>: o normal (metade dos clientes dela compra até ali) ·
+      <span style="background:#bfdbfe;border:1px solid #3b82f6;padding:0 6px">caixa azul</span> onde fica a maioria (a metade do meio) ·
+      <b>linha cinza</b>: do cliente mais rápido ao mais demorado. Quanto mais à esquerda, mais rápido a operadora fecha.</div>`;
   }
   function linha(pontos, {ymax = 1, faixa = null, W = 560, H = 160, rotX = v => v, rotY = v => pct(v)} = {}) {
     if (!pontos.length) return "";
@@ -191,11 +199,14 @@
         ${x.passos.map(p => `<td>${pct(p.taxa)}</td>`).join("")}<td>${brl(x.receita)}</td><td>${brl(x.ticket)}</td><td>${dia(x.tempo_mediano)}</td><td>${x.z.toFixed(2).replace(".", ",")}</td>
         <td><span class="ft-tag" style="background:${c[1]}">${c[0]}</span></td><td>${x.pior_etapa ? x.pior_etapa.replace("→", " → ") + ` (${pct(x.pior_dif)})` : ""}</td></tr>`; }).join("") + `</table></div>`);
     // Tempo
-    const linT = (n, k) => { const x = t[k] || {}; return `<tr><td style="text-align:left">${n}</td><td><b>${dia(x.mediana)}</b></td><td>${dia(x.media)}</td><td>${x.n ? dia(x.q1) + " a " + dia(x.q3) : ""}</td><td>${dia(x.p25)}</td><td>${dia(x.p50)}</td><td>${dia(x.p75)}</td><td>${dia(x.p90)}</td><td>${num(x.outliers)}</td><td>${num(x.n)}</td></tr>`; };
-    h += sec("3. Tempo de compra", "A mediana é a medida principal: o tempo tem assimetria positiva (poucos clientes lentos puxam a média). Outliers: fora de Q1 − 1,5×IQR e Q3 + 1,5×IQR.",
-      `<div class="ft-tw"><table><tr><th>Etapa</th><th>Mediana</th><th>Média</th><th>Q1 a Q3</th><th>P25</th><th>P50</th><th>P75</th><th>P90</th><th>Outliers</th><th>Clientes</th></tr>${linT("Entrada → cotação", "entrada_cotacao")}${linT("Cotação → agendamento", "cotacao_agendamento")}${linT("Agendamento → compra", "agendamento_compra")}${linT("<b>Entrada → compra</b>", "entrada_compra")}</table></div>
+    // Português simples (TI, 30/11/2026): sem "mediana/Q1/P90/outliers" na tela; 0 dia = "mesmo dia"
+    const dd = v => v == null ? "" : Math.round(v * 10) / 10 === 0 ? "mesmo dia" : Number(v).toLocaleString("pt-BR", {maximumFractionDigits: 1}) + (Number(v) <= 1 ? " dia" : " dias");
+    const faixaD = (a, b) => a == null ? "" : Math.round(a) === Math.round(b) ? dd(a) : (Math.round(a * 10) / 10 === 0 ? "mesmo dia" : dd(a)) + " a " + dd(b);
+    const linT = (n, k) => { const x = t[k] || {}; return `<tr><td style="text-align:left">${n}</td><td><b>${dd(x.mediana)}</b></td><td>${dd(x.media)}</td><td>${x.n ? faixaD(x.q1, x.q3) : ""}</td><td>${dd(x.p90)}</td><td>${num(x.outliers)}</td><td>${num(x.n)}</td></tr>`; };
+    h += sec("3. Tempo de compra", "Quanto tempo o cliente leva em cada passo. Olhe a coluna <b>Normal</b>: metade dos clientes faz o passo em até esse tempo. A <b>média</b> fica maior porque alguns poucos clientes demoram muito e puxam a conta para cima. \"Mesmo dia\" = no dia em que entrou.",
+      `<div class="ft-tw"><table><tr><th>Etapa</th><th title="Metade dos clientes faz o passo em até esse tempo (mediana)">Normal<br><small>metade em até</small></th><th>Média</th><th title="A metade do meio dos clientes (Q1 a Q3)">A maioria<br><small>leva entre</small></th><th title="P90">9 em cada 10<br><small>em até</small></th><th title="Muito acima do normal (outliers)">Demoraram<br><small>muito mais</small></th><th>Clientes</th></tr>${linT("Entrada → cotação", "entrada_cotacao")}${linT("Cotação → agendamento", "cotacao_agendamento")}${linT("Agendamento → compra", "agendamento_compra")}${linT("<b>Entrada → compra</b>", "entrada_compra")}</table></div>
       <div class="ft-2" style="margin-top:12px"><div>${histograma(t.histograma || [])}</div><div>${boxplot(ops)}</div></div>`
-      + ((t.outliers || []).length ? `<div class="ex" style="margin-top:6px">Compras fora do normal (abrir no Kommo): ${t.outliers.slice(0, 20).map(id => `<a href="${KOMMO}${id}" target="_blank" rel="noopener">#${id}</a>`).join(" ")}</div>` : ""));
+      + ((t.outliers || []).length ? `<div class="ex" style="margin-top:6px">Clientes que demoraram muito mais que o normal para comprar (clique para abrir no Kommo): ${t.outliers.slice(0, 20).map(id => `<a href="${KOMMO}${id}" target="_blank" rel="noopener">#${id}</a>`).join(" ")}</div>` : ""));
     // Velocidade
     h += sec("4. Velocidade do pipeline", "velocidade = oportunidades abertas × conversão × ticket médio ÷ ciclo (dias). Em vermelho, a alavanca que está abaixo da equipe.",
       `<div class="ft-tw"><table><tr><th>Quem</th><th>Oportunidades</th><th>Conversão</th><th>Ticket</th><th>Ciclo</th><th>R$ por dia</th></tr>
