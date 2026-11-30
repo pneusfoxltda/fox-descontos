@@ -165,8 +165,9 @@ def equipe_gm(log=print) -> set:
                     if "/obj/1669]" in e and not e.strip().upper().startswith("NOT"):
                         ids |= set(re.findall(r"obj/1669/elements\?id=(\d+)", e))
             nomes = set()
+            dfv = cv._gd_json(cli, tt, f"{md}/obj/1669")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
             for x in sorted(ids):   # um por um: o BI devolve só o 1º quando se pede vários ids juntos
-                j = cv._gd_json(cli, tt, f"{md}/obj/1669/elements?id={x}")
+                j = cv._gd_json(cli, tt, f"{dfv}/elements?id={x}")
                 nomes |= {_nome(e.get("title")) for e in (j.get("attributeElements") or {}).get("elements") or [] if e.get("title")}
             log(f"   ids de vendedor nos filtros: {len(ids)}")
         log(f"🏭 Equipe do posto de Guajará-Mirim (BI do Kleber): {len(nomes)} vendedor(es) em {len(rels)} relatório(s) do painel")
