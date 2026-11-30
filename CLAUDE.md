@@ -541,7 +541,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **🏭 Venda GM** (TI, 30/11/2026; SQL **`37_venda_gm.sql`**, tabela `gm_vendedores`): botão "🏭 Venda GM" embaixo do mês no /atacado abre um
   painel à parte, **sem meta**: vendas da loja de Guajará-Mirim (`ma.codigo_gm`, pelo nome do estabelecimento) por vendedor, hoje, pneus hoje,
   últimos 5 dias úteis, mês e pneus do mês (`montar_gm`/`venda_gm` no resultados_atacado.py, na mesma rodada do Atacado; mês + cada dia).
-  Todas as vendas da loja (revenda, caminhão, atacado), canceladas fora. `buscar_paralelo` marca cada nota com `_loja`.
+  **Só quem trabalha no posto** (TI, 30/11/2026): `equipe_gm()` lê os vendedores dos filtros dos relatórios "Vendas Guajará Região …" do painel do Kleber (1186670) no BI (33 nomes) e `montar_gm` fica só com eles (dados pela API). Nov/2026: loja inteira R$ 4.245.777 (18) → equipe R$ 3.447.625,13 (16) = FOX-GM do "Faturamento LOJAS" no centavo. Se o BI falhar, mostra a loja inteira. Canceladas fora. `buscar_paralelo` marca cada nota com `_loja`.
   **Pneus hoje** também no Atacado (coluna "Pneus hoje", cartão "Pneus no mês · Hoje: N", e no mouse dos dias), como no Varejo.
 - SQL **`30_resultados_atacado.sql`**: `atacado_vendedores`, `atacado_lojas` (periodo `mes`/`dia`), `atacado_metas`
   (`v:COD` e `feriado_DD`; metas de EXEMPLO de nov/2026, 8 vendedores, R$ 5,2 mi). Testes: `python tests/test_resultados_atacado.py`.
