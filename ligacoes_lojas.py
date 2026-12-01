@@ -72,6 +72,14 @@ STATUS_COMPROU = "venda_televendas"
 # não cadastrado → divisão automática. SQL 31 (ligacoes.origem, perfis.nome_movere, ligacoes_nomes_movere).
 LOJAS_COTACAO_LOJA = {"MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "PARINTINS", "XAPURI"}
 INICIO_LOJA = date(2026, 11, 24)          # primeiras cotações das lojas na lista (decisão do TI: desde 24/11)
+# Decisão do TI (01/12/2026): a partir de hoje NENHUMA cotação do televendas entra na lista (só as das lojas). As que já estão
+# na lista continuam (com a reconferência de venda e Kommo). O relatório do televendas ainda é lido: separa as cotações das lojas.
+SEM_TELEVENDAS_DESDE = date(2026, 12, 1)
+
+
+def entra_na_lista(c: dict, hoje: date) -> bool:
+    """Cotação do televendas só entra na lista em rodadas antes de SEM_TELEVENDAS_DESDE; as das lojas sempre."""
+    return c.get("origem") == "loja" or hoje < SEM_TELEVENDAS_DESDE
 
 
 # ── Kommo ─────────────────────────────────────────────────────────────────────
@@ -516,7 +524,7 @@ def main() -> int:
             print(f"📏 Medida do pneu completada em {completas} cotação(ões) da lista")
         if prontos:
             # Mesmo telefone nas duas: fica a da loja (quem cotou já conhece o cliente)
-            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos],
+            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos and entra_na_lista(c, hoje)],
                           key=lambda c: (c["data"], c.get("origem") != "loja", c["cotacao"]))
             existentes = {c["cotacao"] for c in sb_get(
                 cli, chave, "ligacoes?select=cotacao&limit=20000&data_cotacao=in.(" +
