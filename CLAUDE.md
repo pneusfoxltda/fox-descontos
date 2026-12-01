@@ -436,6 +436,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Movere que o sistema não reconheceu" com "É quem?", a coluna "Nome no Movere", e as Ligações do admin mostram uma faixa amarela.
   Sem o SQL 31 o robô segue só com o televendas.
 - **Sem cotações do televendas desde 01/12/2026** (decisão do TI): `SEM_TELEVENDAS_DESDE`/`entra_na_lista` no `ligacoes_lojas.py`: rodadas a partir de 01/12 só importam as cotações das LOJAS (`origem='loja'`). As do televendas que já estavam na lista continuam (reconferência de venda e Kommo). O relatório do televendas ainda é lido (separa as das lojas e completa a medida).
+  **SQL 39** (rodado 01/12: saíram 422) tirou as do televendas de 30/11 sem trabalho de pessoa (cópia em `ligacoes_removidas_39`). **SQL 40** `ligacoes.fora_controle`: as 52 já trabalhadas saem da LISTA (`naLista`, Fernanda `meus()`, avisos) mas o trabalho continua no Dashboard.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
 - SQL: `12_ligacoes.sql` (tabelas, `minha_loja()`, `ve_todas_ligacoes()`, `marcar_ligacao()`,
   `senha_trocada()`), 13, 14 e **`15_ligacoes_vendedores.sql`** (funções, responsável, férias, divisão).

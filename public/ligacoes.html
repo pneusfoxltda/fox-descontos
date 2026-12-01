@@ -614,11 +614,13 @@ async function carregar() {
   const COLS = "id,cotacao,cliente,telefone,loja,operador,valor,data_cotacao,status,status_em,status_por,obs,os_venda,comprou_em,criado_em,agendado_para,motivo_perda";
   const ordem = q => q.gte("data_cotacao", desde).order("data_cotacao", {ascending: false}).order("cotacao");
   try {
-    try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem", ordem); }
+    try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle", ordem); }
+    catch (eF) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem", ordem); }   // SQL 40 ainda não rodou
     catch (eO) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas", ordem); }   // SQL 31 ainda não rodou
     catch (e0) {
       try { todas = await buscarTudo("ligacoes", COLS + ",medida", ordem); }      // SQL 15 ainda não rodou
       catch (e1) { todas = await buscarTudo("ligacoes", COLS, ordem); }            // SQL 14 ainda não rodou: segue sem a medida
+    }
     }
     }
   } catch (e) { $("lista").innerHTML = '<div class="vazio">Não consegui carregar a lista. Atualize a página.</div>'; return; }
@@ -776,7 +778,8 @@ function diasDaLista() {
   return [...new Set(todas.filter(l => !filtro.loja || l.loja === filtro.loja).map(l => l.data_cotacao))]
     .sort().reverse().slice(0, DIAS_NA_LISTA);
 }
-function naLista(l, dias) { return dias.includes(l.data_cotacao) || l.status === "agendou"; }
+// "Fora do controle" (SQL 40, TI 01/12/2026): sai da lista, mas o trabalho feito continua no Dashboard
+function naLista(l, dias) { return !l.fora_controle && (dias.includes(l.data_cotacao) || l.status === "agendou"); }
 
 function daLojaEData(ignorarData = false) {
   const dias = diasDaLista();
@@ -1373,7 +1376,7 @@ window.FE_LIG = {
     papel: ehAdmin ? "admin" : ehVendedor ? "vendedor" : gerenteLoja ? "gerente" : ehGerente ? "gerente_todas" : ""
   }),
   // Os clientes "da pessoa": vendedor → os dele; gerente → a loja; admin/gerente de todas → a loja escolhida (ou todas)
-  meus: () => todas.filter(l => ehVendedor ? l.responsavel_id === meuId : gerenteLoja ? l.loja === perfil.loja : (!filtro.loja || l.loja === filtro.loja)),
+  meus: () => todas.filter(l => !l.fora_controle).filter(l => ehVendedor ? l.responsavel_id === meuId : gerenteLoja ? l.loja === perfil.loja : (!filtro.loja || l.loja === filtro.loja)),
   hoje: () => hojeISO(),
   ontem: () => somaDias(hojeISO(), -1),
   ehMeu: l => !!perfil && !ehRobo(l.status_por) && [perfil.nome, perfil.email].filter(Boolean).includes(l.status_por),
