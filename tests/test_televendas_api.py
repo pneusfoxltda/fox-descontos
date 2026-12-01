@@ -73,6 +73,18 @@ def t_gravar():
     assert len(itens) == 1 and len(itens[0]) == 2 and itens[0][0]["data_ref"] == "2026-11-27"
 
 
+def t_mes_inteiro_a_mao():
+    """TI 01/12/2026: MES=2026-11 relê novembro inteiro (dias úteis), mesmo no dia 1º de dezembro."""
+    import os
+    from datetime import date
+    os.environ["MES"] = "2026-11"
+    try:
+        d = tv.dias_desta_rodada(date(2026, 12, 1), 11, False)
+    finally:
+        del os.environ["MES"]
+    assert d[0].month == 11 and d[-1] == date(2026, 11, 30) and all(x.weekday() != 6 for x in d)
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

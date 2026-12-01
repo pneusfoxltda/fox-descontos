@@ -51,6 +51,11 @@ def janela(hoje: date) -> list:
 def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
     """RODADA=completo (7h45 e última do dia): a janela toda · RODADA=hoje (as outras horas): só hoje (TI, 30/11/2026).
     Sem RODADA (rodada à mão ou antiga): janela toda às 7h, 12h e 17h; senão os últimos DIAS_RAPIDO dias."""
+    mes = os.environ.get("MES", "").strip()   # à mão (TI, 01/12/2026): "2026-11" relê o mês inteiro (dias úteis)
+    if mes:
+        a = date(int(mes[:4]), int(mes[5:7]), 1)
+        b = min((a.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1), hoje)
+        return [a + timedelta(days=i) for i in range((b - a).days + 1) if dia_util(a + timedelta(days=i))]
     j = janela(hoje)
     rodada = os.environ.get("RODADA", "").strip()
     if completo or rodada == "completo":
