@@ -498,8 +498,12 @@ def main() -> int:
                                      "&or=(papel_ligacoes.not.is.null,funcoes.cs.{admin})")
         perfis = {p["id"]: p for p in pessoas}
         desde = (hoje - timedelta(days=DIAS)).isoformat()
-        ligs = sb_get(cli, chave, "ligacoes?select=id,cotacao,loja,status,status_por,valor,data_cotacao,agendado_para,responsavel_id"
-                                  f"&data_cotacao=gte.{desde}&order=id")
+        q_ligs = ("ligacoes?select=id,cotacao,loja,status,status_por,valor,data_cotacao,agendado_para,responsavel_id"
+                  f"&data_cotacao=gte.{desde}&order=id")
+        try:   # "fora do controle" (SQL 40) não entra nos avisos
+            ligs = sb_get(cli, chave, q_ligs + "&fora_controle=is.false")
+        except Exception:
+            ligs = sb_get(cli, chave, q_ligs)
         inicio_dia = datetime(hoje.year, hoje.month, hoje.day, tzinfo=TZ_LOJA).astimezone(timezone.utc).isoformat()
         try:
             hist = sb_get(cli, chave, f"ligacoes_historico?select=quem&quando=gte.{inicio_dia}")
