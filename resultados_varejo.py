@@ -309,6 +309,13 @@ def cadastro_carro(cli, tok) -> set:
     except Exception:
         pass
     cods = _cadastro_api(cli, tok)
+    reserva = cadastro_reserva()
+    # 01/12/2026: a API passou a devolver 49.912 itens (eram ~3.100): com isso tudo virava "pneu de carro". Se vier muito
+    # maior que a lista guardada, usa a guardada (varejo_cadastro_carro.json) e avisa.
+    if reserva and len(cods) > 2 * len(reserva):
+        print(f"⚠️ Cadastro de pneus de carro da API com {len(cods)} itens (o normal é ~{len(reserva)}): uso a lista guardada. "
+              "Confira os Itens Participantes da R1210.")
+        cods = reserva
     try:
         os.makedirs(".cache", exist_ok=True)
         with open(CACHE_CAD, "w") as f:
@@ -316,6 +323,16 @@ def cadastro_carro(cli, tok) -> set:
     except Exception:
         pass
     return cods
+
+
+def cadastro_reserva() -> set:
+    """Lista guardada no repositório (só códigos de item) com os pneus de carro de 01/12/2026."""
+    import json
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "varejo_cadastro_carro.json")) as f:
+            return set(json.load(f)["itens"])
+    except Exception:
+        return set()
 
 
 def _cadastro_api(cli, tok) -> set:
