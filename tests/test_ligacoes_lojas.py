@@ -372,6 +372,14 @@ def test_rodada_registra_detalhes_para_o_monitor():
     assert d["fora"]["comprou"] == 1 and d["novas_por_loja"] == {"CACOAL": 1, "C.AUTO VLH": 1} and d["divididos"] == 2
     assert "Cliente" not in str(d) and "98888" not in str(d)          # nada de dados de cliente
 
+def test_sem_televendas_desde_01_12():
+    """TI 01/12/2026: a partir de hoje nenhuma cotação do televendas entra na lista; as das lojas continuam."""
+    from datetime import date
+    tv, lj = {"cotacao": "1"}, {"cotacao": "2", "origem": "loja"}
+    assert ll.entra_na_lista(tv, date(2026, 11, 30)) and ll.entra_na_lista(lj, date(2026, 11, 30))
+    assert not ll.entra_na_lista(tv, date(2026, 12, 1)) and ll.entra_na_lista(lj, date(2026, 12, 1))
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):
