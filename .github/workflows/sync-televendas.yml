@@ -26,6 +26,10 @@ on:
         description: 'Rodar Televendas, Varejo e Atacado agora, fora do horário (à mão)'
         type: boolean
         default: false
+      mes_televendas:
+        description: 'Televendas: reler um mês inteiro pela API (ex.: 2026-11). Deixe vazio no dia a dia'
+        type: string
+        default: ''
       hoje:
         description: 'Atualizar agora só as vendas de HOJE (Televendas, Varejo, Atacado), pela API, a qualquer hora'
         type: boolean
@@ -78,6 +82,8 @@ jobs:
           if [ "$FORCAR" = "true" ]; then FE=false; fi
           # Entrada "hoje" (à mão): só as vendas de hoje, a qualquer hora, sem fechamento
           if [ "${{ inputs.hoje }}" = "true" ]; then R=true; RD=hoje; FE=false; fi
+          # Entrada "mes_televendas" (à mão): relê o mês inteiro do Televendas; Varejo e Atacado só o de hoje
+          if [ -n "${{ inputs.mes_televendas }}" ]; then R=true; RD=hoje; FE=false; fi
           echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
           echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD · fechamento depois: $FE"
 
@@ -118,6 +124,7 @@ jobs:
           COMPLETO: ${{ inputs.completo && '1' || '' }}
           RODADA: ${{ steps.hora.outputs.rodada }}
           CONFERIR: ${{ inputs.conferir && '1' || '' }}
+          MES: ${{ inputs.mes_televendas }}
         run: python televendas_api.py
 
       - name: Obter versão do Playwright (para chave de cache)
