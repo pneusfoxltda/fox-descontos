@@ -1,0 +1,20 @@
+name: Diagnóstico cadastro de pneus (cache)
+# Só leitura: recupera do cache do GitHub a lista de pneus de carro de hoje cedo (antes da mudança) e guarda como artefato.
+on:
+  workflow_dispatch:
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: cadastro-carro-nao-existe
+          restore-keys: cadastro-carro-
+      - run: python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('dia',c['dia'],'itens',len(c['itens']))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadastro-carro
+          path: .cache/cadastro_carro.json
+          retention-days: 3
