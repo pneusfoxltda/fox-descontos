@@ -42,4 +42,4 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
-        run: case "${{ inputs.parte }}" in 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('dia',c['dia'],'itens',len(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
+        run: case "${{ inputs.parte }}" in 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
