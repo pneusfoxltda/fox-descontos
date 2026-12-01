@@ -19,6 +19,20 @@ jobs:
           python-version: '3.11'
       - name: Instalar dependências
         run: pip install httpx playwright beautifulsoup4 holidays
+      - name: Cadastro de pneus de carro guardado (cache de hoje cedo)
+        if: inputs.parte == '15'
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: cadastro-carro-nao-existe
+          restore-keys: cadastro-carro-
+      - name: Guardar o cadastro como artefato
+        if: inputs.parte == '15'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadastro-carro
+          path: .cache/cadastro_carro.json
+          retention-days: 3
       - name: Diagnóstico
         env:
           PYTHONUNBUFFERED: '1'
@@ -28,4 +42,4 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
-        run: case "${{ inputs.parte }}" in 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
+        run: case "${{ inputs.parte }}" in 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac

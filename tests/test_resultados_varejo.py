@@ -126,6 +126,20 @@ def t_montar_varejo_api():
     assert [l["loja"] for l in lh] == ["JI-PARANA"]
 
 
+def t_cadastro_inflado_usa_reserva():
+    """01/12/2026: a API devolveu 49.912 itens no cadastro de pneus de carro (eram ~3.100): usa a lista guardada."""
+    import resultados_varejo as r
+    res = r.cadastro_reserva()
+    assert len(res) > 3000
+    velho = r._cadastro_api, r.CACHE_CAD
+    r._cadastro_api = lambda c, t: {str(i) for i in range(50000)}
+    r.CACHE_CAD = "/nao/existe/cad.json"
+    try:
+        assert r.cadastro_carro(None, None) == res
+    finally:
+        r._cadastro_api, r.CACHE_CAD = velho
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

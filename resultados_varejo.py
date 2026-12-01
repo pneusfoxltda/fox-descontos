@@ -309,6 +309,13 @@ def cadastro_carro(cli, tok) -> set:
     except Exception:
         pass
     cods = _cadastro_api(cli, tok)
+    reserva = cadastro_reserva()
+    # 01/12/2026: a API passou a devolver 49.912 itens (eram ~3.100): com isso tudo virava "pneu de carro". Se vier muito
+    # maior que a lista guardada, usa a guardada (varejo_cadastro_carro.json) e avisa.
+    if reserva and len(cods) > 2 * len(reserva):
+        print(f"⚠️ Cadastro de pneus de carro da API com {len(cods)} itens (o normal é ~{len(reserva)}): uso a lista guardada. "
+              "Confira os Itens Participantes da R1210.")
+        cods = reserva
     try:
         os.makedirs(".cache", exist_ok=True)
         with open(CACHE_CAD, "w") as f:
@@ -316,6 +323,16 @@ def cadastro_carro(cli, tok) -> set:
     except Exception:
         pass
     return cods
+
+
+def cadastro_reserva() -> set:
+    """Lista guardada no repositório (só códigos de item) com os pneus de carro de 01/12/2026."""
+    import json
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "varejo_cadastro_carro.json")) as f:
+            return set(json.load(f)["itens"])
+    except Exception:
+        return set()
 
 
 def _cadastro_api(cli, tok) -> set:
@@ -417,7 +434,7 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
     # Retrato do mês até ONTEM em toda rodada completa, menos a última do dia (seg-sex 17h45, sáb 11h45): assim as rodadas de
     # "só hoje" somam certinho na página. (30/11/2026: a rodada das 8h45 gravou o mês até hoje e o mês/pneus ficaram parados.)
     _ag = datetime.now(TZ)
-    manha = not (_ag.hour >= 17 or (_ag.weekday() == 5 and _ag.hour >= 11)) and hoje.day > 1
+    manha = not (_ag.hour >= 17 or (_ag.weekday() == 5 and _ag.hour >= 11)) and hoje.day > 1 and hoje == _ag.date()   # mês fechado: até o fim
     fim_mes = hoje - timedelta(days=1) if manha else hoje
     periodos = [("hoje", hoje, hoje)] + ([] if modo == "hoje" else [("mes", hoje.replace(day=1), fim_mes)])
     for periodo, a, b in periodos:
@@ -560,13 +577,27 @@ def ultimo_retrato_mes(chave, hoje: date):
         return None
 
 
+def mes_para_fechar():
+    """MES=2026-11 (à mão): o último dia desse mês, se o mês já acabou; senão None."""
+    m = os.environ.get("MES", "").strip()
+    if not m:
+        return None
+    a = date(int(m[:4]), int(m[5:7]), 1)
+    fim = (a.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    return fim if fim < datetime.now(TZ).date() else None
+
+
 def main() -> int:
     inicio = datetime.now(timezone.utc)
     agora = datetime.now(TZ)
     hoje = agora.date()
     chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    fechar = mes_para_fechar()
+    if fechar:   # à mão (TI, 01/12/2026): regrava um mês que já acabou, inteiro, como se fosse o último dia dele
+        hoje = fechar
+        print(f"📅 Fechando o mês {hoje:%m/%Y} (até {hoje:%d/%m}); a conferência com o BI roda na rodada normal")
     ultimo = ultimo_retrato_mes(chave, hoje)
-    modo = decidir_modo(hoje, agora.hour, ultimo)
+    modo = "completo" if fechar else decidir_modo(hoje, agora.hour, ultimo)
     print(f"📊 Resultado Varejo · {hoje:%d/%m/%Y} · modo {modo.upper()}"
           f" (retrato do mês: {ultimo.strftime('%d/%m') if ultimo else 'nenhum'}){' · TESTE (não grava)' if DRY else ''}")
     if not DRY and not chave:
@@ -600,7 +631,7 @@ def main() -> int:
             return 3
         if res is None:
             res = asyncio.run(ler_553(hoje, modo, ao_ler, mapa_vendedores(chave, hoje) if modo == "hoje" else None))
-        if modo == "completo" and hoje.day > 1 and len(res["mes"]["lojas"]) == 8 and len(res["hoje"]["lojas"]) == 8:
+        if modo == "completo" and not fechar and hoje.day > 1 and len(res["mes"]["lojas"]) == 8 and len(res["hoje"]["lojas"]) == 8:
             try:
                 analytics, revenda = ler_analytics(hoje)
                 hj = {l["loja"]: l["venda"] for l in res["hoje"]["lojas"]}
@@ -613,7 +644,7 @@ def main() -> int:
                 aviso = f"conferência com o Analytics não rodou ({type(e).__name__})"
                 print("⚠️", aviso)
         notas_api, cad_api = res.pop("_notas", None), res.pop("_cad", None)
-        if (modo == "completo" or os.environ.get("CONFERIR", "") == "1") and os.environ.get("ANALYTICS_LOGIN"):
+        if not fechar and (modo == "completo" or os.environ.get("CONFERIR", "") == "1") and os.environ.get("ANALYTICS_LOGIN"):
             try:   # API × BI nota por nota, com os motivos (conferencia_bi, SQL 36); nunca derruba a rodada
                 import conferencia_bi as cb
                 cb.conferir_varejo(hoje, notas_api, cad_api, chave, gravar_no_banco=not DRY)

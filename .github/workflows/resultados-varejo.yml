@@ -20,6 +20,10 @@ on:
         type: choice
         options: [automatico, hoje, completo]
         default: automatico
+      mes:
+        description: 'Fechar um mês que já acabou (ex.: 2026-11): regrava o mês inteiro pela API. Deixe vazio no dia a dia'
+        type: string
+        default: ''
 
 concurrency:
   group: movere-553   # o mesmo do Atacado: um espera o outro (mesmo login do Movere)
@@ -54,4 +58,5 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
           MODO: ${{ inputs.modo != 'automatico' && inputs.modo || '' }}
+          MES: ${{ inputs.mes }}
         run: python resultados_varejo.py
