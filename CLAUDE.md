@@ -203,6 +203,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   no Supabase (o e-mail gratuito do Supabase não entrega para os funcionários).
   Site URL e Redirect URLs já apontam para `https://fox-descontos.vercel.app`.
 - Gatilho `criar_perfil_novo_login`: todo login novo nasce **sem nível**.
+- **Senhas sem e-mail** (TI, 02/12/2026; SQL **`43_acessos_senhas.sql`**): o e-mail do Supabase não chega para a equipe. O admin define a
+  senha direto: `admin_definir_senha(id, senha, trocar)` (bcrypt em `auth.users`, tira a pessoa dos outros aparelhos, `acessos_log` sem a senha)
+  no **/admin → "🔐 Senhas e acessos (todos os sistemas)"** (lista `admin_acessos()` com sistemas, situação, senha própria/provisória e
+  último acesso; 🎲 gera senha fácil de ditar; mensagem pronta para copiar) e no App (aba Usuários → 🔑 Senha). Com `trocar` = true a senha é
+  **provisória**: em QUALQUER tela de login, `FoxLogin.entrar` (tema-comum.js) mostra a janela "Crie a sua senha" (≥ 8, diferente da provisória
+  e do e-mail) → `updateUser` + `senha_trocada()`. Quem já tem senha própria não muda nada.
 
 ## Consultar (App de descontos)
 
