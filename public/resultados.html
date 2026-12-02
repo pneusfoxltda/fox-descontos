@@ -137,6 +137,7 @@ th.pn,td.pn{background:rgba(34,197,94,.06)}
   </div>
   <div class="wrap">
     <div id="abas-resultados" data-sob=".top"></div>
+    <div id="status-varejo" style="display:none;text-align:right;margin:-4px 0 8px"><div id="status-rodada" data-sistema="varejo"></div></div>
     <div id="tela"></div>
   </div>
 </div>
@@ -192,6 +193,7 @@ function rota() {
   const r = (location.hash || "").replace("#", "");
   if (window.FoxAbas) FoxAbas.desenhar();   // barra única de Resultados (resultados-abas.js)
   $("bt-atualizar").style.display = r === "varejo" ? "" : "none";
+  $("status-varejo").style.display = r === "varejo" ? "" : "none";   // situação da atualização (status-rodada.js)
   if (r === "varejo") return carregarVarejo();
   inicio();
 }
@@ -338,6 +340,7 @@ function desenharVarejo() {
       <td class="r">${temHoje ? fmtR(x.hoje.venda) : ""}</td>
       <td class="r pn">${temHoje && x.hoje.pneus != null ? PNEU + " " + fmtN(x.hoje.pneus) : ""}</td>
       <td class="r"><b>${fmtR(x.mes.venda)}</b></td>
+      <td class="r pn">${x.mes.pneus != null ? PNEU + " " + fmtN(x.mes.pneus) : ""}</td>
       <td class="r">${x.meta ? fmtR0(x.meta) : ""}</td>
       <td class="r">${p == null ? "" : `<span class="pb ${cor(p)}">${p.toFixed(0)}%</span><span class="mini"><i class="${cor(p)}" style="width:${Math.min(100, p)}%"></i></span>`}</td>
       <td class="r">${x.meta ? fmtR0(Math.max(0, x.meta - x.mes.venda)) : ""}</td>
@@ -345,7 +348,7 @@ function desenharVarejo() {
     if (aberta === x.loja) linhas += vendedoresDaLoja(x.loja, temHoje);
   });
   linhas += `<tr class="total"><td></td><td>Total Varejo</td><td class="r">${temHoje ? fmtR(T.hoje) : ""}</td><td class="r pn">${temHoje && T.pneusHoje != null ? PNEU + " " + fmtN(T.pneusHoje) : ""}</td>
-    <td class="r">${fmtR(T.mes)}</td><td class="r">${T.meta ? fmtR0(T.meta) : ""}</td><td class="r">${pctT == null ? "" : `<span class="pb ${cor(pctT)}">${pctT.toFixed(0)}%</span>`}</td>
+    <td class="r">${fmtR(T.mes)}</td><td class="r pn">${T.pneus != null ? PNEU + " " + fmtN(T.pneus) : ""}</td><td class="r">${T.meta ? fmtR0(T.meta) : ""}</td><td class="r">${pctT == null ? "" : `<span class="pb ${cor(pctT)}">${pctT.toFixed(0)}%</span>`}</td>
     <td class="r">${T.meta ? fmtR0(falta) : ""}</td></tr>`;
 
   const metasHtml = podeMetas ? `<div class="sec"><h2>🎯 Metas de ${esc(fmtMes(V.mes))} <button class="btn cz" onclick="editandoMetas=!editandoMetas;feriadosEdit=null;desenharVarejo()">${editandoMetas ? "Fechar" : "✏️ Metas"}</button></h2>
@@ -359,7 +362,7 @@ function desenharVarejo() {
     <button class="btn" onclick="salvarMetas()">Salvar metas e feriados</button> <span id="metas-msg" class="nota"></span>` : `<div class="sub">Total: ${T.meta ? fmtR0(T.meta) : "nenhuma meta lançada"}.</div>`}</div>` : "";
 
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
-    <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje</th><th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
+    <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje</th><th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r pn">Pneus mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
     </div>`
     + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
@@ -379,14 +382,14 @@ const fmtMes = iso => ["janeiro", "fevereiro", "março", "abril", "maio", "junho
 function vendedoresDaLoja(loja, temHoje) {
   const m = V.vend.filter(v => v.loja === loja && v.periodo === "mes").sort((a, b) => b.venda - a.venda);
   const h = Object.fromEntries(V.vend.filter(v => v.loja === loja && v.periodo === "hoje" && v.dia === V.hoje).map(v => [v.cod, v]));
-  if (!m.length) return `<tr class="vend"><td></td><td colspan="7">Sem vendedores no mês.</td></tr>`;
+  if (!m.length) return `<tr class="vend"><td></td><td colspan="8">Sem vendedores no mês.</td></tr>`;
   const total = V.lojas.find(x => x.loja === loja && x.periodo === "mes");
   const somaMes = m.reduce((s, v) => s + Number(v.venda), 0), somaHoje = Object.values(h).reduce((s, v) => s + Number(v.venda), 0);
   const bate = total && Math.abs(somaMes - Number(total.venda)) < 0.05;
   return m.map((v, i) => `<tr class="vend"><td class="r">${i + 1}º</td><td>&nbsp;&nbsp;&nbsp;👤 ${esc(v.nome)}</td>
       <td class="r">${temHoje ? fmtR(h[v.cod] ? h[v.cod].venda : 0) : ""}</td><td class="r pn">${temHoje && h[v.cod] && h[v.cod].pneus != null ? fmtN(h[v.cod].pneus) : ""}</td>
-      <td class="r">${fmtR(v.venda)}</td><td class="r"></td><td class="r">${total && total.venda ? (v.venda / total.venda * 100).toFixed(0) + "% da loja" : ""}</td><td></td></tr>`).join("")
-    + `<tr class="soma"><td></td><td>&nbsp;&nbsp;&nbsp;Soma dos vendedores</td><td class="r">${temHoje ? fmtR(somaHoje) : ""}</td><td></td><td class="r">${fmtR(somaMes)}</td>
+      <td class="r">${fmtR(v.venda)}</td><td class="r pn">${v.pneus != null ? fmtN(v.pneus) : ""}</td><td class="r"></td><td class="r">${total && total.venda ? (v.venda / total.venda * 100).toFixed(0) + "% da loja" : ""}</td><td></td></tr>`).join("")
+    + `<tr class="soma"><td></td><td>&nbsp;&nbsp;&nbsp;Soma dos vendedores</td><td class="r">${temHoje ? fmtR(somaHoje) : ""}</td><td></td><td class="r">${fmtR(somaMes)}</td><td></td>
       <td colspan="3">${bate ? '<span class="ok">✅ bate com o total da loja</span>' : '<span class="ruim">⚠️ diferente do total da loja</span>'}</td></tr>`;
 }
 function abrirLoja(loja) { aberta = aberta === loja ? null : loja; desenharVarejo(); }
@@ -440,5 +443,6 @@ function conferencia(conf) {
 <script src="/resultados-abas.js"></script>
 <script src="/conferencia-bi.js" data-sistema="varejo" data-depois="#tela" data-rota="varejo" defer></script>   <!-- API × BI até ontem, nota por nota (SQL 36) -->
 <script src="/fernanda.js" defer></script>
+<script src="/status-rodada.js" defer></script>
 </body>
 </html>
