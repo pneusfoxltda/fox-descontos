@@ -128,6 +128,7 @@ footer{margin:40px 10px 0;color:var(--mut);font-size:12px;display:flex;justify-c
     <div class="hero-top">
       <div class="brandline"><span class="fox"></span><span>FOXNET <small>| Sistema Integrado Rede Fox Pneus</small></span></div>
       <div style="display:flex;gap:8px;align-items:center">
+      <a class="pill tema-bt" id="acessos-bt" href="https://fox-descontos.vercel.app/admin" style="display:none" title="Senhas e acessos de todos os sistemas (só o administrador)">🔐 Acessos</a>
       <a class="pill tema-bt" id="monitor-bt" href="https://fox-descontos.vercel.app/monitor" style="display:none" title="Monitor do sistema (só o administrador)">🩺 Monitor</a>
       <button class="pill tema-bt" id="tema-bt" title="Cores da tela" type="button">🎨 <span style="font-size:10px">▾</span></button>
       </div>
@@ -311,7 +312,7 @@ function buscar(){
     const u=new URL(location.href);
     if(u.searchParams.get("monitor")==="1"){ localStorage.setItem("fox_monitor","1"); u.searchParams.delete("monitor"); history.replaceState(null,"",u.pathname+(u.searchParams.toString()?"?"+u.searchParams:"")+u.hash); }
     if(u.searchParams.get("monitor")==="0"){ localStorage.removeItem("fox_monitor"); }
-    if(localStorage.getItem("fox_monitor")==="1"){ const b=document.getElementById("monitor-bt"); b.style.display=""; if(!/^foxnet[.-]/i.test(location.hostname)) b.href="/monitor"; }   /* nos sistemas e nos links de teste: o mesmo endereço */
+    if(localStorage.getItem("fox_monitor")==="1"){ const b=document.getElementById("monitor-bt"), a=document.getElementById("acessos-bt"); b.style.display=""; a.style.display=""; if(!/^foxnet[.-]/i.test(location.hostname)){ b.href="/monitor"; a.href="/admin"; } }   /* 🔐 Acessos = /admin (TI, 02/12/2026) */   /* nos sistemas e nos links de teste: o mesmo endereço */
   }catch(e){}
 })();
 /* ── Navegação ── */
