@@ -162,7 +162,7 @@ a{color:inherit;}
 body.modo-tabela #v-lista{max-width:none;padding:10px 14px 0;}
 body.modo-tabela .tabwrap{max-height:calc(100vh - 215px);}
 body.modo-tabela .datas{padding-bottom:2px;} body.modo-tabela .tl td{padding:6px 8px;} body.modo-tabela .tl th{padding:9px 8px;}
-body.modo-tabela .cel.os{width:76px;} body.modo-tabela .cel.dt{width:118px;padding:5px 4px;} body.modo-tabela .cel.mt{field-sizing:content;min-width:60px;max-width:170px;} body.modo-tabela .cel.an{field-sizing:content;min-width:110px;max-width:240px;} body.modo-tabela select.cel.resp{field-sizing:content;min-width:0;max-width:130px;} body.modo-tabela .tl th{white-space:normal;line-height:1.2;}  /* títulos em 2 linhas: colunas do tamanho do conteúdo */ body.modo-tabela .abas{margin:8px 0;} body.modo-tabela .busca{margin-bottom:8px;}
+body.modo-tabela .cel.os{width:76px;} body.modo-tabela .cel.dt{width:118px;padding:5px 4px;} body.modo-tabela .cel.mt{width:165px;min-width:165px;max-width:165px;padding:5px 6px;}  /* motivo: largura fixa (TI 02/12/2026: vazio ficava minúsculo) */ body.modo-tabela .cel.an{field-sizing:content;min-width:110px;max-width:240px;} body.modo-tabela select.cel.resp{field-sizing:content;min-width:0;max-width:130px;} body.modo-tabela .tl th{white-space:normal;line-height:1.2;}  /* títulos em 2 linhas: colunas do tamanho do conteúdo */ body.modo-tabela .abas{margin:8px 0;} body.modo-tabela .busca{margin-bottom:8px;}
 .mini{display:inline-block;margin-left:6px;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:700;text-decoration:none;}
 .mini.lig{background:#1E3A5F;color:#BFDBFE;} .mini.wa{background:#0F3D24;color:#86EFAC;}
 .mini.wa,.bt-wa{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;} .ico-wa{flex-shrink:0;}
@@ -179,6 +179,11 @@ body.modo-tabela .stsel{field-sizing:content;max-width:230px;padding-right:24px;
 .c-pendente{background:#3A2A00;color:#FCD34D;} .c-nao_atende{background:#4A1414;color:#FCA5A5;} .c-retornar{background:#12304A;color:#93C5FD;} .c-aguardando_wa{background:#0F3D24;color:#86EFAC;}
 .c-sem_interesse{background:var(--s3);color:var(--tx2);} .c-agendou{background:#2A1F45;color:#C4B5FD;} .c-venda_ganha{background:#0E3A22;color:#86EFAC;}
 td.origem{white-space:nowrap;font-size:12px} td.o-loja{color:var(--ac2,#F59E0B)} td.o-ligacao{color:#3B82F6}
+@keyframes piscaLig{0%,100%{background-color:rgba(255,0,60,.10)}50%{background-color:rgba(255,0,60,.42)}}
+tr.pisca-lig>td{animation:piscaLig 1.2s ease-in-out infinite}
+.card.pisca-lig{animation:piscaLig 1.2s ease-in-out infinite;border-color:#FF003C!important}
+tr.pisca-lig>td:first-child{box-shadow:inset 4px 0 0 #FF003C}
+@media (prefers-reduced-motion:reduce){tr.pisca-lig>td,.card.pisca-lig{animation:none;background-color:rgba(255,0,60,.30)}}
 .quem.lig-perdida{font-size:11px;font-weight:700;color:var(--ac2,#F59E0B)}
 .c-venda_perdida{background:#3A0F0F;color:#F87171;} .c-venda_televendas,.c-comprou{background:#06292A;color:#5EEAD4;}
 .quem{font-size:10px;color:var(--tx3);margin-top:3px;}
@@ -493,6 +498,8 @@ const nomeTv = l => origemDe(l) !== "televendas" ? "Venda pelo sistema (Movere)"
 // Ligação não atendida: "S/C" na cotação (o vendedor pode escrever o nº do orçamento) e no Cotou
 const ehLigacao = l => l.origem === "ligacao";
 const cotacaoTela = l => ehLigacao(l) ? (l.orcamento_informado || "S/C") : l.cotacao;
+// Ligação ainda sem nenhuma ação do vendedor (status Pendente e sem anotação): a linha inteira pisca em vermelho (TI, 02/12/2026)
+const piscaLig = l => ehLigacao(l) && l.status === "pendente" && !String(l.obs || "").trim();
 const ligacaoTxt = l => (l.ligacao_tipo === "ura" ? "☎️ Retido na URA " : "📞 Ligação não atendida ") + (l.ligacao_hora || "");
 // Aba "Agendou": filtro pela DATA DO AGENDAMENTO (não pelo dia da cotação)
 const AGENDA = [["atrasados", "⚠️ Atrasados"], ["hoje", "Hoje"], ["amanha", "Amanhã"], ["7dias", "Próximos 7 dias"], ["semdata", "Sem data (Kommo)"], ["todos", "Todos"]];
@@ -904,7 +911,7 @@ function cartao(l) {
   else if (l.status === "agendou" && ehRobo(l.status_por)) linhaStatus = `<span class="selo agendou">📅 Agendado no Kommo</span>`;
   else linhaStatus = (l.status_em ? `<b>${esc(nomeStatus(l))}</b> · ${esc(ehRobo(l.status_por) ? quemFez(l) : l.status_por || "")} · ${fmtQuando(l.status_em)}` : `<b>${esc(nomeStatus(l))}</b>`);
   const editavel = podeEditar(l) && !ehTv(l.status);   // o vendedor pode mudar à vontade; só o que o robô marcou fica travado
-  return `<div class="card st-${esc(l.status)} ${atrasado(l) ? "atrasado" : ""}" id="c-${l.id}">
+  return `<div class="card st-${esc(l.status)} ${atrasado(l) ? "atrasado" : ""}${piscaLig(l) ? " pisca-lig" : ""}" id="c-${l.id}">
     <div class="c1">
       <div><div class="cli">${esc(nomeCli(l) || "Cliente sem nome")}${podeEditar(l) ? `<button class="ed-nome" onclick="editarNome(${l.id})" title="Corrigir o nome do cliente">✏️</button>` : ""}</div>
         <div class="meta">${ehLigacao(l) ? "<b>" + esc(ligacaoTxt(l)) + "</b> · " : l.medida ? "🛞 " + esc(l.medida) + " · " : ""}Cotação ${ehLigacao(l) ? "" : "nº "}${esc(cotacaoTela(l))}${ehLigacao(l) && podeEditar(l) ? `<button class="ed-nome" onclick="editarOrcamento(${l.id})" title="Escrever o nº do orçamento">✏️</button>` : ""} · ${fmtDataLonga(l.data_cotacao)}${l.operador || ehLigacao(l) ? " · Cotou: " + esc(cotou(l)) : ""}${temOrigemLoja() ? " · " + ORIGEM_NOME[origemDe(l)] : ""}${!filtro.loja ? " · " + esc(l.loja) : ""}</div>
@@ -1014,7 +1021,7 @@ function waUrl(num, texto) {
   return "https://api.whatsapp.com/send?phone=55" + num + "&text=" + encodeURIComponent(texto);
 }
 function mensagemWa2(l) {
-  const e = ENDERECO_LOJA[l.loja]; if (!e || ehLigacao(l)) return "";   // na ligação não atendida o endereço já vai na 1ª
+  const e = ENDERECO_LOJA[l.loja]; if (!e) return "";
   return `*Nosso endereço:*\n\n📍 ${e[0]}\n\n*Link do maps:* 👇🏼\n${e[1]}`;
 }
 function linkWa2(l) {
@@ -1050,13 +1057,11 @@ function mensagemWa(l) {
     return oi + `Confirmando sua visita *${diaDoAgendamento(l.agendado_para)}* para ${pneu}. 📅\n` +
       `Estamos te esperando! Posso confirmar sua presença? Se quiser, te mando a localização da loja.`;
   }
-  // Ligação não atendida (texto do TI, 02/12/2026): já vai com o endereço da loja (uma mensagem só)
-  if (ehLigacao(l)) {
-    const e = ENDERECO_LOJA[l.loja];
+  // Ligação não atendida (texto do TI, 02/12/2026). Igual aos orçamentos: o endereço vai na 2ª mensagem (botão 📍)
+  if (ehLigacao(l))
     return `Oi! Aqui é ${quem ? art + quem + ", " : ""}da Fox Pneus 🦊 Vi sua ligação, desculpa não atender!\n\n` +
       `Como posso te ajudar? Se for pneu, me manda uma foto da lateral ou a medida. Se for serviço, é só me contar o que está acontecendo. 😉\n\n` +
-      `Estamos abertos agora!\n\n📍 Segue o endereço da nossa loja:` + (e ? `\n${e[0]}\n\n*Link do maps:* 👇🏼\n${e[1]}` : "");
-  }
+      `Estamos abertos agora!\n\n📍 Segue o endereço da nossa loja:`;
   // Mensagem 1 (texto do TI, 24/11/2026). A 2ª mensagem, com o endereço, sai pelo botão 📍.
   return `Olá${l.cliente ? ", " + primeiro(l.cliente) : ""}! Aqui é ${quem ? art + quem + ", " : ""}da Fox Pneus${loja ? " " + loja : ""}.\n\n` +
     `Vi que você fez um orçamento ${quandoFoi(l.data_cotacao)}${l.medida ? " do pneu " + l.medida : ""} com a gente. ` +
@@ -1235,10 +1240,10 @@ function linhaTabela(l) {
     (l.status === "nao_atende" && t < MAX_TENT ? `<option value="nao_atende_mais">📞 Liguei de novo, não atendeu (${t + 1}ª tentativa)</option>` : "");
   const hs = histDe(id), dias = Math.max(0, Math.round((new Date(hojeISO() + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5));
   const quem = l.status_em ? `<div class="quem">${esc(quemFez(l))} · ${fmtQuando(l.status_em)}</div>` : "";
-  const linha = `<tr class="${atrasado(l) ? "atr" : ""}" id="tr-${id}">
+  const linha = `<tr class="${atrasado(l) ? "atr" : ""}${piscaLig(l) ? " pisca-lig" : ""}" id="tr-${id}">
     <td class="fx1">${esc(cotacaoTela(l))}${ehLigacao(l) && ed ? `<button class="ed-nome" onclick="editarOrcamento(${id})" title="Escrever o nº do orçamento">✏️</button>` : ""}</td>
     <td class="fx2">${esc(nomeCli(l))}${ed ? `<button class="ed-nome" onclick="editarNome(${id})" title="Corrigir o nome do cliente">✏️</button>` : ""}${ehLigacao(l) ? `<div class="quem lig-perdida">${esc(ligacaoTxt(l))}</div>` : l.medida ? `<div class="quem">🛞 ${esc(l.medida)}</div>` : ""}</td>
-    <td>${l.telefone ? `<span class="tnum">${esc(l.telefone)}</span>${t >= MAX_TENT && !fechado ? `<span class="mini lig off" title="Já foram ${t} tentativas por ligação: agora tente pelo WhatsApp (mensagem ou ligação)">📞</span>` : `<a class="mini lig" href="tel:${esc(d)}" title="Ligar">📞</a>`}${wa ? `<a class="mini wa ${forte ? "forte" : ""}" href="${esc(wa)}" target="_blank" rel="noopener" title="${l.status === "agendou" ? "WhatsApp: confirmar o agendamento" : "WhatsApp: 1ª mensagem (orçamento)"}" onclick="mandouWa(${id})">${ICONE_WA}</a>` : ""}${linkWa2(l) ? `<a class="mini wa2 ${waMandou.has(id) ? "forte" : ""}" data-wa2="${id}" href="${esc(linkWa2(l))}" target="_blank" rel="noopener" title="WhatsApp: 2ª mensagem (endereço e mapa da loja)"><span class="ico-duo">${ICONE_WA}${ICONE_PIN}</span></a>` : ""}` : ""}</td>
+    <td>${l.telefone ? `<span class="tnum">${esc(l.telefone)}</span>${t >= MAX_TENT && !fechado ? `<span class="mini lig off" title="Já foram ${t} tentativas por ligação: agora tente pelo WhatsApp (mensagem ou ligação)">📞</span>` : `<a class="mini lig" href="tel:${esc(d)}" title="Ligar">📞</a>`}${wa ? `<a class="mini wa ${forte ? "forte" : ""}" href="${esc(wa)}" target="_blank" rel="noopener" title="${l.status === "agendou" ? "WhatsApp: confirmar o agendamento" : ehLigacao(l) ? "WhatsApp: 1ª mensagem (vi sua ligação)" : "WhatsApp: 1ª mensagem (orçamento)"}" onclick="mandouWa(${id})">${ICONE_WA}</a>` : ""}${linkWa2(l) ? `<a class="mini wa2 ${waMandou.has(id) ? "forte" : ""}" data-wa2="${id}" href="${esc(linkWa2(l))}" target="_blank" rel="noopener" title="WhatsApp: 2ª mensagem (endereço e mapa da loja)"><span class="ico-duo">${ICONE_WA}${ICONE_PIN}</span></a>` : ""}` : ""}</td>
     <td>${esc(cotou(l))}</td>
     ${temOrigemLoja() ? `<td class="origem o-${origemDe(l)}">${ORIGEM_NOME[origemDe(l)]}</td>` : ""}
     <td>${celulaResp(l)}</td>
@@ -1247,7 +1252,7 @@ function linhaTabela(l) {
     <td><select id="tst-${id}" class="stsel c-${esc(l.status)}" ${dis} onchange="mudouStatus(${id}, this.value)">${opcoes}</select>${quem}</td>
     <td>${travado || !ed ? `<span class="txt-fixo">${esc(l.os_venda || "")}</span>` : `<input id="tos-${id}" class="cel os ${l.status === "venda_ganha" && l.os_venda ? "ok" : osEsperando.has(id) ? "falta" : ""}" value="${esc(osEsperando.get(id) || (l.status === "venda_ganha" ? l.os_venda || "" : ""))}" placeholder="Nº O.S." maxlength="30" onchange="mudouOS(${id}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`}</td>
     <td>${travado || !ed ? `<span class="txt-fixo">${l.agendado_para ? fmtDataLonga(l.agendado_para) : ""}</span>` : `<input id="tdt-${id}" type="date" class="cel dt ${l.status === "agendou" && l.agendado_para ? (atrasado(l) ? "atr" : "ok") : ""}" value="${l.status === "agendou" ? l.agendado_para || "" : ""}" onchange="mudouData(${id}, this.value)" title="${atrasado(l) ? "Agendamento atrasado: dê o resultado" : "Data do agendamento"}">${atrasado(l) ? '<div class="quem" style="color:#F87171">⚠️ atrasado</div>' : ""}`}</td>
-    <td>${travado || !ed ? `<span class="txt-fixo">${esc(l.motivo_perda || "")}</span>` : `<select id="tmp-${id}" class="cel mt" onchange="mudouMotivo(${id}, this.value)"><option value=""></option>${MOTIVOS_PERDA.map(m => `<option ${l.status === "venda_perdida" && m === l.motivo_perda ? "selected" : ""}>${m}</option>`).join("")}</select>`}</td>
+    <td>${travado || !ed ? `<span class="txt-fixo">${esc(l.motivo_perda || "")}</span>` : `<select id="tmp-${id}" class="cel mt${l.status === "venda_perdida" && l.motivo_perda ? " ok" : ""}" onchange="mudouMotivo(${id}, this.value)" title="Motivo da venda perdida"><option value="">Escolher motivo…</option>${MOTIVOS_PERDA.map(m => `<option ${l.status === "venda_perdida" && m === l.motivo_perda ? "selected" : ""}>${m}</option>`).join("")}</select>`}</td>
     <td>${!ed || ehTv(l.status) ? `<span class="txt-fixo">${esc(l.obs || (ehTv(l.status) && l.comprou_em ? "comprou em " + fmtDataLonga(l.comprou_em) + " (robô)" : ""))}</span>` : `<input id="tan-${id}" class="cel an" value="${esc(l.obs || "")}" placeholder="Anotação" maxlength="300" onchange="mudouAnotacao(${id}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`}${salvoId === id ? '<span class="salvo">✓ salvo</span>' : ""}</td>
     ${veHistorico() ? `<td><button class="hbt ${abertos.has(id) ? "on" : ""}" onclick="abrirHist(${id})" title="Ver histórico">🕘 ${hs.length}</button></td>` : ""}
     ${!filtro.loja ? `<td>${esc(l.loja)}</td>` : ""}
