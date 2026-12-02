@@ -35,9 +35,12 @@
     const sob = el.dataset.sob && document.querySelector(el.dataset.sob);   // fica logo abaixo de um cabeçalho que já é fixo
     if (sob) el.style.top = sob.offsetHeight + "px";
     const ag = atual(), naPagina = location.pathname.replace(/\.html$/, "") === "/resultados";
+    const extra = document.getElementById("fx-atualizacao");   // linha "Última atualização" (atualizacao.js) mora à direita das abas
+    if (extra) extra.remove();
     el.innerHTML = ABAS.map(a => a.breve
       ? `<span title="Será feito no futuro">${a.t}<small>em breve</small></span>`
       : `<a class="${a.id === ag ? "on" : ""}" href="${naPagina && a.href.startsWith("/resultados") ? (a.href.split("#")[1] ? "#" + a.href.split("#")[1] : "#") : a.href}">${a.t}</a>`).join("");
+    if (extra) el.appendChild(extra);
   }
   function iniciar() {
     const el = document.getElementById("abas-resultados");

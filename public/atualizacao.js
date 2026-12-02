@@ -4,6 +4,7 @@
    Sem o SQL 41, usa só o horário dos dados da página. Se der problema, a página continua com os números de antes.
    Quando uma rodada nova termina, a página busca os números sozinha (sem F5).
    Uso: <script src="/atualizacao.js" data-sistema="televendas" data-depois="#page-meta" data-recarregar="carregar" defer>
+   (data-dentro="#abas-resultados" põe à direita das abas; data-rota="varejo" mostra só em /resultados#varejo)
    e, ao desenhar os dados, window.FOX_ATU_ULTIMA = iso (o horário mais novo dos dados) + window.FoxAtu && FoxAtu.marcar(). */
 (function () {
   const PVH = -4;   // Porto Velho, sem horário de verão
@@ -14,6 +15,13 @@
   .fxa .ok{background:var(--fx-okbg,#dcfce7);color:var(--fx-oktx,#166534)}
   .fxa .and{background:var(--fx-inbg,#dbeafe);color:var(--fx-intx,#1e40af)}
   .fxa .pb{background:var(--fx-avbg,#fef3c7);color:var(--fx-avtx,#92400e)}
+  .fxa.dentro{margin:0 0 0 auto;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;font-family:'Inter',system-ui,sans-serif}
+  #abas-resultados .fxa span{background:none;border:0;padding:0;opacity:1;cursor:auto;font-size:12px;font-weight:500;border-radius:0;color:inherit}
+  #abas-resultados .fxa .linha1{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  #abas-resultados .fxa span.sl{border-radius:99px;padding:2px 10px;font-weight:700}
+  #abas-resultados .fxa span.ok{background:var(--fx-okbg,#dcfce7);color:var(--fx-oktx,#166534)}
+  #abas-resultados .fxa span.and{background:var(--fx-inbg,#dbeafe);color:var(--fx-intx,#1e40af)}
+  #abas-resultados .fxa span.pb{background:var(--fx-avbg,#fef3c7);color:var(--fx-avtx,#92400e)}
   .fxa .and i{display:inline-block;animation:fxa-gira 1.2s linear infinite;font-style:normal}
   @keyframes fxa-gira{to{transform:rotate(360deg)}}`;
   let cfg = null, ultimaPagina = "", linha = null, visto = null, carregando = false, ultimoR = null;
@@ -75,8 +83,9 @@
   function desenhar(r) {
     if (!linha) return;
     const e = estado(r), prox = textoProxima();
-    linha.innerHTML = `<span>🕒 Última atualização: <b>${e.ultima ? quando(e.ultima) : "aguardando"}</b></span>` +
-      (prox ? `<span>⏭ Próxima: <b>${prox}</b></span>` : "") + `<span class="sl ${e.cls}">${e.txt}</span>`;
+    const a = `<span>🕒 Última atualização: <b>${e.ultima ? quando(e.ultima) : "aguardando"}</b></span>` +
+      (prox ? `<span>⏭ Próxima: <b>${prox}</b></span>` : "");
+    linha.innerHTML = (linha.classList.contains("dentro") ? `<div class="linha1">${a}</div>` : a) + `<span class="sl ${e.cls}">${e.txt}</span>`;
   }
 
   async function lerSituacao() {
@@ -110,7 +119,12 @@
       cfg = o;
       const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
       linha = document.createElement("div"); linha.className = "fxa"; linha.id = "fx-atualizacao";
-      if (o.depoisDe && o.depoisDe.parentNode) o.depoisDe.parentNode.insertBefore(linha, o.depoisDe.nextSibling);
+      if (o.dentro) { linha.classList.add("dentro"); o.dentro.appendChild(linha); }
+      else if (o.depoisDe && o.depoisDe.parentNode) o.depoisDe.parentNode.insertBefore(linha, o.depoisDe.nextSibling);
+      if (o.rota) {   // só numa aba da página (ex.: /resultados#varejo)
+        const ver = () => { linha.style.display = location.hash.replace("#", "") === o.rota ? "" : "none"; };
+        window.addEventListener("hashchange", ver); ver();
+      }
       if (window.FOX_ATU_ULTIMA) ultimaPagina = window.FOX_ATU_ULTIMA;
       ciclo();
       setInterval(ciclo, 60 * 1000);                              // a cada minuto (só uma linha pequena do banco)
@@ -126,9 +140,10 @@
   const eu = document.currentScript;
   function ligar() {
     if (!eu || !eu.dataset.sistema) return;
+    const dentro = eu.dataset.dentro && document.querySelector(eu.dataset.dentro);
     const alvo = document.querySelector(eu.dataset.depois || "h1");
     const fn = eu.dataset.recarregar;
-    window.FoxAtu.iniciar({sistema: eu.dataset.sistema, depoisDe: alvo,
+    window.FoxAtu.iniciar({sistema: eu.dataset.sistema, depoisDe: alvo, dentro, rota: eu.dataset.rota,
                            recarregar: fn ? () => (typeof window[fn] === "function" ? window[fn](true) : null) : null});
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar); else ligar();
