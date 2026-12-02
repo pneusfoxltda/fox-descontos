@@ -534,6 +534,7 @@ function render() {
   vend.filter(x => x.periodo === "dia").forEach(x => { (porDia[x.cod] = porDia[x.cod] || {})[x.dia] = x; });
   const totDia = Object.fromEntries(lojas.filter(x => x.periodo === "dia" && x.loja === "TOTAL").map(x => [x.dia, x]));
   const atual = [...lojas, ...vend].reduce((a, x) => x.atualizado_em > a ? x.atualizado_em : a, "");
+  window.FOX_ATU_ULTIMA = atual; if (window.FoxAtu) FoxAtu.marcar();   // atualizacao.js
 
   // Vendedores com meta (os principais) e os outros (sem meta: vendas avulsas e devoluções)
   const linhaDe = cod => vMes.find(x => x.cod === cod) || {cod, nome: (metas[cod] || {}).nome || cod, venda: 0, clientes: 0, itens: 0, pneus: null, pneus_vendas: null};
@@ -676,6 +677,7 @@ async function salvarMetas() {
 }
 </script>
 <script src="/resultados-abas.js"></script>
+<script src="/atualizacao.js" data-sistema="atacado" data-depois="#page-meta" data-recarregar="carregar" defer></script>   <!-- última/próxima atualização (SQL 41) -->
 <script src="/conferencia-bi.js" data-sistema="atacado" data-depois="#tabela-wrap" defer></script>   <!-- API × BI do Kleber até ontem (SQL 36) -->
 <script src="/fernanda.js" defer></script>
 </body>

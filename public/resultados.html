@@ -317,6 +317,8 @@ function desenharVarejo() {
       <small class="emv">${faixaDe(q, mp) ? faixaDe(q, mp) + " " : ""}${curta}</small></div>`;
   };
   const atual = mesL.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
+  window.FOX_ATU_ULTIMA = [...mesL, ...hojeL].reduce((m, x) => (x.atualizado_em || "") > m ? x.atualizado_em : m, "");   // atualizacao.js
+  if (window.FoxAtu) FoxAtu.marcar();
   const temHoje = hojeL.length > 0;
   const pctT = T.meta ? T.mes / T.meta * 100 : null;
 
@@ -438,6 +440,7 @@ function conferencia(conf) {
 }
 </script>
 <script src="/resultados-abas.js"></script>
+<script src="/atualizacao.js" data-sistema="varejo" data-depois="#sub-top" data-recarregar="carregarVarejo" defer></script>   <!-- última/próxima atualização (SQL 41) -->
 <script src="/conferencia-bi.js" data-sistema="varejo" data-depois="#tela" data-rota="varejo" defer></script>   <!-- API × BI até ontem, nota por nota (SQL 36) -->
 <script src="/fernanda.js" defer></script>
 </body>

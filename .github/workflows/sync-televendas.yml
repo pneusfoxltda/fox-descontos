@@ -101,6 +101,11 @@ jobs:
         if: steps.hora.outputs.resultados == 'true'
         run: pip install playwright httpx beautifulsoup4 holidays
 
+      - name: Anotar na página que começou (SQL 41)
+        if: steps.hora.outputs.resultados == 'true'
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py televendas inicio
+
       # Desde 29/11/2026 o painel vem pela API OFICIAL do Movere (venda → O.S. → operador), em poucos minutos.
       # Se a API falhar, os passos de baixo rodam o sync antigo pela rotina 553 no navegador (reserva).
       - name: "Sync extra: esperar até 17h05 (Porto Velho)"
@@ -151,12 +156,18 @@ jobs:
           (sudo apt-get update --fix-missing -y && playwright install-deps chromium)
 
       - name: Rodar sync pela 553 (reserva, só se a API falhou)
+        id: s553
         if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         env:
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python sync_televendas.py
+
+      - name: Anotar na página como terminou (SQL 41)
+        if: always() && steps.hora.outputs.resultados == 'true'
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py televendas ${{ (steps.api.outcome == 'success' || steps.s553.outcome == 'success') && 'ok' || 'erro' }}
 
       - name: Upload diagnóstico (HTML + screenshots)
         if: always() && steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
@@ -182,6 +193,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Anotar na página que começou (SQL 41)
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py varejo inicio
       - name: Cadastro de pneus de carro (guardado entre rodadas)
         uses: actions/cache@v4
         with:
@@ -206,6 +220,7 @@ jobs:
           MODO: ${{ needs.sync.outputs.rodada }}
         run: python resultados_varejo.py
       - name: Reserva pela rotina 553 (só se a API falhou)
+        id: res553
         if: steps.api.outcome != 'success'
         env:
           PYTHONUNBUFFERED: '1'
@@ -221,6 +236,10 @@ jobs:
         run: |
           playwright install --with-deps chromium
           python resultados_varejo.py
+      - name: Anotar na página como terminou (SQL 41)
+        if: always()
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py varejo ${{ (steps.api.outcome == 'success' || steps.res553.outcome == 'success') && 'ok' || 'erro' }}
 
   atacado:
     needs: sync
@@ -233,6 +252,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Anotar na página que começou (SQL 41)
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py atacado inicio
       - name: Atacado + Venda GM pela API
         id: api
         continue-on-error: true
@@ -248,6 +270,7 @@ jobs:
           RODADA: ${{ needs.sync.outputs.rodada }}
         run: python resultados_atacado.py
       - name: Reserva pela rotina 553 (só se a API falhou)
+        id: res553
         if: steps.api.outcome != 'success'
         env:
           PYTHONUNBUFFERED: '1'
@@ -267,6 +290,10 @@ jobs:
   # Os números de HOJE já ficaram prontos na hora cheia (jobs acima). Aqui relê o MÊS INTEIRO pela API, com o dia de hoje
   # (pega notas canceladas ou corrigidas durante o dia). À tarde a API é lenta (~35 min): por isso roda DEPOIS, sem atrasar
   # ninguém. Se falhar, nada se perde: os números da rodada de hoje continuam e o mês é relido às 7h45 do dia seguinte.
+      - name: Anotar na página como terminou (SQL 41)
+        if: always()
+        env: { SUPABASE_SERVICE_KEY: "${{ secrets.SUPABASE_SERVICE_KEY }}" }
+        run: python marcar_atualizacao.py atacado ${{ (steps.api.outcome == 'success' || steps.res553.outcome == 'success') && 'ok' || 'erro' }}
 
   fech-televendas:
     needs: [sync, varejo, atacado]
