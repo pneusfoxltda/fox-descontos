@@ -60,16 +60,20 @@ def main() -> int:
                         return 0
             return 0
         for dia in dias:
-            j = buscar_dia(cli, chave, dia)
+            j = buscar_dia(cli, chave, dia, metodo="POST")
             if j.get("erro"):
                 print(f"❌ {dia}: {j['erro']} · login: {j.get('rota_login')}"); continue
             lig = j.get("ligacoes") or []
             print(f"📞 {dia}: {len(lig)} ligações recebidas · login pelo painel em {j.get('rota_login')}")
             if lig:
                 print("   campos:", campos(lig[0]))
-                for k in ("trunk", "tronco", "disposition", "situacao", "status", "callStatus"):
-                    if k in lig[0]:
-                        print(f"   por {k}:", dict(Counter(str(x.get(k)) for x in lig).most_common(20)))
+                tr = lambda x: (x.get("cdrTrunk") or {}).get("name")
+                print("   por tronco:", dict(Counter(str(tr(x)) for x in lig).most_common(30)))
+                print("   por situação:", dict(Counter(str(x.get("disposition")) for x in lig).most_common(20)))
+                print("   tronco × situação:", dict(Counter(f"{tr(x)} | {x.get('disposition')}" for x in lig).most_common(40)))
+                print("   destino × situação:", dict(Counter(f"{x.get('destiny')} | {x.get('disposition')} | billsec {'0' if not x.get('billsec') else '>0'}" for x in lig).most_common(40)))
+                print("   endChannel (início):", dict(Counter(str(x.get("endChannel") or "")[:12] for x in lig).most_common(20)))
+                print("   exemplo de datas:", {k: lig[0].get(k) for k in ("callDate", "start", "answer")})
     return 0
 
 
