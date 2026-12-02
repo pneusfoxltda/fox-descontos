@@ -451,7 +451,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`distribuir_ligacoes`). Dias: hoje e 2 antes, desde 01/12/2026. Na tela: embaixo do nome "📞 Ligação não atendida 14:04" ou
   "☎️ Retido na URA 07:39"; Cotação e Cotou "S/C" (✏️ escreve o nº do orçamento: `informar_orcamento`, histórico "Orçamento: S/C → N",
   não conta como trabalho); WhatsApp com o texto do TI ("Oi! Aqui é…, da Fox Pneus 🦊 Vi sua ligação…") já com o endereço da loja
-  (TI 02/12/2026: igual aos orçamentos, em 2 mensagens: o texto termina em "📍 Segue o endereço da nossa loja:" e o botão 📍 manda o endereço). Coluna Motivo da perda com largura fixa e "Escolher motivo…". Origens: **"Cotação loja"** e **"Ligação não atendida"** (a opção Televendas saiu). O SQL 42 tirou da lista
+  (TI 02/12/2026: igual aos orçamentos, em 2 mensagens: o texto termina em "📍 Segue o endereço da nossa loja:" e o botão 📍 manda o endereço). Coluna Motivo da perda com largura fixa e "Escolher motivo…". **Ligação sem ação pisca em vermelho** (`piscaLig`: status Pendente e sem anotação; a linha inteira, ou o cartão no celular, até o vendedor mudar o status ou anotar). Origens: **"Cotação loja"** e **"Ligação não atendida"** (a opção Televendas saiu). O SQL 42 tirou da lista
   (`fora_controle`, cópia em `ligacoes_fora_42`) todas as cotações do televendas, menos as **agendadas por alguém da loja**
   (agendado pelo robô do Kommo também saiu). **Dashboard só desde 01/12/2026** (`DASH_DESDE`), datas "1/12". Conferido 01/12: 63
   recebidas, 10 entram (MATRIZ 6, C.AUTO PVH 2, CACOAL 2 com 1 da URA), igual ao CSV do painel. Testes: `python tests/test_ligacoes_voip.py`.
