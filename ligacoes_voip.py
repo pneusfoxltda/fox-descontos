@@ -49,7 +49,7 @@ def main() -> int:
         for dia in dias:
             j = buscar_dia(cli, chave, dia)
             if j.get("erro"):
-                print(f"❌ {dia}: {j['erro']}"); continue
+                print(f"❌ {dia}: {j['erro']} · login: {j.get('rota_login')}"); continue
             lig = j.get("ligacoes") or []
             print(f"📞 {dia}: {len(lig)} ligações recebidas · login pelo painel em {j.get('rota_login')}")
             if lig:

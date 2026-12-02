@@ -75,11 +75,20 @@ Deno.serve(async (req) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return json({ erro: "dia=AAAA-MM-DD" }, 400);
   try {
     const { token, rota } = await entrar();
-    const q = new URLSearchParams({ startsin: dataPainel(dia, "00:00:00"), endsin: dataPainel(dia, "23:59:59") });
-    const r = await fetch(`${BASE}/cdrs/${EMPRESA}/incoming?${q}`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json, text/plain, */*" },
-    });
-    if (!r.ok) return json({ erro: `relatório respondeu ${r.status}`, rota_login: rota }, 502);
+    // Igual ao navegador: espaços como %20 (não "+"); se não der, tenta com "+"
+    const ini = dataPainel(dia, "00:00:00"), fim = dataPainel(dia, "23:59:59");
+    const enderecos = [
+      `${BASE}/cdrs/${EMPRESA}/incoming?startsin=${encodeURIComponent(ini)}&endsin=${encodeURIComponent(fim)}`,
+      `${BASE}/cdrs/${EMPRESA}/incoming?${new URLSearchParams({ startsin: ini, endsin: fim })}`,
+    ];
+    let r: Response | null = null;
+    const tentativas: string[] = [];
+    for (const e of enderecos) {
+      r = await fetch(e, { headers: { authorization: `Bearer ${token}`, accept: "application/json, text/plain, */*" } });
+      if (r.ok) break;
+      tentativas.push(`${r.status}: ${(await r.text()).slice(0, 160)}`);
+    }
+    if (!r || !r.ok) return json({ erro: `relatório não veio (${tentativas.join(" | ")})`, rota_login: rota }, 502);
     const j = await r.json();
     const lista = Array.isArray(j) ? j : (j.data ?? j.rows ?? j.items ?? j.cdrs ?? j.records ?? []);
     return json({ dia, rota_login: rota, total: lista.length, ligacoes: lista });
