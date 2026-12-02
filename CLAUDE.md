@@ -455,7 +455,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`fora_controle`, cópia em `ligacoes_fora_42`) todas as cotações do televendas, menos as **agendadas por alguém da loja**
   (agendado pelo robô do Kommo também saiu). **Dashboard só desde 01/12/2026** (`DASH_DESDE`), datas "1/12". Conferido 01/12: 63
   recebidas, 10 entram (MATRIZ 6, C.AUTO PVH 2, CACOAL 2 com 1 da URA), igual ao CSV do painel. Testes: `python tests/test_ligacoes_voip.py`.
-  ⚠️ O TI colou um "Copy as fetch" com o token do painel no chat (02/12/2026): trocar a senha do painel e atualizar `NEWAVE_SENHA`.
+  **Ligações sempre EM CIMA** na lista (TI, 02/12/2026; `ordLig`: a mais antiga primeiro), depois as cotações da loja (Pendentes pelo maior
+  valor). Domingo e sábado à tarde (o robô não roda): a rodada de segunda 7h45 lê os 2 dias antes e as ligações entram no dia em que o
+  cliente ligou (ex.: chip "dom"), inclusive as da URA. Senha do painel trocada pelo TI em 02/12/2026 (só `NEWAVE_SENHA` no Supabase;
+  o GitHub não tem a senha do painel).
+- **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
+  (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
 - SQL: `12_ligacoes.sql` (tabelas, `minha_loja()`, `ve_todas_ligacoes()`, `marcar_ligacao()`,
   `senha_trocada()`), 13, 14 e **`15_ligacoes_vendedores.sql`** (funções, responsável, férias, divisão).
