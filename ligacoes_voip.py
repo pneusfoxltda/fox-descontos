@@ -73,6 +73,9 @@ def main() -> int:
                 print("   tronco × situação:", dict(Counter(f"{tr(x)} | {x.get('disposition')}" for x in lig).most_common(40)))
                 print("   destino × situação:", dict(Counter(f"{x.get('destiny')} | {x.get('disposition')} | billsec {'0' if not x.get('billsec') else '>0'}" for x in lig).most_common(40)))
                 print("   endChannel (início):", dict(Counter(str(x.get("endChannel") or "")[:12] for x in lig).most_common(20)))
+                for x in sorted(lig, key=lambda x: x.get("callDate") or ""):
+                    if x.get("disposition") != "ANSWERED":
+                        print("   ", x.get("callDate"), x.get("answer"), tr(x), x.get("disposition"), x.get("destiny"), x.get("duration"), x.get("billsec"))
                 print("   exemplo de datas:", {k: lig[0].get(k) for k in ("callDate", "start", "answer")})
     return 0
 
