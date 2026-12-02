@@ -767,11 +767,21 @@ async function avisoRobo() {
   const r = data && data[0], box = $("aviso-robo");
   if (!r) { box.style.display = "none"; return; }
   const horas = (Date.now() - new Date(r.fim)) / 36e5;
-  if (r.ok && horas < 7) { box.style.display = "none"; return; }
+  // Só avisa se faltou uma rodada que já devia ter acontecido (≈ 7h, 10h, 15h e 18h de Porto Velho, com 1 h de folga).
+  // Antes avisava com 7 h sem rodar, e à noite (18h → 7h) aparecia o aviso amarelo sem ter problema nenhum.
+  const pvh = new Date(Date.now() - 4 * 36e5);
+  let ultimaDevida = null;
+  for (let k = 0; k < 3 && !ultimaDevida; k++) {
+    for (const h of [18, 15, 10, 7]) {
+      const t = Date.UTC(pvh.getUTCFullYear(), pvh.getUTCMonth(), pvh.getUTCDate() - k, h + 4);
+      if (t + 36e5 <= Date.now()) { ultimaDevida = t; break; }
+    }
+  }
+  if (r.ok && (!ultimaDevida || new Date(r.fim).getTime() >= ultimaDevida - 30 * 6e4)) { box.style.display = "none"; return; }
   box.style.display = "";
   box.className = "aviso-robo " + (r.ok ? "amarelo" : "vermelho");
   box.innerHTML = r.ok
-    ? `⚠️ O robô das ligações não roda há ${Math.round(horas)} h (última vez: ${fmtQuando(r.fim)}). Ele deveria rodar às 7h, 10h, 15h e 18h.`
+    ? `⚠️ O robô das ligações não roda há ${Math.round(horas)} h (última vez: ${fmtQuando(r.fim)}). Ele roda por volta das 7h, 10h, 15h e 18h e faltou a última.`
     : `❌ <b>A última rodada do robô deu erro</b> (${fmtQuando(r.fim)}): ${esc(r.mensagem || "")}`;
 }
 
@@ -863,7 +873,12 @@ function renderAbasELista(daLoja) {
   painelVendedores();
 
   const lista = visiveis();
-  if (filtro.aba === "pendentes") lista.sort((a, b) => Number(b.valor || 0) - Number(a.valor || 0));   // maiores valores primeiro
+  // Ligações não atendidas SEMPRE em cima (prioridade, TI 02/12/2026; a mais antiga primeiro: esperou mais);
+  // depois as cotações da loja (nos Pendentes, maiores valores primeiro)
+  const ordLig = (a, b) => (ehLigacao(b) - ehLigacao(a)) ||
+    (ehLigacao(a) && ehLigacao(b) ? (a.data_cotacao + (a.ligacao_hora || "")).localeCompare(b.data_cotacao + (b.ligacao_hora || "")) : 0);
+  if (filtro.aba === "pendentes") lista.sort((a, b) => ordLig(a, b) || Number(b.valor || 0) - Number(a.valor || 0));
+  else if (filtro.aba !== "agendou") lista.sort(ordLig);
   const quando = filtro.aba === "agendou" ? "agendado(s)" + (filtro.agenda.length === 10 ? " para " + fmtDataLonga(filtro.agenda) : "")
     : filtro.busca.trim() || !filtro.data ? `nos últimos ${DIAS_NA_LISTA} dias` : "em " + fmtDataLonga(filtro.data);
   const aberto = lista.filter(l => !FECHADOS.includes(l.status));
