@@ -19,5 +19,4 @@ jobs:
       - name: Roda teste
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          DRY_RUN: '1'
         run: PYTHONUNBUFFERED=1 python3 ligacoes_voip.py
