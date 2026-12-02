@@ -18,9 +18,9 @@ jobs:
 
       - name: Roda teste
         env:
-          MOVERE_USER: ${{ secrets.MOVERE_USER }}
-          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
-        run: python3 teste_movere.py
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DIAS: 2026-12-01,2026-12-02
+        run: PYTHONUNBUFFERED=1 python3 ligacoes_voip.py
 
       - name: Sobe screenshots e HTML como artefatos
         if: always()
