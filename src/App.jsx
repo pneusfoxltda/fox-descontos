@@ -689,11 +689,17 @@ export default function App(){
     setRecuperando(false);setNovaSenhaRec({a:"",b:"",msg:""});setLoginErr("");
     setAlterarMsg({txt:"",ok:true});toast_("Senha criada! Agora é só entrar. ✅");
   };
+  // Admin define a senha direto (SQL 43): o e-mail do Supabase não chega para a equipe (TI, 02/12/2026)
+  const gerarSenhaFox=()=>{const L="ABCDEFGHJKMNPQRSTUVWXYZ",l="abcdefghjkmnpqrstuvwxyz",N="23456789",r=x=>x[crypto.getRandomValues(new Uint32Array(1))[0]%x.length];return "Fox"+r(L)+r(l)+r(l)+r(N)+r(N)+r(N)+r(N);};
   const doAdminAlterarSenha=async()=>{
-    const {error}=await sb.auth.resetPasswordForEmail(adminSenhaModal.email,{redirectTo:location.origin+"/descontos"});
-    if(error){toast_("Erro ao enviar: "+error.message,false);return;}
-    toast_("E-mail enviado para "+adminSenhaModal.nome+" criar a nova senha ✅");
-    setAdminSenhaModal(null);
+    const senha=String(adminNovaSenha||"").trim(),trocar=adminSenhaModal.trocar!==false;
+    if(senha.length<8){toast_("A senha precisa ter pelo menos 8 letras ou números.",false);return;}
+    if(/\s/.test(senha)){toast_("A senha não pode ter espaço.",false);return;}
+    const {error}=await sb.rpc("admin_definir_senha",{p_id:adminSenhaModal.id,p_senha:senha,p_trocar:trocar});
+    if(error){toast_(/admin_definir_senha|schema cache|function/i.test(error.message||"")?"Falta rodar o passo 43 no Supabase.":"Erro: "+error.message,false);return;}
+    const pn=String(adminSenhaModal.nome||"").trim().split(/\s+/)[0];
+    setAdminSenhaModal(m=>({...m,pronto:`Olá, ${pn}! Sua senha ${trocar?"provisória ":""}do FOXNET:\n\nE-mail: ${m.email}\nSenha: ${senha}\n\n`+(trocar?"Ao entrar, o sistema vai pedir para você criar a sua senha pessoal (8 letras ou números, ou mais).":"Guarde esta senha.")}));
+    toast_("Senha de "+pn+" definida ✅");
   };
   const saveVendedores=async(lista)=>{
     try{
@@ -1941,7 +1947,7 @@ export default function App(){
             {/* Remove button */}
             <div style={{display:"flex",justifyContent:"center"}}>
               <div style={{display:"flex",gap:6,flexDirection:"column"}}>
-                <button onClick={()=>{setAdminSenhaModal({email:u.email,nome:u.nome});setAdminNovaSenha("");}} style={{background:"var(--fx-inbg,#1A1E2E)",border:"1px solid "+BLUE,color:BLUE,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>🔑 Senha</button>
+                <button onClick={()=>{setAdminSenhaModal({id:u.id,email:u.email,nome:u.nome,trocar:true});setAdminNovaSenha(gerarSenhaFox());}} style={{background:"var(--fx-inbg,#1A1E2E)",border:"1px solid "+BLUE,color:BLUE,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,cursor:"pointer"}}>🔑 Senha</button>
                 <button className="btn-sm" onClick={()=>doDelUser(u.email)} style={{padding:"4px 10px",fontSize:11}}>{u.ativo===false?"Ativar":"Desativar"}</button>
               </div>
             </div>
@@ -1949,7 +1955,7 @@ export default function App(){
           );
         })}</div>
       </>)}
-      <div className="info-box" style={{marginTop:16}}><strong style={{color:TEXT}}>Senhas:</strong> ninguém vê a senha de ninguém. Se alguém esquecer, clique em <strong style={{color:BLUE}}>🔑 Senha</strong>: a pessoa recebe um e-mail para criar uma nova. Para tirar o acesso, use <strong style={{color:RED}}>Desativar</strong>.</div>
+      <div className="info-box" style={{marginTop:16}}><strong style={{color:TEXT}}>Senhas:</strong> se alguém esquecer, clique em <strong style={{color:BLUE}}>🔑 Senha</strong>, defina uma senha provisória e passe para a pessoa: no próximo acesso o sistema pede para ela criar a própria. Quem já tem senha própria continua igual. Para tirar o acesso, use <strong style={{color:RED}}>Desativar</strong>. Lista completa de acessos e último login: <strong style={{color:TEXT}}>/admin</strong>.</div>
       <div style={{background:"var(--fx-s1,#1C1C1C)",border:"1px solid var(--fx-bd,#2E2E2E)",borderRadius:10,padding:20,marginTop:20}}>
         <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:18,letterSpacing:2,color:"var(--fx-tx0,#fff)",marginBottom:4}}>👤 Gerenciar Vendedores</div>
         <div style={{fontSize:11,color:MUTED,marginBottom:16}}>Adicione ou remova vendedores sem precisar mexer no código</div>
@@ -2267,13 +2273,30 @@ export default function App(){
     {/* Modal alterar senha pelo admin */}
     {adminSenhaModal&&<div onClick={()=>setAdminSenhaModal(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:3000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <div onClick={e=>e.stopPropagation()} style={{background:"var(--fx-s1,#1C1C1C)",border:"1px solid var(--fx-bd,#3A3A3A)",borderRadius:12,padding:"28px",maxWidth:400,width:"100%"}}>
-        <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:"var(--fx-tx0,#fff)",letterSpacing:1,marginBottom:4}}>🔑 Nova senha por e-mail</div>
-        <div style={{fontSize:13,color:MUTED,marginBottom:20}}>{adminSenhaModal.nome} · {adminSenhaModal.email}</div>
-        <div style={{fontSize:13,color:"var(--fx-tx2,#ccc)",lineHeight:1.6,marginBottom:20}}>Vamos enviar um e-mail para <strong style={{color:"var(--fx-tx0,#fff)"}}>{adminSenhaModal.email}</strong> com um link para a pessoa criar uma senha nova. Por segurança, o admin não define nem vê a senha de ninguém.</div>
-        <div style={{display:"flex",gap:10}}>
-          <button onClick={()=>setAdminSenhaModal(null)} style={{flex:1,background:"var(--fx-s2,#2E2E2E)",color:"var(--fx-tx0,#fff)",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Cancelar</button>
-          <button onClick={doAdminAlterarSenha} style={{flex:2,background:RED,color:"#fff",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Enviar e-mail</button>
-        </div>
+        <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:"var(--fx-tx0,#fff)",letterSpacing:1,marginBottom:4}}>🔑 Definir senha</div>
+        <div style={{fontSize:13,color:MUTED,marginBottom:16}}>{adminSenhaModal.nome} · {adminSenhaModal.email}</div>
+        {!adminSenhaModal.pronto?<>
+          <div style={{fontSize:12,color:MUTED,marginBottom:6,textAlign:"left"}}>Senha (8 letras ou números, ou mais)</div>
+          <div style={{display:"flex",gap:8,marginBottom:14}}>
+            <input value={adminNovaSenha} onChange={e=>setAdminNovaSenha(e.target.value)} spellCheck={false} autoComplete="off" style={{flex:1,background:"var(--fx-bg,#111)",border:"1px solid var(--fx-bd,#3A3A3A)",borderRadius:8,color:"var(--fx-tx0,#fff)",fontSize:16,padding:"10px 11px",fontFamily:"monospace"}}/>
+            <button onClick={()=>setAdminNovaSenha(gerarSenhaFox())} style={{background:"var(--fx-s2,#2E2E2E)",color:"var(--fx-tx0,#fff)",border:"none",borderRadius:8,padding:"0 12px",fontSize:13,fontWeight:700,cursor:"pointer"}}>🎲 Gerar</button>
+          </div>
+          <label style={{display:"flex",gap:8,alignItems:"flex-start",fontSize:13,color:"var(--fx-tx2,#ccc)",lineHeight:1.5,marginBottom:12,cursor:"pointer",textTransform:"none",letterSpacing:0,textAlign:"left",fontWeight:400}}>
+            <input type="checkbox" checked={adminSenhaModal.trocar!==false} onChange={e=>setAdminSenhaModal(m=>({...m,trocar:e.target.checked}))} style={{marginTop:3}}/>
+            <span><strong style={{color:"var(--fx-tx0,#fff)"}}>Pedir para a pessoa criar a própria senha no próximo acesso</strong> (recomendado). A senha acima vira provisória.</span>
+          </label>
+          <div style={{fontSize:12,color:MUTED,lineHeight:1.5,marginBottom:18,textAlign:"left"}}>A pessoa sai dos outros aparelhos e entra de novo com esta senha. Quem já tem senha própria e não é mexido aqui continua igual.</div>
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={()=>setAdminSenhaModal(null)} style={{flex:1,background:"var(--fx-s2,#2E2E2E)",color:"var(--fx-tx0,#fff)",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Cancelar</button>
+            <button onClick={doAdminAlterarSenha} style={{flex:2,background:RED,color:"#fff",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Salvar senha</button>
+          </div>
+        </>:<>
+          <div style={{whiteSpace:"pre-wrap",textAlign:"left",fontSize:13,lineHeight:1.5,background:"var(--fx-okbg,#0E2A1F)",border:"1px solid #27AE60",borderRadius:10,padding:12,color:"var(--fx-tx0,#fff)",marginBottom:14}}>{adminSenhaModal.pronto}</div>
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={async()=>{try{await navigator.clipboard.writeText(adminSenhaModal.pronto);toast_("Mensagem copiada 📋");}catch(e){toast_("Selecione o texto e copie.",false);}}} style={{flex:1,background:"var(--fx-s2,#2E2E2E)",color:"var(--fx-tx0,#fff)",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>📋 Copiar mensagem</button>
+            <button onClick={()=>setAdminSenhaModal(null)} style={{flex:1,background:RED,color:"#fff",border:"none",borderRadius:8,padding:"11px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Fechar</button>
+          </div>
+        </>}
       </div>
     </div>}
     {/* Logs tab view */}

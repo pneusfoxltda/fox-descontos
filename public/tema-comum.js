@@ -67,7 +67,58 @@
   const TENT = "fox_login_tentativas", MAX = 5, ESPERA = [5, 15, 30];
   const lerT = () => { try { return JSON.parse(localStorage.getItem(TENT) || "{}"); } catch (e) { return {}; } };
   const gravarT = t => { try { localStorage.setItem(TENT, JSON.stringify(t)); } catch (e) {} };
+  // ── Senha provisória → a pessoa cria a própria senha (TI, 02/12/2026; SQL 43) ──
+  // Quando o admin define uma senha com "pedir para trocar", perfis.trocar_senha = true: logo depois de entrar, em QUALQUER
+  // tela de login, aparece esta janela. Só fecha depois de criar a senha nova (8 letras ou mais, diferente da provisória e do e-mail).
+  function janelaTroca(cli, email, provisoria) {
+    return new Promise(resolve => {
+      const css = `.fxt-f{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+      .fxt-c{background:#fff;color:#111827;border-radius:14px;max-width:400px;width:100%;padding:24px 22px;font-family:'Inter',system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+      .fxt-c h3{margin:0 0 6px;font-size:18px}.fxt-c p{margin:0 0 14px;font-size:13px;color:#4b5563;line-height:1.45}
+      .fxt-c label{display:block;font-size:12px;font-weight:700;margin:10px 0 4px;color:#374151}
+      .fxt-c input{width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:8px;padding:10px 11px;font-size:14px}
+      .fxt-c .fxt-v{font-size:12px;color:#6b7280;margin-top:6px;cursor:pointer;user-select:none}
+      .fxt-c button{margin-top:16px;width:100%;background:#CC1F1F;color:#fff;border:0;border-radius:9px;padding:11px;font-size:14px;font-weight:700;cursor:pointer}
+      .fxt-c button:disabled{opacity:.6;cursor:wait}.fxt-e{color:#b91c1c;font-size:13px;margin-top:10px;min-height:18px}`;
+      const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+      const f = document.createElement("div"); f.className = "fxt-f";
+      f.innerHTML = `<div class="fxt-c" role="dialog" aria-modal="true">
+        <h3>🔐 Crie a sua senha</h3>
+        <p>Você entrou com uma <b>senha provisória</b>. Crie agora a sua senha pessoal: é ela que você vai usar daqui para frente em todos os sistemas da Fox.</p>
+        <label>Senha nova (8 letras ou números, ou mais)</label><input type="password" id="fxt-a" autocomplete="new-password">
+        <label>Repita a senha nova</label><input type="password" id="fxt-b" autocomplete="new-password">
+        <div class="fxt-v" id="fxt-ver">👁 mostrar a senha</div>
+        <div class="fxt-e" id="fxt-e"></div>
+        <button id="fxt-ok">Salvar minha senha</button></div>`;
+      document.body.appendChild(f);
+      const $ = id => f.querySelector("#" + id), err = m => { $("fxt-e").textContent = m; };
+      setTimeout(() => $("fxt-a").focus(), 50);
+      $("fxt-ver").onclick = () => { const t = $("fxt-a").type === "password" ? "text" : "password"; $("fxt-a").type = t; $("fxt-b").type = t;
+        $("fxt-ver").textContent = t === "text" ? "🙈 esconder a senha" : "👁 mostrar a senha"; };
+      const salvar = async () => {
+        const a = $("fxt-a").value, b = $("fxt-b").value;
+        if (a.length < 8) return err("A senha precisa ter pelo menos 8 letras ou números.");
+        if (a !== b) return err("As duas senhas não são iguais.");
+        if (a === provisoria) return err("Use uma senha diferente da provisória.");
+        if (email && a.toLowerCase() === email.toLowerCase()) return err("A senha não pode ser o seu e-mail.");
+        $("fxt-ok").disabled = true; err("");
+        const { error } = await cli.auth.updateUser({ password: a });
+        if (error) { $("fxt-ok").disabled = false; return err("Não consegui salvar: " + (error.message || "tente de novo")); }
+        try { await cli.rpc("senha_trocada"); } catch (e) {}
+        f.remove(); st.remove(); resolve(true);
+      };
+      $("fxt-ok").onclick = salvar;
+      f.addEventListener("keydown", e => { if (e.key === "Enter") salvar(); });
+    });
+  }
+
   window.FoxLogin = {
+    async exigirTroca(cli, user, provisoria) {
+      if (!user || !cli || !cli.from) return false;
+      const { data } = await cli.from("perfis").select("trocar_senha,email").eq("id", user.id).maybeSingle();
+      if (!data || !data.trocar_senha) return false;
+      return janelaTroca(cli, data.email || user.email, provisoria);
+    },
     // Igual a cli.auth.signInWithPassword({email, password}); o erro traz "mensagem" pronta para a tela
     async entrar(cli, cred) {
       const email = String((cred && cred.email) || "").trim().toLowerCase(), t = lerT(), e = t[email] || {n: 0, b: 0, ate: 0};
@@ -77,7 +128,12 @@
           mensagem: `Muitas tentativas erradas. Por segurança, espere ${min} minuto${min > 1 ? "s" : ""} e tente de novo. Esqueceu a senha? Fale com o TI.`}};
       }
       const r = await cli.auth.signInWithPassword(cred);
-      if (!r.error) { delete t[email]; gravarT(t); return r; }
+      if (!r.error) {
+        delete t[email]; gravarT(t);
+        // Senha provisória (definida pelo admin no /admin, SQL 43): cria a própria senha antes de entrar
+        try { await this.exigirTroca(cli, r.data && r.data.user, String(cred.password || "")); } catch (e) {}
+        return r;
+      }
       const st = r.error.status, msg = String(r.error.message || "");
       if (st === 429 || /rate limit|too many/i.test(msg)) {
         r.error.mensagem = "Muitas tentativas nesta internet. Espere alguns minutos e tente de novo.";

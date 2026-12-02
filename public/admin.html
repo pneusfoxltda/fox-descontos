@@ -59,6 +59,15 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
 .scroll{overflow-x:auto;}
 .filtro{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
 .filtro input{flex:1;min-width:200px;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#333);border-radius:7px;color:var(--fx-tx0,#fff);font-size:13px;padding:9px 11px;outline:none;}
+.chip{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;margin:1px 2px 1px 0;background:var(--fx-s2,#262626);color:var(--fx-tx2,#ddd);border:1px solid var(--fx-bd,#3A3A3A)}
+.senha-m{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:150;padding:16px}
+.senha-m .cx{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#333);border-radius:14px;max-width:460px;width:100%;padding:22px}
+.senha-m h3{margin:0 0 4px}.senha-m .sub{margin-bottom:12px}
+.senha-m input[type=text]{width:100%;box-sizing:border-box;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#333);border-radius:8px;color:var(--fx-tx0,#fff);font-size:16px;padding:10px 11px;font-family:monospace;letter-spacing:.5px}
+.senha-m .ln{display:flex;gap:8px;align-items:center}.senha-m .ln input{flex:1}
+.senha-m .ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:14px 0;color:var(--fx-tx2,#ddd);line-height:1.4}
+.senha-m .pronto{background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;border-radius:10px;padding:12px;font-size:13px;line-height:1.5;margin-top:10px;white-space:pre-wrap}
+.senha-m .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;color:#E8F5E9;border-radius:9px;padding:12px 18px;font-size:13px;font-weight:600;display:none;z-index:200;max-width:92vw;}
 .toast.err{background:var(--fx-erbg,#2E1A1A);border-color:var(--fx-ac,#CC1F1F);color:var(--fx-ertx,#FFCDD2);}
 </style>
@@ -92,6 +101,15 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <a class="atalho" href="/ligacoes.html"><b>📊 Ligações das lojas</b><span>Lista de todas as lojas e o Dashboard completo</span></a>
       <a class="atalho" href="/descontos"><b>🏷️ App de descontos</b><span>Descontos, usuários e níveis do sistema de descontos</span></a>
       <a class="atalho" href="/foxnet/"><b>🦊 FOXNET</b><span>Voltar para a intranet</span></a>
+    </div>
+
+    <div class="sec" id="sec-senhas">
+      <h3>🔐 Senhas e acessos (todos os sistemas)</h3>
+      <div class="sub">Todas as pessoas com login no FOXNET: App de descontos, Cadastrar, Televendas, Resultados, Ligações e Monitor usam o <b>mesmo e-mail e a mesma senha</b>.<br>
+        <b>Esqueceu a senha?</b> Clique em <b>🔑 Definir senha</b>, digite uma senha (ou gere uma) e passe para a pessoa. Com <b>"pedir para trocar"</b> marcado, ela entra com essa senha <b>provisória</b> e o sistema obriga a criar a própria na hora, em qualquer tela.
+        Sem marcar, a senha que você digitou fica valendo. Quem já tem senha própria continua entrando com ela: nada muda para essas pessoas. O e-mail do Supabase não é mais usado.</div>
+      <div class="filtro"><input id="f-senhas" placeholder="Buscar por nome, e-mail ou loja…"></div>
+      <div class="scroll"><table class="tbl" id="t-senhas"></table></div>
     </div>
 
     <div class="sec">
@@ -139,6 +157,25 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
   </div>
 </div>
 
+<div class="senha-m" id="m-senha" role="dialog" aria-modal="true">
+  <div class="cx">
+    <h3>🔑 Definir senha</h3>
+    <div class="sub" id="ms-quem"></div>
+    <div id="ms-form">
+      <label class="sub" style="display:block;margin:0 0 4px">Senha (8 letras ou números, ou mais)</label>
+      <div class="ln"><input type="text" id="ms-senha" autocomplete="off" spellcheck="false" maxlength="40"><button class="btn-out" id="ms-gerar" type="button">🎲 Gerar</button></div>
+      <label class="ck"><input type="checkbox" id="ms-trocar" checked> <span><b>Pedir para a pessoa criar a própria senha no próximo acesso</b> (recomendado). A senha acima vira provisória.</span></label>
+      <div class="sub">A pessoa sai dos outros aparelhos e entra de novo com esta senha.</div>
+      <div class="msg-err" id="ms-err"></div>
+      <div class="bts"><button class="btn-out" id="ms-cancelar" type="button">Cancelar</button><button class="btn-red" id="ms-salvar" type="button">Salvar senha</button></div>
+    </div>
+    <div id="ms-ok" style="display:none">
+      <div class="pronto" id="ms-msg"></div>
+      <div class="bts"><button class="btn-out" id="ms-copiar" type="button">📋 Copiar mensagem</button><button class="btn-red" id="ms-fechar" type="button">Fechar</button></div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -169,6 +206,78 @@ function normLoja(l) {
   return LOJAS.find(x => norm(x).toUpperCase() === n) || LOJAS.find(x => norm(x).toUpperCase().replace(/[.\s-]/g, "") === n.replace(/[.\s-]/g, "")) || "";
 }
 
+// ── SENHAS E ACESSOS (SQL 43, TI 02/12/2026) ──
+const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas"};
+let acessos = null, senhaPara = null;
+const quandoBR = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"}); };
+async function carregarSenhas() {
+  const { data, error } = await sb.rpc("admin_acessos");
+  if (error) {
+    acessos = null;
+    $("t-senhas").innerHTML = `<tr><td class="sub" style="padding:12px">${/admin_acessos|function|schema cache/i.test(error.message || "") ? "Falta rodar o passo 43 (43_acessos_senhas.sql) no Supabase. Depois atualize a página." : "Não consegui carregar: " + esc(error.message)}</td></tr>`;
+    return;
+  }
+  acessos = data || [];
+  renderSenhas();
+}
+function renderSenhas() {
+  if (!acessos) return;
+  const b = norm($("f-senhas").value.trim());
+  const lista = acessos.filter(p => !b || norm(`${p.nome} ${p.email} ${p.loja || ""}`).includes(b));
+  const sistemas = p => {
+    const n = (p.funcoes || []).map(f => `<span class="chip">${esc(NIVEIS[f] || f)}</span>`);
+    if (p.papel_ligacoes) n.push(`<span class="chip">📞 ${esc(p.papel_ligacoes === "gerente" ? (p.loja ? "Gerente da loja" : "Gerente de todas") : "Vendedor")}</span>`);
+    return n.join("") || '<span class="sub">sem acesso definido</span>';
+  };
+  const senha = p => p.trocar_senha
+    ? `<span class="tag am" title="${p.senha_mudada_em ? "Definida em " + esc(quandoBR(p.senha_mudada_em)) : "Senha inicial = e-mail"}">⏳ provisória: falta a pessoa criar a dela</span>`
+    : '<span class="tag vd">✅ senha própria</span>';
+  $("t-senhas").innerHTML = `<tr><th>Nome</th><th>E-mail</th><th>Sistemas</th><th>Loja</th><th>Situação</th><th>Senha</th><th>Último acesso</th><th></th></tr>` +
+    (lista.length ? lista.map(p => `<tr style="${p.ativo ? "" : "opacity:.55"}">
+      <td><b>${esc(p.nome)}</b></td><td>${esc(p.email)}</td><td>${sistemas(p)}</td><td>${esc(p.loja || "")}</td>
+      <td>${p.ativo ? '<span class="tag vd">ativo</span>' : '<span class="tag am">desativado</span>'}</td>
+      <td>${senha(p)}</td><td>${p.ultimo_acesso ? esc(quandoBR(p.ultimo_acesso)) : '<span class="sub">nunca entrou</span>'}</td>
+      <td><button class="btn-out" data-senha="${esc(p.id)}">🔑 Definir senha</button></td></tr>`).join("")
+      : `<tr><td colspan="8" class="sub" style="padding:12px">Ninguém com "${esc($("f-senhas").value)}".</td></tr>`);
+  $("t-senhas").querySelectorAll("[data-senha]").forEach(bt => bt.onclick = () => abrirSenha(bt.dataset.senha));
+}
+function gerarSenha() {   // fácil de ditar: sem letras parecidas (0/O, 1/l/I)
+  const L = "ABCDEFGHJKMNPQRSTUVWXYZ", l = "abcdefghjkmnpqrstuvwxyz", N = "23456789";
+  const r = s => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  return "Fox" + r(L) + r(l) + r(l) + r(N) + r(N) + r(N) + r(N);
+}
+function abrirSenha(id) {
+  senhaPara = (acessos || []).find(p => p.id === id); if (!senhaPara) return;
+  $("ms-quem").innerHTML = `${esc(senhaPara.nome)} · ${esc(senhaPara.email)}`;
+  $("ms-senha").value = gerarSenha(); $("ms-trocar").checked = true; $("ms-err").style.display = "none";
+  $("ms-form").style.display = ""; $("ms-ok").style.display = "none"; $("ms-salvar").disabled = false;
+  $("m-senha").style.display = "flex"; setTimeout(() => $("ms-senha").select(), 50);
+}
+function fecharSenha() { $("m-senha").style.display = "none"; senhaPara = null; }
+async function salvarSenhaPessoa() {
+  const senha = $("ms-senha").value.trim(), trocar = $("ms-trocar").checked, err = $("ms-err");
+  err.style.display = "none";
+  if (senha.length < 8) { err.textContent = "A senha precisa ter pelo menos 8 letras ou números."; err.style.display = "block"; return; }
+  if (/\s/.test(senha)) { err.textContent = "A senha não pode ter espaço."; err.style.display = "block"; return; }
+  $("ms-salvar").disabled = true;
+  const { error } = await sb.rpc("admin_definir_senha", { p_id: senhaPara.id, p_senha: senha, p_trocar: trocar });
+  $("ms-salvar").disabled = false;
+  if (error) { err.textContent = "Não consegui salvar: " + (error.message || ""); err.style.display = "block"; return; }
+  const primeiro = primeiroNome(senhaPara.nome);
+  $("ms-msg").textContent = `Olá, ${primeiro}! Sua senha ${trocar ? "provisória " : ""}do FOXNET:\n\nE-mail: ${senhaPara.email}\nSenha: ${senha}\n\n` +
+    (trocar ? "Ao entrar, o sistema vai pedir para você criar a sua senha pessoal (8 letras ou números, ou mais)." : "Guarde esta senha.");
+  $("ms-form").style.display = "none"; $("ms-ok").style.display = "";
+  toast(`Senha de ${primeiro} definida ✅`);
+  carregarSenhas();
+}
+$("ms-gerar").onclick = () => { $("ms-senha").value = gerarSenha(); };
+$("ms-cancelar").onclick = fecharSenha;
+$("ms-fechar").onclick = fecharSenha;
+$("ms-salvar").onclick = salvarSenhaPessoa;
+$("ms-copiar").onclick = async () => { try { await navigator.clipboard.writeText($("ms-msg").textContent); toast("Mensagem copiada 📋"); } catch (e) { toast("Não consegui copiar: selecione o texto e copie.", false); } };
+$("m-senha").addEventListener("click", e => { if (e.target.id === "m-senha") fecharSenha(); });
+$("f-senhas").oninput = renderSenhas;
+
 // ── LOGIN (só admin) ──
 async function entrar(sessao) {
   if (!sessao) return null;
@@ -179,6 +288,7 @@ async function entrar(sessao) {
   $("main-screen").style.display = "block";
   $("ts-user").textContent = "Admin · " + (p.nome || p.email);
   await carregar();
+  carregarSenhas();
   return {ok: true};
 }
 async function doLogin() {
