@@ -18,8 +18,8 @@ SUPABASE_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co"
 TZ = timezone(timedelta(hours=-4))
 
 
-def buscar_dia(cli: httpx.Client, chave: str, dia: str) -> dict:
-    r = cli.get(f"{SUPABASE_URL}/functions/v1/ligacoes-voip", params={"dia": dia},
+def buscar_dia(cli: httpx.Client, chave: str, dia: str, **extra) -> dict:
+    r = cli.get(f"{SUPABASE_URL}/functions/v1/ligacoes-voip", params={"dia": dia, **extra},
                 headers={"Authorization": f"Bearer {chave}", "apikey": chave, "x-region": "sa-east-1"}, timeout=120)
     try:
         j = r.json()
@@ -46,6 +46,19 @@ def main() -> int:
         print("❌ Falta SUPABASE_SERVICE_KEY"); return 1
     dias = [d.strip() for d in (os.environ.get("DIAS") or "").split(",") if d.strip()] or [datetime.now(TZ).date().isoformat()]
     with httpx.Client() as cli:
+        if os.environ.get("SONDAR"):
+            # Acha o jeito certo de pedir o relatório (só status, nada de telefone)
+            for caminho in ("/cdrs/3/incoming", "/cdrs/incoming/3", "/cdrs/3", "/cdrs", "/cdrs/incoming", "/reports/cdrs/3/incoming"):
+                for metodo, forma in (("GET", "query"), ("POST", "query"), ("POST", "corpo"), ("GET", "iso")):
+                    j = buscar_dia(cli, chave, dias[0], caminho=caminho, metodo=metodo, forma=forma)
+                    ok = "erro" not in j
+                    print(f"{'✅' if ok else '·'} {metodo} {caminho} ({forma}): " + (f"{j.get('total')} ligações · resposta {j.get('chaves_resposta')}" if ok else j['erro'][:120]))
+                    if ok:
+                        lig = j.get("ligacoes") or []
+                        if lig:
+                            print("   campos:", campos(lig[0]))
+                        return 0
+            return 0
         for dia in dias:
             j = buscar_dia(cli, chave, dia)
             if j.get("erro"):

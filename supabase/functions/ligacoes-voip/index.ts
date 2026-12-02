@@ -45,7 +45,7 @@ async function entrar(): Promise<{ token: string; rota: string }> {
   const s = (Deno.env.get("NEWAVE_SENHA") ?? "").trim();
   if (!u || !s) throw new Error("faltam os segredos NEWAVE_USUARIO e NEWAVE_SENHA no Supabase");
   const fixa = Deno.env.get("NEWAVE_ROTA_LOGIN");
-  const rotas = fixa ? [fixa] : ["/auth/login", "/login", "/auth/signin", "/auth", "/session", "/sessions", "/users/login", "/user/login", "/authenticate"];
+  const rotas = fixa ? [fixa] : ["/login", "/auth/login", "/auth/signin", "/auth", "/session", "/sessions", "/users/login", "/user/login", "/authenticate"];
   const corpos = [{ username: u, password: s }, { email: u, password: s }, { login: u, password: s }, { user: u, password: s }];
   const tentou: string[] = [];
   for (const rota of rotas) {
@@ -71,27 +71,37 @@ Deno.serve(async (req) => {
   const enviada = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const servico = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!(papel(req) === "service_role" || (servico && enviada === servico))) return json({ erro: "só o robô pode chamar" }, 403);
-  const dia = new URL(req.url).searchParams.get("dia") ?? "";
+  const p = new URL(req.url).searchParams;
+  const dia = p.get("dia") ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return json({ erro: "dia=AAAA-MM-DD" }, 400);
+  // O robô pode escolher o caminho e o jeito do pedido (para achar o certo sem colar o código de novo).
+  // Só caminhos de relatório de chamadas (cdrs / reports / calls), sempre só leitura.
+  const caminho = p.get("caminho") ?? Deno.env.get("NEWAVE_CAMINHO") ?? `/cdrs/${EMPRESA}/incoming`;
+  const metodo = (p.get("metodo") ?? Deno.env.get("NEWAVE_METODO") ?? "GET").toUpperCase();
+  const forma = p.get("forma") ?? "query";          // query | corpo | iso
+  if (!/^\/(cdrs|reports?|calls?|relatorios?)(\/|$)/i.test(caminho) || !["GET", "POST"].includes(metodo)) {
+    return json({ erro: "caminho ou método não permitido" }, 400);
+  }
   try {
     const { token, rota } = await entrar();
-    // Igual ao navegador: espaços como %20 (não "+"); se não der, tenta com "+"
-    const ini = dataPainel(dia, "00:00:00"), fim = dataPainel(dia, "23:59:59");
-    const enderecos = [
-      `${BASE}/cdrs/${EMPRESA}/incoming?startsin=${encodeURIComponent(ini)}&endsin=${encodeURIComponent(fim)}`,
-      `${BASE}/cdrs/${EMPRESA}/incoming?${new URLSearchParams({ startsin: ini, endsin: fim })}`,
-    ];
-    let r: Response | null = null;
-    const tentativas: string[] = [];
-    for (const e of enderecos) {
-      r = await fetch(e, { headers: { authorization: `Bearer ${token}`, accept: "application/json, text/plain, */*" } });
-      if (r.ok) break;
-      tentativas.push(`${r.status}: ${(await r.text()).slice(0, 160)}`);
+    let ini = dataPainel(dia, "00:00:00"), fim = dataPainel(dia, "23:59:59");
+    if (forma === "iso") { ini = `${dia}T00:00:00-03:00`; fim = `${dia}T23:59:59-03:00`; }
+    const qs = `startsin=${encodeURIComponent(ini)}&endsin=${encodeURIComponent(fim)}`;
+    const url = `${BASE}${caminho}` + (forma === "corpo" ? "" : `?${qs}`);
+    const r = await fetch(url, {
+      method: metodo,
+      headers: { authorization: `Bearer ${token}`, accept: "application/json, text/plain, */*",
+                 ...(metodo === "POST" ? { "content-type": "application/json" } : {}) },
+      ...(metodo === "POST" ? { body: JSON.stringify(forma === "corpo" ? { startsin: ini, endsin: fim } : {}) } : {}),
+    });
+    if (!r.ok) {
+      const t = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+      return json({ erro: `relatório respondeu ${r.status}: ${t}`, rota_login: rota, caminho, metodo, forma }, 502);
     }
-    if (!r || !r.ok) return json({ erro: `relatório não veio (${tentativas.join(" | ")})`, rota_login: rota }, 502);
     const j = await r.json();
-    const lista = Array.isArray(j) ? j : (j.data ?? j.rows ?? j.items ?? j.cdrs ?? j.records ?? []);
-    return json({ dia, rota_login: rota, total: lista.length, ligacoes: lista });
+    const lista = Array.isArray(j) ? j : (j.data ?? j.rows ?? j.items ?? j.cdrs ?? j.records ?? j.result ?? []);
+    return json({ dia, rota_login: rota, caminho, metodo, forma, total: lista.length,
+                  chaves_resposta: Array.isArray(j) ? "lista" : Object.keys(j), ligacoes: lista });
   } catch (e) {
     return json({ erro: String((e as Error).message ?? e).slice(0, 600) }, 502);
   }
