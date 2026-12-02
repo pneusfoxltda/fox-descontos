@@ -513,6 +513,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - Conferido em 24/11/2026 (01 a 21/11): 6 lojas batem no centavo com o Analytics; a diferença das outras é REVENDA
   (devoluções/vendas de clientes com segmento REVENDA). Segmento REVENDA não existe como filtro na 553 (procurado nas 21 listas).
 
+- **Situação da atualização nas telas** (TI, 02/12/2026; SQL **`41_robo_status.sql`**, tabela `robo_status`, uma linha por sistema:
+  televendas · varejo · atacado; só horários, leitura aberta, só o robô grava): o `sync-televendas.yml` marca "rodando" no começo de cada
+  job (sync, varejo, atacado) e "ok"/"erro" no fim (`if: always()`, ok = API ou a reserva 553 deu certo) com `status_rodada.py`.
+  `public/status-rodada.js` (`<div id="status-rodada" data-sistema="…">`, confere a cada 1 min) mostra embaixo do título do Televendas e do
+  Atacado e no canto de cima à direita do Varejo: 🔄 **Atualizando agora** · ✅ **Atualizado às 15h52 · aguardando a das 16h45** · 🔴
+  **Atualização das 17h45 com erro · números de 15h52**. "Rodando" há mais de 45 min = erro (travou). Próxima: seg–sex 7h45…17h45, sáb
+  7h45…11h45 (`proxima()`; mudou horário dos robôs: mudar lá também). Sem o SQL 41 não aparece nada.
+  **Varejo · coluna "Pneus mês"** de volta, só o número (TI, 02/12/2026), ao lado do "Mês" (loja, vendedor e total).
+
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
 - Página **`/atacado`** (`public/atacado.html`; aba e cartão "Resultado Atacado" em /resultados). **Visual copiado do painel

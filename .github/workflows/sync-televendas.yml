@@ -101,6 +101,13 @@ jobs:
         if: steps.hora.outputs.resultados == 'true'
         run: pip install playwright httpx beautifulsoup4 holidays
 
+      # Situação nas telas (SQL 41): "Atualizando agora" → "Atualizado às …" ou "… com erro"
+      - name: "Situação: Televendas atualizando"
+        if: steps.hora.outputs.resultados == 'true'
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py televendas rodando
+
       # Desde 29/11/2026 o painel vem pela API OFICIAL do Movere (venda → O.S. → operador), em poucos minutos.
       # Se a API falhar, os passos de baixo rodam o sync antigo pela rotina 553 no navegador (reserva).
       - name: "Sync extra: esperar até 17h05 (Porto Velho)"
@@ -151,12 +158,19 @@ jobs:
           (sudo apt-get update --fix-missing -y && playwright install-deps chromium)
 
       - name: Rodar sync pela 553 (reserva, só se a API falhou)
+        id: s553
         if: steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
         env:
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python sync_televendas.py
+
+      - name: "Situação: Televendas terminou"
+        if: always() && steps.hora.outputs.resultados == 'true'
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py televendas ${{ (steps.api.outcome == 'success' || steps.s553.outcome == 'success') && 'ok' || 'erro' }}
 
       - name: Upload diagnóstico (HTML + screenshots)
         if: always() && steps.hora.outputs.resultados == 'true' && steps.api.outcome != 'success'
@@ -182,6 +196,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: "Situação: Varejo atualizando"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo rodando
       - name: Cadastro de pneus de carro (guardado entre rodadas)
         uses: actions/cache@v4
         with:
@@ -206,6 +224,7 @@ jobs:
           MODO: ${{ needs.sync.outputs.rodada }}
         run: python resultados_varejo.py
       - name: Reserva pela rotina 553 (só se a API falhou)
+        id: res
         if: steps.api.outcome != 'success'
         env:
           PYTHONUNBUFFERED: '1'
@@ -221,6 +240,11 @@ jobs:
         run: |
           playwright install --with-deps chromium
           python resultados_varejo.py
+      - name: "Situação: Varejo terminou"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo ${{ (steps.api.outcome == 'success' || steps.res.outcome == 'success') && 'ok' || 'erro' }}
 
   atacado:
     needs: sync
@@ -233,6 +257,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: "Situação: Atacado atualizando"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py atacado rodando
       - name: Atacado + Venda GM pela API
         id: api
         continue-on-error: true
@@ -248,6 +276,7 @@ jobs:
           RODADA: ${{ needs.sync.outputs.rodada }}
         run: python resultados_atacado.py
       - name: Reserva pela rotina 553 (só se a API falhou)
+        id: res
         if: steps.api.outcome != 'success'
         env:
           PYTHONUNBUFFERED: '1'
@@ -263,11 +292,16 @@ jobs:
           playwright install --with-deps chromium
           python resultados_atacado.py
 
+      - name: "Situação: Atacado terminou"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py atacado ${{ (steps.api.outcome == 'success' || steps.res.outcome == 'success') && 'ok' || 'erro' }}
+
   # ── Fechamento do dia (seg-sex depois da rodada das 17h45, sáb depois da 11h45) ──────────────────────
   # Os números de HOJE já ficaram prontos na hora cheia (jobs acima). Aqui relê o MÊS INTEIRO pela API, com o dia de hoje
   # (pega notas canceladas ou corrigidas durante o dia). À tarde a API é lenta (~35 min): por isso roda DEPOIS, sem atrasar
   # ninguém. Se falhar, nada se perde: os números da rodada de hoje continuam e o mês é relido às 7h45 do dia seguinte.
-
   fech-televendas:
     needs: [sync, varejo, atacado]
     if: always() && needs.sync.outputs.fechar == 'true'
