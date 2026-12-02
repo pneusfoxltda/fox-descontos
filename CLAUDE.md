@@ -437,6 +437,25 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Sem o SQL 31 o robô segue só com o televendas.
 - **Sem cotações do televendas desde 01/12/2026** (decisão do TI): `SEM_TELEVENDAS_DESDE`/`entra_na_lista` no `ligacoes_lojas.py`: rodadas a partir de 01/12 só importam as cotações das LOJAS (`origem='loja'`). As do televendas que já estavam na lista continuam (reconferência de venda e Kommo). O relatório do televendas ainda é lido (separa as das lojas e completa a medida).
   **SQL 39** (rodado 01/12: saíram 422) tirou as do televendas de 30/11 sem trabalho de pessoa (cópia em `ligacoes_removidas_39`). **SQL 40** `ligacoes.fora_controle`: as 52 já trabalhadas saem da LISTA (`naLista`, Fernanda `meus()`, avisos) mas o trabalho continua no Dashboard.
+- **📞 Ligações NÃO ATENDIDAS das lojas** (TI, 02/12/2026; SQL **`42_ligacoes_nao_atendidas.sql`**, robô **`ligacoes_voip.py`**,
+  job `voip` do `sync-televendas.yml`, toda rodada de resultados): o telefone das lojas é da Brasil Digital (painel newave,
+  `brasildigital.newave.cloud`), que **não responde fora do Brasil**: quem busca é a **Edge Function `ligacoes-voip` do Supabase**
+  (São Paulo; código em `supabase/functions/ligacoes-voip/index.ts`, colado pelo TI no painel do Supabase; segredos
+  `NEWAVE_USUARIO`/`NEWAVE_SENHA` nas Edge Function Secrets; só responde à chave de serviço). Login `POST /api/v1/login`
+  {username, password}; relatório `POST /api/v1/cdrs/3/incoming?startsin=…&endsin=…` (data como o navegador escreve, GMT-0300;
+  GET dá 404). Campos: `source` (quem ligou), `disposition` (ANSWERED · NO ANSWER · IVR = "Retida na URA"), `cdrTrunk.name`,
+  `callDate` (hora local com "Z" no fim). Entra **NO ANSWER e IVR** dos troncos MATRIZ, CENTRO_AUTO_PVH, CENTRO_AUTO_VLH, JIPARANA,
+  CACOAL e ARIQUEMES (`TRONCO_LOJA`); **RECAPAGEM fica fora**; Xapuri e Parintins/Manaus depois. Número atendido depois no mesmo dia não
+  entra (e, se já estava na lista sem ninguém mexer, sai: `fora_controle`); várias perdidas do mesmo número = 1 (hora da última);
+  número já em aberto na lista não entra. `origem='ligacao'`, cotacao `LIG-AAAAMMDD-<8 dígitos>`, cliente "Cliente", divisão um a um
+  (`distribuir_ligacoes`). Dias: hoje e 2 antes, desde 01/12/2026. Na tela: embaixo do nome "📞 Ligação não atendida 14:04" ou
+  "☎️ Retido na URA 07:39"; Cotação e Cotou "S/C" (✏️ escreve o nº do orçamento: `informar_orcamento`, histórico "Orçamento: S/C → N",
+  não conta como trabalho); WhatsApp com o texto do TI ("Oi! Aqui é…, da Fox Pneus 🦊 Vi sua ligação…") já com o endereço da loja
+  (sem o 2º botão). Origens: **"Cotação loja"** e **"Ligação não atendida"** (a opção Televendas saiu). O SQL 42 tirou da lista
+  (`fora_controle`, cópia em `ligacoes_fora_42`) todas as cotações do televendas, menos as **agendadas por alguém da loja**
+  (agendado pelo robô do Kommo também saiu). **Dashboard só desde 01/12/2026** (`DASH_DESDE`), datas "1/12". Conferido 01/12: 63
+  recebidas, 10 entram (MATRIZ 6, C.AUTO PVH 2, CACOAL 2 com 1 da URA), igual ao CSV do painel. Testes: `python tests/test_ligacoes_voip.py`.
+  ⚠️ O TI colou um "Copy as fetch" com o token do painel no chat (02/12/2026): trocar a senha do painel e atualizar `NEWAVE_SENHA`.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
 - SQL: `12_ligacoes.sql` (tabelas, `minha_loja()`, `ve_todas_ligacoes()`, `marcar_ligacao()`,
   `senha_trocada()`), 13, 14 e **`15_ligacoes_vendedores.sql`** (funções, responsável, férias, divisão).

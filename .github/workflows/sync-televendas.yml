@@ -383,6 +383,24 @@ jobs:
 
   # ── Despertador dos outros robôs ────────────────────────────────────────────
   # O horário agendado do GitHub atrasa horas ou pula (em 23/11 a rodada das 7h não aconteceu).
+  # ── Ligações NÃO ATENDIDAS das lojas → Ligações (TI, 02/12/2026; SQL 42), toda rodada de resultados (~30 s) ──
+  # O painel da Brasil Digital só responde do Brasil: quem busca é a Edge Function ligacoes-voip (São Paulo).
+  voip:
+    needs: sync
+    if: always() && needs.sync.outputs.resultados == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install httpx
+      - name: Ligações não atendidas → lista das lojas
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python ligacoes_voip.py
+
   # Este robô é disparado de fora, em ponto, de hora em hora: ao terminar, ele acorda os outros
   # no horário certo de Porto Velho. Os horários agendados de cada robô continuam como reserva
   # (e no domingo, quando este não roda). Rodar duas vezes não estraga nada: as Ligações não

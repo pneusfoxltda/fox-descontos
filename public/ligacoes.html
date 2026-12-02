@@ -178,7 +178,8 @@ body.modo-tabela .cel.os{width:76px;} body.modo-tabela .cel.dt{width:118px;paddi
 body.modo-tabela .stsel{field-sizing:content;max-width:230px;padding-right:24px;}  /* a coluna Status fica do tamanho do texto (sobra espaço) */
 .c-pendente{background:#3A2A00;color:#FCD34D;} .c-nao_atende{background:#4A1414;color:#FCA5A5;} .c-retornar{background:#12304A;color:#93C5FD;} .c-aguardando_wa{background:#0F3D24;color:#86EFAC;}
 .c-sem_interesse{background:var(--s3);color:var(--tx2);} .c-agendou{background:#2A1F45;color:#C4B5FD;} .c-venda_ganha{background:#0E3A22;color:#86EFAC;}
-td.origem{white-space:nowrap;font-size:12px} td.o-loja{color:var(--ac2,#F59E0B)}
+td.origem{white-space:nowrap;font-size:12px} td.o-loja{color:var(--ac2,#F59E0B)} td.o-ligacao{color:#3B82F6}
+.quem.lig-perdida{font-size:11px;font-weight:700;color:var(--ac2,#F59E0B)}
 .c-venda_perdida{background:#3A0F0F;color:#F87171;} .c-venda_televendas,.c-comprou{background:#06292A;color:#5EEAD4;}
 .quem{font-size:10px;color:var(--tx3);margin-top:3px;}
 .cel{background:var(--in);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;color:var(--tx);font-size:12px;outline:none;color-scheme:var(--cs);}
@@ -363,7 +364,7 @@ body.claro .tabwrap{box-shadow:0 1px 3px rgba(0,0,0,.06);} body.claro .tema-pop{
   <!-- LISTA -->
   <div class="wrap" id="v-lista">
     <div class="painel-vend" id="painel-vend" style="display:none"></div>
-    <div class="lbl" id="lbl-dia">Dia da cotação</div>
+    <div class="lbl" id="lbl-dia">Dia da cotação / ligação</div>
     <div class="datas" id="datas"></div>
     <div class="abas" id="abas"></div>
     <div class="busca">
@@ -428,7 +429,7 @@ const STATUS = {
   venda_televendas: {nome: "Venda ganha televendas"},
   comprou:          {nome: "Venda ganha televendas"},
   anotacao:         {nome: "Anotação"},
-  nome_cliente:     {nome: "Nome corrigido"},
+  nome_cliente:     {nome: "Nome / orçamento corrigido"},
 };
 // Máximo de tentativas por ligação; depois disso, só pelo WhatsApp (decisão do TI)
 const MAX_TENT = 3;
@@ -475,16 +476,24 @@ let todas = [], historicoTodo = null;
 let filtro = {loja: "", data: "", aba: "pendentes", busca: "", operador: "", resp: "", agenda: "todos", origem: ""};
 // Origem da cotação (SQL 31, decisão do TI 25/11/2026): feita pelo televendas ou pelo vendedor na loja.
 // Preço garantido pela data da cotação: televendas 7 dias, loja 3 dias.
-const origemDe = l => l.origem === "loja" ? "loja" : "televendas";
-const ORIGEM_NOME = {loja: "🏪 Loja", televendas: "📞 Televendas"};
-const temOrigemLoja = () => todas.some(l => l.origem === "loja");
+// Ligação NÃO ATENDIDA da loja (SQL 42, TI 02/12/2026): o robô do telefone põe na lista com origem "ligacao".
+const origemDe = l => l.origem === "loja" ? "loja" : l.origem === "ligacao" ? "ligacao" : "televendas";
+const ORIGEM_NOME = {loja: "🏪 Cotação loja", ligacao: "📞 Ligação não atendida", televendas: "📞 Televendas"};
+const temOrigemLoja = () => todas.some(l => l.origem === "loja" || l.origem === "ligacao");
 const daOrigem = l => !filtro.origem || origemDe(l) === filtro.origem;
+// Sem a opção "Televendas" (TI, 02/12/2026: as cotações do televendas saíram da lista)
 function opcoesOrigem() {
-  return `<option value="">Todas as origens</option><option value="loja" ${filtro.origem === "loja" ? "selected" : ""}>Origem: Loja</option>` +
-         `<option value="televendas" ${filtro.origem === "televendas" ? "selected" : ""}>Origem: Televendas</option>`;
+  return `<option value="">Todas as origens</option>` +
+    [["loja", "Cotação loja"], ["ligacao", "Ligação não atendida"]].map(([v, t]) =>
+      `<option value="${v}" ${filtro.origem === v ? "selected" : ""}>${t}</option>`).join("");
 }
-// Venda achada pelo robô: na cotação da loja não é "televendas"
-const nomeTv = l => origemDe(l) === "loja" ? "Venda pelo sistema (Movere)" : null;
+const NOME_ORIGEM_CURTO = {loja: "Cotação loja", ligacao: "Ligação não atendida", televendas: "Televendas"};
+// Venda achada pelo robô: na cotação da loja e na ligação não é "televendas"
+const nomeTv = l => origemDe(l) !== "televendas" ? "Venda pelo sistema (Movere)" : null;
+// Ligação não atendida: "S/C" na cotação (o vendedor pode escrever o nº do orçamento) e no Cotou
+const ehLigacao = l => l.origem === "ligacao";
+const cotacaoTela = l => ehLigacao(l) ? (l.orcamento_informado || "S/C") : l.cotacao;
+const ligacaoTxt = l => (l.ligacao_tipo === "ura" ? "☎️ Retido na URA " : "📞 Ligação não atendida ") + (l.ligacao_hora || "");
 // Aba "Agendou": filtro pela DATA DO AGENDAMENTO (não pelo dia da cotação)
 const AGENDA = [["atrasados", "⚠️ Atrasados"], ["hoje", "Hoje"], ["amanha", "Amanhã"], ["7dias", "Próximos 7 dias"], ["semdata", "Sem data (Kommo)"], ["todos", "Todos"]];
 const somaDias = (iso, n) => new Date(new Date(iso + "T12:00:00").getTime() + n * 864e5).toISOString().slice(0, 10);
@@ -510,7 +519,7 @@ const dig = s => String(s || "").replace(/\D/g, "");
 // Só tira sequências com 8 dígitos ou mais; o número continua na coluna do telefone.
 const nomeCli = l => String((l && l.cliente) || "").replace(/\+?\(?\d[\d\s().\/-]*\d/g, m => dig(m).length >= 8 ? " " : m)
   .replace(/\s+/g, " ").replace(/[\s\-–·,:;\/]+$/, "").replace(/^[\s\-–·,:;\/]+/, "").trim();
-const fmtData = iso => { const [a, m, d] = String(iso).slice(0, 10).split("-"); return d + "/" + m; };
+const fmtData = iso => { const [a, m, d] = String(iso).slice(0, 10).split("-"); return Number(d) + "/" + m; };   // "1/12", "30/11" (TI)
 // Na planilha: "23/11" (o ano só aparece se não for o ano atual), para a coluna ficar estreita
 const fmtDataCurta = d => { if (!d) return ""; const [a, m, dd] = String(d).slice(0, 10).split("-"); return a === String(new Date().getFullYear()) ? `${dd}/${m}` : `${dd}/${m}/${a}`; };
 const fmtDataLonga = iso => { const [a, m, d] = String(iso).slice(0, 10).split("-"); return d + "/" + m + "/" + a; };
@@ -614,12 +623,14 @@ async function carregar() {
   const COLS = "id,cotacao,cliente,telefone,loja,operador,valor,data_cotacao,status,status_em,status_por,obs,os_venda,comprou_em,criado_em,agendado_para,motivo_perda";
   const ordem = q => q.gte("data_cotacao", desde).order("data_cotacao", {ascending: false}).order("cotacao");
   try {
-    try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle", ordem); }
+    try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle,ligacao_tipo,ligacao_hora,orcamento_informado", ordem); }
+    catch (e42) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle", ordem); }   // SQL 42 ainda não rodou
     catch (eF) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem", ordem); }   // SQL 40 ainda não rodou
     catch (eO) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas", ordem); }   // SQL 31 ainda não rodou
     catch (e0) {
       try { todas = await buscarTudo("ligacoes", COLS + ",medida", ordem); }      // SQL 15 ainda não rodou
       catch (e1) { todas = await buscarTudo("ligacoes", COLS, ordem); }            // SQL 14 ainda não rodou: segue sem a medida
+    }
     }
     }
     }
@@ -734,7 +745,7 @@ function montarNomesCotou() {
     return [o, repetido ? p + " " + partes[1][0].toUpperCase() : p];
   }));
 }
-const cotou = l => NOMES_COTOU.get(String(l.operador || "").trim()) || primeiro(l.operador);
+const cotou = l => ehLigacao(l) ? "S/C" : NOMES_COTOU.get(String(l.operador || "").trim()) || primeiro(l.operador);
 
 // ── Aviso do robô (só admin): a última rodada deu erro ou está atrasada?
 // ── Aviso (só admin): vendedor do Movere que fez cotação na loja e o sistema não reconheceu (SQL 31)
@@ -794,7 +805,7 @@ function filtrados(ag) {
     .filter(daOrigem)
     .filter(l => !filtro.operador || l.operador === filtro.operador)
     .filter(l => !filtro.resp || (filtro.resp === "-" ? !l.responsavel_id : l.responsavel_id === filtro.resp))
-    .filter(l => !b || norm(l.cliente).includes(b) || norm(l.cotacao).includes(b) || (bd.length >= 3 && dig(l.telefone).includes(bd)));
+    .filter(l => !b || norm(l.cliente).includes(b) || norm(l.cotacao).includes(b) || norm(l.orcamento_informado).includes(b) || (bd.length >= 3 && dig(l.telefone).includes(bd)));
 }
 
 function visiveis() {
@@ -809,7 +820,7 @@ function visiveis() {
 // ── LISTA ──
 function render() {
   const daLoja = daLojaEData(true);
-  $("lbl-dia").textContent = filtro.aba === "agendou" ? "Data do agendamento" : "Dia da cotação";
+  $("lbl-dia").textContent = filtro.aba === "agendou" ? "Data do agendamento" : "Dia da cotação / ligação";
   if (filtro.aba === "agendou") {
     const ags = daLoja.filter(l => l.status === "agendou");
     const esc2 = filtro.agenda.length === 10 ? filtro.agenda : "";
@@ -881,7 +892,7 @@ function cartao(l) {
   return `<div class="card st-${esc(l.status)} ${atrasado(l) ? "atrasado" : ""}" id="c-${l.id}">
     <div class="c1">
       <div><div class="cli">${esc(nomeCli(l) || "Cliente sem nome")}${podeEditar(l) ? `<button class="ed-nome" onclick="editarNome(${l.id})" title="Corrigir o nome do cliente">✏️</button>` : ""}</div>
-        <div class="meta">${l.medida ? "🛞 " + esc(l.medida) + " · " : ""}Cotação nº ${esc(l.cotacao)} · ${fmtDataLonga(l.data_cotacao)}${l.operador ? " · Cotou: " + esc(cotou(l)) : ""}${temOrigemLoja() ? " · " + ORIGEM_NOME[origemDe(l)] : ""}${!filtro.loja ? " · " + esc(l.loja) : ""}</div>
+        <div class="meta">${ehLigacao(l) ? "<b>" + esc(ligacaoTxt(l)) + "</b> · " : l.medida ? "🛞 " + esc(l.medida) + " · " : ""}Cotação ${ehLigacao(l) ? "" : "nº "}${esc(cotacaoTela(l))}${ehLigacao(l) && podeEditar(l) ? `<button class="ed-nome" onclick="editarOrcamento(${l.id})" title="Escrever o nº do orçamento">✏️</button>` : ""} · ${fmtDataLonga(l.data_cotacao)}${l.operador || ehLigacao(l) ? " · Cotou: " + esc(cotou(l)) : ""}${temOrigemLoja() ? " · " + ORIGEM_NOME[origemDe(l)] : ""}${!filtro.loja ? " · " + esc(l.loja) : ""}</div>
         ${(ehAdmin || ehGerente) ? `<div class="meta">Responsável: ${celulaResp(l)}</div>` : ""}</div>
       <div class="val">${fmtR(l.valor)}</div>
     </div>
@@ -988,7 +999,7 @@ function waUrl(num, texto) {
   return "https://api.whatsapp.com/send?phone=55" + num + "&text=" + encodeURIComponent(texto);
 }
 function mensagemWa2(l) {
-  const e = ENDERECO_LOJA[l.loja]; if (!e) return "";
+  const e = ENDERECO_LOJA[l.loja]; if (!e || ehLigacao(l)) return "";   // na ligação não atendida o endereço já vai na 1ª
   return `*Nosso endereço:*\n\n📍 ${e[0]}\n\n*Link do maps:* 👇🏼\n${e[1]}`;
 }
 function linkWa2(l) {
@@ -1023,6 +1034,13 @@ function mensagemWa(l) {
         `Me diz o melhor dia que te espero aqui na loja! 👍`;
     return oi + `Confirmando sua visita *${diaDoAgendamento(l.agendado_para)}* para ${pneu}. 📅\n` +
       `Estamos te esperando! Posso confirmar sua presença? Se quiser, te mando a localização da loja.`;
+  }
+  // Ligação não atendida (texto do TI, 02/12/2026): já vai com o endereço da loja (uma mensagem só)
+  if (ehLigacao(l)) {
+    const e = ENDERECO_LOJA[l.loja];
+    return `Oi! Aqui é ${quem ? art + quem + ", " : ""}da Fox Pneus 🦊 Vi sua ligação, desculpa não atender!\n\n` +
+      `Como posso te ajudar? Se for pneu, me manda uma foto da lateral ou a medida. Se for serviço, é só me contar o que está acontecendo. 😉\n\n` +
+      `Estamos abertos agora!\n\n📍 Segue o endereço da nossa loja:` + (e ? `\n${e[0]}\n\n*Link do maps:* 👇🏼\n${e[1]}` : "");
   }
   // Mensagem 1 (texto do TI, 24/11/2026). A 2ª mensagem, com o endereço, sai pelo botão 📍.
   return `Olá${l.cliente ? ", " + primeiro(l.cliente) : ""}! Aqui é ${quem ? art + quem + ", " : ""}da Fox Pneus${loja ? " " + loja : ""}.\n\n` +
@@ -1149,6 +1167,25 @@ async function editarNome(id) {
   toast("Nome corrigido ✏️");
   render();
 }
+// Ligação não atendida: o vendedor escreve o nº do orçamento no lugar do "S/C" (SQL 42)
+async function editarOrcamento(id) {
+  const l = porIdTodas.get(id) || todas.find(x => x.id === id); if (!l) return;
+  const novo = prompt("Nº do orçamento feito para este cliente (deixe vazio para voltar a S/C):", l.orcamento_informado || "");
+  if (novo === null) return;
+  const num = novo.replace(/\s+/g, "").trim().slice(0, 30);
+  if (num === (l.orcamento_informado || "")) return;
+  const { error } = await sb.rpc("informar_orcamento", { p_id: id, p_numero: num || null });
+  if (error) {
+    toast(/informar_orcamento|function|schema cache/i.test(error.message || "") ? "Falta rodar o passo 42 no Supabase. Avise o TI." : "Não consegui salvar o orçamento: " + error.message, false);
+    return;
+  }
+  const h = {ligacao_id: id, quando: new Date().toISOString(), quem: perfil.apelido || perfil.nome, status: "nome_cliente", obs: `Orçamento: ${l.orcamento_informado || "S/C"} → ${num || "S/C"}`};
+  l.orcamento_informado = num || null;
+  if (historicoTodo) historicoTodo.push(h);
+  (mapaHist.get(id) || mapaHist.set(id, []).get(id)).push(h);
+  toast(num ? "Orçamento anotado ✏️" : "Voltou para S/C");
+  render();
+}
 // Grava só a anotação: não conta como ligação nem muda o status (SQL 19)
 async function anotar(l, obs) {
   const { error } = await sb.rpc("anotar_ligacao", { p_id: l.id, p_obs: obs });
@@ -1184,8 +1221,8 @@ function linhaTabela(l) {
   const hs = histDe(id), dias = Math.max(0, Math.round((new Date(hojeISO() + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5));
   const quem = l.status_em ? `<div class="quem">${esc(quemFez(l))} · ${fmtQuando(l.status_em)}</div>` : "";
   const linha = `<tr class="${atrasado(l) ? "atr" : ""}" id="tr-${id}">
-    <td class="fx1">${esc(l.cotacao)}</td>
-    <td class="fx2">${esc(nomeCli(l))}${ed ? `<button class="ed-nome" onclick="editarNome(${id})" title="Corrigir o nome do cliente">✏️</button>` : ""}${l.medida ? `<div class="quem">🛞 ${esc(l.medida)}</div>` : ""}</td>
+    <td class="fx1">${esc(cotacaoTela(l))}${ehLigacao(l) && ed ? `<button class="ed-nome" onclick="editarOrcamento(${id})" title="Escrever o nº do orçamento">✏️</button>` : ""}</td>
+    <td class="fx2">${esc(nomeCli(l))}${ed ? `<button class="ed-nome" onclick="editarNome(${id})" title="Corrigir o nome do cliente">✏️</button>` : ""}${ehLigacao(l) ? `<div class="quem lig-perdida">${esc(ligacaoTxt(l))}</div>` : l.medida ? `<div class="quem">🛞 ${esc(l.medida)}</div>` : ""}</td>
     <td>${l.telefone ? `<span class="tnum">${esc(l.telefone)}</span>${t >= MAX_TENT && !fechado ? `<span class="mini lig off" title="Já foram ${t} tentativas por ligação: agora tente pelo WhatsApp (mensagem ou ligação)">📞</span>` : `<a class="mini lig" href="tel:${esc(d)}" title="Ligar">📞</a>`}${wa ? `<a class="mini wa ${forte ? "forte" : ""}" href="${esc(wa)}" target="_blank" rel="noopener" title="${l.status === "agendou" ? "WhatsApp: confirmar o agendamento" : "WhatsApp: 1ª mensagem (orçamento)"}" onclick="mandouWa(${id})">${ICONE_WA}</a>` : ""}${linkWa2(l) ? `<a class="mini wa2 ${waMandou.has(id) ? "forte" : ""}" data-wa2="${id}" href="${esc(linkWa2(l))}" target="_blank" rel="noopener" title="WhatsApp: 2ª mensagem (endereço e mapa da loja)"><span class="ico-duo">${ICONE_WA}${ICONE_PIN}</span></a>` : ""}` : ""}</td>
     <td>${esc(cotou(l))}</td>
     ${temOrigemLoja() ? `<td class="origem o-${origemDe(l)}">${ORIGEM_NOME[origemDe(l)]}</td>` : ""}
@@ -1210,6 +1247,7 @@ function linhaTabela(l) {
 const PERIODOS = [["1", "1 dia"], ["7", "7 dias"], ["15", "15 dias"], ["30", "30 dias"], ["mes", "Este mês"]];
 // "1 dia" = a lista que entrou hoje (o último dia de cotação que chegou), para acompanhar o dia
 const ultimoDiaLista = () => todas.filter(l => !filtro.loja || l.loja === filtro.loja).reduce((m, l) => l.data_cotacao > m ? l.data_cotacao : m, "");
+const DASH_DESDE = "2026-12-01";
 function inicioPeriodo() {
   const h = hojeISO();
   if (periodo === "1") return ultimoDiaLista() || h;
@@ -1232,7 +1270,8 @@ async function renderDash() {
   document.querySelectorAll(".chip[data-p]").forEach(c => c.onclick = () => { periodo = c.dataset.p; renderDash(); });
   $("dash-atualizar").onclick = () => { $("dash-atualizar").disabled = true; carregar(); };
 
-  const ini = inicioPeriodo();
+  // O Dashboard começa em 01/12/2026 (TI, 02/12/2026: cotações das lojas + ligações não atendidas)
+  const ini = [inicioPeriodo(), DASH_DESDE].sort().pop();
   // Origem (televendas / loja): filtro também no Dashboard, e as duas separadas no cartão "Origem"
   if (temOrigemLoja()) {
     $("periodos").insertAdjacentHTML("beforeend", `<select id="dash-origem" class="chip" title="De onde veio a cotação">${opcoesOrigem()}</select>`);
@@ -1252,12 +1291,12 @@ async function renderDash() {
   const soma = arr => arr.reduce((s, l) => s + Number(l.valor || 0), 0);
   const kpi = (l, v, s) => `<div class="kpi"><div class="k-l">${l}</div><div class="k-v">${v}</div><div class="k-s">${s}</div></div>`;
   $("kpis").innerHTML = [
-    kpi("Clientes na lista", total, `cotações ${periodo === "1" ? "de" : "desde"} ${fmtData(ini)}${filtro.loja ? " · " + esc(filtro.loja) : ""}${filtro.origem ? " · Origem: " + (filtro.origem === "loja" ? "Loja" : "Televendas") : ""}`),
+    kpi("Clientes na lista", total, `cotações ${periodo === "1" ? "de" : "desde"} ${fmtData(ini)}${filtro.loja ? " · " + esc(filtro.loja) : ""}${filtro.origem ? " · " + NOME_ORIGEM_CURTO[filtro.origem] : ""}`),
     ...(temOrigemLoja() && !filtro.origem ? [(() => {
-      const lj = L0.filter(l => origemDe(l) === "loja"), tvd = L0.filter(l => origemDe(l) === "televendas");
+      const lj = L0.filter(l => origemDe(l) === "loja"), lg = L0.filter(l => origemDe(l) === "ligacao");
       const g = arr => arr.filter(l => l.status === "venda_ganha").length;
-      return kpi("Origem das cotações", `🏪 ${lj.length} · 📞 ${tvd.length}`,
-                 `Loja: ${g(lj)} venda(s) ganha(s) (${pct(g(lj), lj.length)}%) · Televendas: ${g(tvd)} (${pct(g(tvd), tvd.length)}%)`);
+      return kpi("Origem dos clientes", `🏪 ${lj.length} · 📞 ${lg.length}`,
+                 `Cotação loja: ${g(lj)} venda(s) ganha(s) (${pct(g(lj), lj.length)}%) · Ligação não atendida: ${g(lg)} (${pct(g(lg), lg.length)}%)`);
     })()] : []),
     kpi("Trabalhados pela loja", pct(tocados.size, total) + "%", `${tocados.size} com algum registro`),
     kpi("Sem nenhum contato", pendSemContato.length, `ainda pendentes · ${fmtR0(soma(pendSemContato))}`),
