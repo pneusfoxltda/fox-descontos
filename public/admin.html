@@ -320,7 +320,7 @@ function lerFuncao(txt) {
   return null;
 }
 
-let sql15 = true, sql24 = false, sql31 = false, nomesMovere = [], avisosPorPerfil = {};
+let sql15 = true, sql24 = false, sql31 = false, sql44 = false, nomesMovere = [], avisosPorPerfil = {};
 async function carregar() {
   let { data, error } = await sb.from("perfis").select("id,nome,email,funcoes,ativo,loja,dash_ligacoes,trocar_senha,papel_ligacoes,apelido,ferias,ferias_ate").order("nome");
   if (error && /ferias_ate/.test(error.message)) ({ data, error } = await sb.from("perfis").select("id,nome,email,funcoes,ativo,loja,dash_ligacoes,trocar_senha,papel_ligacoes,apelido,ferias").order("nome"));   // passo 16 ainda não rodou
@@ -339,7 +339,9 @@ async function carregar() {
   const nm = await sb.from("perfis").select("id,nome_movere");
   sql31 = !nm.error;
   if (sql31) { const m = new Map((nm.data || []).map(x => [x.id, x.nome_movere])); perfis.forEach(p => p.nome_movere = m.get(p.id) || null); }
-  const nv = sql31 ? await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id").order("loja").order("nome") : {data: []};
+  let nv = sql31 ? await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id,ignorar").order("loja").order("nome") : {data: []};
+  sql44 = !nv.error;
+  if (nv.error && sql31) nv = await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id").order("loja").order("nome");   // SQL 44 ainda não rodou
   nomesMovere = nv.error ? [] : (nv.data || []);
   // Quem ligou os avisos da Fernanda (SQL 17): quantos aparelhos cada pessoa tem
   avisosPorPerfil = {};
@@ -511,17 +513,33 @@ const normNome = t => norm(t).replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => 
 const donoDoNome = n => perfis.find(p => p.nome_movere && normNome(p.nome_movere) === normNome(n.nome)) ||
                         (n.perfil_id && perfis.find(p => p.id === n.perfil_id));
 function renderMovere() {
-  const sem = nomesMovere.filter(n => !donoDoNome(n));
-  $("sec-movere").style.display = sql31 && sem.length ? "" : "none";
-  if (!sem.length) return;
-  $("t-movere").innerHTML = `<tr><th>Loja</th><th>Nome no Movere</th><th>Cotações</th><th>Última</th><th>É quem?</th></tr>` +
-    sem.map(n => `<tr><td>${esc(n.loja)}</td><td><b>${esc(n.nome)}</b></td><td>${n.cotacoes}</td><td>${n.ultima ? n.ultima.split("-").reverse().join("/") : ""}</td>
-      <td><select class="s-quem" data-nome="${esc(n.nome)}"><option value="">Escolha…</option>${perfis.filter(p => p.loja === n.loja && p.ativo)
-        .map(p => `<option value="${p.id}">${esc(p.nome)}${funcaoDe(p) === "gerente" ? " (gerente)" : ""}</option>`).join("")}</select></td></tr>`).join("");
-  document.querySelectorAll(".s-quem").forEach(s => s.onchange = () => {
+  // "🚫 Não vai para os vendedores" (SQL 44, TI 03/12/2026): some do aviso; as cotações continuam fora das Ligações
+  const sem = nomesMovere.filter(n => !donoDoNome(n) && !n.ignorar);
+  const nao = nomesMovere.filter(n => !donoDoNome(n) && n.ignorar);
+  $("sec-movere").style.display = sql31 && (sem.length || nao.length) ? "" : "none";
+  const opcoes = n => `<option value="">Escolha…</option>${sql44 && !n.ignorar ? '<option value="__nao">🚫 Não vai para os vendedores</option>' : ""}${perfis.filter(p => p.loja === n.loja && p.ativo)
+    .map(p => `<option value="${p.id}">${esc(p.nome)}${funcaoDe(p) === "gerente" ? " (gerente)" : ""}</option>`).join("")}`;
+  const linha = n => `<tr><td>${esc(n.loja)}</td><td><b>${esc(n.nome)}</b></td><td>${n.cotacoes}</td><td>${n.ultima ? n.ultima.split("-").reverse().join("/") : ""}</td>
+      <td><select class="s-quem" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}">${opcoes(n)}</select>
+      ${n.ignorar ? `<button class="btn-out s-desfaz" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}" style="padding:5px 10px;font-size:12px">↩ Desfazer</button>` : ""}</td></tr>`;
+  const cab = `<tr><th>Loja</th><th>Nome no Movere</th><th>Cotações</th><th>Última</th><th>É quem?</th></tr>`;
+  $("t-movere").innerHTML = (sem.length ? cab + sem.map(linha).join("") : `<tr><td class="sub" style="padding:10px">Nenhum nome novo para conferir. ✅</td></tr>`) +
+    (nao.length ? `<tr><td colspan="5" style="padding:14px 8px 6px"><details><summary style="cursor:pointer;font-weight:600">🚫 Marcados como "não vai para os vendedores" (${nao.length})</summary>
+      <table class="tbl" style="margin-top:8px">${cab}${nao.map(linha).join("")}</table></details></td></tr>` : "");
+  document.querySelectorAll(".s-quem").forEach(s => s.onchange = async () => {
+    if (s.value === "__nao") { await marcarNaoVai(s.dataset.loja, s.dataset.nome, true); return; }
     const p = perfis.find(x => x.id === s.value); if (!p) return;
     mudar(p, {nome_movere: s.dataset.nome}, `${p.apelido || primeiroNome(p.nome)} = "${s.dataset.nome}" no Movere: as próximas cotações dele(a) vão direto para ele(a)`);
+    if (nomesMovere.some(n => n.nome === s.dataset.nome && n.loja === s.dataset.loja && n.ignorar)) marcarNaoVai(s.dataset.loja, s.dataset.nome, false, true);
   });
+  document.querySelectorAll(".s-desfaz").forEach(b => b.onclick = () => marcarNaoVai(b.dataset.loja, b.dataset.nome, false));
+}
+async function marcarNaoVai(loja, nome, valor, quieto) {
+  const { error } = await sb.from("ligacoes_nomes_movere").update({ ignorar: valor }).eq("loja", loja).eq("nome", nome);
+  if (error) { toast("Não salvei: " + error.message, false); renderMovere(); return; }
+  nomesMovere.forEach(n => { if (n.loja === loja && n.nome === nome) n.ignorar = valor; });
+  if (!quieto) toast(valor ? `"${nome}" não vai para os vendedores (saiu do aviso)` : `"${nome}" voltou para o aviso: escolha quem é`);
+  renderMovere();
 }
 // Coluna "Nome no Movere": automático (o robô reconheceu) ou escolhido numa lista com os nomes que vieram da loja
 function celMovere(p) {
