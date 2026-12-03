@@ -449,6 +449,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **"🚫 Não vai para os vendedores"** (SQL **44**, `ligacoes_nomes_movere.ignorar`): opção no "É quem?" do /admin; o nome sai do aviso amarelo
   (Ligações e /admin) e fica em "Marcados como não vai" com ↩ Desfazer. Escolher uma pessoa depois → as próximas cotações vão para ela.
 - **Sem cotações do televendas desde 01/12/2026** (decisão do TI): `SEM_TELEVENDAS_DESDE`/`entra_na_lista` no `ligacoes_lojas.py`: rodadas a partir de 01/12 só importam as cotações das LOJAS (`origem='loja'`). As do televendas que já estavam na lista continuam (reconferência de venda e Kommo). O relatório do televendas ainda é lido (separa as das lojas e completa a medida).
+  **Interruptor no /admin** (TI, 03/12/2026; SQL **`45_televendas_nas_ligacoes.sql`**, tabela `ligacoes_config`, RPC `admin_televendas_ligacoes`):
+  "📞 Cotações do televendas vão para as Ligações? Sim / Não" (padrão Não). Cotação do televendas = Operador Telemarketing preenchido. Com Sim
+  (`televendas_desde` no robô) entram as do televendas de ONTEM (dia em que ligou − 1) em diante, divididas entre os vendedores; as que já saíram
+  não voltam. A origem "Televendas" volta ao filtro das Ligações quando há alguma na lista. Sem o SQL 45 o quadro não aparece e fica Não.
   **SQL 39** (rodado 01/12: saíram 422) tirou as do televendas de 30/11 sem trabalho de pessoa (cópia em `ligacoes_removidas_39`). **SQL 40** `ligacoes.fora_controle`: as 52 já trabalhadas saem da LISTA (`naLista`, Fernanda `meus()`, avisos) mas o trabalho continua no Dashboard.
 - **📞 Ligações NÃO ATENDIDAS das lojas** (TI, 02/12/2026; SQL **`42_ligacoes_nao_atendidas.sql`**, robô **`ligacoes_voip.py`**,
   job `voip` do `sync-televendas.yml`, toda rodada de resultados): o telefone das lojas é da Brasil Digital (painel newave,
