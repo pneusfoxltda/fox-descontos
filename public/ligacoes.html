@@ -486,10 +486,11 @@ const origemDe = l => l.origem === "loja" ? "loja" : l.origem === "ligacao" ? "l
 const ORIGEM_NOME = {loja: "🏪 Cotação loja", ligacao: "📞 Ligação não atendida", televendas: "📞 Televendas"};
 const temOrigemLoja = () => todas.some(l => l.origem === "loja" || l.origem === "ligacao");
 const daOrigem = l => !filtro.origem || origemDe(l) === filtro.origem;
-// Sem a opção "Televendas" (TI, 02/12/2026: as cotações do televendas saíram da lista)
+// A opção "Televendas" só aparece se houver cotação do televendas na lista (interruptor do /admin, SQL 45)
 function opcoesOrigem() {
+  const tv = todas.some(l => origemDe(l) === "televendas" && !l.fora_controle);
   return `<option value="">Todas as origens</option>` +
-    [["loja", "Cotação loja"], ["ligacao", "Ligação não atendida"]].map(([v, t]) =>
+    [["loja", "Cotação loja"], ["ligacao", "Ligação não atendida"], ...(tv ? [["televendas", "Televendas"]] : [])].map(([v, t]) =>
       `<option value="${v}" ${filtro.origem === v ? "selected" : ""}>${t}</option>`).join("");
 }
 const NOME_ORIGEM_CURTO = {loja: "Cotação loja", ligacao: "Ligação não atendida", televendas: "Televendas"};

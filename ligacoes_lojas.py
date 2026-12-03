@@ -77,9 +77,26 @@ INICIO_LOJA = date(2026, 11, 24)          # primeiras cotações das lojas na li
 SEM_TELEVENDAS_DESDE = date(2026, 12, 1)
 
 
-def entra_na_lista(c: dict, hoje: date) -> bool:
-    """Cotação do televendas só entra na lista em rodadas antes de SEM_TELEVENDAS_DESDE; as das lojas sempre."""
-    return c.get("origem") == "loja" or hoje < SEM_TELEVENDAS_DESDE
+def entra_na_lista(c: dict, hoje: date, tv_desde: date = None) -> bool:
+    """Cotação do televendas só entra na lista em rodadas antes de SEM_TELEVENDAS_DESDE ou, com o interruptor do
+    /admin em "Sim" (SQL 45), as cotações do dia `tv_desde` em diante; as das lojas sempre."""
+    if c.get("origem") == "loja" or hoje < SEM_TELEVENDAS_DESDE:
+        return True
+    return tv_desde is not None and c["data"] >= tv_desde
+
+
+def televendas_desde(cli, chave):
+    """Interruptor "Cotações do televendas vão para as Ligações" (SQL 45): a data a partir da qual entram,
+    ou None (Não, ou o SQL 45 ainda não rodou)."""
+    try:
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/ligacoes_config?select=ligado,desde&chave=eq.televendas_nas_ligacoes",
+                    headers=cv._sb_headers(chave))
+        if r.status_code != 200 or not r.json():
+            return None
+        c = r.json()[0]
+        return date.fromisoformat(c["desde"]) if c.get("ligado") and c.get("desde") else None
+    except Exception:
+        return None
 
 
 # ── Kommo ─────────────────────────────────────────────────────────────────────
@@ -450,6 +467,9 @@ def main() -> int:
             perfis = sb_get(cli, chave, "perfis?select=id,nome,apelido,loja,papel_ligacoes,ativo,ferias,nome_movere&limit=5000")
         else:
             print("ℹ️ Falta rodar o SQL 31: as cotações dos vendedores das lojas ainda não entram.")
+        tv_desde = televendas_desde(cli, chave)
+        print("📞 Cotações do televendas nas Ligações: " + (f"SIM (desde {tv_desde.strftime('%d/%m')})" if tv_desde else "não"))
+        DETALHES.update(televendas_nas_ligacoes=tv_desde.isoformat() if tv_desde else None)
         # Estado atual da lista
         ult = sb_get(cli, chave, "ligacoes?select=data_cotacao&order=data_cotacao.desc&limit=1")
         ultima = date.fromisoformat(ult[0]["data_cotacao"]) if ult else None
@@ -544,7 +564,7 @@ def main() -> int:
                 DETALHES.update(cotacoes_loja_de_fora=len(de_fora))
             else:
                 fora_cot = set()
-            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos and entra_na_lista(c, hoje)
+            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos and entra_na_lista(c, hoje, tv_desde)
                            and c["cotacao"] not in fora_cot],
                           key=lambda c: (c["data"], c.get("origem") != "loja", c["cotacao"]))
             existentes = {c["cotacao"] for c in sb_get(

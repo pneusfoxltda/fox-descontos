@@ -406,6 +406,11 @@ def test_sem_televendas_desde_01_12():
     tv, lj = {"cotacao": "1"}, {"cotacao": "2", "origem": "loja"}
     assert ll.entra_na_lista(tv, date(2026, 11, 30)) and ll.entra_na_lista(lj, date(2026, 11, 30))
     assert not ll.entra_na_lista(tv, date(2026, 12, 1)) and ll.entra_na_lista(lj, date(2026, 12, 1))
+    # interruptor do /admin em "Sim" (SQL 45): entram as do televendas do dia "desde" em diante
+    tv5 = {**tv, "data": date(2026, 12, 5)}
+    assert ll.entra_na_lista(tv5, date(2026, 12, 6), date(2026, 12, 5))
+    assert not ll.entra_na_lista(tv5, date(2026, 12, 6), date(2026, 12, 6))
+    assert not ll.entra_na_lista(tv5, date(2026, 12, 6), None)
 
 
 if __name__ == "__main__":

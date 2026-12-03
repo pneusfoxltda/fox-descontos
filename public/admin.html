@@ -141,6 +141,17 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="log" id="log-vend"></div>
     </div>
 
+    <div class="sec" id="sec-tvlig" style="display:none">
+      <h3>📞 Cotações do televendas vão para as Ligações?</h3>
+      <div class="sub">Cotação do televendas = a que tem o <b>Operador Telemarketing</b> preenchido no Movere. Desde 01/12/2026 elas <b>não entram</b> nas Ligações (só cotações das lojas e ligações não atendidas).
+        Com <b>Sim</b>, na próxima rodada do robô voltam a entrar as cotações do televendas a partir de ontem, divididas entre os vendedores da loja. Com <b>Não</b>, as novas param de entrar (as que já estão na lista continuam).</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">
+        <button class="btn-out" id="tv-sim">Sim</button>
+        <button class="btn-out" id="tv-nao">Não</button>
+        <span class="sub" id="tv-info"></span>
+      </div>
+    </div>
+
     <div class="sec" id="sec-movere" style="display:none;border-color:var(--fx-avtx,#F59E0B)">
       <h3>⚠️ Vendedores do Movere que o sistema não reconheceu</h3>
       <div class="sub">Estes nomes fizeram cotações nas lojas, mas não são <b>vendedores nem gerentes da loja</b> nas Ligações (ex.: atacado, televendas, outro setor).
@@ -343,6 +354,10 @@ async function carregar() {
   sql44 = !nv.error;
   if (nv.error && sql31) nv = await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id").order("loja").order("nome");   // SQL 44 ainda não rodou
   nomesMovere = nv.error ? [] : (nv.data || []);
+  // Interruptor "Cotações do televendas vão para as Ligações" (SQL 45)
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  tvConfig = tc.error ? null : ((tc.data || [])[0] || {ligado: false});
+  renderTvLig();
   // Quem ligou os avisos da Fernanda (SQL 17): quantos aparelhos cada pessoa tem
   avisosPorPerfil = {};
   const av = await sb.from("push_inscricoes").select("perfil_id,ultimo_envio");
@@ -512,6 +527,30 @@ async function mudarFerias(p, ferias) {
 const normNome = t => norm(t).replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w && !["da", "de", "do", "das", "dos", "e"].includes(w)).join(" ");
 const donoDoNome = n => perfis.find(p => p.nome_movere && normNome(p.nome_movere) === normNome(n.nome)) ||
                         (n.perfil_id && perfis.find(p => p.id === n.perfil_id));
+let tvConfig = null;
+function renderTvLig() {
+  $("sec-tvlig").style.display = tvConfig ? "" : "none";   // sem o SQL 45 não aparece
+  if (!tvConfig) return;
+  const on = !!tvConfig.ligado, br = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+  $("tv-sim").className = on ? "btn-red" : "btn-out";
+  $("tv-nao").className = on ? "btn-out" : "btn-red";
+  $("tv-info").innerHTML = on ? `✅ <b>Sim</b>: entram as cotações do televendas de ${br(tvConfig.desde)} em diante.`
+                              : `🚫 <b>Não</b>: as cotações do televendas não entram nas Ligações.`;
+}
+async function mudarTvLig(sim) {
+  if (!tvConfig || !!tvConfig.ligado === sim) return;
+  if (!confirm(sim ? "As cotações do televendas voltam a entrar nas Ligações na próxima rodada do robô (a partir de ontem). Confirmar?"
+                   : "As cotações do televendas param de entrar nas Ligações. Confirmar?")) return;
+  const { error } = await sb.rpc("admin_televendas_ligacoes", { p_sim: sim });
+  if (error) { toast("Não consegui mudar: " + error.message, false); return; }
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  tvConfig = (tc.data || [])[0] || {ligado: sim};
+  renderTvLig();
+  toast(sim ? "Pronto: as cotações do televendas voltam a entrar na próxima rodada." : "Pronto: as cotações do televendas não entram mais.");
+}
+$("tv-sim").onclick = () => mudarTvLig(true);
+$("tv-nao").onclick = () => mudarTvLig(false);
+
 function renderMovere() {
   // "🚫 Não vai para os vendedores" (SQL 44, TI 03/12/2026): some do aviso; as cotações continuam fora das Ligações
   const sem = nomesMovere.filter(n => !donoDoNome(n) && !n.ignorar);
