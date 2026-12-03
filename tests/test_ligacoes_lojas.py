@@ -90,7 +90,7 @@ def test_dias_para_importar():
 
 
 def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultima="2026-11-19", ja_na_lista=(),
-                    sql31=False, cot_loja="", perfis=()):
+                    sql31=False, cot_loja="", perfis=(), ja_loja=()):
     reg = {"post_ligacoes": [], "patch": [], "hist": [], "rodadas": [], "logs": [], "divisao": 0, "nomes": [], "cot_execs": 0}
 
     def responder(req: httpx.Request):
@@ -107,6 +107,8 @@ def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultim
                 return httpx.Response(200, json=[]) if sql31 else httpx.Response(400, json={})
             if "/perfis?" in u:
                 return httpx.Response(200, json=list(perfis))
+            if "origem=eq.loja&fora_controle=eq.false" in u:
+                return httpx.Response(200, json=list(ja_loja))
             if "/ligacoes_historico" in u:
                 reg["hist"].append(json.loads(req.content)); return httpx.Response(201)
             if req.method == "PATCH":
@@ -229,11 +231,11 @@ def test_cotacoes_da_loja_vao_para_quem_cotou():
         ll.INICIO_LOJA = antes
     assert codigo == 0, reg["rodadas"]
     n = {x["cotacao"]: x for x in reg["post_ligacoes"]}
-    assert set(n) == {"5001", "6001", "6002", "6003", "6005", "6006"}, sorted(n)   # MANAUS fora; 5006 = mesmo telefone da 6005 (fica a da loja)
+    # MANAUS fora; 5006 = mesmo telefone da 6005 (fica a da loja); 6003 = JOAO NOVATO não é vendedor nem gerente da loja: fora (TI 03/12/2026)
+    assert set(n) == {"5001", "6001", "6002", "6005", "6006"}, sorted(n)
     assert n["6001"]["origem"] == "loja" and n["6001"]["responsavel_id"] == "u-edi" and n["6001"]["responsavel_nome"] == "Edileia"
     assert n["6001"]["operador"] == "EDILEIA BRITO DA SILVA" and n["6001"]["medida"] == "175/70R14"
     assert n["6002"]["responsavel_id"] is None      # gerente → divisão
-    assert n["6003"]["responsavel_id"] is None      # não cadastrado → divisão
     assert n["6006"]["responsavel_id"] is None      # de férias → divisão
     assert n["6005"]["responsavel_id"] == "u-ped"   # pelo Nome no Movere
     assert n["5001"]["origem"] == "televendas" and n["5001"]["responsavel_id"] is None
@@ -241,7 +243,33 @@ def test_cotacoes_da_loja_vao_para_quem_cotou():
     nomes = {x["nome"]: x for x in reg["nomes"]}
     assert nomes["JOAO NOVATO"]["perfil_id"] is None and nomes["WAGNER DE OLIVEIRA RAIOL"]["perfil_id"] == "u-wag"
     assert "FULANO DE MANAUS" not in nomes
-    assert ll.DETALHES["novas_loja"] == 5 and ll.DETALHES["novas_loja_quem_cotou"] == 2
+    assert ll.DETALHES["novas_loja"] == 4 and ll.DETALHES["novas_loja_quem_cotou"] == 2 and ll.DETALHES["cotacoes_loja_de_fora"] == 1
+
+
+def test_quem_cotou_so_equipe_da_loja():
+    """TI 03/12/2026: vendedor da loja → ele · gerente da loja → divisão · quem não é da equipe da loja → fora.
+    Loja sem ninguém cadastrado (ex.: XAPURI ainda sem equipe) → divisão, para não perder cotação."""
+    c = lambda v, l="MATRIZ": {"vendedor": v, "loja": l}
+    assert ll.quem_cotou(c("EDILEIA BRITO DA SILVA"), PERFIS)[0] == "vendedor"
+    assert ll.quem_cotou(c("WAGNER DE OLIVEIRA RAIOL"), PERFIS)[0] == "divisao"
+    assert ll.quem_cotou(c("FELIPE FERREIRA SEIXAS"), PERFIS)[0] == "divisao"        # vendedor de férias
+    assert ll.quem_cotou(c("ALYSSANDRA SALES MARINHO"), PERFIS)[0] == "fora"         # atacado, não é da loja
+    assert ll.quem_cotou(c("EDILEIA BRITO DA SILVA", "CACOAL"), PERFIS)[0] == "divisao"   # CACOAL sem equipe cadastrada
+    atac = PERFIS + [{"id": "u-x", "nome": "Marilia Souza", "loja": "MATRIZ", "papel_ligacoes": None, "ativo": True}]
+    assert ll.quem_cotou(c("MARILIA SOUZA"), atac)[0] == "fora"                        # tem login, mas não é vendedor nem gerente
+
+
+def test_ja_na_lista_de_fora_da_equipe_sai():
+    """TI 03/12/2026: o que já estava na lista e foi cotado por quem não é da equipe da loja sai (fora_controle)."""
+    ja = [{"id": 501, "loja": "MATRIZ", "operador": "JOAO NOVATO", "status": "pendente"},
+          {"id": 502, "loja": "MATRIZ", "operador": "EDILEIA BRITO DA SILVA", "status": "pendente"},
+          {"id": 503, "loja": "MATRIZ", "operador": "WAGNER DE OLIVEIRA RAIOL", "status": "nao_atende"}]
+    codigo, reg = _rodar_com_rede({"20/11/2026", "21/11/2026"}, sql31=True, perfis=PERFIS, ja_loja=ja)
+    assert codigo == 0
+    fc = [u for u, c in reg["patch"] if c == {"fora_controle": True}]
+    assert len(fc) == 1 and "id=in.(501)" in fc[0], fc
+    assert ll.DETALHES["sairam_de_fora"] == 1
+    assert any(isinstance(h, list) and h[0]["ligacao_id"] == 501 for h in reg["hist"])
 
 
 def test_sem_sql31_nao_traz_cotacoes_da_loja():

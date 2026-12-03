@@ -296,12 +296,24 @@ def casar_vendedor(nome_movere: str, loja: str, perfis: list):
     return batem[0] if len(batem) == 1 else None
 
 
+def quem_cotou(c: dict, perfis: list):
+    """Cotação da loja (TI, 03/12/2026): ("vendedor", perfil) = do próprio vendedor da loja, vai para ele ·
+    ("divisao", perfil) = do GERENTE da loja (ou vendedor de férias/desativado), dividida entre os vendedores ·
+    ("fora", perfil|None) = de quem não é vendedor nem gerente da loja (atacado, televendas, outro setor): NÃO entra.
+    Loja sem nenhum vendedor/gerente cadastrado nas Ligações: tudo vai para a divisão (como antes), para não perder cotações."""
+    p = casar_vendedor(c.get("vendedor"), c["loja"], perfis)
+    if p and p.get("papel_ligacoes") == "vendedor":
+        return ("vendedor" if p.get("ativo") and not p.get("ferias") else "divisao"), p
+    if p and p.get("papel_ligacoes") == "gerente":
+        return "divisao", p
+    equipe = [x for x in perfis if (x.get("loja") or "").upper() == c["loja"].upper() and x.get("papel_ligacoes") in ("vendedor", "gerente")]
+    return ("fora" if equipe else "divisao"), p
+
+
 def responsavel_loja(c: dict, perfis: list):
     """Cotação da loja → (perfil responsável ou None = divisão automática, perfil reconhecido ou None)."""
-    p = casar_vendedor(c.get("vendedor"), c["loja"], perfis)
-    if p and p.get("papel_ligacoes") == "vendedor" and p.get("ativo") and not p.get("ferias"):
-        return p, p
-    return None, p
+    sit, p = quem_cotou(c, perfis)
+    return (p if sit == "vendedor" else None), p
 
 
 def apelido(p: dict) -> str:
@@ -524,7 +536,16 @@ def main() -> int:
             print(f"📏 Medida do pneu completada em {completas} cotação(ões) da lista")
         if prontos:
             # Mesmo telefone nas duas: fica a da loja (quem cotou já conhece o cliente)
-            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos and entra_na_lista(c, hoje)],
+            # Cotação da loja feita por quem não é vendedor nem gerente da loja não entra (TI, 03/12/2026)
+            de_fora = [c for c in cots_loja if c["data"] in prontos and perfis and quem_cotou(c, perfis)[0] == "fora"]
+            if de_fora:
+                fora_cot = {c["cotacao"] for c in de_fora}
+                print(f"🚫 Cotações das lojas de quem não é vendedor nem gerente da loja (não entram): {len(de_fora)}")
+                DETALHES.update(cotacoes_loja_de_fora=len(de_fora))
+            else:
+                fora_cot = set()
+            cots = sorted([c for c in todas_cots + cots_loja if c["data"] in prontos and entra_na_lista(c, hoje)
+                           and c["cotacao"] not in fora_cot],
                           key=lambda c: (c["data"], c.get("origem") != "loja", c["cotacao"]))
             existentes = {c["cotacao"] for c in sb_get(
                 cli, chave, "ligacoes?select=cotacao&limit=20000&data_cotacao=in.(" +
@@ -595,6 +616,26 @@ def main() -> int:
                 if r.status_code >= 300:
                     print(f"⚠️ Não gravei os nomes do Movere ({r.status_code})")
             DETALHES.update(nomes_movere=len(nomes), nomes_sem_ligacao=sum(1 for n in nomes.values() if not n["perfil_id"]))
+
+        # 1b) Já na lista: cotação da loja de quem não é vendedor nem gerente da loja sai (fora_controle; o trabalho feito
+        #     continua no Dashboard). TI, 03/12/2026.
+        if tem_origem and perfis and not dry:
+            try:
+                ja = sb_get(cli, chave, "ligacoes?select=id,loja,operador,status&origem=eq.loja&fora_controle=eq.false&limit=20000")
+                tirar = [l for l in ja if l.get("operador") and l["loja"].upper() in LOJAS_COTACAO_LOJA
+                         and quem_cotou({"vendedor": l["operador"], "loja": l["loja"]}, perfis)[0] == "fora"]
+                for i in range(0, len(tirar), 100):
+                    ids = ",".join(str(l["id"]) for l in tirar[i:i + 100])
+                    cli.patch(f"{cv.SUPABASE_URL}/rest/v1/ligacoes?id=in.({ids})",
+                              headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}), json={"fora_controle": True}).raise_for_status()
+                    cli.post(f"{cv.SUPABASE_URL}/rest/v1/ligacoes_historico", headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}),
+                             json=[{"ligacao_id": l["id"], "quem": ROBO_MOVERE, "status": l.get("status") or "pendente",
+                                    "obs": "Cotação de quem não é vendedor nem gerente da loja: saiu da lista"} for l in tirar[i:i + 100]])
+                if tirar:
+                    print(f"🚫 Saíram da lista (cotação de quem não é vendedor nem gerente da loja): {len(tirar)}")
+                DETALHES.update(sairam_de_fora=len(tirar))
+            except Exception as e:
+                print(f"⚠️ Não tirei as cotações de fora da equipe ({type(e).__name__}; rodou o SQL 40?)")
 
         # 2) Reconferir a lista aberta
         bate = [l for l in abertas if cv.chaves_tel(l.get("telefone")) & agendados]
