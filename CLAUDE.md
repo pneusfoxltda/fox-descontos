@@ -441,6 +441,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (roteiro da Fernanda). Nomes vistos ficam em `ligacoes_nomes_movere` (só admin lê): o **/admin** mostra "⚠️ Vendedores do
   Movere que o sistema não reconheceu" com "É quem?", a coluna "Nome no Movere", e as Ligações do admin mostram uma faixa amarela.
   Sem o SQL 31 o robô segue só com o televendas.
+  **Só a equipe da loja** (TI, 03/12/2026; `quem_cotou` no `ligacoes_lojas.py`): cotação do **vendedor da loja** → ele; do **gerente da loja**
+  (Wagner, Elaine, Luciana, Márcia, Jorge, Beatriz, Raimundo/XAPURI, Alex/PARINTINS) ou de vendedor de férias/desativado → divisão; de **quem não é
+  vendedor nem gerente da loja** (atacado, televendas, outro setor, nome não reconhecido) → **não entra**, e o que já estava na lista sai
+  (`fora_controle`, histórico "Cotação de quem não é vendedor nem gerente da loja"). Loja sem ninguém cadastrado → divisão (não perde).
+  No /admin, "É quem?" liga o nome do Movere à pessoa: as cotações dos últimos 5 dias entram na rodada seguinte.
 - **Sem cotações do televendas desde 01/12/2026** (decisão do TI): `SEM_TELEVENDAS_DESDE`/`entra_na_lista` no `ligacoes_lojas.py`: rodadas a partir de 01/12 só importam as cotações das LOJAS (`origem='loja'`). As do televendas que já estavam na lista continuam (reconferência de venda e Kommo). O relatório do televendas ainda é lido (separa as das lojas e completa a medida).
   **SQL 39** (rodado 01/12: saíram 422) tirou as do televendas de 30/11 sem trabalho de pessoa (cópia em `ligacoes_removidas_39`). **SQL 40** `ligacoes.fora_controle`: as 52 já trabalhadas saem da LISTA (`naLista`, Fernanda `meus()`, avisos) mas o trabalho continua no Dashboard.
 - **📞 Ligações NÃO ATENDIDAS das lojas** (TI, 02/12/2026; SQL **`42_ligacoes_nao_atendidas.sql`**, robô **`ligacoes_voip.py`**,
