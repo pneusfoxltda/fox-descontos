@@ -758,11 +758,12 @@ const cotou = l => ehLigacao(l) ? "S/C" : NOMES_COTOU.get(String(l.operador || "
 // ── Aviso (só admin): vendedor do Movere que fez cotação na loja e o sistema não reconheceu (SQL 31)
 async function avisoMovere() {
   const box = $("aviso-movere");
-  const [nv, pf] = await Promise.all([sb.from("ligacoes_nomes_movere").select("loja,nome").is("perfil_id", null),
+  let [nv, pf] = await Promise.all([sb.from("ligacoes_nomes_movere").select("loja,nome,ignorar").is("perfil_id", null),
                                       sb.from("perfis").select("nome_movere").not("nome_movere", "is", null)]);
+  if (nv.error) nv = await sb.from("ligacoes_nomes_movere").select("loja,nome").is("perfil_id", null);   // SQL 44 ainda não rodou
   if (nv.error || pf.error) return;   // SQL 31 ainda não rodou
   const ja = new Set((pf.data || []).map(p => norm(p.nome_movere)));
-  const sem = (nv.data || []).filter(n => !ja.has(norm(n.nome)));
+  const sem = (nv.data || []).filter(n => !ja.has(norm(n.nome)) && !n.ignorar);   // "🚫 Não vai para os vendedores" (SQL 44) sai do aviso
   box.style.display = sem.length ? "" : "none";
   if (sem.length) box.innerHTML = `⚠️ <b>${sem.length} vendedor(es) do Movere fizeram cotações e o sistema não reconheceu</b> ` +
     `(${sem.slice(0, 3).map(n => esc(n.nome.split(" ")[0]) + " · " + esc(n.loja)).join(", ")}${sem.length > 3 ? "…" : ""}): as cotações deles <b>não entram nas Ligações</b> (não são vendedores nem gerentes da loja). Se alguém for da equipe da loja, ` +
