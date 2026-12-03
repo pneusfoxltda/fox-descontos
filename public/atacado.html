@@ -359,7 +359,8 @@ async function entrar(sessao) {
   if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
   perfil = p;
   const ehAdmin = (p.funcoes || []).includes("admin");
-  podeMetas = ehAdmin || ((p.papel_ligacoes === "gerente" || !!p.dash_ligacoes) && !p.loja);   // igual ao banco (SQL 30)
+  podeMetas = ehAdmin || ((p.papel_ligacoes === "gerente" || !!p.dash_ligacoes) && !p.loja)   // igual ao banco (SQL 30)
+    || (p.funcoes || []).includes("gerente_atacado");                                          // Gerente do atacado (SQL 46)
   if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
   $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
   $("btn-metas").style.display = podeMetas ? "" : "none";

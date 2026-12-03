@@ -117,7 +117,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="sub">A pessoa entra em <b>Ligações das lojas</b> com o <b>e-mail</b>. A <b>primeira senha é o próprio e-mail</b> e, no primeiro acesso, o sistema obriga a criar uma senha nova.<br>
         <b>Vendedor da loja</b>: vê só os clientes dele (os clientes da loja são divididos por igual entre os vendedores ativos).
         <b>Gerente da loja</b>: vê todos da loja dele, o Dashboard e o histórico, troca o responsável e coloca vendedor de férias.
-        <b>Gerente de todas as lojas</b>: vê tudo de todas as lojas, só para acompanhar.<br>
+        <b>Gerente de todas as lojas</b>: vê tudo de todas as lojas, só para acompanhar. <b>Gerente do atacado</b>: vê o Resultado Atacado e a Venda GM e muda as metas do Atacado (sem Ligações das lojas).<br>
         O <b>primeiro nome</b> é como a pessoa aparece na coluna Responsável (ex.: Felipe, Vithoria).
         <b>Aqui é…</b>: como a pessoa se apresenta na mensagem do WhatsApp ("Aqui é <b>o</b> Gilcimar" / "Aqui é <b>a</b> Sabrina"). Em branco: "Aqui é Gilcimar".</div>
       <div class="linha5">
@@ -219,7 +219,7 @@ function normLoja(l) {
 }
 
 // ── SENHAS E ACESSOS (SQL 43, TI 02/12/2026) ──
-const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas"};
+const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas", gerente_atacado: "📦 Gerente do atacado"};
 let acessos = null, senhaPara = null;
 const quandoBR = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"}); };
 async function carregarSenhas() {
@@ -314,19 +314,26 @@ async function doLogin() {
 
 // ── DADOS ──
 // Função nas Ligações → colunas do perfil
-const FUNCOES = [["vendedor", "Vendedor da loja"], ["gerente", "Gerente da loja"], ["gerente_todas", "Gerente de todas as lojas"], ["", "Sem acesso às Ligações"]];
-const funcaoDe = p => p.papel_ligacoes === "gerente" ? (p.loja ? "gerente" : "gerente_todas") : p.papel_ligacoes === "vendedor" ? "vendedor" : (p.dash_ligacoes ? (p.loja ? "gerente" : "gerente_todas") : (p.loja ? "vendedor" : ""));
+const FUNCOES = [["vendedor", "Vendedor da loja"], ["gerente", "Gerente da loja"], ["gerente_todas", "Gerente de todas as lojas"], ["gerente_atacado", "Gerente do atacado"], ["", "Sem acesso às Ligações"]];
+const ehGAtac = p => (p.funcoes || []).includes("gerente_atacado");
+const SEM_LOJA = f => f === "gerente_todas" || f === "gerente_atacado";
+const funcaoDe = p => ehGAtac(p) ? "gerente_atacado" : p.papel_ligacoes === "gerente" ? (p.loja ? "gerente" : "gerente_todas") : p.papel_ligacoes === "vendedor" ? "vendedor" : (p.dash_ligacoes ? (p.loja ? "gerente" : "gerente_todas") : (p.loja ? "vendedor" : ""));
 const nomeFuncao = f => (FUNCOES.find(x => x[0] === f) || ["", ""])[1];
 const primeiroNome = n => { const w = String(n || "").trim().split(/\s+/)[0] || ""; return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""; };
-function camposDaFuncao(funcao, loja) {
-  if (funcao === "vendedor") return {papel_ligacoes: "vendedor", dash_ligacoes: false, loja};
-  if (funcao === "gerente") return {papel_ligacoes: "gerente", dash_ligacoes: true, loja};
-  if (funcao === "gerente_todas") return {papel_ligacoes: "gerente", dash_ligacoes: true, loja: null};
-  return {papel_ligacoes: null, dash_ligacoes: false};
+// Gerente do atacado (SQL 46): 'gerente_atacado' em perfis.funcoes; sem Ligações e sem loja
+function camposDaFuncao(funcao, loja, funcoes = []) {
+  const outras = (funcoes || []).filter(f => f !== "gerente_atacado");
+  const fx = funcao === "gerente_atacado" ? {funcoes: [...outras, "gerente_atacado"]} : (funcoes || []).includes("gerente_atacado") ? {funcoes: outras} : {};
+  if (funcao === "vendedor") return {papel_ligacoes: "vendedor", dash_ligacoes: false, loja, ...fx};
+  if (funcao === "gerente") return {papel_ligacoes: "gerente", dash_ligacoes: true, loja, ...fx};
+  if (funcao === "gerente_todas") return {papel_ligacoes: "gerente", dash_ligacoes: true, loja: null, ...fx};
+  if (funcao === "gerente_atacado") return {papel_ligacoes: null, dash_ligacoes: false, loja: null, ...fx};
+  return {papel_ligacoes: null, dash_ligacoes: false, ...fx};
 }
 function lerFuncao(txt) {
   const t = norm(txt).replace(/\s+/g, " ").trim();
   if (!t || t.startsWith("vend")) return "vendedor";
+  if (/atac/.test(t)) return "gerente_atacado";
   if (t.startsWith("ger") || t.startsWith("dash")) return /todas|geral|rede/.test(t) ? "gerente_todas" : "gerente";
   return null;
 }
@@ -382,10 +389,10 @@ async function criarAcesso({nome, email, loja, funcao, apelido, artigo}) {
   apelido = (apelido || "").trim() || primeiroNome(nome);
   if (!nome || !emailOk(email)) return {erro: "nome ou e-mail inválido"};
   if ((funcao === "vendedor" || funcao === "gerente") && !loja) return {erro: "escolha a loja"};
-  const campos = camposDaFuncao(funcao, loja || null);
+  const existente = perfis.find(p => (p.email || "").toLowerCase() === email);
+  const campos = camposDaFuncao(funcao, SEM_LOJA(funcao) ? null : (loja || null), existente ? existente.funcoes : []);
   if (sql15) campos.apelido = apelido; else { delete campos.papel_ligacoes; }
   if (sql24 && (artigo === "o" || artigo === "a")) campos.artigo = artigo;
-  const existente = perfis.find(p => (p.email || "").toLowerCase() === email);
   if (existente) {
     const mudouDivisao = funcaoDe(existente) === "vendedor" && (funcao !== "vendedor" || loja !== existente.loja);
     try { if (mudouDivisao) await soltarClientes(existente); } catch (e) { return {erro: e.message}; }
@@ -412,7 +419,7 @@ async function cadastrarVendedor() {
   $("btn-vend").disabled = true;
   const r = await criarAcesso({nome, email, loja, funcao, apelido, artigo});
   $("btn-vend").disabled = false;
-  logar("log-vend", r.erro ? "er" : "ok", `${r.erro ? "✗" : "✓"} ${esc(nome)} &lt;${esc(email)}&gt; · ${esc(nomeFuncao(funcao))}${loja && funcao !== "gerente_todas" ? " · " + esc(loja) : ""} · ${esc(r.erro || r.ok)}`);
+  logar("log-vend", r.erro ? "er" : "ok", `${r.erro ? "✗" : "✓"} ${esc(nome)} &lt;${esc(email)}&gt; · ${esc(nomeFuncao(funcao))}${loja && !SEM_LOJA(funcao) ? " · " + esc(loja) : ""} · ${esc(r.erro || r.ok)}`);
   if (!r.erro) { $("v-nome").value = ""; $("v-email").value = ""; $("v-apelido").value = ""; await carregar(); if (funcao === "vendedor") await dividirAgora(true); }
 }
 
@@ -426,10 +433,10 @@ async function cadastrarLote() {
     const funcao = lerFuncao(funcaoTxt);
     const loja = normLoja(lojaTxt);
     if (!funcao) { erro++; logar("log-vend", "er", `✗ ${esc(linha)} · função "${esc(funcaoTxt)}" não existe (use vendedor, gerente ou gerente todas)`); continue; }
-    if (funcao !== "gerente_todas" && !loja) { erro++; logar("log-vend", "er", `✗ ${esc(linha)} · loja "${esc(lojaTxt)}" não existe`); continue; }
-    const r = await criarAcesso({nome, email, loja: funcao === "gerente_todas" ? null : loja, funcao});
+    if (!SEM_LOJA(funcao) && !loja) { erro++; logar("log-vend", "er", `✗ ${esc(linha)} · loja "${esc(lojaTxt)}" não existe`); continue; }
+    const r = await criarAcesso({nome, email, loja: SEM_LOJA(funcao) ? null : loja, funcao});
     r.erro ? erro++ : ok++;
-    logar("log-vend", r.erro ? "er" : "ok", `${r.erro ? "✗" : "✓"} ${esc(nome)} &lt;${esc(email)}&gt; · ${esc(nomeFuncao(funcao))}${funcao !== "gerente_todas" ? " · " + esc(loja) : ""} · ${esc(r.erro || r.ok)}`);
+    logar("log-vend", r.erro ? "er" : "ok", `${r.erro ? "✗" : "✓"} ${esc(nome)} &lt;${esc(email)}&gt; · ${esc(nomeFuncao(funcao))}${!SEM_LOJA(funcao) ? " · " + esc(loja) : ""} · ${esc(r.erro || r.ok)}`);
     if (!r.erro) await carregar();
     await espera(700);
     if (r.erro && /espere/.test(r.erro)) break;
@@ -591,7 +598,7 @@ function celMovere(p) {
 function renderTabela() {
   renderMovere();
   const b = norm($("f-busca").value);
-  const lista = perfis.filter(p => p.loja || p.dash_ligacoes || p.papel_ligacoes || (p.funcoes || []).includes("admin"))   // o admin também aparece (para escolher o "Aqui é o/a")
+  const lista = perfis.filter(p => p.loja || p.dash_ligacoes || p.papel_ligacoes || ehGAtac(p) || (p.funcoes || []).includes("admin"))   // o admin também aparece (para escolher o "Aqui é o/a")
     .filter(p => !b || norm(p.nome + " " + p.email + " " + (p.loja || "") + " " + (p.apelido || "")).includes(b))
     .sort((a, c) => (a.loja || "~").localeCompare(c.loja || "~") || funcaoDe(c).localeCompare(funcaoDe(a)) || (a.nome || "").localeCompare(c.nome || ""));
   $("t-acessos").innerHTML = `<tr><th>Nome</th><th>Primeiro nome</th>${sql24 ? '<th title="Como se apresenta no WhatsApp: Aqui é o… / Aqui é a…">Aqui é</th>' : ""}<th>E-mail</th><th>Função</th><th>Loja</th>${sql31 ? '<th title="Como o nome aparece nas cotações do Movere (o robô reconhece sozinho; escolha só se ele não reconhecer)">Nome no Movere</th>' : ""}<th>Férias</th><th>Situação</th><th title="Avisos da Fernanda no computador/celular">🔔 Avisos</th><th>Ativo</th></tr>` +
@@ -601,7 +608,7 @@ function renderTabela() {
       ${sql24 ? `<td><select data-id="${p.id}" class="s-artigo"><option value="" ${!p.artigo ? "selected" : ""}>(sem)</option><option value="o" ${p.artigo === "o" ? "selected" : ""}>o</option><option value="a" ${p.artigo === "a" ? "selected" : ""}>a</option></select></td>` : ""}
       <td>${esc(p.email)}</td>
       <td><select data-id="${p.id}" class="s-funcao">${FUNCOES.map(([v, n]) => `<option value="${v}" ${v === f ? "selected" : ""}>${n}</option>`).join("")}</select></td>
-      <td>${f === "gerente_todas" ? '<span class="tag cz">todas</span>' : `<select data-id="${p.id}" class="s-loja"><option value="">sem loja</option>${LOJAS.map(l => `<option ${l === p.loja ? "selected" : ""}>${l}</option>`).join("")}</select>`}</td>
+      <td>${f === "gerente_todas" ? '<span class="tag cz">todas</span>' : f === "gerente_atacado" ? '<span class="tag cz">📦 atacado</span>' : `<select data-id="${p.id}" class="s-loja"><option value="">sem loja</option>${LOJAS.map(l => `<option ${l === p.loja ? "selected" : ""}>${l}</option>`).join("")}</select>`}</td>
       ${sql31 ? `<td>${celMovere(p)}</td>` : ""}
       <td>${f === "vendedor" && sql15 ? `<label style="cursor:pointer"><input type="checkbox" data-id="${p.id}" class="c-ferias" ${p.ferias ? "checked" : ""}> ${p.ferias ? "🏖️ férias" + (p.ferias_ate ? " · volta " + p.ferias_ate.split("-").reverse().join("/") : "") : "trabalhando"}</label>` : ""}</td>
       <td>${p.trocar_senha ? '<span class="tag am">aguardando 1º acesso</span>' : '<span class="tag vd">senha própria</span>'}</td>
@@ -612,7 +619,7 @@ function renderTabela() {
   document.querySelectorAll(".s-funcao").forEach(s => s.onchange = () => {
     const p = pe(s.dataset.id), f = s.value;
     if ((f === "vendedor" || f === "gerente") && !p.loja) { toast("Escolha a loja primeiro.", false); renderTabela(); return; }
-    const campos = camposDaFuncao(f, p.loja); if (!sql15) delete campos.papel_ligacoes;
+    const campos = camposDaFuncao(f, p.loja, p.funcoes); if (!sql15) delete campos.papel_ligacoes;
     mudarDivisao(p, campos, nomeFuncao(f));
   });
   document.querySelectorAll(".s-loja").forEach(s => s.onchange = () => {
@@ -643,7 +650,7 @@ function renderTabela() {
 // ── EVENTOS ──
 $("v-funcao").innerHTML = FUNCOES.filter(f => f[0]).map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
 $("v-loja").innerHTML = '<option value="">Escolha…</option>' + LOJAS.map(l => `<option>${l}</option>`).join("");
-$("v-funcao").onchange = () => { const t = $("v-funcao").value === "gerente_todas"; $("v-loja").disabled = t; if (t) $("v-loja").value = ""; };
+$("v-funcao").onchange = () => { const t = SEM_LOJA($("v-funcao").value); $("v-loja").disabled = t; if (t) $("v-loja").value = ""; };
 $("v-nome").oninput = () => { if (!$("v-apelido").dataset.mexeu) $("v-apelido").value = primeiroNome($("v-nome").value); };
 $("v-apelido").oninput = () => $("v-apelido").dataset.mexeu = "1";
 $("lista-lojas").textContent = LOJAS.join(", ");

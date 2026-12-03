@@ -595,6 +595,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   últimos 5 dias úteis, mês e pneus do mês (`montar_gm`/`venda_gm` no resultados_atacado.py, na mesma rodada do Atacado; mês + cada dia).
   **Só quem trabalha no posto** (TI, 30/11/2026): `equipe_gm()` lê os vendedores dos filtros dos relatórios "Vendas Guajará Região …" do painel do Kleber (1186670) no BI (33 nomes) e `montar_gm` fica só com eles (dados pela API). Nov/2026: loja inteira R$ 4.245.777 (18) → equipe R$ 3.447.625,13 (16) = FOX-GM do "Faturamento LOJAS" no centavo. Se o BI falhar, mostra a loja inteira. **Por região** (SQL **`38_venda_gm_regioes.sql`**: `gm_vendedores.regiao`, períodos `regiao`/`regiao_hoje`, cod = "região|código"): `equipe_gm` também lê de cada relatório os vendedores e as **cidades** (atributo 1527) e `montar_regioes` soma pela API vendedor + `Cliente.cidade` (`_cidade` normaliza acento e D'OESTE). Nov/2026: as 7 regiões batem com o BI no centavo. O filtro de família do Auto Center VLH NÃO é aplicado (sem ele bate; a API não traz família de caminhão). Uma venda pode estar em 2 regiões, como no BI. Canceladas fora. `buscar_paralelo` marca cada nota com `_loja`.
   **Pneus hoje** também no Atacado (coluna "Pneus hoje", cartão "Pneus no mês · Hoje: N", e no mouse dos dias), como no Varejo.
+- **📦 Gerente do atacado** (TI, 03/12/2026: acesso do Kleber; SQL **`46_gerente_atacado.sql`**): função no /admin ("Gerente do atacado", sem loja) =
+  `'gerente_atacado'` em `perfis.funcoes`; `edita_metas_atacado()` (= `ve_todas_ligacoes()` ou gerente do atacado) nas regras de `atacado_metas`;
+  o /atacado mostra "✏️ Editar metas". NÃO muda as metas do Varejo nem vê as Ligações das lojas.
 - SQL **`30_resultados_atacado.sql`**: `atacado_vendedores`, `atacado_lojas` (periodo `mes`/`dia`), `atacado_metas`
   (`v:COD` e `feriado_DD`; metas de EXEMPLO de nov/2026, 8 vendedores, R$ 5,2 mi). Testes: `python tests/test_resultados_atacado.py`.
 
