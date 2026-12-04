@@ -2001,7 +2001,7 @@ function atualizarSyncInfo(intervalo) {
   const el = document.getElementById('sync-info');
   if(!el) return;
 
-  // Mostra a hora atual como referência dos dados (sync roda :45, dados prontos em :00)
+  // Mostra a hora atual como referência dos dados (sync começa :55, dados prontos em :00; a última 18h10 → 18h15)
   const agora = new Date();
   const hora = agora.getHours();
 

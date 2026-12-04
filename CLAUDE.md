@@ -27,7 +27,14 @@ Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
 **Horário dos robôs**: o horário agendado do GitHub atrasa horas ou pula (23/11: a rodada das 7h não
 aconteceu). O `sync-televendas.yml` é disparado de fora, em ponto (seg–sáb, :45), e no fim acorda os
 outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, não a de quando terminou; em 24/11 ele passou das 7h e pulou as Ligações).
-**Horário novo (TI, 30/11/2026), tudo pela API:** Televendas, Varejo, Atacado + Venda GM e Descontos (venda Movere) **prontos nas horas
+**Horário (TI, 04/12/2026): começa 5 min antes e fica pronto em ponto.** Disparo de fora (o TI configura o serviço externo que chama o
+`workflow_dispatch`): **seg–sex 6h55, 7h55 … 17h55 e a última 18h10** (prontos 7h, 8h … 18h e 18h15) · **sáb 6h55 … 11h55 e 12h10**
+(prontos 7h … 12h e 12h15). O step `hora` calcula a hora PRONTA (começou aos :30 ou depois → hora seguinte; antes → a última do dia):
+**completo** na de 6h55 (mês + conferências com o BI) · **hoje** nas outras · **fechamento** (`fechar=true`) na última (18h10 / 12h10).
+Uma rodada antiga aos :45 também cai certo. Crons de reserva `55 10-21 * * 1-6`, `10 22 * * 1-5`, `10 16 * * 6`. `acordar-robos` usa a
+hora do começo (6h55 = 6: Ligações + Funil; 7h55 = 7: Avisos às 8h; 9h55 = 9; 14h55; 16h55; 17h55). `status-rodada.js` mostra a hora PRONTA
+("aguardando a das 18h15"; erro "Atualização das 18h com erro"; `prontas()`/`rotulo()`). O texto abaixo (30/11) era o horário anterior (:45).
+**Horário anterior (TI, 30/11/2026), tudo pela API:** Televendas, Varejo, Atacado + Venda GM e Descontos (venda Movere) **prontos nas horas
 cheias**: seg–sex 8h, 9h … 18h · sáb 8h … 12h. O disparo de fora aos :45 roda o job `sync` (Televendas, ~2 min; fora dessas horas ele
 pula: step `hora`, entrada `forcar` roda à mão) e, logo depois, os jobs `varejo` e `atacado` no MESMO workflow, ao mesmo tempo (~3 min;
 `SO_API=1`: se a API falhar sai com 3 e o job instala o navegador e roda pela 553). Prontos ≈ :53. Conferências com o BI (Televendas,
