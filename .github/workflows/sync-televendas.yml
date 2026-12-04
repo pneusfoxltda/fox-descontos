@@ -2,11 +2,14 @@ name: Sync Televendas
 
 on:
   schedule:
-    # ── Seg–Sáb, de hora em hora, 15 min antes da hora cheia ─────────────────
+    # ── Horário (TI, 04/12/2026): começa 5 min antes, pronto na hora ────────────
     # Porto Velho / Rondônia = UTC−4 (Horário do Amazonas, fixo)
-    # Inicia: 6h45 → 7h45 → 8h45 … 17h45 AMT (Porto Velho)
-    # Dados prontos às: 7h → 8h → 9h … 18h (horário local Porto Velho)
-    - cron: '45 10-21 * * 1-6'
+    # seg–sex: 6h55, 7h55 … 17h55 (prontos 7h, 8h … 18h) + 18h10 (pronto 18h15, a última do dia)
+    # sábado:  6h55, 7h55 … 11h55 (prontos 7h … 12h) + 12h10 (pronto 12h15, a última)
+    # O disparo de verdade vem de fora, em ponto; estes crons são só a reserva (o GitHub atrasa).
+    - cron: '55 10-21 * * 1-6'
+    - cron: '10 22 * * 1-5'
+    - cron: '10 16 * * 6'
 
   workflow_dispatch: # permite rodar manualmente no GitHub
     inputs:
@@ -56,10 +59,10 @@ jobs:
       fechar: ${{ steps.hora.outputs.fechar }}
 
     steps:
-      # Horário (TI, 30/11/2026): Televendas, Varejo e Atacado + Venda GM PRONTOS nas horas cheias
-      #   seg a sex: 8h 9h 10h 11h 12h 13h 14h 15h 16h 17h 18h · sábado: 8h 9h 10h 11h 12h
-      # Disparado de fora aos :45 → Televendas (~2 min) e logo depois Varejo e Atacado ao mesmo tempo (~3 min): prontos ≈ :52.
-      # Fora dessas horas (6h45, sábado à tarde) o Televendas não roda; o despertador ainda acorda Ligações e Avisos.
+      # Horário (TI, 04/12/2026): Televendas, Varejo e Atacado + Venda GM começam 5 min antes e ficam PRONTOS em ponto:
+      #   seg a sex: 7h 8h 9h … 18h e a última 18h15 (começa 18h10) · sábado: 7h … 12h e a última 12h15 (começa 12h10)
+      # PRONTO = a hora em que os números ficam prontos: começou aos :30 ou depois → a hora seguinte (6h55 → 7h); antes dos
+      # :30 → a última do dia (18h10 → 18h15). Uma rodada antiga aos :45 também cai certo (17h45 → 18h).
       - name: Horário desta rodada (Porto Velho)
         id: hora
         env:
@@ -67,25 +70,27 @@ jobs:
           FORCAR: ${{ inputs.forcar == true || inputs.completo == true || inputs.conferir == true || inputs.forcar_553 == true }}
         run: |
           INICIO=$(gh api "repos/${{ github.repository }}/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || date -u +%FT%TZ)
-          H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
+          H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); M=$(TZ=America/Porto_Velho date -d "$INICIO" +%-M)
+          DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
+          if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
+          FIM=18; if [ "$DOW" = "6" ]; then FIM=12; fi
+          ULTIMA=false; if [ "$DOW" -le 6 ] && [ "$M" -lt 30 ] && [ "$H" = "$FIM" ]; then ULTIMA=true; fi
           R=false
-          if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then R=true; fi
-          if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then R=true; fi
+          if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then R=true; fi
           if [ "$FORCAR" = "true" ]; then R=true; fi
-          # Rodada COMPLETA (mês inteiro, API rápida de manhã) às 7h45; nas outras horas só as vendas de HOJE
-          # (TI, 30/11/2026: menos carga na API do Movere, que fica lenta no horário comercial).
-          # Na última do dia (seg-sex 17h45, sáb 11h45) a rodada é "hoje" (pronta na hora cheia) e DEPOIS roda o
-          # FECHAMENTO com o mês inteiro (jobs fech-*): à tarde o mês inteiro leva ~35 min e atrasaria os números das 18h.
+          # Rodada COMPLETA (mês inteiro + conferências com o BI) na 1ª do dia (pronta às 7h, API rápida de manhã); nas outras
+          # horas só as vendas de HOJE. Na última do dia (18h10, sáb 12h10) a rodada é "hoje" e DEPOIS o FECHAMENTO relê o mês
+          # inteiro até hoje (jobs fech-*).
           RD=hoje; FE=false
-          if [ "$H" = "7" ] || [ "$FORCAR" = "true" ]; then RD=completo; fi
-          if { [ "$DOW" -le 5 ] && [ "$H" = "17" ]; } || { [ "$DOW" = "6" ] && [ "$H" = "11" ]; }; then FE=true; fi
+          if { [ "$P" = "7" ] && [ "$M" -ge 30 ]; } || [ "$FORCAR" = "true" ]; then RD=completo; fi
+          if [ "$ULTIMA" = "true" ]; then FE=true; fi
           if [ "$FORCAR" = "true" ]; then FE=false; fi
           # Entrada "hoje" (à mão): só as vendas de hoje, a qualquer hora, sem fechamento
           if [ "${{ inputs.hoje }}" = "true" ]; then R=true; RD=hoje; FE=false; fi
           # Entrada "mes_televendas" (à mão): relê o mês inteiro do Televendas; Varejo e Atacado só o de hoje
           if [ -n "${{ inputs.mes_televendas }}" ]; then R=true; RD=hoje; FE=false; fi
           echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
-          echo "Porto Velho: dia $DOW, ${H}h · rodada de resultados: $R · $RD · fechamento depois: $FE"
+          echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às ${P}h$([ "$ULTIMA" = true ] && echo 15) · rodada de resultados: $R · $RD · fechamento depois: $FE"
 
       - name: Checkout do repositório
         if: steps.hora.outputs.resultados == 'true'
@@ -220,7 +225,7 @@ jobs:
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           SO_API: '1'
-          # 7h45: completo (mês + conferência com o BI, até ontem); nas outras horas o mês e o hoje pela API
+          # 1ª do dia (6h55, pronta às 7h): completo (mês + conferência com o BI, até ontem); nas outras horas só o hoje
           MODO: ${{ needs.sync.outputs.rodada }}
         run: python resultados_varejo.py
       - name: Reserva pela rotina 553 (só se a API falhou)
@@ -298,10 +303,10 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py atacado ${{ (steps.api.outcome == 'success' || steps.res.outcome == 'success') && 'ok' || 'erro' }}
 
-  # ── Fechamento do dia (seg-sex depois da rodada das 17h45, sáb depois da 11h45) ──────────────────────
+  # ── Fechamento do dia (seg-sex depois da última, 18h10; sáb depois da 12h10) ──────────────────────
   # Os números de HOJE já ficaram prontos na hora cheia (jobs acima). Aqui relê o MÊS INTEIRO pela API, com o dia de hoje
   # (pega notas canceladas ou corrigidas durante o dia). À tarde a API é lenta (~35 min): por isso roda DEPOIS, sem atrasar
-  # ninguém. Se falhar, nada se perde: os números da rodada de hoje continuam e o mês é relido às 7h45 do dia seguinte.
+  # ninguém. Se falhar, nada se perde: os números da rodada de hoje continuam e o mês é relido às 6h55 do dia seguinte.
   fech-televendas:
     needs: [sync, varejo, atacado]
     if: always() && needs.sync.outputs.fechar == 'true'
@@ -435,13 +440,15 @@ jobs:
           # Tudo pronto às 18h: o Sync das 16h45 chama um Sync extra assim que termina (≈ 17h10); ao terminar (≈ 17h35) esse
           # acorda Ligações, Descontos, Varejo, Atacado e Funil (prontos ≈ 17h45–17h58). O Sync das 17h45 (o de sempre) fecha o
           # dia com o Varejo completo (mês + pneus + conferência com o Analytics). Os crons de cada robô ficam de reserva.
-          # Horário novo (TI, 30/11/2026). Televendas, Varejo, Atacado + Venda GM: jobs acima, toda hora (seg–sex 7h45–17h45,
-          # sáb 7h45–11h45). Descontos (venda no Movere) junto, nas mesmas horas. Estatísticas (Funil, ~10 min): prontas 7h, 12h, 17h.
-          # Ligações: 6h45, 9h45, 14h45 e 17h45 (pronta às 18h). Avisos: 8h (acordado 7h45 e espera), 9h45, 13h45, 16h45.
+          # Horário (TI, 04/12/2026). Televendas, Varejo, Atacado + Venda GM: jobs acima, toda hora (seg–sex 6h55–17h55 + 18h10,
+          # sáb 6h55–11h55 + 12h10). Os outros robôs pela hora do começo (6h55 = 6, 9h55 = 9 …). Descontos (venda no Movere) junto, nas mesmas horas. Estatísticas (Funil, ~10 min): prontas 7h, 12h, 17h.
+          # Ligações: 6h55, 9h55, 14h55 e 17h55 (pronta às 18h). Avisos: 8h (acordado 7h55 e espera), 9h55, 13h55, 16h55.
           DOW=$(TZ=America/Porto_Velho date +%u)
+          # Descontos junto com os resultados (mesma conta do step "hora": pronto 7h … 18h, sáb 7h … 12h, + a última)
+          if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
+          FIM=18; if [ "$DOW" = "6" ]; then FIM=12; fi
           RES=false
-          if [ "$DOW" -le 5 ] && [ "$H" -ge 7 ] && [ "$H" -le 17 ]; then RES=true; fi
-          if [ "$DOW" = "6" ] && [ "$H" -ge 7 ] && [ "$H" -le 11 ]; then RES=true; fi
+          if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then RES=true; fi
           if [ "$RES" = "true" ]; then acordar conferir-vendas-movere.yml; fi
           case "$H" in
             6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;

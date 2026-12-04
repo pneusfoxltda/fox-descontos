@@ -1,7 +1,8 @@
 /* status-rodada.js · Situação da atualização nas telas de Resultados (TI, 02/12/2026; SQL 41, tabela robo_status)
    Uso: <div id="status-rodada" data-sistema="varejo"></div> + <script src="/status-rodada.js" defer></script>
-   Mostra: 🔄 Atualizando agora · ✅ Atualizado às 15h52 · aguardando a das 16h45 · 🔴 Atualização das 17h45 com erro.
-   Horário dos robôs: seg a sex 7h45 a 17h45 e sábado 7h45 a 11h45, de hora em hora (prontos ≈ :52).
+   Mostra: 🔄 Atualizando agora · ✅ Atualizado às 15h57 · aguardando a das 17h · 🔴 Atualização das 18h com erro.
+   Horário (TI, 04/12/2026): começa 5 min antes e fica pronta em ponto: seg a sex 7h, 8h … 18h e a última 18h15
+   (começa 18h10); sábado 7h … 12h e a última 12h15. A tela mostra a hora em que fica PRONTA.
    Só lê horários (nada de venda nem cliente). Confere de novo a cada 1 minuto. */
 (function () {
   const URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
@@ -15,23 +16,37 @@
   const diaMes = iso => { const d = pvh(new Date(iso)); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
   const mesmoDia = (a, b) => { const x = pvh(a), y = pvh(b); return x.toISOString().slice(0, 10) === y.toISOString().slice(0, 10); };
 
-  // Próxima rodada (começo aos :45): seg–sex 7h45…17h45, sábado 7h45…11h45; domingo não roda
+  // Horas em que os números ficam prontos (Porto Velho): seg–sex 7h … 18h + 18h15 · sáb 7h … 12h + 12h15 · domingo nada
+  function prontas(dow) {
+    const fim = dow >= 1 && dow <= 5 ? 18 : dow === 6 ? 12 : -1;
+    if (fim < 0) return [];
+    const r = [];
+    for (let h = 7; h <= fim; h++) r.push([h, 0]);
+    r.push([fim, 15]);
+    return r;
+  }
   function proxima(agora) {
-    for (let k = 0; k < 8 * 24; k++) {
-      const t = new Date(agora.getTime() + k * 3600e3), p = pvh(t);
-      const dow = p.getUTCDay(), h = p.getUTCHours();
-      const ultima = dow >= 1 && dow <= 5 ? 17 : dow === 6 ? 11 : -1;
-      if (h < 7 || h > ultima) continue;
-      const alvo = new Date(Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), h, 45) + 4 * 3600e3);
-      if (alvo > agora) return alvo;
+    for (let k = 0; k < 8; k++) {
+      const p = pvh(new Date(agora.getTime() + k * 864e5));
+      for (const [h, m] of prontas(p.getUTCDay())) {
+        const alvo = new Date(Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), h, m) + 4 * 3600e3);
+        if (alvo > agora) return alvo;
+      }
     }
     return null;
   }
-  const textoProxima = agora => {
-    const p = proxima(agora);
+  // A rodada que começou em "iso" fica pronta: aos :30 ou depois → a hora seguinte (17h55 → 18h); antes → +5 min (18h10 → 18h15)
+  const rotulo = iso => {
+    const d = pvh(new Date(iso)), h = d.getUTCHours(), m = d.getUTCMinutes();
+    return m >= 30 ? (h + 1) + "h" : h + "h" + String(Math.min(59, m + 5)).padStart(2, "0");
+  };
+  const hora = iso => { const t = hhmm(iso); return t.endsWith("h00") ? t.slice(0, -2) : t; };
+  // "desde": a rodada que acabou de ficar pronta já conta (atualizado 17h57 → aguarda a das 18h15, não a das 18h)
+  const textoProxima = (agora, desde) => {
+    const p = proxima(desde && desde > agora ? desde : agora);
     if (!p) return "";
     const hoje = mesmoDia(p, agora), amanha = mesmoDia(p, new Date(agora.getTime() + 864e5));
-    return `aguardando a das ${hhmm(p.toISOString())}` + (hoje ? "" : amanha ? " de amanhã" : ` de ${diaMes(p.toISOString())}`);
+    return `aguardando a das ${hora(p.toISOString())}` + (hoje ? "" : amanha ? " de amanhã" : ` de ${diaMes(p.toISOString())}`);
   };
 
   function montar(el, x) {
@@ -43,9 +58,10 @@
       cls = "rod"; txt = `🔄 <b>Atualizando agora</b> · começou às ${hhmm(x.inicio)}` + (okTxt ? ` · números de ${okTxt}` : "");
     } else if (x.situacao === "erro" || x.situacao === "rodando") {
       cls = "err";
-      txt = `🔴 <b>Atualização das ${hhmm(x.inicio || x.fim)} com erro</b>` + (okTxt ? ` · números de ${okTxt}` : "") + ` · ${textoProxima(agora)}`;
+      txt = `🔴 <b>Atualização das ${x.inicio ? rotulo(x.inicio) : hhmm(x.fim)} com erro</b>` + (okTxt ? ` · números de ${okTxt}` : "") + ` · ${textoProxima(agora)}`;
     } else {
-      txt = `✅ <b>Atualizado ${okTxt ? (okTxt.includes("/") ? "em " : "às ") + okTxt : ""}</b> · ${textoProxima(agora)}`;
+      const desde = x.ultimo_ok ? new Date(new Date(x.ultimo_ok).getTime() + 10 * 6e4) : null;
+      txt = `✅ <b>Atualizado ${okTxt ? (okTxt.includes("/") ? "em " : "às ") + okTxt : ""}</b> · ${textoProxima(agora, desde)}`;
     }
     el.innerHTML = `<span class="sr-pill sr-${cls}" title="Situação do robô que atualiza estes números">${txt}</span>`;
   }
@@ -75,6 +91,6 @@
     css();
     els.forEach(el => { ler(el); setInterval(() => ler(el), 60e3); });
   }
-  window.FoxStatus = {iniciar, montar, proxima};
+  window.FoxStatus = {iniciar, montar, proxima, rotulo};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
