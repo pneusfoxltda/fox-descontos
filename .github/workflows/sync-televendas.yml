@@ -319,7 +319,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: "Situação: televendas atualizando (fechamento)"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py televendas rodando
       - name: Fechamento do Televendas (mês inteiro)
+        id: fech_tv
         env:
           PYTHONUNBUFFERED: '1'
           MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
@@ -330,6 +335,11 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RODADA: completo
         run: python televendas_api.py
+      - name: "Situação: televendas terminou (fechamento)"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py televendas ${{ steps.fech_tv.outcome == 'success' && 'ok' || 'erro' }}
 
   fech-varejo:
     needs: [sync, varejo, atacado]
@@ -348,7 +358,12 @@ jobs:
           path: .cache
           key: cadastro-carro-${{ github.run_id }}-f
           restore-keys: cadastro-carro-
+      - name: "Situação: varejo atualizando (fechamento)"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo rodando
       - name: Fechamento do Varejo (mês inteiro)
+        id: fech_vj
         env:
           PYTHONUNBUFFERED: '1'
           MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
@@ -362,6 +377,11 @@ jobs:
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
         run: python resultados_varejo.py
+      - name: "Situação: varejo terminou (fechamento)"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo ${{ steps.fech_vj.outcome == 'success' && 'ok' || 'erro' }}
 
   fech-atacado:
     needs: [sync, varejo, atacado]
@@ -374,7 +394,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: "Situação: atacado atualizando (fechamento)"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py atacado rodando
       - name: Fechamento do Atacado + Venda GM (mês inteiro)
+        id: fech_at
         env:
           PYTHONUNBUFFERED: '1'
           MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
@@ -386,6 +411,11 @@ jobs:
           SO_API: '1'
           RODADA: completo
         run: python resultados_atacado.py
+      - name: "Situação: atacado terminou (fechamento)"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py atacado ${{ steps.fech_at.outcome == 'success' && 'ok' || 'erro' }}
 
   # ── Despertador dos outros robôs ────────────────────────────────────────────
   # O horário agendado do GitHub atrasa horas ou pula (em 23/11 a rodada das 7h não aconteceu).

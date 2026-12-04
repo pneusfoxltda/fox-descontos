@@ -137,7 +137,7 @@ th.pn,td.pn{background:rgba(34,197,94,.06)}
   </div>
   <div class="wrap">
     <div id="abas-resultados" data-sob=".top"></div>
-    <div id="status-varejo" style="display:none;text-align:right;margin:-4px 0 8px"><div id="status-rodada" data-sistema="varejo"></div></div>
+    <div id="status-varejo" style="display:none;text-align:right;margin:-4px 0 8px"><span id="varejo-meta" style="display:none"></span><div id="status-rodada" data-sistema="varejo" data-meta="varejo-meta"></div></div>
     <div id="tela"></div>
   </div>
 </div>
@@ -361,6 +361,8 @@ function desenharVarejo() {
     <div class="cal" id="cal-fer">${calFeriados()}</div>
     <button class="btn" onclick="salvarMetas()">Salvar metas e feriados</button> <span id="metas-msg" class="nota"></span>` : `<div class="sub">Total: ${T.meta ? fmtR0(T.meta) : "nenhuma meta lançada"}.</div>`}</div>` : "";
 
+  // Linha real dentro da pílula de situação (status-rodada.js, data-meta): "Vendas até 04/12 · atualizado em 04/12/2026, 17:49"
+  if (atual) $("varejo-meta").textContent = `Vendas até ${new Date(atual).toLocaleDateString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit"})} · atualizado em ${new Date(atual).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})} · fonte: API do Movere`;
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
     <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje</th><th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r pn">Pneus mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
     </div>`
