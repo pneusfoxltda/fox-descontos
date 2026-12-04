@@ -335,7 +335,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Gerente da loja** (ex.: Wagner, MATRIZ): vê todos da loja, Dashboard e histórico; troca o
     responsável (`trocar_responsavel`, fica no histórico); põe vendedor de **férias** / volta
     (`vendedor_ferias`: os clientes em aberto dele vão para os outros; não recebe novos).
-  · **Gerente de todas as lojas** (Jonathan, sem loja): vê tudo, só acompanha.
+  · **Gerente de todas as lojas** (Jonathan, sem loja): vê tudo e **muda tudo** em todas as lojas (status, anotação, nome, nº do orçamento,
+    responsável, férias). **Quem muda o cliente** (TI, 04/12/2026; SQL **`47_status_so_vendedor.sql`**, `mexe_no_cliente`): o **vendedor
+    responsável**, o Jonathan e o admin. O **gerente da loja NÃO muda** status/anotação/nome/orçamento dos clientes dos vendedores (só acompanha,
+    troca o responsável e põe de férias). `podeEditar`/`podeGerir` no ligacoes.html; `gerencia_loja` agora inclui o gerente de todas.
   · **Admin**: tudo; botão **👥 Usuários** (abre `/admin`) e aviso do robô no topo.
 - **Férias com data de volta** (SQL `16_ferias_data_volta.sql`, `perfis.ferias_ate`): ao clicar em
   "Colocar de férias" o gerente escolhe o dia da volta (ou "Ainda não sei"). Na hora os clientes em
