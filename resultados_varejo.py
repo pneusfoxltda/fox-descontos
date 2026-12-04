@@ -351,7 +351,7 @@ def montar_varejo(notas: list, cad: set, ini: date, fim: date) -> tuple:
     """(lojas, vendedores) do Varejo no período, a partir das notas da API (mesmos campos que a 553 grava).
     Venda = valor da nota × parte dos itens que são do varejo (frete e descontos acompanham); devolução entra negativa.
     Clientes = vendas (notas); itens = quantidades; pneus = itens do cadastro de pneus de carro (as 5 famílias de pneu)."""
-    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo
+    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo, vendedor_do_atacado
     from movere_api import tipo_nota, _dia
     lojas, vend = {}, {}
     for x in notas:
@@ -364,6 +364,8 @@ def montar_varejo(notas: list, cad: set, ini: date, fim: date) -> tuple:
         tipo = tipo_nota(nf)
         d = _dia(nf.get("dtaemissao"))
         if not loja or tipo == "outra" or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
+            continue
+        if vendedor_do_atacado(cm.get("nomevendedor")):    # equipe do Atacado: só no Resultado Atacado
             continue
         prods = nf.get("Produtos") or []
         tot = sum(float(p.get("valortotalitem") or 0) for p in prods)

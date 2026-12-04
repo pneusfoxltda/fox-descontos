@@ -289,3 +289,10 @@ def fora_do_varejo(cod_item: str, desc: str, cadastro_carro: set) -> bool:
     (29/11/2026: tirar pela medida de caminhão tirava demais em MATRIZ/C.AUTO/PARINTINS, que bateram no centavo só com o tipo.)"""
     d = str(desc or "")
     return str(cod_item) not in cadastro_carro and (eh_pneu(d) or bool(NOME_ESTRANHO.search(d)))
+
+
+def vendedor_do_atacado(nome) -> bool:
+    """Venda de alguém da equipe do Atacado (ex.: Camila Ramos Brilhante) vai só para o Resultado Atacado, nunca para o
+    Varejo, mesmo com tipo de preço VAREJO e numa das 8 lojas (TI, 04/12/2026). A lista é a EQUIPE_ATACADO do resultados_atacado."""
+    from resultados_atacado import da_equipe
+    return da_equipe(nome)
