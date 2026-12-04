@@ -261,7 +261,7 @@ def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
     """Notas do Varejo (8 lojas, tipo de preço 1/11) nota por nota, com o valor só da parte do varejo (igual ao
     montar_varejo), INCLUSIVE as canceladas (marcadas). Grupo = loja. O.S. = Comercial.idorcamento."""
     import movere_api as ma
-    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo
+    from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo, vendedor_do_atacado
     out = []
     for x in notas_brutas:
         nf = x.get("NF") or x
@@ -269,6 +269,8 @@ def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
         loja = LOJAS_VAREJO.get(str(x.get("_loja", "")))
         d = ma._dia(nf.get("dtaemissao"))
         if not loja or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
+            continue
+        if vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")):    # equipe do Atacado: fica fora do Varejo
             continue
         tipo = ma.tipo_nota({k: v for k, v in nf.items() if k not in ("Cancelamento", "NFe")})
         if tipo == "outra":

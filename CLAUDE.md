@@ -300,6 +300,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
     varejo. Regra (`fora_do_varejo`, ajustada 29/11): sai só o PNEU (medida no nome) ou item de nome estranho FORA do cadastro de pneus
     de carro da API; LT 17,5 da Passeio Bridgestone fica (está no cadastro); peças, serviços e lubrificantes ficam. Pneus = itens do cadastro. Lê o mês inteiro em toda rodada (grava mês e hoje).
     Conferido em nov/2026: rede −0,35% da 553, lojas de −2,2% a +2,9%. Se a API falhar, a 553 (`FORCAR_553=1` força).
+    **Equipe do Atacado fora do Varejo** (TI, 04/12/2026: Camila Ramos Brilhante vendeu R$ 924 tipo VAREJO em XAPURI e aparecia no ranking):
+    `vendedor_do_atacado` (varejo_filtros.py, usa `EQUIPE_ATACADO`) tira essas notas do `montar_varejo` e do `notas_varejo` da conferência;
+    elas contam só no Resultado Atacado. Confere pelo **nome e pelo código** do vendedor (`idvendedor` da API = código da 553 = `CODIGO_553`);
+    o registro do robô mostra "equipe do Atacado fora do Varejo: N nota(s)". Diagnóstico (nov até 03/12): só a Camila Ramos, 4 notas em XAPURI
+    (R$ 3.168 em nov, R$ 924 em dez), nenhuma no BI do Varejo (1111480): o BI já tirava; a causa era a regra da API (loja + tipo de preço, sem
+    olhar o vendedor) e o Atacado conta todos os tipos de preço da equipe, então a mesma venda entrava nos dois. Vendedor novo no Atacado:
+    pôr em `EQUIPE_ATACADO` e `CODIGO_553` (resultados_atacado.py) e o Varejo já tira.
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
   · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
     `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
