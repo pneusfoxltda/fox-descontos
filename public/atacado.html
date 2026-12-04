@@ -41,6 +41,10 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .meta-btn.active .meta-label{opacity:.8;}
 
 /* ── KPIs ── */
+.gm-geral{margin-top:26px;font-size:12.5px;color:var(--fx-tx3,#7a8ba0);}
+.gm-geral>summary{cursor:pointer;width:max-content;max-width:100%;opacity:.8;}
+.gm-geral>summary:hover{opacity:1;text-decoration:underline;}
+@media(min-width:1000px){#kpis{grid-template-columns:repeat(6,1fr);}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;}
 .kpi{background:var(--fx-s1,#fff);border-radius:10px;padding:14px 16px;border:1px solid var(--fx-bd,#e2e8f0);box-shadow:0 1px 3px #0001;}
 .kpi-label{font-size:11px;font-weight:600;color:var(--fx-tx3,#7a8ba0);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
@@ -460,9 +464,14 @@ function renderGM() {
     $("gm-wrap").innerHTML = `<div style="background:#fff8e7;border:1px solid #fde68a;border-radius:8px;padding:14px 18px;margin-top:16px;font-size:13px;color:var(--fx-avtx,#92400e)">⏳ <strong>Venda GM · ${MESES[m - 1]} ${ano}</strong>: aguardando a primeira rodada do robô (junto com o Atacado, de hora em hora).</div>`;
     return;
   }
+  const reg = regioesGM(linhas, rotHoje);    // sem regiões ainda: o geral fica aberto
+  const geralAberto = !reg || (() => { try { return localStorage.getItem("gm_geral") === "1"; } catch (e) { return false; } })();
   $("gm-wrap").innerHTML = `
-    <div class="page-meta" style="margin:4px 0 12px">🏭 <b>Venda GM · Guajará-Mirim</b> · ${MESES[m - 1]} ${ano} · equipe do posto · sem meta · atualizado em ${horaPVH(atual)} · fonte: API do Movere (vendedores e regiões das planilhas do BI)</div>
-    <div class="kpis">
+    <div class="page-meta" style="margin:4px 0 12px">🏭 <b>Venda GM · Guajará-Mirim</b> · ${MESES[m - 1]} ${ano} · sem meta · atualizado em ${horaPVH(atual)} · fonte: API do Movere (vendedores e regiões das planilhas do BI)</div>
+    ${reg}
+    <details id="gm-geral" class="gm-geral" ${geralAberto ? "open" : ""} ontoggle="try{localStorage.setItem('gm_geral',this.open?'1':'0')}catch(e){}">
+    <summary>Ver vendas geral da loja FOX-GM (todos os vendedores)</summary>
+    <div class="kpis" style="margin-top:12px">
       <div class="kpi"><div class="kpi-label">Vendido ${rotHoje.toLowerCase()}</div><div class="kpi-valor">${brl(soma(hj, "venda"))}</div><div class="kpi-sub">${num(soma(hj, "vendas"))} vendas · ${num(soma(hj, "pneus"))} pneus</div></div>
       <div class="kpi"><div class="kpi-label">Geral FOX-GM no mês</div><div class="kpi-valor">${brl(soma(vMes, "venda"))}</div><div class="kpi-sub">${num(soma(vMes, "vendas"))} vendas</div></div>
       ${window.cartaoPneus ? cartaoPneus({classe: "kpi", icone: PNEU, mes: soma(vMes, "pneus"), vendas: soma(vMes, "pneus_vendas"), hoje: soma(hj, "pneus"), metas: null, duPass: du.filter(d => d <= Number(diaRef.slice(8, 10))).length, duTotal: du.length}) : ""}
@@ -483,7 +492,7 @@ function renderGM() {
           ${datas5.map(d => cel(totDia(d))).join("")}<td>${brl(soma(vMes, "venda"))}</td><td>${num(soma(vMes, "pneus"))}</td></tr>
       </tbody></table>
       <div class="legenda"><span>Geral FOX-GM: vendas menos devoluções da equipe do posto de Guajará-Mirim (os vendedores das planilhas "Vendas Guajará Região …" do BI), com os valores da API do Movere. Notas canceladas não contam. Passe o mouse no valor do dia para ver vendas e pneus.</span></div></div>
-    ${regioesGM(linhas, rotHoje)}`;
+    </details>`;
 }
 // Por região, igual às planilhas "Vendas Guajará Região …" do BI do Kleber (TI, 30/11/2026): vendedor + cidade do cliente, pela API
 function regioesGM(linhas, rotHoje) {
@@ -505,7 +514,7 @@ function regioesGM(linhas, rotHoje) {
         <td>${hoje[x.cod] && Number(hoje[x.cod].venda) ? brl(hoje[x.cod].venda) : ""}</td><td style="font-weight:700">${brl(x.venda)}</td><td>${num(x.pneus)}</td></tr>`).join("")}
       <tr class="total-row"><td style="text-align:left">Soma</td><td>${brl(soma(H.filter(x => x.regiao === n), "venda"))}</td><td>${brl(soma(L, "venda"))}</td><td>${num(soma(L, "pneus"))}</td></tr></tbody></table></div>`;
   }).join("");
-  return `<div style="margin-top:22px"><div class="page-title" style="font-size:18px">📍 Por região <span style="font-size:13px;font-weight:600;color:var(--fx-tx3,#6b7280)">igual às planilhas "Vendas Guajará Região …" do BI</span></div>
+  return `<div style="margin-top:6px"><div class="page-title" style="font-size:18px">📍 Por região <span style="font-size:13px;font-weight:600;color:var(--fx-tx3,#6b7280)">igual às planilhas "Vendas Guajará Região …" do BI</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:10px">${cartoes}</div>
     <p style="font-size:11.5px;color:var(--fx-tx3,#6b7280);margin-top:8px">Cada região = os vendedores dela + os clientes das cidades dela (como no BI). Uma venda pode aparecer em 2 regiões quando o vendedor e a cidade estão nas duas, igual às planilhas do BI; por isso a soma das regiões pode passar do Geral FOX-GM.</p></div>`;
 }
@@ -558,8 +567,7 @@ function render() {
   $("kpis").innerHTML = `
     <div class="kpi"><div class="kpi-label">Faturamento do setor</div><div class="kpi-valor">${brl(totalMes)}</div>
       <div class="kpi-sub">meta ${brl(metaSetor)}</div><div class="progress-bar"><div class="progress-fill ${pctMeta >= pctDesejado ? "verde" : ""}" style="width:${Math.min(100, pctMeta)}%"></div></div></div>
-    <div class="kpi"><div class="kpi-label">% da meta</div><div class="kpi-valor ${Math.round(pctMeta) >= pctDesejado ? "verde" : "vermelho"}">${pct(pctMeta)}</div><div class="kpi-sub">desejado: ${pct(pctDesejado)}</div></div>
-    <div class="kpi"><div class="kpi-label">% desejado do dia</div><div class="kpi-valor">${pct(pctDesejado)}</div><div class="kpi-sub">${duFechados} de ${duTotal} dias úteis fechados</div></div>
+    <div class="kpi"><div class="kpi-label">% da meta</div><div class="kpi-valor ${Math.round(pctMeta) >= pctDesejado ? "verde" : "vermelho"}">${pct(pctMeta)}</div><div class="kpi-sub">desejado hoje: <b>${pct(pctDesejado)}</b> · ${duFechados} de ${duTotal} dias úteis fechados</div></div>
     <div class="kpi"><div class="kpi-label">Falta para a meta</div><div class="kpi-valor vermelho">${brl(faltaMeta)}</div><div class="kpi-sub">${duRestantes} dia${duRestantes !== 1 ? "s" : ""} út${duRestantes !== 1 ? "eis" : "il"} restante${duRestantes !== 1 ? "s" : ""}</div></div>
     <div class="kpi"><div class="kpi-label">Setor precisa por dia</div><div class="kpi-valor">${brl(precisaPorDia)}</div><div class="kpi-sub">meta diária original ${brl(duTotal ? metaSetor / duTotal : 0)}</div></div>
     ${tMes && tMes.pneus != null && window.cartaoPneus ? cartaoPneus({classe: "kpi", icone: PNEU, mes: tMes.pneus, vendas: tMes.pneus_vendas, hoje: totDia[hoje] ? Number(totDia[hoje].pneus || 0) : 0, metas: null, duPass: duPassados, duTotal}) : `<div class="kpi"><div class="kpi-label">${PNEU} Pneus no mês</div><div class="kpi-valor">…</div><div class="kpi-sub">aguardando o robô</div></div>`}`;
