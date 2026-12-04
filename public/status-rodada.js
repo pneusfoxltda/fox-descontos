@@ -25,12 +25,15 @@
     r.push([fim, 15]);
     return r;
   }
-  function proxima(agora) {
+  // Próxima rodada ainda não feita: a hora pronta S depois de agora cuja rodada ainda não terminou. Uma rodada conta para S se
+  // terminou até 15 min antes de S (8h45 → 9h, 7h55 → 8h, 6h40 → 7h) ou, na última (18h15/12h15), até 10 min antes (18h10).
+  function proxima(agora, ok) {
     for (let k = 0; k < 8; k++) {
       const p = pvh(new Date(agora.getTime() + k * 864e5));
       for (const [h, m] of prontas(p.getUTCDay())) {
         const alvo = new Date(Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), h, m) + 4 * 3600e3);
-        if (alvo > agora) return alvo;
+        const feita = ok && ok >= new Date(alvo.getTime() - (m ? 10 : 15) * 6e4);
+        if (alvo > agora && !feita) return alvo;
       }
     }
     return null;
@@ -41,9 +44,9 @@
     return m >= 30 ? (h + 1) + "h" : h + "h" + String(Math.min(59, m + 5)).padStart(2, "0");
   };
   const hora = iso => { const t = hhmm(iso); return t.endsWith("h00") ? t.slice(0, -2) : t; };
-  // "desde": a rodada que acabou de ficar pronta já conta (atualizado 17h57 → aguarda a das 18h15, não a das 18h)
-  const textoProxima = (agora, desde) => {
-    const p = proxima(desde && desde > agora ? desde : agora);
+  // "ok": a rodada que acabou de ficar pronta já conta (atualizado 17h57 → aguarda a das 18h15, não a das 18h)
+  const textoProxima = (agora, ok) => {
+    const p = proxima(agora, ok);
     if (!p) return "";
     const hoje = mesmoDia(p, agora), amanha = mesmoDia(p, new Date(agora.getTime() + 864e5));
     return `aguardando a das ${hora(p.toISOString())}` + (hoje ? "" : amanha ? " de amanhã" : ` de ${diaMes(p.toISOString())}`);
@@ -58,10 +61,9 @@
       cls = "rod"; txt = `🔄 <b>Atualizando agora</b> · começou às ${hhmm(x.inicio)}` + (okTxt ? ` · números de ${okTxt}` : "");
     } else if (x.situacao === "erro" || x.situacao === "rodando") {
       cls = "err";
-      txt = `🔴 <b>Atualização das ${x.inicio ? rotulo(x.inicio) : hhmm(x.fim)} com erro</b>` + (okTxt ? ` · números de ${okTxt}` : "") + ` · ${textoProxima(agora)}`;
+      txt = `🔴 <b>Atualização das ${x.inicio ? rotulo(x.inicio) : hhmm(x.fim)} com erro</b>` + (okTxt ? ` · números de ${okTxt}` : "") + ` · ${textoProxima(agora, x.inicio ? new Date(x.inicio) : null)}`;
     } else {
-      const desde = x.ultimo_ok ? new Date(new Date(x.ultimo_ok).getTime() + 10 * 6e4) : null;
-      txt = `✅ <b>Atualizado ${okTxt ? (okTxt.includes("/") ? "em " : "às ") + okTxt : ""}</b> · ${textoProxima(agora, desde)}`;
+      txt = `✅ <b>Atualizado ${okTxt ? (okTxt.includes("/") ? "em " : "às ") + okTxt : ""}</b> · ${textoProxima(agora, x.ultimo_ok ? new Date(x.ultimo_ok) : null)}`;
     }
     el.innerHTML = `<span class="sr-pill sr-${cls}" title="Situação do robô que atualiza estes números">${txt}</span>`;
   }
