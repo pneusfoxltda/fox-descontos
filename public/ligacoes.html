@@ -476,7 +476,8 @@ let ehGerente = false, gerenteLoja = false, ehVendedor = false, meuId = null, ve
 // carrega o histórico só para os números do Dashboard.
 const veHistorico = () => ehAdmin || gerenteLoja;
 const usaHistorico = () => ehAdmin || ehGerente;
-const podeGerir = loja => ehAdmin || (gerenteLoja && loja === perfil.loja);
+// Trocar responsável e férias: gerente da loja, gerente de todas as lojas e admin (SQL 47)
+const podeGerir = loja => ehAdmin || veTodas || (gerenteLoja && loja === perfil.loja);
 let todas = [], historicoTodo = null;
 let filtro = {loja: "", data: "", aba: "pendentes", busca: "", operador: "", resp: "", agenda: "todos", origem: ""};
 // Origem da cotação (SQL 31, decisão do TI 25/11/2026): feita pelo televendas ou pelo vendedor na loja.
@@ -537,7 +538,9 @@ const fmtR0 = v => Number(v || 0).toLocaleString("pt-BR", {style: "currency", cu
 const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
 const hojeISO = () => new Date().toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"});
 function diaSemana(iso) { const [a, m, d] = iso.split("-").map(Number); return ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][new Date(a, m - 1, d).getDay()]; }
-const podeEditar = l => ehAdmin || (gerenteLoja && l.loja === perfil.loja) || (!!meuId && l.responsavel_id === meuId);
+// Status, anotação, nome e nº do orçamento (TI, 04/12/2026; SQL 47): o vendedor responsável, o gerente de todas as lojas e o admin.
+// O gerente da LOJA só acompanha os clientes dos vendedores (não muda o status).
+const podeEditar = l => ehAdmin || veTodas || (!!meuId && l.responsavel_id === meuId);
 
 function toast(msg, ok = true) {
   const t = $("toast"); t.textContent = msg; t.className = "toast" + (ok ? "" : " err"); t.style.display = "block";
