@@ -114,7 +114,8 @@ def t_montar_varejo_api():
              n("1", "2026-11-13", 999.0, tp=4),                                                                          # atacado: fora
              n("99", "2026-11-13", 999.0),                                                                               # Guajará/outra loja: fora
              n("5", "2026-11-14", 200.0, itens=(("S1", "ALINHAMENTO", 1, 200.0),), vend=(8, "MARIA")),
-             n("8", "2026-11-14", 924.0, vend=(9, "CAMILA RAMOS BRILHANTE"))]                                          # equipe do Atacado: fora (TI 04/12)
+             n("8", "2026-11-14", 924.0, vend=(9, "CAMILA RAMOS BRILHANTE")),                                          # equipe do Atacado pelo nome
+             n("8", "2026-11-15", 500.0, vend=(318707, "C R BRILHANTE"))]                                          # equipe do Atacado: fora (TI 04/12)
     lojas, vend = rv.montar_varejo(notas, cad, D(2026, 11, 1), D(2026, 11, 30))
     m = {l["loja"]: l for l in lojas}
     assert set(m) == {"MATRIZ", "JI-PARANA"}, m                    # XAPURI só tinha a venda da Camila Ramos (Atacado)

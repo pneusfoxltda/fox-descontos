@@ -270,7 +270,7 @@ def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
         d = ma._dia(nf.get("dtaemissao"))
         if not loja or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
             continue
-        if vendedor_do_atacado(cm.get("nomevendedor")):    # equipe do Atacado: fica fora do Varejo
+        if vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")):    # equipe do Atacado: fica fora do Varejo
             continue
         tipo = ma.tipo_nota({k: v for k, v in nf.items() if k not in ("Cancelamento", "NFe")})
         if tipo == "outra":

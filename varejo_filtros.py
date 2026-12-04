@@ -291,8 +291,10 @@ def fora_do_varejo(cod_item: str, desc: str, cadastro_carro: set) -> bool:
     return str(cod_item) not in cadastro_carro and (eh_pneu(d) or bool(NOME_ESTRANHO.search(d)))
 
 
-def vendedor_do_atacado(nome) -> bool:
+def vendedor_do_atacado(nome, codigo=None) -> bool:
     """Venda de alguém da equipe do Atacado (ex.: Camila Ramos Brilhante) vai só para o Resultado Atacado, nunca para o
-    Varejo, mesmo com tipo de preço VAREJO e numa das 8 lojas (TI, 04/12/2026). A lista é a EQUIPE_ATACADO do resultados_atacado."""
-    from resultados_atacado import da_equipe
-    return da_equipe(nome)
+    Varejo, mesmo com tipo de preço VAREJO e numa das 8 lojas (TI, 04/12/2026). A lista é a EQUIPE_ATACADO do resultados_atacado (um lugar só).
+    Confere pelo NOME e pelo CÓDIGO do vendedor (idvendedor da API = código da 553, conferido 04/12/2026), assim um nome
+    escrito diferente no Movere não deixa a venda escapar."""
+    from resultados_atacado import da_equipe, CODIGO_553
+    return da_equipe(nome) or (codigo not in (None, "") and str(codigo).strip() in set(CODIGO_553.values()))
