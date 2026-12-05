@@ -247,7 +247,7 @@
         lin("Contato Inicial + Fez cotação + Agendamento IA", K.caminho_cot_agia, `VENDA GANHA ${num(K.caminho_cot_agia_ganha)} · venda perdida ${num(K.caminho_cot_agia_perdida)}`) +
                 lin("🟢 VENDA GANHA (etapa)", K.venda_ganha, `com o Movere (nota ou O.S.): ${num(K.comprou_real)} compraram`) +
         lin("🔴 venda perdida (etapa)", K.venda_perdida, "") +
-        lin("5 · Recuperação Inicial (disparo noturno)", K.recuperacao, `passou pela etapa Disparo Noturno e recebeu a mensagem das 19h30 · ${num(K.recuperacao_comprou)} compraram depois`) +
+        lin("5 · Recuperação Inicial", K.recuperacao, `cliente que retornou de algum disparo · ${num(K.recuperacao_comprou)} compraram depois`) +
         `</table></div>`);
       const D = K.disparo;
       if (D && D.recebeu && D.recebeu.n) {
