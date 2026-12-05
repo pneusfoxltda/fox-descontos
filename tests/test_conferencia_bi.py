@@ -119,6 +119,23 @@ def t_devolucao_emitida_pelo_cliente():
     ms = cb.motivos_devolucao_cliente(api)["ALYSSANDRA"]
     assert len(ms) == 2 and all(m["diferenca"] == 0 for m in ms)
 
+def t_atacado_no_varejo():
+    """Venda da equipe do Atacado numa loja do Varejo: não conta, aparece como motivo informativo (TI, 05/12/2026), com o operador da O.S."""
+    def n(vend, codv, os_, valor):
+        x = nf(1, 7, "2026-12-02", valor)
+        x["NF"]["Comercial"].update({"tipopreco": 1, "nomevendedor": vend, "idvendedor": codv, "idorcamento": os_})
+        x["NF"]["Produtos"] = [{"codigo": "9", "descricao": "PASTILHA", "valortotalitem": valor}]
+        x["_loja"] = "101"
+        return x
+    ns = [n("CAMILA RAMOS BRILHANTE", 1, "85289", 924.0), n("JOAO DA LOJA", 2, "85290", 100.0), n("CAMILA RAMOS BRILHANTE", 1, "85291", 50.0)]
+    v = cb.notas_varejo(ns, set(), date(2026, 12, 1), date(2026, 12, 4))
+    a = cb.notas_varejo(ns, set(), date(2026, 12, 1), date(2026, 12, 4), so_atacado=True)
+    assert [x["os"] for x in v] == ["85290"] and [x["os"] for x in a] == ["85289", "85291"]
+    m = cb.motivos_atacado_no_varejo(a, {("101", "85291"): "294862"})["XAPURI"]
+    assert [x["motivo"] for x in m] == [cb.MOTIVO_ATACADO] * 2 and m[0]["diferenca"] == 0 and m[0]["api"] == 924.0
+    assert m[0]["operador"] == "" and "não tem operador" in m[0]["explica"]
+    assert m[1]["operador"] == "Graziele Garcia" and "Televendas" in m[1]["explica"]
+
 
 if __name__ == "__main__":
     n = 0
