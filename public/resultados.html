@@ -45,6 +45,14 @@ button{font-family:inherit;cursor:pointer}
 .k{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#2A2A2A);border-radius:12px;padding:12px 14px}
 .k span{font-size:11.5px;color:var(--fx-tx3,#999);display:block}.k b{display:block;font-size:22px;font-weight:800;margin-top:2px}.k small{font-size:11.5px;color:var(--fx-tx3,#999)}
 .k.dest{border-color:var(--fx-ac,#CC1F1F)}
+/* Vendido ontem (TI, 05/12/2026): faixa embaixo dos 4 cartões, ao lado do cartão dos pneus */
+.k.ontem{grid-column:1/-1}
+.ont{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.ont div{background:var(--fx-s2,#262626);border-radius:10px;padding:8px 10px;min-width:0}
+.ont span{font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;font-weight:700}
+.ont b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.ont{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1000px){.kpis.com-ontem{grid-template-columns:repeat(6,1fr)}.kpis.com-ontem .pc{grid-column:5/7;grid-row:1/3}.kpis.com-ontem .k.ontem{grid-column:1/5}}
 .prog{height:8px;background:var(--fx-s2,#262626);border-radius:4px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:#22C55E}
 .sec{background:var(--fx-s1,#141414);border:1px solid var(--fx-bd,#262626);border-radius:12px;padding:14px 16px;margin-bottom:16px}
 .sec h2{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}
@@ -74,6 +82,7 @@ tr.vend td:first-child{color:var(--fx-tx3,#777)}
 .faixa{display:inline-block;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;margin-left:4px}
 .faixa.m{background:#14532D;color:#BBF7D0}.faixa.s{background:#1E3A8A;color:#BFDBFE}.faixa.g{background:#78350F;color:#FDE68A}
 td.pn{min-width:128px}
+td.on:not(.pn),th.on:not(.pn){color:var(--fx-tx3,#999)}td.pn.on{min-width:96px}
 .k em{font-style:normal;font-weight:800}.k .pb,.k .faixa{display:inline-block}
 .metas .pm{display:flex;gap:4px}.metas .pm input{width:33%;font-size:12px;padding:6px}
 .pneu-ic{width:14px;height:14px;vertical-align:-2px;display:inline-block}
@@ -271,6 +280,9 @@ function somarHoje(lojas, vend, hoje) {
 function desenharVarejo() {
   const {hoje, lojas, vend, conf, metas} = V;
   const mesL = lojas.filter(x => x.periodo === "mes"), hojeL = lojas.filter(x => x.periodo === "hoje" && x.dia === hoje);
+  // Vendido ontem (TI, 05/12/2026): o robô grava o dia útil anterior na rodada das 7h (segunda mostra o sábado)
+  const diaOntem = lojas.filter(x => x.periodo === "ontem" && x.dia < hoje).reduce((m, x) => x.dia > m ? x.dia : m, "");
+  const ontemL = lojas.filter(x => x.periodo === "ontem" && x.dia === diaOntem), temOntem = ontemL.length > 0;
   if (!mesL.length) { $("tela").innerHTML = '<div class="vazio">Ainda não há números deste mês. O robô atualiza de hora em hora (seg a sex 8h às 18h, sábado 8h às 12h).</div>'; return; }
   const meta = Object.fromEntries(metas.map(x => [x.loja, Number(x.meta)]));
   const metaP = Object.fromEntries(metas.filter(x => x.meta_pneus).map(x => [x.loja, {m: Number(x.meta_pneus), s: Number(x.super_pneus) || 0, g: Number(x.mega_pneus) || 0}]));
@@ -278,13 +290,16 @@ function desenharVarejo() {
   for (const loja of new Set([...LOJAS, ...mesL.map(x => x.loja)])) {
     const a = mesL.find(x => x.loja === loja) || {venda: 0, clientes: 0, itens: 0, ticket: 0};
     const h = hojeL.find(x => x.loja === loja) || {venda: 0, clientes: 0};
-    porLoja[loja] = {loja, mes: a, hoje: h, meta: meta[loja] || 0, mp: metaP[loja] || null};
+    const o = ontemL.find(x => x.loja === loja) || {venda: 0, clientes: 0, pneus: 0, pneus_vendas: 0};
+    porLoja[loja] = {loja, mes: a, hoje: h, ontem: o, meta: meta[loja] || 0, mp: metaP[loja] || null};
   }
   const ranking = Object.values(porLoja).sort((a, b) => b.mes.venda - a.mes.venda);
   const soma = (arr, f) => arr.reduce((s, x) => s + Number(f(x) || 0), 0);
   const T = {
     hoje: soma(ranking, x => x.hoje.venda), cliHoje: soma(ranking, x => x.hoje.clientes),
     pneusHoje: ranking.some(x => x.hoje.pneus != null) ? soma(ranking, x => x.hoje.pneus) : null,
+    ontem: soma(ranking, x => x.ontem.venda), cliOntem: soma(ranking, x => x.ontem.clientes),
+    pneusOntem: soma(ranking, x => x.ontem.pneus), pneusVOntem: soma(ranking, x => x.ontem.pneus_vendas),
     mes: soma(ranking, x => x.mes.venda), cli: soma(ranking, x => x.mes.clientes), itens: soma(ranking, x => x.mes.itens),
     meta: soma(ranking, x => x.meta),
     pneus: ranking.some(x => x.mes.pneus != null) ? soma(ranking, x => x.mes.pneus) : null, pneusV: soma(ranking, x => x.mes.pneus_vendas),
@@ -293,7 +308,7 @@ function desenharVarejo() {
   // Para a Fernanda responder "quantos pneus hoje?" e "quanto vendemos hoje?" (só números, nada de cliente)
   window.FE_RES = {hoje, lojas: ranking.map(x => ({loja: x.loja, hoje: Number(x.hoje.venda || 0), pneusHoje: x.hoje.pneus == null ? null : Number(x.hoje.pneus),
     pneusVendasHoje: x.hoje.pneus_vendas == null ? null : Number(x.hoje.pneus_vendas), mes: Number(x.mes.venda || 0), pneusMes: x.mes.pneus == null ? null : Number(x.mes.pneus)})),
-    totalHoje: T.hoje, pneusMes: T.pneus,
+    totalHoje: T.hoje, pneusMes: T.pneus, ontem: temOntem ? {dia: diaOntem, venda: T.ontem, pneus: T.pneusOntem} : null,
     atualizado: [...lojas].reduce((a, x) => (x.atualizado_em || "") > a ? x.atualizado_em : a, "")};
   const du = diasUteis(V.mes), diaHoje = Number(hoje.slice(8, 10));
   const duPass = du.filter(d => d <= diaHoje).length, dr = du.filter(d => d >= diaHoje).length;
@@ -322,11 +337,27 @@ function desenharVarejo() {
   const temHoje = hojeL.length > 0;
   const pctT = T.meta ? T.mes / T.meta * 100 : null;
 
-  const kpis = `<div class="kpis">
+  // "ontem" quando é o dia anterior; senão o dia da semana (segunda: "sábado 05/12")
+  const ontemTxt = (() => {
+    if (!temOntem) return "";
+    const d = new Date(diaOntem + "T12:00:00"), h = new Date(hoje + "T12:00:00");
+    const dm = diaOntem.slice(8, 10) + "/" + diaOntem.slice(5, 7);
+    return (h - d) / 864e5 < 1.5 ? "ontem · " + dm : ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][d.getDay()] + " " + dm;
+  })();
+  const melhorOntem = temOntem ? [...ranking].sort((a, b) => b.ontem.venda - a.ontem.venda)[0] : null;
+  const cardOntem = temOntem ? `<div class="k ontem"><span>📅 Vendido ${/^ontem/.test(ontemTxt) ? "" : "no último dia útil · "}<b style="display:inline;font-size:inherit;color:var(--fx-tx2,#ddd)">${esc(ontemTxt)}</b></span>
+      <div class="ont">
+        <div><span>Vendido</span><b>${fmtR0(T.ontem)}</b><small>${fmtN(T.cliOntem)} vendas</small></div>
+        <div><span>${PNEU} Pneus</span><b>${fmtN(T.pneusOntem)}</b><small>em ${fmtN(T.pneusVOntem)} vendas</small></div>
+        <div><span>Ticket médio</span><b>${T.cliOntem ? fmtR0(T.ontem / T.cliOntem) : ""}</b><small>por venda</small></div>
+        <div><span>Melhor loja</span><b>${melhorOntem && melhorOntem.ontem.venda ? esc(nomeLoja(melhorOntem.loja)) : ""}</b><small>${melhorOntem && melhorOntem.ontem.venda ? fmtR0(melhorOntem.ontem.venda) + " · " + PNEU + " " + fmtN(melhorOntem.ontem.pneus) + " pneus" : ""}</small></div>
+      </div></div>` : "";
+  const kpis = `<div class="kpis${temOntem ? " com-ontem" : ""}">
     <div class="k dest"><span>Vendido hoje</span><b>${temHoje ? fmtR0(T.hoje) : "…"}</b><small>${temHoje ? fmtN(T.cliHoje) + " vendas" + (T.pneusHoje != null ? " · " + PNEU + ' <span style="font-weight:700">' + fmtN(T.pneusHoje) + " pneus</span>" : "") : "ainda sem rodada hoje"}</small></div>
     <div class="k dest"><span>Vendido no mês</span><b>${fmtR0(T.mes)}</b><small>${fmtN(T.cli)} vendas${T.pneus != null && !TP ? " · " + PNEU + " " + fmtN(T.pneus) + " pneus" : ""}</small></div>
     <div class="k"><span>Meta do mês</span><b>${T.meta ? fmtR0(T.meta) : "sem meta"}</b>${T.meta ? `<div class="prog"><i class="${cor(pctT)}" style="width:${Math.min(100, pctT)}%"></i></div><small><i class="${cor(pctT)}" style="font-style:normal;font-weight:800">${pctT.toFixed(0)}% atingido</i> · desejado hoje: ${desejado}%</small>` : `<small>${podeMetas ? "clique em ✏️ Metas" : "ainda não lançada"}</small>`}</div>
     <div class="k"><span>Falta para a meta</span><b>${T.meta ? fmtR0(falta) : ""}</b><small>${T.meta && falta ? fmtR0(falta / Math.max(1, dr)) + " por dia · " + dr + (dr === 1 ? " dia útil restante" : " dias úteis restantes") : T.meta ? "meta batida! 🎉" : ""}</small></div>
+    ${cardOntem}
     ${T.pneus != null && window.cartaoPneus ? cartaoPneus({classe: "k", icone: PNEU, mes: T.pneus, vendas: T.pneusV || null, hoje: temHoje ? T.pneusHoje : null, metas: TP, duPass, duTotal: du.length, desejado}) : ""}
   </div>`;
 
@@ -337,7 +368,9 @@ function desenharVarejo() {
     linhas += `<tr class="loja ${aberta === x.loja ? "aberta" : ""}" onclick="abrirLoja('${esc(x.loja)}')">
       <td class="medalha">${med(i)}</td>
       <td><span class="seta">▸</span><b>${esc(nomeLoja(x.loja))}</b></td>
+      ${temOntem ? `<td class="r on">${fmtR(x.ontem.venda)}</td>` : ""}
       <td class="r">${temHoje ? fmtR(x.hoje.venda) : ""}</td>
+      ${temOntem ? `<td class="r pn on">${x.ontem.pneus != null ? PNEU + " " + fmtN(x.ontem.pneus) : ""}</td>` : ""}
       <td class="r pn">${temHoje && x.hoje.pneus != null ? PNEU + " " + fmtN(x.hoje.pneus) : ""}</td>
       <td class="r"><b>${fmtR(x.mes.venda)}</b></td>
       <td class="r pn">${x.mes.pneus != null ? PNEU + " " + fmtN(x.mes.pneus) : ""}</td>
@@ -345,9 +378,10 @@ function desenharVarejo() {
       <td class="r">${p == null ? "" : `<span class="pb ${cor(p)}">${p.toFixed(0)}%</span><span class="mini"><i class="${cor(p)}" style="width:${Math.min(100, p)}%"></i></span>`}</td>
       <td class="r">${x.meta ? fmtR0(Math.max(0, x.meta - x.mes.venda)) : ""}</td>
 </tr>`;
-    if (aberta === x.loja) linhas += vendedoresDaLoja(x.loja, temHoje);
+    if (aberta === x.loja) linhas += vendedoresDaLoja(x.loja, temHoje, temOntem ? diaOntem : null);
   });
-  linhas += `<tr class="total"><td></td><td>Total Varejo</td><td class="r">${temHoje ? fmtR(T.hoje) : ""}</td><td class="r pn">${temHoje && T.pneusHoje != null ? PNEU + " " + fmtN(T.pneusHoje) : ""}</td>
+  linhas += `<tr class="total"><td></td><td>Total Varejo</td>${temOntem ? `<td class="r on">${fmtR(T.ontem)}</td>` : ""}<td class="r">${temHoje ? fmtR(T.hoje) : ""}</td>${temOntem ? `<td class="r pn on">${PNEU} ${fmtN(T.pneusOntem)}</td>` : ""}
+    <td class="r pn">${temHoje && T.pneusHoje != null ? PNEU + " " + fmtN(T.pneusHoje) : ""}</td>
     <td class="r">${fmtR(T.mes)}</td><td class="r pn">${T.pneus != null ? PNEU + " " + fmtN(T.pneus) : ""}</td><td class="r">${T.meta ? fmtR0(T.meta) : ""}</td><td class="r">${pctT == null ? "" : `<span class="pb ${cor(pctT)}">${pctT.toFixed(0)}%</span>`}</td>
     <td class="r">${T.meta ? fmtR0(falta) : ""}</td></tr>`;
 
@@ -364,7 +398,7 @@ function desenharVarejo() {
   // Linha real dentro da pílula de situação (status-rodada.js, data-meta): "Vendas até 04/12 · atualizado em 04/12/2026, 17:49"
   if (atual) $("varejo-meta").textContent = `Vendas até ${new Date(atual).toLocaleDateString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit"})} · atualizado em ${new Date(atual).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})} · fonte: API do Movere`;
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
-    <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje</th><th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r pn">Pneus mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
+    <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th>${temOntem ? `<th class="r on" title="${esc(ontemTxt)}">${/^ontem/.test(ontemTxt) ? "Ontem" : esc(ontemTxt.split(" ")[0].slice(0, 3)) + " " + diaOntem.slice(8, 10) + "/" + diaOntem.slice(5, 7)}</th>` : ""}<th class="r">Hoje</th>${temOntem ? `<th class="r pn on">Pneus ${/^ontem/.test(ontemTxt) ? "ontem" : esc(ontemTxt.split(" ")[0].slice(0, 3))}</th>` : ""}<th class="r pn">Pneus hoje</th><th class="r">Mês</th><th class="r pn">Pneus mês</th><th class="r">Meta</th><th class="r" title="Verde: no ritmo (% atingido ≥ ${desejado}% desejado hoje). Vermelho: abaixo do ritmo.">% meta</th><th class="r">Falta</th></tr>${linhas}</table></div>
     </div>`
     + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
@@ -372,6 +406,7 @@ function desenharVarejo() {
       · Atualizado ${atual ? "em " + horaPVH(atual) : ""}, pela <b>API oficial do Movere</b> (se a API falhar, a reserva é a rotina 553). <b>De hora em hora</b> (começa 5 min antes): seg a sex, prontos às 7h, 8h … 18h e a última às 18h15; sábado, às 7h … 12h e 12h15.
         O robô lê o <b>mês inteiro</b> e o <b>vendido hoje</b>, com os ${PNEU} pneus. Na rodada das 7h ele também confere com o BI (até ontem): veja lá embaixo
         "🔎 Por que a API não bate com o BI?".<br>
+      · <b>Ontem</b> = o dia útil anterior (na segunda aparece o sábado), lido na rodada das 7h: vendido, vendas e ${PNEU} pneus, por loja e por vendedor.<br>
       · Clique na loja para ver os vendedores. Ordem pela venda do mês.<br>
       · Entram as <b>8 lojas do Varejo</b> (Guajará-Mirim fica fora: é revenda, caminhão e atacado; ela aparece no Atacado, botão "🏭 Venda GM"), as vendas com
         <b>tipo de preço VAREJO</b>, sem pneu de caminhão. Venda líquida (vendas menos devoluções) com o frete; notas canceladas não contam. Vendas = quantidade de vendas (clientes atendidos).<br>
@@ -381,17 +416,20 @@ function desenharVarejo() {
     </div>`;
 }
 const fmtMes = iso => ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][Number(iso.slice(5, 7)) - 1] + "/" + iso.slice(0, 4);
-function vendedoresDaLoja(loja, temHoje) {
+function vendedoresDaLoja(loja, temHoje, diaOntem) {
   const m = V.vend.filter(v => v.loja === loja && v.periodo === "mes").sort((a, b) => b.venda - a.venda);
   const h = Object.fromEntries(V.vend.filter(v => v.loja === loja && v.periodo === "hoje" && v.dia === V.hoje).map(v => [v.cod, v]));
-  if (!m.length) return `<tr class="vend"><td></td><td colspan="8">Sem vendedores no mês.</td></tr>`;
+  const o = Object.fromEntries(V.vend.filter(v => v.loja === loja && v.periodo === "ontem" && v.dia === diaOntem).map(v => [v.cod, v]));
+  const colO = v => diaOntem ? `<td class="r on">${fmtR(o[v.cod] ? o[v.cod].venda : 0)}</td>` : "";
+  const colPO = v => diaOntem ? `<td class="r pn on">${o[v.cod] && o[v.cod].pneus != null ? fmtN(o[v.cod].pneus) : ""}</td>` : "";
+  if (!m.length) return `<tr class="vend"><td></td><td colspan="${diaOntem ? 10 : 8}">Sem vendedores no mês.</td></tr>`;
   const total = V.lojas.find(x => x.loja === loja && x.periodo === "mes");
   const somaMes = m.reduce((s, v) => s + Number(v.venda), 0), somaHoje = Object.values(h).reduce((s, v) => s + Number(v.venda), 0);
   const bate = total && Math.abs(somaMes - Number(total.venda)) < 0.05;
   return m.map((v, i) => `<tr class="vend"><td class="r">${i + 1}º</td><td>&nbsp;&nbsp;&nbsp;👤 ${esc(v.nome)}</td>
-      <td class="r">${temHoje ? fmtR(h[v.cod] ? h[v.cod].venda : 0) : ""}</td><td class="r pn">${temHoje && h[v.cod] && h[v.cod].pneus != null ? fmtN(h[v.cod].pneus) : ""}</td>
-      <td class="r">${fmtR(v.venda)}</td><td class="r pn">${v.pneus != null ? fmtN(v.pneus) : ""}</td><td class="r"></td><td class="r">${total && total.venda ? (v.venda / total.venda * 100).toFixed(0) + "% da loja" : ""}</td><td></td></tr>`).join("")
-    + `<tr class="soma"><td></td><td>&nbsp;&nbsp;&nbsp;Soma dos vendedores</td><td class="r">${temHoje ? fmtR(somaHoje) : ""}</td><td></td><td class="r">${fmtR(somaMes)}</td><td></td>
+      ${colO(v)}<td class="r">${temHoje ? fmtR(h[v.cod] ? h[v.cod].venda : 0) : ""}</td>${colPO(v)}
+      <td class="r pn">${temHoje && h[v.cod] && h[v.cod].pneus != null ? fmtN(h[v.cod].pneus) : ""}</td><td class="r">${fmtR(v.venda)}</td><td class="r pn">${v.pneus != null ? fmtN(v.pneus) : ""}</td><td class="r"></td><td class="r">${total && total.venda ? (v.venda / total.venda * 100).toFixed(0) + "% da loja" : ""}</td><td></td></tr>`).join("")
+    + `<tr class="soma"><td></td><td>&nbsp;&nbsp;&nbsp;Soma dos vendedores</td>${diaOntem ? `<td class="r on">${fmtR(Object.values(o).reduce((s, v) => s + Number(v.venda), 0))}</td>` : ""}<td class="r">${temHoje ? fmtR(somaHoje) : ""}</td>${diaOntem ? "<td></td>" : ""}<td></td><td class="r">${fmtR(somaMes)}</td><td></td>
       <td colspan="3">${bate ? '<span class="ok">✅ bate com o total da loja</span>' : '<span class="ruim">⚠️ diferente do total da loja</span>'}</td></tr>`;
 }
 function abrirLoja(loja) { aberta = aberta === loja ? null : loja; desenharVarejo(); }

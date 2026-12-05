@@ -142,6 +142,37 @@ def t_cadastro_inflado_usa_reserva():
         r._cadastro_api, r.CACHE_CAD = velho
 
 
+def t_ler_api_grava_ontem():
+    """Vendido ontem (TI, 05/12/2026): a rodada completa grava o dia útil anterior (segunda → sábado; dia 1º → mês anterior)."""
+    from datetime import date as D
+    import types, movere_api as ma
+    nota = lambda loja, dia, v: {"_loja": loja, "NF": {"dtaemissao": f"{dia}T09:00:00", "valortotalnota": v, "descricaoentradaesaida": "VENDA",
+                                 "Comercial": {"tipopreco": 1, "idvendedor": 7, "nomevendedor": "JOAO"},
+                                 "Produtos": [{"codigo": "10", "descricao": "175/70R14", "quantidade": 2, "valortotalitem": v}]}}
+    base = [nota("1", "2026-11-28", 300.0), nota("1", "2026-11-30", 500.0), nota("1", "2026-12-01", 100.0), nota("5", "2026-12-01", 50.0)]
+    pedidos = []
+    def buscar(cli, tok, rota, ini, fim, lojas_=None):
+        pedidos.append((ini, fim))
+        return [dict(x) for x in base if str(x["_loja"]) == lojas_[0] and ini.isoformat() <= x["NF"]["dtaemissao"][:10] <= fim.isoformat()]
+    velho = ma.login, ma.buscar_paralelo, rv.cadastro_carro, rv.comparar_com_banco
+    ma.login, ma.buscar_paralelo = (lambda c: "tok"), buscar
+    rv.cadastro_carro, rv.comparar_com_banco = (lambda c, t: {"10"}), (lambda r, h: None)
+    try:
+        gravado = []
+        res = rv.ler_api(D(2026, 12, 1), "completo", lambda per, lj, vd, dia: gravado.append((per, lj["loja"], lj["venda"], dia)))
+        assert min(i for i, _ in pedidos) == D(2026, 11, 30), pedidos          # dia 1º (terça): lê também o 30/11 (segunda)
+        o = {l["loja"]: l for l in res["ontem"]["lojas"]}
+        assert len(o) == 8 and o["MATRIZ"]["venda"] == 500.0 and o["MATRIZ"]["pneus"] == 2 and o["JI-PARANA"]["venda"] == 0, o
+        assert ("ontem", "MATRIZ", 500.0, D(2026, 11, 30)) in gravado
+        assert {l["loja"]: l["venda"] for l in res["mes"]["lojas"]} == {"MATRIZ": 100.0, "JI-PARANA": 50.0}   # o mês não pega o 30/11
+        pedidos.clear(); gravado.clear()
+        res = rv.ler_api(D(2026, 12, 1), "hoje", lambda per, lj, vd, dia: gravado.append(per))
+        assert "ontem" not in gravado and pedidos[0][0] == D(2026, 12, 1)       # rodada de hora em hora: só hoje (rápida)
+        assert rv.dia_util_anterior(D(2026, 11, 30)) == D(2026, 11, 28)        # segunda → sábado
+    finally:
+        ma.login, ma.buscar_paralelo, rv.cadastro_carro, rv.comparar_com_banco = velho
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
