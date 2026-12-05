@@ -124,6 +124,9 @@ def parte_bi(fora):
 
 
 if __name__ == "__main__":
+    if os.environ.get("SO_553"):
+        asyncio.run(parte_553())
+        raise SystemExit(0)
     fora = parte_api()
     try:
         parte_bi(fora)
