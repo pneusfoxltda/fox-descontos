@@ -336,7 +336,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
     a rodada completa (6h40, pronta às 7h) grava o **dia útil anterior** (`dia_util_anterior`: segunda → sábado; no dia 1º lê também o último
     dia do mês anterior), com vendido, vendas e pneus por loja e vendedor (loja sem venda = zero). As rodadas de hora em hora não mexem.
     Página: faixa "📅 Vendido ontem" embaixo dos 4 cartões (ao lado do "Pneus no mês"; Vendido, Pneus, Ticket médio, Melhor loja) e colunas
-    no ranking na ordem **Hoje · Ontem · Pneus hoje · Pneus ontem** (TI: pneus de ontem ao lado dos de hoje; lojas, vendedores, total).
+    no ranking na ordem **Ontem · Hoje · Pneus ontem · Pneus hoje** (TI: pneus de ontem e de hoje lado a lado, no lugar que ele marcou; lojas, vendedores, total).
     No **Atacado** a coluna "Pneus hoje" fica logo depois do dia de hoje (último dos 5 dias úteis), antes do "Faturamento do mês". Sem o SQL 48 o robô avisa e segue sem o ontem; a página fica como antes.
     **Tabelas FROTAS LEVE (17), FROTAS TICKET LOG (14) e RECAPAGEM DIFERENCIADA (10)** (diagnóstico 05/12/2026, branch `diag-tabelas-varejo`):
     estão no filtro do BI do Jonathan (1111480) e no Varejo pela API (vêm com tipo de preço 1 VAREJO). Nov/2026 no BI: R$ 172.708 · R$ 109.417 ·
