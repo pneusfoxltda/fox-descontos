@@ -60,3 +60,35 @@ for tipo, nome in ((3, "recebidas NÃO atendidas"), (2, "recebidas atendidas")):
             if vals:
                 print(f"   {campo}: de {vals[0]} a {vals[-1]} · por dia:", dict(collections.Counter(v[:10] for v in vals)))
                 break
+
+# ── Pelo HELPER do painel (documentado: /consumivel/relatorio/<rel>/access_token/<tok>/dataInicio/.../dataFim/...) ──
+import re, html as H
+def celulas(tr):
+    return [re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", td))).strip() for td in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
+for rel in ("ligacoes-recebidas-nao-atendidas", "ligacoes-recebidas"):
+    url = (f"https://painel.directcallsoft.com/consumivel/relatorio/{rel}/access_token/{tok}"
+           f"/dataInicio/{ini:%Y-%m-%d}_00-00-00/dataFim/{hoje:%Y-%m-%d}_23-59-59/qtd_por_pagina/500")
+    try:
+        r = c.get(url, follow_redirects=True, headers={"user-agent": "Mozilla/5.0"})
+    except Exception as e:
+        print(f"\n== HELPER {rel}: falhou {type(e).__name__}"); continue
+    t = r.text
+    titulo = (re.search(r"<title>(.*?)</title>", t, re.S) or [None, ""])[1].strip()[:80]
+    tot = re.search(r"Total de Registros:\s*([\d.]+)", t)
+    print(f"\n== HELPER {rel} → HTTP {r.status_code} · {len(t)} letras · título: {titulo} · Total de Registros: {tot.group(1) if tot else '?'}"
+          f" · login? {'sim' if re.search(r'type=.password', t) else 'não'} · 'contratar'? {'sim' if re.search(r'contrat', t, re.I) else 'não'}")
+    trs = re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S)
+    cab = next((celulas(x) for x in trs if "Origem" in x and "<th" in x), None)
+    print("   colunas:", cab)
+    linhas = [celulas(x) for x in trs if "<td" in x]
+    linhas = [l for l in linhas if cab and len(l) >= len(cab) - 1]
+    print("   linhas:", len(linhas))
+    if cab and linhas:
+        idx = {n: i for i, n in enumerate(cab)}
+        for col in ("Motivo Desligamento", "Origem Localidade", "Serviço"):
+            if col in idx:
+                print(f"   {col}:", dict(collections.Counter(l[idx[col]] for l in linhas if len(l) > idx[col]).most_common(6)))
+        if "Data Inicio" in idx:
+            print("   por dia:", dict(collections.Counter(l[idx["Data Inicio"]][:10] for l in linhas if len(l) > idx["Data Inicio"])))
+    for m in re.findall(r'href="([^"]*(?:csv|export|excel)[^"]*)"', t, re.I)[:5]:
+        print("   link exportar:", re.sub(r"access_token/[^/\"]+", "access_token/***", m))
