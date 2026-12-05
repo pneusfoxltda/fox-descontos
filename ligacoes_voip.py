@@ -7,7 +7,12 @@ função com a chave de serviço e recebe as ligações RECEBIDAS do dia (relat�
 
 Regras (TI, 02/12/2026):
   · Entra toda ligação "Não atendida" (NO ANSWER) ou "Retida na URA" (IVR) dos troncos das 6 lojas (TRONCO_LOJA).
-    RECAPAGEM PVH/VLH ficam de fora; Xapuri e Parintins/Manaus são outras empresas (depois).
+    RECAPAGEM PVH/VLH ficam de fora; Parintins/Manaus depois.
+  · **Rio Branco (XAPURI)** (TI, 05/12/2026) é da Directcall, não da Brasil Digital. A API (/extrato/list tipoFiltro=3) não entrega as
+    não atendidas sem contratar, mas o relatório pronto do painel (HELPER documentado: painel.directcallsoft.com/consumivel/relatorio/
+    ligacoes-recebidas-nao-atendidas/access_token/...) entrega, com a chave da API (usuário do robô, DIRECTCALL_USUARIO/SENHA,
+    administrador). "Destino não atendeu" e "Destino indisponível" = não atendida. As atendidas (relatório ligacoes-recebidas) servem
+    para a regra "atendida depois". Sem os segredos, Rio Branco fica de fora (sem erro).
   · Número que ligou de novo e foi ATENDIDO depois (no mesmo dia) não entra; se já entrou e ninguém mexeu, sai da lista
     (fora_controle). Várias ligações perdidas do mesmo número no dia = 1 cliente só (a hora é a da última).
   · Número que já está em aberto na lista (cotação da loja ou ligação de outro dia) não entra de novo.
@@ -32,7 +37,7 @@ QUEM = "Robô (Telefone)"
 
 # Parte do nome do tronco → loja (nome do Estabelecimento no Movere, igual às Ligações)
 TRONCO_LOJA = [("CENTRO_AUTO_PVH", "C.AUTO PVH"), ("CENTRO_AUTO_VLH", "C.AUTO VLH"), ("JIPARANA", "JI-PARANA"),
-               ("CACOAL", "CACOAL"), ("ARIQUEMES", "ARIQUEMES"), ("MATRIZ", "MATRIZ")]
+               ("CACOAL", "CACOAL"), ("ARIQUEMES", "ARIQUEMES"), ("MATRIZ", "MATRIZ"), ("DIRECTCALL_XAPURI", "XAPURI")]
 FORA = ("RECAPAGEM",)
 PERDIDA = {"NO ANSWER": "nao_atendida", "IVR": "ura"}
 ABERTOS = ("pendente", "nao_atende", "retornar", "aguardando_wa", "agendou")
@@ -96,6 +101,64 @@ def escolher(lig: list, dia: date, abertos: set):
     return novos, mot, atendidas
 
 
+# ── Rio Branco (XAPURI) pela Directcall ─────────────────────────────────────────
+DC_API = "https://api.directcallsoft.com"
+DC_PAINEL = "https://painel.directcallsoft.com/consumivel/relatorio"
+DC_TRONCO = "DIRECTCALL_XAPURI"
+
+
+def _celulas(tr: str) -> list:
+    import html
+    return [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", td))).strip()
+            for td in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
+
+
+def ler_relatorio_dc(pagina_html: str, disposicao: str) -> list:
+    """Tabela do relatório do painel da Directcall → ligações no formato do painel newave
+    (source, disposition, callDate local 'AAAA-MM-DDTHH:MM:SS', cdrTrunk)."""
+    trs = re.findall(r"<tr[^>]*>(.*?)</tr>", pagina_html, re.S)
+    cab = next((_celulas(x) for x in trs if "<th" in x and "Origem" in x), None)
+    if not cab or "Origem Número" not in cab or "Data Inicio" not in cab:
+        return []
+    io, idt = cab.index("Origem Número"), cab.index("Data Inicio")
+    out = []
+    for x in trs:
+        if "<td" not in x:
+            continue
+        cel = _celulas(x)
+        if len(cel) <= max(io, idt):
+            continue
+        m = re.match(r"(\d{2})/(\d{2})/(\d{4}) (\d{2}:\d{2}:\d{2})", cel[idt])
+        if not m:
+            continue
+        out.append({"source": cel[io], "disposition": disposicao, "cdrTrunk": {"name": DC_TRONCO},
+                    "callDate": f"{m.group(3)}-{m.group(2)}-{m.group(1)}T{m.group(4)}"})
+    return out
+
+
+def directcall_token(cli: httpx.Client):
+    u, s = os.environ.get("DIRECTCALL_USUARIO", "").strip(), os.environ.get("DIRECTCALL_SENHA", "").strip()
+    if not (u and s):
+        return None
+    r = cli.post(f"{DC_API}/request_token", data={"client_id": u, "client_secret": s, "format": "json"}, timeout=60)
+    tok = (r.json() if r.status_code == 200 else {}).get("access_token")
+    if not tok:
+        raise RuntimeError(f"login na API da Directcall recusado ({r.status_code})")
+    return tok
+
+
+def buscar_dia_dc(cli: httpx.Client, tok: str, dia: date) -> list:
+    """Recebidas do dia em Rio Branco: as NÃO atendidas e as atendidas (para a regra "atendida depois")."""
+    out = []
+    for rel, disp in (("ligacoes-recebidas-nao-atendidas", "NO ANSWER"), ("ligacoes-recebidas", "ANSWERED")):
+        r = cli.get(f"{DC_PAINEL}/{rel}/access_token/{tok}/dataInicio/{dia:%Y-%m-%d}_00-00-00/dataFim/{dia:%Y-%m-%d}_23-59-59"
+                    f"/qtd_por_pagina/1000", headers={"user-agent": "Mozilla/5.0"}, follow_redirects=True, timeout=120)
+        if r.status_code >= 300 or "Origem" not in r.text:
+            raise RuntimeError(f"relatório {rel} da Directcall não veio ({r.status_code})")
+        out += ler_relatorio_dc(r.text, disp)
+    return out
+
+
 def dias_da_rodada(hoje: date) -> list:
     env = [d.strip() for d in (os.environ.get("DIAS") or "").split(",") if d.strip()]
     if env:
@@ -146,19 +209,41 @@ def main() -> int:
         if r.status_code >= 300:
             print(f"❌ Não li a lista das Ligações ({r.status_code}; rodou o SQL 42?)"); return 1
         lista = r.json()
+        try:
+            tok_dc = directcall_token(cli)
+            if not tok_dc:
+                print("ℹ️ Rio Branco (Directcall): sem os segredos DIRECTCALL_USUARIO/DIRECTCALL_SENHA, fica de fora")
+        except Exception as e:
+            tok_dc = None
+            erros.append(f"Rio Branco: {str(e)[:120]}")
+            print(f"❌ Rio Branco (Directcall): {str(e)[:200]}")
         for dia in dias:
+            fontes = []
             j = buscar_dia(cli, chave_sb, dia.isoformat())
             if j.get("erro"):
                 erros.append(f"{dia:%d/%m}: {j['erro'][:150]}")
-                print(f"❌ {dia:%d/%m}: {j['erro'][:200]}"); continue
-            lig = j.get("ligacoes") or []
-            abertos = {l["tel_chave"] for l in lista if l.get("tel_chave") and l["status"] in ABERTOS
-                       and not str(l["cotacao"]).startswith(f"LIG-{dia:%Y%m%d}-")}
-            novos, mot, atendidas = escolher(lig, dia, abertos)
+                print(f"❌ {dia:%d/%m}: {j['erro'][:200]}")
+            else:
+                fontes.append(("Rondônia", j.get("ligacoes") or []))
+            if tok_dc:
+                try:
+                    fontes.append(("Rio Branco", buscar_dia_dc(cli, tok_dc, dia)))
+                except Exception as e:
+                    erros.append(f"Rio Branco {dia:%d/%m}: {str(e)[:120]}")
+                    print(f"❌ Rio Branco {dia:%d/%m}: {str(e)[:200]}")
+            if not fontes:
+                continue
+            novos, mot, atendidas, lig = [], Counter(), set(), []
+            for nome_f, lig_f in fontes:   # cada telefonia sozinha: atendida em outra empresa não tira a perdida desta
+                abertos = {l["tel_chave"] for l in lista if l.get("tel_chave") and l["status"] in ABERTOS
+                           and not str(l["cotacao"]).startswith(f"LIG-{dia:%Y%m%d}-")} | {n["tel_chave"] for n in novos}
+                n_f, m_f, a_f = escolher(lig_f, dia, abertos)
+                novos += n_f; mot.update(m_f); atendidas |= a_f; lig += lig_f
             sit = Counter(str(c.get("disposition")) for c in lig)
             por_loja = Counter(n["loja"] for n in novos)
             det["recebidas"] += len(lig)
-            print(f"📞 {dia:%d/%m}: {len(lig)} recebidas ({', '.join(f'{k} {v}' for k, v in sit.most_common())}) · "
+            print(f"📞 {dia:%d/%m}: {len(lig)} recebidas ({', '.join(f'{k} {v}' for k, v in sit.most_common())}"
+                  f"{'; ' + ', '.join(f'{n} {len(l)}' for n, l in fontes) if len(fontes) > 1 else ''}) · "
                   f"entram {len(novos)}" + (f" ({', '.join(f'{k} {v}' for k, v in sorted(por_loja.items()))})" if novos else "")
                   + (f" · {', '.join(f'{k} {v}' for k, v in mot.items())}" if mot else ""))
             # Já estava na lista (ligação perdida, ninguém mexeu) e depois foi atendido: sai da lista

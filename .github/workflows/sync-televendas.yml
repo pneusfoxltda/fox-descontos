@@ -435,6 +435,8 @@ jobs:
         env:
           PYTHONUNBUFFERED: '1'
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DIRECTCALL_USUARIO: ${{ secrets.DIRECTCALL_USUARIO }}   # Rio Branco (XAPURI): usuário do robô na Directcall
+          DIRECTCALL_SENHA: ${{ secrets.DIRECTCALL_SENHA }}
         run: python ligacoes_voip.py
 
   # Este robô é disparado de fora, em ponto, de hora em hora: ao terminar, ele acorda os outros
