@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parte:
-        description: '1 = campos e tempo · 2 = comparar com a 553 · 3 = tipo de preço e famílias · 4 = sem pneu de caminhão · 5 = brechas do Varejo'
+        description: '24 = teste das ligações não atendidas sem gravar · 1 = campos e tempo · 2 = comparar com a 553 · 3 = tipo de preço e famílias · 4 = sem pneu de caminhão · 5 = brechas do Varejo'
         default: '2'
 
 jobs:
@@ -42,4 +42,6 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
-        run: case "${{ inputs.parte }}" in 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
+          DIRECTCALL_USUARIO: ${{ secrets.DIRECTCALL_USUARIO }}
+          DIRECTCALL_SENHA: ${{ secrets.DIRECTCALL_SENHA }}
+        run: case "${{ inputs.parte }}" in 24) DRY_RUN=1 python ligacoes_voip.py ;; 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
