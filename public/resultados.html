@@ -82,7 +82,7 @@ tr.vend td:first-child{color:var(--fx-tx3,#777)}
 .faixa{display:inline-block;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;margin-left:4px}
 .faixa.m{background:#14532D;color:#BBF7D0}.faixa.s{background:#1E3A8A;color:#BFDBFE}.faixa.g{background:#78350F;color:#FDE68A}
 td.pn{min-width:128px}
-td.on:not(.pn),th.on:not(.pn){color:var(--fx-tx3,#999)}td.pn.on{min-width:96px}
+td.pn.on{min-width:96px}
 .k em{font-style:normal;font-weight:800}.k .pb,.k .faixa{display:inline-block}
 .metas .pm{display:flex;gap:4px}.metas .pm input{width:33%;font-size:12px;padding:6px}
 .pneu-ic{width:14px;height:14px;vertical-align:-2px;display:inline-block}
@@ -101,6 +101,8 @@ td.on:not(.pn),th.on:not(.pn){color:var(--fx-tx3,#999)}td.pn.on{min-width:96px}
 .cal .d{color:var(--fx-tx4,#555)}
 .emv{display:block;font-size:10.5px;color:var(--fx-tx3,#888);font-weight:500}
 th.pn,td.pn{background:rgba(34,197,94,.06)}
+/* Colunas de ONTEM (venda e pneus) em vermelho clarinho, para separar do dia de hoje (TI, 05/12/2026) */
+th.on,td.on,th.pn.on,td.pn.on,tr.vend td.on,.soma td.on{background:rgba(239,68,68,.09)}
 .nota{font-size:11.5px;color:var(--fx-tx3,#888);margin-top:8px;line-height:1.5}
 .vazio{padding:30px;text-align:center;color:var(--fx-tx3,#888);font-size:13px}
 /* Metas (admin) */
