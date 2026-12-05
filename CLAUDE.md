@@ -320,6 +320,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
     (R$ 3.168 em nov, R$ 924 em dez), nenhuma no BI do Varejo (1111480): o BI já tirava; a causa era a regra da API (loja + tipo de preço, sem
     olhar o vendedor) e o Atacado conta todos os tipos de preço da equipe, então a mesma venda entrava nos dois. Vendedor novo no Atacado:
     pôr em `EQUIPE_ATACADO` e `CODIGO_553` (resultados_atacado.py) e o Varejo já tira.
+    **Na conferência do Varejo** (TI, 05/12/2026) essas vendas aparecem como motivo informativo **"Venda da equipe do Atacado (não conta no
+    Varejo)"** (diferença 0; `notas_varejo(..., so_atacado=True)` + `motivos_atacado_no_varejo`), com o **operador do televendas da O.S.** quando
+    tiver (`operadores_das_os`, ConsultaOrcamentos status 2 só das lojas dessas notas; a tela mostra "📞 operador do televendas na O.S."). Ex.: nota
+    69751 (Camila Ramos, XAPURI, R$ 924, 02/12): O.S. 85289 sem operador, não conta no Televendas. Teste sem gravar: diag-api-varejo parte 26.
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
   · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
     `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
