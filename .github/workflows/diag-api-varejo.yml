@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parte:
-        description: '1 = campos e tempo · 2 = comparar com a 553 · 3 = tipo de preço e famílias · 4 = sem pneu de caminhão · 5 = brechas do Varejo'
+        description: '24 = teste das ligações não atendidas sem gravar · 1 = campos e tempo · 2 = comparar com a 553 · 3 = tipo de preço e famílias · 4 = sem pneu de caminhão · 5 = brechas do Varejo'
         default: '2'
 
 jobs:

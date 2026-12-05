@@ -508,6 +508,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   valor). Domingo e sábado à tarde (o robô não roda): a rodada de segunda 7h45 lê os 2 dias antes e as ligações entram no dia em que o
   cliente ligou (ex.: chip "dom"), inclusive as da URA. Senha do painel trocada pelo TI em 02/12/2026 (só `NEWAVE_SENHA` no Supabase;
   o GitHub não tem a senha do painel).
+- **📞 Rio Branco (XAPURI) nas ligações não atendidas** (TI, 05/12/2026; `ligacoes_voip.py`, sem SQL novo): Rio Branco é da **Directcall**
+  (painel.directcallsoft.com, conta XAPURI PNEUS). API documentada em docs.api.directcall.com.br (Confluence público; diagnósticos
+  `diag_directcall_docs.py`/`diag_directcall_api.py` na branch `diag-tabelas-varejo`): `POST api.directcallsoft.com/request_token`
+  {client_id, client_secret} = usuário/senha "Directcall APP/API/Gestor" (usuário **Robô Ligações**, administrador; segredos
+  `DIRECTCALL_USUARIO`/`DIRECTCALL_SENHA`) → access_token de 1 h. `/extrato/list` `tipoFiltro=3` (não atendidas) responde "contratar com
+  posvendas", MAS o **HELPER do painel** (`/consumivel/relatorio/ligacoes-recebidas-nao-atendidas/access_token/<tok>/dataInicio/AAAA-MM-DD_00-00-00/
+  dataFim/…/qtd_por_pagina/1000`, documentado em "Histórico de Telefonia na sua aplicação - HELPER") entrega a tabela; `ler_relatorio_dc`
+  lê as colunas Origem Número e Data Inicio. "Destino não atendeu" e "Destino indisponível" = não atendida; as atendidas (`ligacoes-recebidas`)
+  servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
+  Sem os segredos, Rio Branco fica de fora sem erro. Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
+  recebidas não atendidas → 3/5/3 entram. Hora = a do painel da Directcall (conferir o fuso com o TI). Falta Parintins/Manaus.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
