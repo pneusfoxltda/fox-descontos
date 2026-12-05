@@ -34,7 +34,12 @@ outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, n�
 Uma rodada antiga aos :45 também cai certo. Crons de reserva `40 10`, `45 11-21` (seg–sáb), `10 22` (seg–sex), `10 16` (sáb), em UTC. `acordar-robos` usa a
 hora do começo (6h55 = 6: Ligações + Funil; 7h55 = 7: Avisos às 8h; 9h55 = 9; 14h55; 16h55; 17h55). `status-rodada.js` mostra a hora PRONTA
 ("aguardando a das 18h15"; erro "Atualização das 18h com erro"; `prontas()`/`rotulo()`; `proxima(agora, ok)`: uma rodada que terminou até 15 min antes
-da hora pronta já conta para ela, 10 min para a das :15: serve para começar aos :40, :45 ou :55). O texto abaixo (30/11) era o horário anterior (:45).
+da hora pronta já conta para ela, 10 min para a das :15: serve para começar aos :40, :45 ou :55).
+**Linha real na pílula** (TI, 04/12/2026): com `data-meta="id"` a linha da página ("Vendas até 04/12 · atualizado em 04/12/2026, 17:49 ·
+fonte: …") fica escondida e vai DENTRO da pílula: ✅ verde "… · aguardando a das 7h de amanhã" · 🔄 "Atualizando agora (começou às 17h45) · …" ·
+🔴 "Erro na atualização das 18h · …". Televendas e Atacado usam `page-meta`; Varejo `varejo-meta` (preenchido no desenhar do resultados.html).
+O Televendas mostrava a hora no fuso de São Paulo (18:49 em vez de 17:49): agora `America/Porto_Velho`. Os jobs `fech-*` também marcam
+rodando/ok/erro (`status_rodada.py`), então o fechamento das 18h10 aparece como "Atualizando agora". O texto abaixo (30/11) era o horário anterior (:45).
 **Horário anterior (TI, 30/11/2026), tudo pela API:** Televendas, Varejo, Atacado + Venda GM e Descontos (venda Movere) **prontos nas horas
 cheias**: seg–sex 8h, 9h … 18h · sáb 8h … 12h. O disparo de fora aos :45 roda o job `sync` (Televendas, ~2 min; fora dessas horas ele
 pula: step `hora`, entrada `forcar` roda à mão) e, logo depois, os jobs `varejo` e `atacado` no MESMO workflow, ao mesmo tempo (~3 min;

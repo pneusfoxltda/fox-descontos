@@ -258,7 +258,7 @@ td.meta-col{color:var(--fx-tx3,#6b7280);}
     <div>
       <div class="page-title">Televendas <span>Fox Pneus</span></div>
       <div class="page-meta" id="page-meta">Carregando…</div>
-      <div id="status-rodada" data-sistema="televendas"></div>
+      <div id="status-rodada" data-sistema="televendas" data-meta="page-meta"></div>
     </div>
     <!-- Filtro de data (direita) -->
     <div class="filtro-data-wrap" style="margin-bottom:0;">
@@ -1085,7 +1085,7 @@ function render(rows) {
   const ultSyncRows = rows.filter(r=>r.atualizado_em);
   const ultSync = ultSyncRows.length > 0
     ? new Date(ultSyncRows[ultSyncRows.length-1].atualizado_em)
-        .toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})
+        .toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Porto_Velho'})
     : null;
 
   // Flags de estado (declaradas aqui, antes de qualquer uso)
