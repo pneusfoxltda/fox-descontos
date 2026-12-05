@@ -218,6 +218,20 @@
     if (K && !sel) {
       const pc = (a, b) => b ? ` <i style="color:#64748b;font-style:normal">(${pct(a / b)})</i>` : "";
       const lin = (n, v, sub) => `<tr><td style="text-align:left">${n}</td><td><b>${num(v)}</b></td><td style="text-align:left;color:#64748b">${sub || ""}</td></tr>`;
+      // Os 7 campos do Trackeamento com o significado do TI (05/12/2026). Cotação = 2 OU 3 (a IA fez o orçamento = fez cotação; sem contar 2x).
+      const cotou23 = (K.cotou || 0) + (K.so_cotacao_ia || 0);
+      const lin7 = (n, sig, v, det) => `<tr><td style="text-align:left;white-space:nowrap"><b>${n}</b></td><td style="text-align:left;color:#64748b">${sig}</td><td><b>${num(v)}</b></td><td>${n.startsWith("1 ") ? "" : pc(v, K.contato).replace(/[()]/g, "")}</td><td style="text-align:left;color:#64748b">${det || ""}</td></tr>`;
+      h += sec("📋 Trackeamento do Kommo · campos 1 a 7", "Cartões criados no período (Funil Principal, sem disparos) com o campo marcado. O % é sobre quem chamou (1 · Contato Inicial).",
+        `<div class="ft-tw"><table><tr><th style="text-align:left">Campo</th><th style="text-align:left">O que quer dizer</th><th>Clientes</th><th>% de quem chamou</th><th style="text-align:left">Detalhe</th></tr>` +
+        lin7("1 · Contato Inicial", "Cliente que chamou: entrou no Kommo", K.contato, `${num(K.sem_contato)} cartões sem o Contato Inicial`) +
+        lin7("2 + 3 · Fez cotação", "Cliente que fez orçamento, pela equipe (2) ou pela IA (3). Os dois são cotação: soma sem contar o mesmo cliente 2 vezes", cotou23,
+             `só 2 (equipe) ${num(K.cotou_sem_ia)} · só 3 (IA) ${num(K.so_cotacao_ia)} · os dois ${num(K.cotou_ia_e_2)}`) +
+        lin7("4 · Negociação realizada", "Cliente que em algum momento negociou", K.negociou, "") +
+        lin7("5 · Recuperação Inicial", "Cliente que retornou de algum disparo", K.recuperacao, `${num(K.recuperacao_comprou)} compraram depois`) +
+        lin7("6 · Agendamento IA", "A IA atendeu e agendou, porque o cliente disse que iria à loja", K.ag_ia, `só a IA ${num(K.ag_so_ia)} · confirmado pela equipe ${num(K.ag_ia_e_equipe)}`) +
+        lin7("7 · Agendamento", "Cliente que fez agendamento", K.ag_equipe, `só a equipe ${num(K.ag_so_equipe)} · agendou de algum jeito (6 ou 7): ${num(K.agendou)}`) +
+        lin7("🟢 VENDA GANHA", "Cartão na etapa VENDA GANHA", K.venda_ganha, `com nota ou O.S. no Movere: ${num(K.comprou_real)} compraram`) +
+        `</table></div>`);
       h += sec("📋 Pelo Kommo (Trackeamento)", "Como os filtros do Kommo: campos do cartão marcados como Sim agora, nos cartões criados no período (Funil Principal, sem disparos). Bate com o que a equipe vê no Kommo.",
         `<div class="ft-tw"><table><tr><th style="text-align:left">No Kommo</th><th>Cartões</th><th style="text-align:left">Detalhe</th></tr>` +
         lin("Entrou no Kommo de alguma forma", K.alguma_forma, "todos os cartões criados") +
@@ -233,7 +247,7 @@
         lin("Contato Inicial + Fez cotação + Agendamento IA", K.caminho_cot_agia, `VENDA GANHA ${num(K.caminho_cot_agia_ganha)} · venda perdida ${num(K.caminho_cot_agia_perdida)}`) +
                 lin("🟢 VENDA GANHA (etapa)", K.venda_ganha, `com o Movere (nota ou O.S.): ${num(K.comprou_real)} compraram`) +
         lin("🔴 venda perdida (etapa)", K.venda_perdida, "") +
-        lin("5 · Recuperação Inicial (disparo noturno)", K.recuperacao, `passou pela etapa Disparo Noturno e recebeu a mensagem das 19h30 · ${num(K.recuperacao_comprou)} compraram depois`) +
+        lin("5 · Recuperação Inicial", K.recuperacao, `cliente que retornou de algum disparo · ${num(K.recuperacao_comprou)} compraram depois`) +
         `</table></div>`);
       const D = K.disparo;
       if (D && D.recebeu && D.recebeu.n) {

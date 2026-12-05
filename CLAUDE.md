@@ -690,6 +690,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   sozinha agendou · 7 Agendamento = a equipe agendou ou conferiu o da IA (IA confirmada = 6 e 7). Nov/2026 no Kommo: alguma forma 16.073 ·
   Contato 11.136 · cotou (só o campo 2 "Fez cotação", o geral) 7.212 · cotação da IA (campo 3) 7.102 (a diferença = cotou sem passar pela IA) · sem Contato e cotou 71 · adicionados 4.937 · Agend. IA 1.758 · Agend. 1.828 · os dois 1.632 (VENDA GANHA 462 ·
   perdida 820). A 1ª rodada com o SQL 35 relê os cartões só para os campos (`campos_desde` em `funil_estado`).
+  **📋 Trackeamento do Kommo · campos 1 a 7** (TI, 05/12/2026; só na tela, `funil-televendas.js`, acima do "Pelo Kommo"): tabela simples Campo ·
+  O que quer dizer · Clientes · % de quem chamou (sobre o 1) · Detalhe, com o significado do TI: 1 Contato Inicial = cliente que chamou (entrou no
+  Kommo) · **2 + 3 = Fez cotação** (a cotação da IA é cotação: soma sem contar o mesmo cliente 2 vezes = `cotou` + `so_cotacao_ia`) · 4 Negociação
+  realizada · 5 Recuperação Inicial = **cliente que retornou de algum disparo** (TI 05/12; antes estava "recebeu a mensagem") · 6 Agendamento IA = a IA
+  atendeu e agendou porque o cliente disse que iria à loja · 7 Agendamento = cliente que fez agendamento · VENDA GANHA.
   **🌙 Disparo noturno** (mesmo SQL 35: `respondeu`, `disparo` = grupo "Disparos" do Kommo, campos "Respondeu" e "Disparo" id 777920 com 9
   opções: Sucesso no disparo, Não tem interesse, Não respondeu 48h, Falha no envio, Outras respostas, Oferta 5 anos, Avaliação, Resgate, Já recebeu
   tentativa de resgate): recebeu (campo 5) × não recebeu, por resposta → cotou, agendou, VENDA GANHA e compra no Movere (`disparos` no funil_calculo).
