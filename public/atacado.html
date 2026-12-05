@@ -587,8 +587,9 @@ function render() {
       <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">${esc(op.nome.toUpperCase())}</td>
       <td class="meta-col" style="font-size:15px;font-weight:700">${brl(op.metaOp)}</td>
       ${datas5.map(d => celDia((porDia[op.cod] || {})[d], d)).join("")}
+      ${celPneusHoje((porDia[op.cod] || {})[hoje])}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(op.venda)}</td>
-      ${celPneusHoje((porDia[op.cod] || {})[hoje])}${celPneus(op)}
+      ${celPneus(op)}
       <td style="font-size:13px;font-weight:600;color:var(--fx-tx,#1a2332)">${mesCompleto ? "" : brl(op.precisa)}</td>
       <td><span class="pct-badge ${badge}" style="font-size:14px;padding:5px 12px">${pct(op.pctOp)}</span></td></tr>`;
   }).join("");
@@ -597,8 +598,9 @@ function render() {
       <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">${esc(String(x.nome || "").toUpperCase())}</td>
       <td class="meta-col" style="font-size:12px;font-weight:700;color:var(--fx-tx3,#6b7280)">SEM META</td>
       ${datas5.map(d => celDia((porDia[x.cod] || {})[d], d)).join("")}
+      ${celPneusHoje((porDia[x.cod] || {})[hoje])}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(x.venda)}</td>
-      ${celPneusHoje((porDia[x.cod] || {})[hoje])}${celPneus(x)}<td></td><td></td></tr>`).join("");
+      ${celPneus(x)}<td></td><td></td></tr>`).join("");
   const somaOutros = outros.reduce((s, x) => s + Number(x.venda), 0);
   // "Outros vendedores" (sem meta: quase sempre devoluções) ficam lá embaixo, no 🔻 Mais informações (pedido do TI, 25/11/2026)
   const outrosHtml = !outros.length ? "" : `<button class="info-bt" style="padding-top:8px" onclick="outrosAbertos=!outrosAbertos;render()">${outrosAbertos ? "▾" : "▸"} ↩️ Devoluções e outros vendedores (${outros.length}, sem meta): ${brl(somaOutros)}</button>
@@ -616,8 +618,8 @@ function render() {
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Vendedor</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Meta</th>
       <th colspan="${datas5.length}" class="th-dias">Últimos ${datas5.length} dias úteis</th>
-      <th rowspan="2" style="border-left:1px solid rgba(255,255,255,0.15);border-right:1px solid rgba(255,255,255,0.15)">Faturamento<br>do mês</th>
-      <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>hoje</th>
+      <th rowspan="2" style="border-left:1px solid rgba(255,255,255,0.15);border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>hoje</th>
+      <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Faturamento<br>do mês</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>no mês</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Precisa por dia<br>(${duRestantes} restantes)</th>
       <th rowspan="2">% atingido</th></tr>
@@ -627,7 +629,7 @@ function render() {
         <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">TOTAL SETOR</td>
         <td class="meta-col">${brl(metaSetor)}</td>
         ${datas5.map(d => celDia(totDia[d], d)).join("")}
-        <td>${brl(totalMes)}</td>${celPneusHoje(totDia[hoje])}${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
+        ${celPneusHoje(totDia[hoje])}<td>${brl(totalMes)}</td>${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
         <td><span class="pct-badge ${onT ? "verde" : "vermelho"}">${pct(pctMeta)}</span></td></tr>
     </tbody></table>
     <div class="legenda"><div class="leg-item"><span class="leg-dot" style="background:#16a34a"></span> No ritmo (% atingido ≥ % desejado do dia)</div>
