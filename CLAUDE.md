@@ -518,7 +518,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   lê as colunas Origem Número e Data Inicio. "Destino não atendeu" e "Destino indisponível" = não atendida; as atendidas (`ligacoes-recebidas`)
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
-  recebidas não atendidas → 3/5/3 entram. Hora = a do painel da Directcall (conferir o fuso com o TI). Falta Parintins/Manaus.
+  recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
