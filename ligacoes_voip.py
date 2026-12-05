@@ -105,6 +105,9 @@ def escolher(lig: list, dia: date, abertos: set):
 DC_API = "https://api.directcallsoft.com"
 DC_PAINEL = "https://painel.directcallsoft.com/consumivel/relatorio"
 DC_TRONCO = "DIRECTCALL_XAPURI"
+# O painel da Directcall mostra a hora de Brasília; Rio Branco (Acre) é 2 h a menos (TI, 05/12/2026: "seguir com a hora de Rio Branco").
+# Conferido nos dados: em Brasília a 1ª ligação de cada dia era ≈ 10h (= 8h em Rio Branco, a abertura da loja).
+DC_FUSO = timedelta(hours=-2)
 
 
 def _celulas(tr: str) -> list:
@@ -128,11 +131,12 @@ def ler_relatorio_dc(pagina_html: str, disposicao: str) -> list:
         cel = _celulas(x)
         if len(cel) <= max(io, idt):
             continue
-        m = re.match(r"(\d{2})/(\d{2})/(\d{4}) (\d{2}:\d{2}:\d{2})", cel[idt])
-        if not m:
+        try:
+            quando = datetime.strptime(cel[idt][:19], "%d/%m/%Y %H:%M:%S") + DC_FUSO      # hora de Rio Branco
+        except ValueError:
             continue
         out.append({"source": cel[io], "disposition": disposicao, "cdrTrunk": {"name": DC_TRONCO},
-                    "callDate": f"{m.group(3)}-{m.group(2)}-{m.group(1)}T{m.group(4)}"})
+                    "callDate": quando.strftime("%Y-%m-%dT%H:%M:%S")})
     return out
 
 
@@ -148,10 +152,13 @@ def directcall_token(cli: httpx.Client):
 
 
 def buscar_dia_dc(cli: httpx.Client, tok: str, dia: date) -> list:
-    """Recebidas do dia em Rio Branco: as NÃO atendidas e as atendidas (para a regra "atendida depois")."""
+    """Recebidas do dia (de Rio Branco) em Rio Branco: as NÃO atendidas e as atendidas (para a regra "atendida depois").
+    O painel pede a hora de Brasília: o dia de Rio Branco vai das 02:00 do dia às 01:59 do dia seguinte em Brasília."""
     out = []
+    a = datetime.combine(dia, datetime.min.time()) - DC_FUSO
+    b = a + timedelta(days=1, seconds=-1)
     for rel, disp in (("ligacoes-recebidas-nao-atendidas", "NO ANSWER"), ("ligacoes-recebidas", "ANSWERED")):
-        r = cli.get(f"{DC_PAINEL}/{rel}/access_token/{tok}/dataInicio/{dia:%Y-%m-%d}_00-00-00/dataFim/{dia:%Y-%m-%d}_23-59-59"
+        r = cli.get(f"{DC_PAINEL}/{rel}/access_token/{tok}/dataInicio/{a:%Y-%m-%d_%H-%M-%S}/dataFim/{b:%Y-%m-%d_%H-%M-%S}"
                     f"/qtd_por_pagina/1000", headers={"user-agent": "Mozilla/5.0"}, follow_redirects=True, timeout=120)
         if r.status_code >= 300 or "Origem" not in r.text:
             raise RuntimeError(f"relatório {rel} da Directcall não veio ({r.status_code})")

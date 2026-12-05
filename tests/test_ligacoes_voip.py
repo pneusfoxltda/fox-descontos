@@ -42,11 +42,14 @@ lin = lambda n, d: f"<tr><td>LINHA</td><td>{n}</td><td>CELULAR - BRASIL</td><td>
 html_na = "<table>" + cab + lin("5568999990001", "04/12/2026 14:29:09") + lin("5568999990001", "04/12/2026 15:02:00") + lin("5568999990002", "04/12/2026 09:55:36") + "</table>"
 html_at = "<table>" + cab + lin("5568999990002", "04/12/2026 10:20:00") + "</table>"
 dc = lv.ler_relatorio_dc(html_na, "NO ANSWER") + lv.ler_relatorio_dc(html_at, "ANSWERED")
-assert len(dc) == 4 and dc[0]["callDate"] == "2026-12-04T14:29:09" and lv.loja_do_tronco(dc[0]["cdrTrunk"]["name"]) == "XAPURI"
+assert len(dc) == 4 and dc[0]["callDate"] == "2026-12-04T12:29:09" and lv.loja_do_tronco(dc[0]["cdrTrunk"]["name"]) == "XAPURI"
 assert lv.telefone(dc[0]["source"]) == "68999990001"
 novos, mot, atend = lv.escolher(dc, date(2026, 12, 4), set())
-assert [n["tel_chave"] for n in novos] == ["99990001"] and novos[0]["loja"] == "XAPURI" and novos[0]["ligacao_hora"] == "15:02"
+assert [n["tel_chave"] for n in novos] == ["99990001"] and novos[0]["loja"] == "XAPURI" and novos[0]["ligacao_hora"] == "13:02"
 assert novos[0]["ligacao_tipo"] == "nao_atendida" and mot["atendida depois"] == 1 and "99990002" in atend
+# hora de Brasília → Rio Branco (−2 h): 01:30 de Brasília ainda é o dia anterior em Rio Branco
+x = lv.ler_relatorio_dc("<table>" + cab + lin("5568999990003", "05/12/2026 01:30:00") + "</table>", "NO ANSWER")
+assert x[0]["callDate"] == "2026-12-04T23:30:00", x
 assert lv.ler_relatorio_dc("<html>Faça o login</html>", "NO ANSWER") == []
 os.environ.pop("DIRECTCALL_USUARIO", None)
 assert lv.directcall_token(None) is None                               # sem os segredos: Rio Branco fica de fora
