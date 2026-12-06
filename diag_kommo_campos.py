@@ -3,7 +3,19 @@ Só nomes de campos e contagens (sem valores de cliente)."""
 import os, collections, httpx
 BASE = "https://foxpneusltda.kommo.com/api/v4"
 H = {"Authorization": "Bearer " + os.environ["KOMMO_TOKEN"].strip()}
-c = httpx.Client(timeout=60)
+c0 = httpx.Client(timeout=60)
+import time
+class C:
+    def get(self, url, headers=None):
+        for t in range(6):
+            try:
+                r = c0.get(url, headers=headers)
+                if r.status_code != 429: return r
+            except httpx.TransportError:
+                pass
+            time.sleep(3 * (t + 1))
+        return c0.get(url, headers=headers)
+c = C()
 campos, pg = [], 1
 while True:
     r = c.get(f"{BASE}/leads/custom_fields?limit=250&page={pg}", headers=H)
