@@ -196,6 +196,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
     com 5% para visita em 48 h · 21x · cobrir orçamento com o gerente; regra de ouro: contrapartida = dia da visita),
     cobrir orçamento na mesma ligação. **Regras da Fox**: não faz entrega; **preço garantido pela data da cotação:
     7 dias (cotação do televendas) ou 3 dias (cotação da loja)**; nunca travar box nem separar pneu.
+  · **Ensinadas em 06/12/2026** (Monitor "não soube responder", texto do TI): "quero aprender a vender" = o caminho (orçamento feito: mensagem,
+    até 3 tentativas, entender o que faltou: negociação, preço, parcelamento ou comprou em outro lugar; vender de primeira: entender o que o cliente
+    precisa; aulas do Flávio) + menu do treino · "qual é seu telefone" = não tenho telefone, sou a assistente virtual · "dispensa/folga amanhã" = fale
+    com o seu gerente, sempre com o motivo · "não é a Kessya / eu sou o Gilcimar" = esquece `fe_tv_quem` · "insistir é ruim?" começa com "Depende" ·
+    **nas Ligações** (`fernanda-ligacoes.js`): "esses 3 somente?" confere e lista as pendências · "já está sendo respondida" = "Tudo bem, perfeito"
+    + as pendências · "quantidade de pneus hoje" = medidas das cotações em aberto da pessoa (o relatório 782403 não traz a quantidade de pneus de
+    cada cotação, só a medida) · "venda" = as vendas ganhas da pessoa.
   · **"Quantos pneus hoje?"** (Monitor "não soube responder", 27/11/2026): `respostaPneusHoje` no fernanda-ajuda.js (antes da
     treinadora e dos pneus) lê `window.FE_RES` (exposto no `desenharVarejo()` do resultados.html: por loja hoje, pneus de hoje,
     pneus do mês). Fora de /resultados leva até lá.
