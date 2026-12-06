@@ -95,6 +95,11 @@ def t_cruzar_e_montar():
     assert t["medida"] == "175/75R14" and t["segs"] == {"Misto": 1, "Liso": 1} and t["fechadas"] == 2
     assert r["caminhos"]["telefone"] == 2 and r["caminhos"]["cotacao"] == 1 and r["caminhos"]["codigo"] == 1
     assert r["misto_top"] == [("175/75R14", 1)]
+    # a mesma O.S. achada pelo telefone E pela cotação: os 2 caminhos, uma venda só
+    l = dict(base, id=9, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"})
+    o = [{"cot": "950", "dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": False, "tels": {"92314455"}}]
+    im.cruzar([l], {"92314455": [(D(2026, 11, 2), "950")]}, {}, {}, defaultdict(set), o)
+    assert len(l["compras"]) == 1 and l["compras"][0]["caminhos"] == {"telefone", "cotacao"}
 
 
 def t_codigo_generico():

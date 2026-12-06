@@ -456,9 +456,8 @@ def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> None:
                 codigos.add(x["cod"]); vistas.add(id(x))
             codigos |= {c for c, ts in tel_por_cod.items() if t in ts}
         for n in nums:
-            for x in os_cot.get(n, []):
-                if id(x) not in vistas:
-                    compras.append({"dia": x["dia"], "valor": x["valor"], "caminho": "cotacao", "op": x["op"]})
+            for x in os_cot.get(n, []):     # mesmo que já achada pelo telefone: marca os 2 caminhos (o dia junta numa venda só)
+                compras.append({"dia": x["dia"], "valor": x["valor"], "caminho": "cotacao", "op": x["op"]})
                 codigos.add(x["cod"]); vistas.add(id(x))
         # caminho 3: só as vendas desse código que NÃO foram achadas pelo telefone nem pela cotação (cadastro com outro telefone)
         for c in codigos - genericos - {"", "0", "1"}:
