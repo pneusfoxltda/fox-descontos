@@ -1,0 +1,51 @@
+name: Inteligência de mercado
+
+# Seção "12. Inteligência de mercado" das Estatísticas do televendas (TI, 06/12/2026): medidas mais procuradas por loja,
+# cotações, vendas (3 caminhos no Movere, regra dos 60 dias) e motivos de perda. Também preenche Produtos e Segmento nos
+# cartões do Kommo que estão vazios. Todo sábado, pronto às 7h de Porto Velho (UTC−4).
+# Disparo de fora (workflow_dispatch) no sábado às 6h; o cron abaixo é a reserva (o horário do GitHub atrasa ou pula).
+on:
+  schedule:
+    - cron: '30 10 * * 6'   # reserva: sábado 6h30 de Porto Velho
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada (nem no Kommo)'
+        type: boolean
+        default: false
+      preencher_kommo:
+        description: 'Preencher Produtos e Segmento nos cartões vazios do Kommo'
+        type: boolean
+        default: true
+
+concurrency:
+  group: inteligencia-mercado
+  cancel-in-progress: false
+
+jobs:
+  mercado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx
+
+      - name: Kommo + conversas + Movere → inteligência de mercado
+        env:
+          PYTHONUNBUFFERED: '1'
+          KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+          PREENCHER_KOMMO: ${{ (github.event_name == 'schedule' || inputs.preencher_kommo) && '1' || '0' }}
+        run: python inteligencia_mercado.py
