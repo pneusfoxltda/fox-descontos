@@ -1,8 +1,10 @@
 """
 Avisos das Ligações das lojas no computador e no celular (notificação push do navegador).
 
-Acordado pelo Sync Televendas (7h45, 9h45, 13h45, 16h45 de Porto Velho, seg–sáb; o bom dia espera e sai às 8h); turnos manha1, manha2,
-tarde1 e tarde2 (fim do dia). A Fernanda fala como uma coordenadora (decisão do TI, 24/11/2026):
+6 avisos por dia (TI, 06/12/2026), acordado pelo Sync Televendas uns minutos antes e esperando a hora certa: manha1 8h (bom dia,
+quantos recebeu), manha2 10h (pendentes), manha3 12h (almoço: a missão da tarde), tarde1 14h (bom almoço, focar nos pendentes),
+tarde2 16h (quase encerrando, reforço), fim 17h55 (como foi o dia). Sábado: 8h, 10h e o resumo às 11h55. Ao tocar no aviso de
+pendentes, a página abre com a Fernanda mostrando a lista (?pendentes=1). A ligação não atendida tem aviso na hora (ligacoes_voip.py). A Fernanda fala como uma coordenadora (decisão do TI, 24/11/2026):
   · vendedor: quantos clientes recebeu hoje, o de maior valor para começar, quantos faltam, se mudar a
     estratégia, e o resumo do fim do dia (ligações, agendamentos, mensagens, vendas);
   · gerente da loja: a loja e CADA vendedor (quem falou com quantos, quem não falou com nenhum, quem não
@@ -18,7 +20,7 @@ próprio navegador (Google, Apple, Microsoft).
 A chave dos avisos (VAPID) é criada pelo próprio robô na 1ª vez e fica na tabela push_config,
 que só a chave de serviço lê. O registro do GitHub Actions é público: aqui só se imprimem contagens.
 
-Rodar à mão: TURNO=manha1|manha2|tarde1|tarde2 (sem TURNO = pelo horário) e DRY_RUN=1 (não envia).
+Rodar à mão: TURNO=manha1|manha2|manha3|tarde1|tarde2|fim (sem TURNO = pelo horário) e DRY_RUN=1 (não envia).
 Testes: python tests/test_avisos_ligacoes.py
 """
 import base64
@@ -132,18 +134,37 @@ def enviar(cli, insc: dict, aviso: dict, publica_b64: str, privada_b64: str) -> 
 
 
 # ── Os números e o texto do aviso ─────────────────────────────────────────────
-def esperar_ate_8h(agora: datetime, turno: str, manual: bool) -> int:
-    """Segundos até as 8h para o 'bom dia' (no máximo 25 min). Rodada à mão ou de teste não espera."""
-    if turno != "manha1" or manual:
+# 6 avisos por dia (TI, 06/12/2026): 3 de manhã e 3 à tarde. Sábado (loja fecha ao meio-dia): 8h, 10h e o resumo às 11h55.
+TURNOS = ("manha1", "manha2", "manha3", "tarde1", "tarde2", "fim")
+HORA_TURNO = {"manha1": (8, 0), "manha2": (10, 0), "manha3": (12, 0), "tarde1": (14, 0), "tarde2": (16, 0), "fim": (17, 55)}
+HORA_FIM_SABADO = (11, 55)
+
+
+def hora_do_turno(turno: str, dia: date) -> tuple:
+    return HORA_FIM_SABADO if turno == "fim" and dia.weekday() == 5 else HORA_TURNO[turno]
+
+
+def esperar_ate(agora: datetime, turno: str, manual: bool) -> int:
+    """Segundos até a hora certa do aviso (no máximo 25 min): o despertador acorda este robô uns 10 a 15 min antes
+    (7h45 → 8h, 9h45 → 10h, … 17h45 → 17h55). Rodada à mão ou de teste não espera."""
+    if manual:
         return 0
-    oito = agora.replace(hour=8, minute=0, second=0, microsecond=0)
-    seg = int((oito - agora).total_seconds())
+    h, m = hora_do_turno(turno, agora.date())
+    alvo = agora.replace(hour=h, minute=m, second=0, microsecond=0)
+    seg = int((alvo - agora).total_seconds())
     return seg if 0 < seg <= 25 * 60 else 0
+
+
+def esperar_ate_8h(agora: datetime, turno: str, manual: bool) -> int:   # nome antigo (testes)
+    return esperar_ate(agora, turno, manual) if turno == "manha1" else 0
 
 
 def turno_do_horario(agora: datetime) -> str:
     h = agora.hour + agora.minute / 60
-    return "manha1" if h < 9.5 else "manha2" if h < 12 else "tarde1" if h < 15.5 else "tarde2"
+    if agora.weekday() == 5 and h >= 11.25:
+        return "fim"                                       # sábado: o resumo do dia sai às 11h55
+    return ("manha1" if h < 9 else "manha2" if h < 11 else "manha3" if h < 13 else
+            "tarde1" if h < 15 else "tarde2" if h < 17.25 else "fim")
 
 
 def nome_curto(p: dict) -> str:
@@ -185,10 +206,38 @@ def dia_da_lista(ligs: list, hoje: date):
     return max(dias) if dias else None
 
 
+def recebido_hoje(l: dict, hoje: date, dia) -> bool:
+    """Entrou na lista hoje: as cotações do dia da lista (ontem) + as ligações não atendidas de hoje (entram na hora)."""
+    if l.get("origem") == "ligacao":
+        return l.get("data_cotacao") == hoje.isoformat()
+    return bool(dia) and l.get("data_cotacao") == dia
+
+
+def de_onde(l: dict, p: dict) -> str:
+    """'ligacao' (ligação não atendida) · 'meu' (orçamento que a própria pessoa fez) · 'divisao' (recebido na divisão:
+    cotação do gerente, de outro vendedor ou do televendas)."""
+    if l.get("origem") == "ligacao":
+        return "ligacao"
+    op = str(l.get("operador") or "").strip().lower().split(" ")[0]
+    nomes = {str(p.get(k) or "").strip().lower().split(" ")[0] for k in ("apelido", "nome")} - {""}
+    return "meu" if l.get("origem") == "loja" and op and op in nomes else "divisao"
+
+
+def origem_pendentes(pend: list, p: dict) -> str:
+    """'3 dos seus orçamentos, 2 ligações não atendidas e 1 recebido na divisão'"""
+    c = {"meu": 0, "ligacao": 0, "divisao": 0}
+    for l in pend:
+        c[de_onde(l, p)] += 1
+    partes = ([plural(c["meu"], "dos seus orçamentos", "dos seus orçamentos")] if c["meu"] else []) + \
+             ([plural(c["ligacao"], "ligação não atendida", "ligações não atendidas")] if c["ligacao"] else []) + \
+             ([plural(c["divisao"], "recebido na divisão", "recebidos na divisão")] if c["divisao"] else [])
+    return _lista_nomes(partes) if partes else ""
+
+
 def numeros(lista: list, hoje: date, dia=None) -> dict:
     """Números de um grupo de clientes (de um vendedor, de uma loja ou da rede)."""
     h = hoje.isoformat()
-    do_dia = [l for l in lista if dia and l.get("data_cotacao") == dia]
+    do_dia = [l for l in lista if recebido_hoje(l, hoje, dia)]
     pessoa = lambda l: l["status"] != "pendente" and not eh_robo(l.get("status_por"))
     pend_dia = [l for l in do_dia if l["status"] == "pendente"]
     top = max(pend_dia or [l for l in lista if l["status"] == "pendente"] or [None],
@@ -198,7 +247,8 @@ def numeros(lista: list, hoje: date, dia=None) -> dict:
         "falou": sum(1 for l in do_dia if pessoa(l)),                           # já tiveram contato de alguém
         "pend": len(pend_dia),                                                  # da lista de hoje, sem contato
         "pend_todos": sum(1 for l in lista if l["status"] == "pendente"),
-        "antigos": sum(1 for l in lista if l["status"] == "pendente" and l.get("data_cotacao") != dia),
+        "antigos": sum(1 for l in lista if l["status"] == "pendente" and not recebido_hoje(l, hoje, dia)),
+        "ligacoes": sum(1 for l in do_dia if l.get("origem") == "ligacao"),
         "ligou": sum(1 for l in do_dia if l["status"] in ("nao_atende", "retornar", "sem_interesse") and pessoa(l)),
         "nao": sum(1 for l in lista if l["status"] == "nao_atende"),
         "msg": sum(1 for l in do_dia if l["status"] == "aguardando_wa"),
@@ -209,6 +259,16 @@ def numeros(lista: list, hoje: date, dia=None) -> dict:
         "ag_atras": sum(1 for l in lista if l["status"] == "agendou" and l.get("agendado_para") and l["agendado_para"] < h),
         "top": top,
     }
+
+
+def resultado(n: dict) -> str:
+    """'Resultado: 1 venda, 2 agendaram e 1 aguardando retorno no WhatsApp.' (só o que aconteceu)"""
+    partes = [x for x in (plural(n["ganha"], "venda", "vendas") if n["ganha"] else "",
+                          ("1 agendou" if n["agend"] == 1 else f"{n['agend']} agendaram") if n["agend"] else "",
+                          f"{n['msg']} aguardando retorno no WhatsApp" if n["msg"] else "",
+                          plural(n["ligou"], "ligação sem agendar", "ligações sem agendar") if n["ligou"] else "",
+                          plural(n["perdida"], "venda perdida", "vendas perdidas") if n["perdida"] else "") if x]
+    return ("Resultado: " + _lista_nomes(partes) + ".") if partes else "Ainda sem venda ou agendamento hoje."
 
 
 def _linhas_vendedores(meus: list, vendedores: list, hoje: date, dia) -> list:
@@ -248,8 +308,9 @@ def montar_aviso(turno: str, p: dict, ligs: list, hoje: date, ctx: dict = None):
     oi = f", {nome}" if nome else ""
     ativos_hoje = ctx.get("ativos_hoje") or set()
     vendedores = ctx.get("vendedores") or []
-    saud = {"manha1": "Bom dia", "manha2": "Oi", "tarde1": "Boa tarde", "tarde2": "Fim do dia"}[turno]
-    titulo = f"🦊 {saud}{oi}!" if turno != "tarde2" else f"🦊 Fim do dia{oi}"
+    saud = {"manha1": "Bom dia", "manha2": "Já são 10h", "manha3": "Hora do almoço", "tarde1": "Boa tarde",
+            "tarde2": "Já são 16h", "fim": "Como foi o seu dia"}[turno]
+    titulo = f"🦊 {saud}{oi}!" if turno != "fim" else f"🦊 Como foi o seu dia{oi}"
 
     def resumo_dia(n):   # "X ligações, X mensagens no WhatsApp, X agendamentos e X vendas"
         return (f"{plural(n['ligou'], 'ligação', 'ligações')} sem agendar, {plural(n['msg'], 'mensagem', 'mensagens')} no WhatsApp esperando retorno, "
@@ -265,32 +326,40 @@ def montar_aviso(turno: str, p: dict, ligs: list, hoje: date, ctx: dict = None):
         atras = f" ⚠️ {plural(n['ag_atras'], 'agendamento passou', 'agendamentos passaram')} da data: ligue e dê o resultado." if n["ag_atras"] else ""
         top = n["top"]
         maior = f" O de maior valor é {reais(top['valor'])} (cotação {top.get('cotacao')})." if top and n["pend_todos"] else ""
+        pend = [l for l in meus if l["status"] == "pendente"]
+        de = origem_pendentes(pend, p)
+        ver = " Toque aqui que eu te mostro a lista. 👇" if pend else ""
+        lig = (" 📞 1 cliente ligou para a loja e não foi atendido: retorne primeiro!" if n["ligacoes"] == 1 else
+               f" 📞 {n['ligacoes']} clientes ligaram para a loja e não foram atendidos: retorne primeiro!") if n["ligacoes"] and turno == "manha1" else ""
         if turno == "manha1":
-            corpo = ((f"Te mandamos {plural(n['dia'], 'cliente', 'clientes')} hoje." if n["dia"] else "Hoje não chegou cliente novo para você.") +
+            corpo = ((f"Você recebeu {plural(n['dia'], 'cliente', 'clientes')} hoje." if n["dia"] else "Hoje não chegou cliente novo para você.") +
                      (f" Que tal começar agora ligando (ou mandando mensagem)?{maior}" if n["pend_todos"] else "") +
                      (f" Ainda tem {plural(n['antigos'], 'cliente', 'clientes')} de dias anteriores sem contato." if n["antigos"] else "") +
-                     ag + atras + " Tenha um excelente dia, conto contigo: vamos vender muito juntos! 💪")
+                     lig + ag + atras + " Tenha um excelente dia, conto contigo: vamos vender muito juntos! 💪")
         elif turno == "manha2":
-            if n["pend"]:
-                corpo = f"Ainda {'está pendente' if n['pend'] == 1 else 'estão pendentes'} {plural(n['pend'], 'cliente', 'clientes')} de hoje. Aconteceu algo?"
-            elif n["pend_todos"]:
-                corpo = f"Os de hoje já tiveram contato 👏, mas ainda {faltam(n['pend_todos'])} de dias anteriores."
-            else:
-                corpo = "Você já falou com todos os seus clientes. Mandou bem! 👏"
-            if n["falou"] and not n["agend"] and not n["ganha"]:
-                corpo += " Ainda não conseguimos nenhum agendamento: vamos mudar a estratégia?"
-            corpo += (" Ligue primeiro; se o cliente atender, registre e me conte na Anotação o que houve, que eu te ajudo no próximo contato." +
-                      (f" {plural(n['nao'], 'cliente não atendeu', 'clientes não atenderam')}: tente pelo WhatsApp." if n["nao"] else "") + ag)
+            corpo = ((f"Você ainda tem {plural(len(pend), 'cliente pendente', 'clientes pendentes')} de contato" + (f" ({de})" if de else "") + "." + ver)
+                     if pend else "Você já falou com todos os seus clientes. Mandou bem! 👏") + lig + \
+                    (f" {plural(n['nao'], 'cliente não atendeu', 'clientes não atenderam')}: tente pelo WhatsApp." if n["nao"] else "") + ag
+        elif turno == "manha3":
+            corpo = ("Você está indo para o almoço, bom apetite! 🍽️ " +
+                     (f"Mas lembre que à tarde temos uma missão: {plural(len(pend), 'cliente ainda sem contato', 'clientes ainda sem contato')}" + (f" ({de})" if de else "") + "." + ver
+                      if pend else "E com a manhã fechada: todos os seus clientes já tiveram contato. 👏") + atras)
         elif turno == "tarde1":
-            corpo = ((f"Dos {n['dia']} clientes de hoje, você já falou com {n['falou']}" + (f" e ainda {faltam(n['pend'])}." if n["pend"] else ". 👏")) if n["dia"] else
-                     (f"Ainda {faltam(n['pend_todos'])} sem contato." if n["pend_todos"] else "Todos os seus clientes já tiveram contato. 👏"))
-            corpo += ((" Você tem até as 17h: quanto mais rápido, mais chance de virar venda. Bora?" if n["pend_todos"] else " Agora é hora de retomar quem não atendeu e confirmar os agendados.") +
-                      (f" {plural(n['nao'], 'não atendeu', 'não atenderam')}: tente pelo WhatsApp." if n["nao"] else "") + ag + atras)
-        else:   # fim do dia: como foi o dia dele
-            corpo = (f"Hoje ficou assim: você falou com {n['falou']} dos {plural(n['dia'], 'cliente', 'clientes')} de hoje ({resumo_dia(n)})." if n["dia"] else
-                     f"Hoje ficou assim: {resumo_dia(n)}.") + \
-                    (f" Ainda {faltam(n['pend_todos'])} sem contato: é agora ou nunca!" if n["pend_todos"] else " Todos tiveram contato. 👏") + \
-                    " Amanhã vamos com tudo converter mais clientes em vendas. Se precisar de ajuda, me avise! 💪"
+            corpo = ("Espero que tenha tido um bom almoço! 😊 " +
+                     (f"Agora vamos focar em finalizar os clientes que ainda estão pendentes de contato: {len(pend)}" + (f" ({de})" if de else "") + "." + ver
+                      if pend else "Todos os seus clientes já tiveram contato: agora é retomar quem não atendeu e confirmar os agendados.") +
+                     (f" {plural(n['nao'], 'não atendeu', 'não atenderam')}: tente pelo WhatsApp." if n["nao"] else "") + ag + atras)
+        elif turno == "tarde2":
+            corpo = ("Já estamos quase encerrando o nosso expediente. ⏳ " +
+                     (f"Reforço: ainda {'tem 1 cliente pendente' if len(pend) == 1 else f'tem {len(pend)} clientes pendentes'} de contato" + (f" ({de})" if de else "") + "." + ver
+                      if pend else "Você já falou com todos os seus clientes hoje. Mandou bem! 👏") + atras)
+        else:   # 17h55 (sábado 11h55): como foi o dia dele
+            ficou = "ficou 1 pendente" if n["pend"] == 1 else f"ficaram {n['pend']} pendentes"
+            corpo = (f"Você recebeu {plural(n['dia'], 'cliente', 'clientes')}" + (f" ({plural(n['ligacoes'], 'ligação não atendida', 'ligações não atendidas')})" if n["ligacoes"] else "") +
+                     f", entrou em contato com {n['falou']} e {ficou}. " if n["dia"] else "Hoje não chegou cliente novo. ") + \
+                    resultado(n) + \
+                    (f" Ainda {faltam(n['pend_todos'])} sem contato no total." if n["pend_todos"] else " Todos tiveram contato. 👏") + \
+                    " Obrigada pelo empenho! Amanhã vamos com tudo. 💪"
 
     # ── GERENTE DA LOJA: os vendedores dele ──
     elif pap == "gerente":
@@ -324,8 +393,9 @@ def montar_aviso(turno: str, p: dict, ligs: list, hoje: date, ctx: dict = None):
                 corpo = (f"Como estão os vendedores: {lista_v}." if lista_v else f"Ainda {faltam(n['pend_todos'])} sem contato." if n["pend_todos"] else "Todos os clientes já tiveram contato. 👏") + \
                         (" Vamos falar com quem está atrasado? Temos que vender muito para a meta da loja!" if n["pend_todos"] else "")
             corpo += cobrar
-        elif turno == "tarde1":
-            corpo = ("Tudo bem por aí? Que tal falarmos de novo com os vendedores? " +
+        elif turno in ("manha3", "tarde1", "tarde2"):
+            corpo = ({"manha3": "Antes do almoço, como estão os vendedores? ", "tarde1": "Tudo bem por aí? Que tal falarmos de novo com os vendedores? ",
+                      "tarde2": "Já estamos quase encerrando o expediente. "}[turno] +
                      (f"Os clientes de hoje estão assim: {lista_v}." if lista_v else f"Ainda {faltam(n['pend_todos'])} sem contato." if n["pend_todos"] else "Todos os clientes já tiveram contato. 👏") +
                      (" Eles têm até as 17h: quanto mais rápido, mais chance de converter em venda." if n["pend_todos"] else "") + cobrar +
                      (f" ⚠️ {plural(n['ag_atras'], 'agendamento atrasado', 'agendamentos atrasados')} sem resultado." if n["ag_atras"] else ""))
@@ -335,46 +405,224 @@ def montar_aviso(turno: str, p: dict, ligs: list, hoje: date, ctx: dict = None):
                      (f" {_lista_nomes(sumidos)} não {'entrou' if len(sumidos) == 1 else 'entraram'} hoje no sistema de ligações: vamos cobrar?" if sumidos else "") +
                      (f" Ainda dá tempo de converter os {n['pend_todos']} que faltam. Conto contigo!" if n["pend_todos"] else " Todos os clientes tiveram contato. 👏"))
 
-    # ── JONATHAN (gerente de todas as lojas) e ADMIN: resumo de tudo nas lojas ──
+    # ── JONATHAN (gerente de todas as lojas) e ADMIN: resumo de tudo nas lojas (TI, 06/12/2026) ──
     else:
         if not ligs:
             return None
-        gerentes = ctx.get("gerentes") or {}
-        n = numeros(ligs, hoje, dia)
-        por_loja = []
-        for lj in sorted({l["loja"] for l in ligs if l.get("loja")}):
-            nl = numeros([l for l in ligs if l.get("loja") == lj], hoje, dia)
-            if nl["dia"] or nl["pend_todos"]:
-                por_loja.append((lj, nl))
-        pct = lambda nl: round(100 * nl["falou"] / nl["dia"]) if nl["dia"] else 100
-        ger = lambda lj: f" (gerente: {gerentes[lj]})" if gerentes.get(lj) else ""
-        ordem = sorted(por_loja, key=lambda x: (pct(x[1]), -x[1]["dia"]))
-        quadro = " · ".join(f"{lj} {nl['falou']}/{nl['dia']} ({pct(nl)}%)" for lj, nl in ordem if nl["dia"])
-        zerados = [lj for lj, nl in por_loja if nl["dia"] and not nl["falou"]]
-        fracos = [lj for lj, nl in por_loja if nl["dia"] and nl["falou"] and pct(nl) < 30]
-        alerta = ((f" 🚨 A loja {zerados[0]}{ger(zerados[0])} ainda não falou com nenhum cliente." if len(zerados) == 1 else
-                   " 🚨 Ainda não falaram com nenhum cliente: " + ", ".join(lj + ger(lj) for lj in zerados) + ".") if zerados else "") + \
-                 (" Abaixo de 30%: " + ", ".join(lj + ger(lj) for lj in fracos) + "." if fracos else "")
-        if turno == "manha1":
-            corpo = ((f"Hoje as lojas receberam {plural(n['dia'], 'cliente', 'clientes')}: " +
-                      ", ".join(f"{lj} {nl['dia']}" for lj, nl in sorted(por_loja, key=lambda x: -x[1]['dia']) if nl["dia"]) + "." if n["dia"] else
-                      "Hoje não chegou cliente novo para as lojas.") +
-                     (f" Ainda tem {plural(n['antigos'], 'cliente', 'clientes')} de dias anteriores sem contato." if n["antigos"] else "") +
-                     (f" 📅 {plural(n['ag_hoje'], 'cliente agendado', 'clientes agendados')} para vir hoje nas lojas." if n["ag_hoje"] else "") +
-                     " Bora cobrar os gerentes cedo? Quanto mais rápido o contato, mais vendas! 💪")
-        elif turno in ("manha2", "tarde1"):
-            corpo = ((f"Como estão as lojas (falaram com / receberam): {quadro}." if quadro else f"Ainda {faltam(n['pend_todos'])} sem contato nas lojas.") +
-                     alerta +
-                     (f" Na rede: {n['falou']} de {n['dia']} com contato, {plural(n['agend'], 'agendamento', 'agendamentos')} e {plural(n['ganha'], 'venda', 'vendas')} até agora." if n["dia"] else "") +
-                     (" Que tal uma mensagem para os gerentes cobrarem os vendedores?" if zerados or fracos else " Bom trabalho das lojas, vamos manter o ritmo!"))
-            if turno == "manha2":
-                titulo = f"🦊 Opa{oi}!"
+        corpo, titulo = aviso_rede(turno, ligs, hoje, dia, ctx, oi, titulo)
+    return {"titulo": titulo, "corpo": corpo.strip(), "url": LINK + ("?pendentes=1" if turno in ("manha2", "manha3", "tarde1", "tarde2") else ""),
+            "tag": "fe-lig-" + turno}
+
+
+# ── Rede (Jonathan e admin) · TI, 06/12/2026 ──────────────────────────────────────────────────────────────
+def _quando(h: dict):
+    try:
+        return datetime.fromisoformat(str(h.get("quando")).replace("Z", "+00:00")).astimezone(TZ_LOJA)
+    except (TypeError, ValueError):
+        return None
+
+
+def contatos_de_hoje(ligs: list, hist: list, hoje: date) -> list:
+    """[(ligacao, quem, quando)] · o 1º registro de PESSOA (não robô/divisão) de cada cliente hoje."""
+    por_id = {l["id"]: l for l in ligs}
+    vistos, out = set(), []
+    for h in sorted(hist, key=lambda h: str(h.get("quando") or "")):
+        q, w = _quando(h), str(h.get("quem") or "")
+        if not q or q.date() != hoje or eh_robo(w) or h.get("ligacao_id") not in por_id or h["ligacao_id"] in vistos:
+            continue
+        if str(h.get("obs") or "").lower().startswith(("responsável", "responsavel", "férias", "ferias", "divis")):
+            continue
+        vistos.add(h["ligacao_id"])
+        out.append((por_id[h["ligacao_id"]], w.strip().lower(), q))
+    return out
+
+
+def tempo(minutos: float) -> str:
+    m = int(round(minutos))
+    return f"{m} min" if m < 60 else f"{m // 60}h{m % 60:02d}"
+
+
+def aviso_rede(turno: str, ligs: list, hoje: date, dia, ctx: dict, oi: str, titulo: str):
+    """Jonathan / admin: 8h a divisão · 10h quem não está trabalhando · 12h resumo da manhã e quem cobrar · 14h quais lojas
+    estão trabalhando (%) · 16h o que mudou desde as 14h · 17h55 o dia: % por loja, 3 melhores e 3 piores vendedores e as
+    ligações não atendidas (quantas retornadas e quanto tempo demorou)."""
+    gerentes = ctx.get("gerentes") or {}
+    hist = ctx.get("hist") or []
+    n = numeros(ligs, hoje, dia)
+    lojas = []
+    for lj in sorted({l["loja"] for l in ligs if l.get("loja")}):
+        nl = numeros([l for l in ligs if l.get("loja") == lj], hoje, dia)
+        if nl["dia"] or nl["pend_todos"]:
+            lojas.append((lj, nl))
+    pct = lambda nl: round(100 * nl["falou"] / nl["dia"]) if nl["dia"] else 100
+    ger = lambda lj: f" (gerente {gerentes[lj]})" if gerentes.get(lj) else ""
+    com = [(lj, nl) for lj, nl in lojas if nl["dia"]]
+    zerados = [lj for lj, nl in com if not nl["falou"]]
+    fracos = [lj for lj, nl in com if nl["falou"] and pct(nl) < 30]
+    trabalhando = sorted([(lj, nl) for lj, nl in com if nl["falou"]], key=lambda x: -pct(x[1]))
+    quadro = lambda lst: ", ".join(f"{lj} {pct(nl)}% ({nl['falou']}/{nl['dia']})" for lj, nl in lst)
+    cobrar = zerados + fracos
+    if turno == "manha1":
+        corpo = ((f"Hoje as lojas receberam {plural(n['dia'], 'cliente', 'clientes')}, divididos assim: " +
+                  ", ".join(f"{lj} {nl['dia']}" for lj, nl in sorted(com, key=lambda x: -x[1]['dia'])) + "." if n["dia"] else
+                  "Hoje não chegou cliente novo para as lojas.") +
+                 (f" 📞 {plural(n['ligacoes'], 'é ligação não atendida', 'são ligações não atendidas')}." if n["ligacoes"] else "") +
+                 (f" Ainda tem {plural(n['antigos'], 'cliente', 'clientes')} de dias anteriores sem contato." if n["antigos"] else ""))
+    elif turno == "manha2":
+        if not cobrar:
+            corpo = f"As lojas estão trabalhando: {quadro(trabalhando)}. 👏" if trabalhando else "Ainda sem clientes de hoje nas lojas."
         else:
-            corpo = ((f"Hoje a rede ficou assim: {n['falou']} de {n['dia']} clientes com contato ({pct(n)}%), " if n["dia"] else "Hoje a rede ficou assim: ") +
-                     f"{resumo_dia(n)}." + (f" Por loja: {quadro}." if quadro else "") + alerta +
-                     (f" Ainda {faltam(n['pend_todos'])} sem contato nas lojas." if n["pend_todos"] else "") +
-                     " Vale cobrar os gerentes amanhã cedo.")
-    return {"titulo": titulo, "corpo": corpo.strip(), "url": LINK, "tag": "fe-lig-" + turno}
+            corpo = ((("🚨 Não entraram em contato com ninguém hoje: " + ", ".join(lj + ger(lj) for lj in zerados) + ".") if zerados else "") +
+                     ((" Entraram em contato com poucos (menos de 30%): " + ", ".join(f"{lj}{ger(lj)} {pct(dict(com)[lj])}%" for lj in fracos) + ".") if fracos else "")).strip()
+            if trabalhando:
+                corpo += f" Trabalhando: {quadro(trabalhando)}."
+    elif turno == "manha3":
+        corpo = (f"Resumo da manhã: {n['falou']} de {n['dia']} clientes com contato ({pct(n)}%), {plural(n['agend'], 'agendamento', 'agendamentos')} e "
+                 f"{plural(n['ganha'], 'venda', 'vendas')}." if n["dia"] else "Resumo da manhã: sem clientes novos hoje.") + \
+                (" Aconselho cobrar " + _lista_nomes([lj + ger(lj) for lj in cobrar]) + ": " +
+                 ("não estão" if len(cobrar) > 1 else "não está") + " entrando em contato com os clientes de hoje." if cobrar else " Todas as lojas trabalharam de manhã. 👏")
+    elif turno == "tarde1":
+        titulo = f"🦊 Boa tarde{oi}, tudo bem?"
+        if not com:
+            corpo = "Já estamos na parte da tarde. Hoje não tem cliente novo nas lojas."
+        elif not zerados:
+            corpo = f"Já estamos na parte da tarde e todas as lojas estão trabalhando: {quadro(trabalhando)}."
+        else:
+            corpo = (f"Já estamos na parte da tarde. Estão trabalhando: {quadro(trabalhando)}." if trabalhando else "Já estamos na parte da tarde e nenhuma loja entrou em contato com os clientes de hoje.") + \
+                    " Ainda sem nenhum contato: " + ", ".join(lj + ger(lj) for lj in zerados) + "."
+    elif turno == "tarde2":
+        desde = datetime(hoje.year, hoje.month, hoje.day, 14, 0, tzinfo=TZ_LOJA)
+        depois = [(l, q) for l, _, q in contatos_de_hoje(ligs, hist, hoje) if q >= desde]
+        por = {}
+        for l, _ in depois:
+            por[l.get("loja")] = por.get(l.get("loja"), 0) + 1
+        if not depois:
+            corpo = "Depois do último aviso (14h) não teve mudança: está tudo igual. "
+        else:
+            corpo = "Depois do último aviso (14h): " + ", ".join(f"{lj} +{k} {'contato' if k == 1 else 'contatos'}" for lj, k in sorted(por.items(), key=lambda x: -x[1])) + ". "
+        corpo += (f"Agora: {quadro(trabalhando)}." if trabalhando else "") + \
+                 (" Ainda sem nenhum contato: " + ", ".join(lj + ger(lj) for lj in zerados) + "." if zerados else "")
+    else:   # 17h55: como foi o dia
+        titulo = f"🦊 Como foi o dia nas lojas{oi}"
+        contatos = contatos_de_hoje(ligs, hist, hoje)
+        corpo = ((f"Trabalho das lojas hoje: {quadro(sorted(com, key=lambda x: -pct(x[1])))}. Rede: {pct(n)}% ({n['falou']}/{n['dia']}). " if com else "Hoje não teve cliente novo. ") +
+                 resultado(n) + " ")
+        # 3 melhores e 3 piores vendedores (contatos de hoje nos clientes deles)
+        vend = [v for v in ctx.get("vendedores") or [] if v.get("ativo", True) and not v.get("ferias")]
+        feitos = {}
+        for l, quem, _ in contatos:
+            feitos[quem] = feitos.get(quem, 0) + 1
+        linhas = []
+        for v in vend:
+            meus = [l for l in ligs if l.get("responsavel_id") == v["id"]]
+            tem = sum(1 for l in meus if recebido_hoje(l, hoje, dia) or l["status"] == "pendente")
+            if tem:
+                linhas.append((feitos.get(nome_historico(v), 0), tem, f"{nome_curto(v)} ({v.get('loja') or ''})"))
+        if linhas:
+            melhores = sorted([x for x in linhas if x[0]], key=lambda x: (-x[0], x[1]))[:3]
+            piores = sorted([x for x in linhas if x not in melhores], key=lambda x: (x[0], -x[1]))[:3]
+            if melhores:
+                corpo += "🏆 Destaques: " + ", ".join(f"{nm} {k} {'contato' if k == 1 else 'contatos'}" for k, _, nm in melhores) + ". "
+            if piores:
+                corpo += "⚠️ Fizeram menos: " + ", ".join(f"{nm} {'nenhum contato' if k == 0 else str(k) + (' contato' if k == 1 else ' contatos')} ({t} na lista)" for k, t, nm in piores) + ". "
+        # Ligações não atendidas de hoje: quantas retornadas e quanto tempo depois de entrar no sistema
+        lig_hoje = [l for l in ligs if l.get("origem") == "ligacao" and l.get("data_cotacao") == hoje.isoformat()]
+        if lig_hoje:
+            prim = {l["id"]: q for l, _, q in contatos if l.get("origem") == "ligacao"}
+            esperas = []
+            for l in lig_hoje:
+                if l["id"] in prim and l.get("criado_em"):
+                    try:
+                        c = datetime.fromisoformat(str(l["criado_em"]).replace("Z", "+00:00"))
+                        esperas.append(max(0, (prim[l["id"]] - c).total_seconds() / 60))
+                    except ValueError:
+                        pass
+            ret = sum(1 for l in lig_hoje if l["id"] in prim)
+            corpo += (f"📞 Ligações não atendidas: {len(lig_hoje)}, a equipe retornou {ret}" +
+                      (f" (em média {tempo(sum(esperas) / len(esperas))} depois de entrar no sistema)" if esperas else "") +
+                      (f" e {len(lig_hoje) - ret} {'ficou' if len(lig_hoje) - ret == 1 else 'ficaram'} sem retorno." if len(lig_hoje) > ret else ". 👏"))
+    return corpo, titulo
+
+
+# ── Aviso NA HORA da ligação não atendida (TI, 06/12/2026; chamado pelo ligacoes_voip.py) ─────────────────
+DIAS_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def aviso_ligacao(l: dict, p: dict, hoje: date) -> dict:
+    """'Você recebeu um cliente que ligou para a sua loja e não foi atendido.' Tocar abre a página direto nesse cliente.
+    Sem nome nem telefone do cliente: só a hora da ligação."""
+    nome = nome_curto(p)
+    hora = str(l.get("ligacao_hora") or "")[:5]
+    d = l.get("data_cotacao") or hoje.isoformat()
+    quando = "" if d == hoje.isoformat() else " no sábado" if date.fromisoformat(d).weekday() == 5 else \
+             " ontem" if d == (hoje - timedelta(days=1)).isoformat() else f" na {DIAS_SEMANA[date.fromisoformat(d).weekday()]}"
+    ura = l.get("ligacao_tipo") == "ura"
+    return {"titulo": f"📞 Ligação não atendida{', ' + nome if nome else ''}!",
+            "corpo": (f"Você recebeu um cliente que ligou para a sua loja{quando}{' às ' + hora if hora else ''} e "
+                      + ("ficou retido na URA" if ura else "não foi atendido") + ". Consegue retornar agora? Toque aqui que eu te levo direto nele. 👇"),
+            "url": f"{LINK}?cliente={l['id']}", "tag": f"fe-lig-ligacao-{l['id']}"}
+
+
+def mandar_avisos(cli, chave, avisos: dict, dry: bool = False) -> dict:
+    """Manda {perfil_id: aviso} para os aparelhos de cada pessoa (push_inscricoes). Sem a chave dos avisos, não manda."""
+    out = {"enviados": 0, "removidos": 0, "falhas": 0}
+    avisos = {k: v for k, v in avisos.items() if v}
+    if not avisos:
+        return out
+    conf = sb_get(cli, chave, "push_config?select=chave_publica,chave_privada&id=eq.1")
+    if not conf:
+        return out
+    publica, privada = conf[0]["chave_publica"], conf[0]["chave_privada"]
+    ids = ",".join(sorted(avisos))
+    for insc in sb_get(cli, chave, f"push_inscricoes?select=id,perfil_id,endpoint,p256dh,auth,falhas&perfil_id=in.({ids})"):
+        aviso = avisos.get(insc["perfil_id"])
+        if not aviso:
+            continue
+        if dry:
+            out["enviados"] += 1
+            continue
+        try:
+            st = enviar(cli, insc, aviso, publica, privada)
+        except httpx.HTTPError:
+            st = 0
+        if st in (200, 201, 202):
+            out["enviados"] += 1
+        elif st in (404, 410):
+            out["removidos"] += 1
+            cli.delete(f"{SUPABASE_URL}/rest/v1/push_inscricoes?id=eq.{insc['id']}", headers=sb_headers(chave))
+        else:
+            out["falhas"] += 1
+    return out
+
+
+def avisar_ligacoes(cli, chave, ids: list, hoje: date, dry: bool = False) -> dict:
+    """As ligações não atendidas que acabaram de entrar (já divididas): avisa o responsável de cada uma, no aparelho e na
+    raposa da página (avisos_fernanda, turno 'lig-ID')."""
+    if not ids:
+        return {"enviados": 0}
+    ligs = sb_get(cli, chave, "ligacoes?select=id,loja,responsavel_id,data_cotacao,ligacao_hora,ligacao_tipo"
+                              f"&id=in.({','.join(str(i) for i in ids)})")
+    resp = sorted({l["responsavel_id"] for l in ligs if l.get("responsavel_id")})
+    if not resp:
+        return {"enviados": 0, "sem_responsavel": len(ligs)}
+    pessoas = {p["id"]: p for p in sb_get(cli, chave, f"perfis?select=id,nome,apelido,ativo,ferias&id=in.({','.join(resp)})")}
+    avisos, guardar = {}, []
+    for l in sorted(ligs, key=lambda x: (x.get("data_cotacao") or "", x.get("ligacao_hora") or "")):
+        p = pessoas.get(l.get("responsavel_id"))
+        if not p or not p.get("ativo", True) or p.get("ferias"):
+            continue
+        a = aviso_ligacao(l, p, hoje)
+        avisos[p["id"]] = a                                   # o aparelho mostra a mais nova de cada pessoa
+        guardar.append({"perfil_id": p["id"], "dia": hoje.isoformat(), "turno": f"lig-{l['id']}", "titulo": a["titulo"], "texto": a["corpo"]})
+    if guardar and not dry:
+        try:
+            cli.post(f"{SUPABASE_URL}/rest/v1/avisos_fernanda?on_conflict=perfil_id,dia,turno",
+                     headers=sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"}), json=guardar)
+        except httpx.HTTPError:
+            pass
+    out = mandar_avisos(cli, chave, avisos, dry)
+    out["pessoas"] = len(avisos)
+    return out
 
 
 # ── Registro da rodada (🩺 Monitor; só contagens) ─────────────────────────────
@@ -462,14 +710,14 @@ def main() -> int:
         print("😴 Domingo: sem avisos (só de segunda a sábado).")
         return 0
     turno = (os.environ.get("TURNO", "") or "").strip() or turno_do_horario(agora)
-    if turno not in ("manha1", "manha2", "tarde1", "tarde2"):
+    if turno not in TURNOS:
         print(f"❌ Turno desconhecido: {turno}")
         return 1
     print(f"🕗 Turno: {turno} · {agora.strftime('%d/%m %H:%M')}" + (" (teste: não envia)" if dry else ""))
-    # O "bom dia" sai às 8h em ponto (decisão do TI): o despertador acorda este robô às 7h45, então ele espera
-    espera = esperar_ate_8h(agora, turno, dry or bool((os.environ.get("TURNO", "") or "").strip()))
+    # Cada aviso sai na hora certa (8h, 10h, 12h, 14h, 16h, 17h55): o despertador acorda este robô uns minutos antes
+    espera = esperar_ate(agora, turno, dry or bool((os.environ.get("TURNO", "") or "").strip()))
     if espera:
-        print(f"⏳ O bom dia sai às 8h: esperando {espera // 60} min")
+        print(f"⏳ Este aviso sai às {'%dh%02d' % hora_do_turno(turno, hoje)}: esperando {espera // 60} min")
         time.sleep(espera)
 
     with httpx.Client(timeout=30) as cli:
@@ -498,7 +746,7 @@ def main() -> int:
                                      "&or=(papel_ligacoes.not.is.null,funcoes.cs.{admin})")
         perfis = {p["id"]: p for p in pessoas}
         desde = (hoje - timedelta(days=DIAS)).isoformat()
-        q_ligs = ("ligacoes?select=id,cotacao,loja,status,status_por,valor,data_cotacao,agendado_para,responsavel_id"
+        q_ligs = ("ligacoes?select=id,cotacao,loja,status,status_por,valor,data_cotacao,agendado_para,responsavel_id,origem,operador,criado_em"
                   f"&data_cotacao=gte.{desde}&order=id")
         try:   # "fora do controle" (SQL 40) não entra nos avisos
             ligs = sb_get(cli, chave, q_ligs + "&fora_controle=is.false")
@@ -506,13 +754,14 @@ def main() -> int:
             ligs = sb_get(cli, chave, q_ligs)
         inicio_dia = datetime(hoje.year, hoje.month, hoje.day, tzinfo=TZ_LOJA).astimezone(timezone.utc).isoformat()
         try:
-            hist = sb_get(cli, chave, f"ligacoes_historico?select=quem&quando=gte.{inicio_dia}")
+            hist = sb_get(cli, chave, f"ligacoes_historico?select=ligacao_id,quem,quando,obs&quando=gte.{inicio_dia}")
         except Exception:
             hist = []
         ctx = {
             "vendedores": [p for p in pessoas if p.get("papel_ligacoes") == "vendedor"],
             "gerentes": {p["loja"]: nome_curto(p) for p in pessoas if p.get("papel_ligacoes") == "gerente" and p.get("loja") and p.get("ativo", True)},
             "ativos_hoje": {str(h.get("quem") or "").strip().lower() for h in hist},
+            "hist": hist,
         }
         avisos = {pid: montar_aviso(turno, p, ligs, hoje, ctx) for pid, p in perfis.items()}
         guardar_para_fernanda(cli, chave, avisos, turno, hoje, dry)

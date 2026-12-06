@@ -342,7 +342,7 @@ body.claro .tabwrap{box-shadow:0 1px 3px rgba(0,0,0,.06);} body.claro .tema-pop{
     <div class="trava-cx">
       <img src="/logo-fox.png" alt="" width="56" height="56">
       <h2 id="trava-tit">Ligue os avisos da Fernanda para continuar</h2>
-      <p id="trava-txt">Eu te aviso de segunda a sábado, <b>2 vezes de manhã e 2 à tarde</b>, com os seus clientes do dia. Só números, nada de dados de cliente.</p>
+      <p id="trava-txt">Eu te aviso de segunda a sábado, <b>3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você)</b>, com os seus clientes do dia. Só números, nada de dados de cliente.</p>
       <button class="trava-bt" id="trava-bt">🔔 Ligar avisos</button>
       <small id="trava-det" style="display:none;margin-top:8px;opacity:.75;font-size:11px;word-break:break-word"></small>
       <div class="trava-passos" id="trava-passos" style="display:none">
@@ -1477,6 +1477,21 @@ window.FE_LIG = {
   },
 };
 const avisarFernanda = () => window.dispatchEvent(new Event("fe-lig"));
+// Tocou no aviso (TI, 06/12/2026): ?cliente=ID → abre direto o cliente da ligação não atendida;
+// ?pendentes=1 → a Fernanda abre mostrando os clientes pendentes de contato. Depois tira do endereço.
+window.addEventListener("fe-lig", function abrirDoAviso() {
+  const q = new URLSearchParams(location.search), id = Number(q.get("cliente")), pend = q.get("pendentes");
+  if (!id && !pend) return;
+  window.removeEventListener("fe-lig", abrirDoAviso);
+  history.replaceState(null, "", location.pathname);
+  setTimeout(() => {
+    if (id && porIdTodas.get(id)) window.FE_LIG.abrirCliente(id);
+    if (typeof window.feOpen === "function" && window.feLig) {
+      window.feOpen();
+      window.feLig.mostrarPendentes(id ? "cliente" : "pendentes", id);
+    }
+  }, 900);
+});
 
 // ── AVISOS NO COMPUTADOR E NO CELULAR (notificação push; SQL 17 + robô avisos_ligacoes.py) ──
 // Grátis: o navegador entrega. O aviso só traz números. Cada pessoa liga/desliga no 🔔 ou pela Fernanda.
@@ -1511,7 +1526,7 @@ const AVISOS = {
       if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64paraBytes(chave)});
       await AVISOS.salvar(sub); botaoAviso.salvo = true;
       const nome = (perfil.apelido || primeiro(perfil.nome) || "").trim();
-      reg.showNotification("🦊 Avisos ligados!", {body: `Pronto${nome ? ", " + nome : ""}! Vou te avisar de segunda a sábado, 2 vezes de manhã e 2 à tarde.`, icon: "/icone-192.png", tag: "fe-lig-teste"});
+      reg.showNotification("🦊 Avisos ligados!", {body: `Pronto${nome ? ", " + nome : ""}! Vou te avisar de segunda a sábado, 3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você).`, icon: "/icone-192.png", tag: "fe-lig-teste"});
       return "ativo";
     } catch (e) { console.warn("avisos:", e); AVISOS.ultimoErro = ((e && e.name) || "Erro") + ": " + ((e && e.message) || e); return "erro"; }
   },
@@ -1529,7 +1544,7 @@ const AVISOS = {
     return "desligado";
   },
   TEXTO: {
-    ativo: "Avisos ligados neste aparelho. 🔔 Vou te avisar de segunda a sábado, 2 vezes de manhã e 2 à tarde.",
+    ativo: "Avisos ligados neste aparelho. 🔔 Vou te avisar de segunda a sábado, 3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você).",
     dispensado: "O navegador não mostrou (ou fechou) a pergunta dos avisos. Se apareceu um sininho riscado 🔕 na barra de endereço, clique nele e escolha \"Permitir\".",
     desligado: "Os avisos estão desligados neste aparelho.",
     negado: "O navegador está bloqueando os avisos deste site. Para liberar: clique no cadeado (ou no ⓘ) ao lado do endereço, em \"Notificações\", escolha \"Permitir\" e tente de novo.",
@@ -1587,7 +1602,7 @@ function mostrarTrava(on, bloqueado, sino) {
   if (!on) return;
   const nome = (perfil.apelido || primeiro(perfil.nome) || "").trim();
   $("trava-tit").textContent = (nome ? nome + ", l" : "L") + "igue os avisos da Fernanda para continuar";
-  $("trava-txt").innerHTML = "Eu te aviso de segunda a sábado, <b>2 vezes de manhã e 2 à tarde</b>, " +
+  $("trava-txt").innerHTML = "Eu te aviso de segunda a sábado, <b>3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você)</b>, " +
     (ehVendedor ? "com os seus clientes do dia" : gerenteLoja ? "com os números da sua loja e de cada vendedor" : "com os números de cada loja") +
     ". Os avisos aparecem no computador (ou celular) e aqui comigo, na raposa. Só números, nada de dados de cliente.";
   $("trava-passos").style.display = bloqueado || sino ? "" : "none";

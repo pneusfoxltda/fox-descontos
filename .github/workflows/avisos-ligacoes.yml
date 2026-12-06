@@ -2,19 +2,22 @@ name: Avisos das Ligações (computador e celular)
 
 # Manda o aviso da Fernanda para quem ligou os avisos nas Ligações das lojas.
 # Segunda a sábado, horário de Porto Velho (UTC−4), decisão do TI:
-#   acordado pelo Sync Televendas às 7h45 (o bom dia espera e sai às 8h), 9h45, 13h45 e 16h45 (fim do dia).
+#   6 avisos (TI, 06/12/2026): 8h, 10h, 12h, 14h, 16h e 17h55 (como foi o dia); sábado 8h, 10h e o resumo às 11h55.
+#   Acordado pelo Sync Televendas (7h45, 9h45, 11h45, 13h45, 15h45, 17h45) e espera a hora certa.
 #   Os horários abaixo são só reserva (o GitHub atrasa); o mesmo aviso nunca sai duas vezes no dia.
 # Só números, nada de nome ou telefone de cliente. Sem custo.
 on:
   schedule:
-    - cron: '0 12,14,18 * * 1-6'
-    - cron: '30 20 * * 1-6'
+    - cron: '5 12,14 * * 1-6'      # reserva: 8h05 e 10h05
+    - cron: '5 16,18,20 * * 1-5'   # 12h05, 14h05, 16h05
+    - cron: '58 21 * * 1-5'        # 17h58
+    - cron: '58 15 * * 6'          # sábado 11h58
   workflow_dispatch:
     inputs:
       turno:
         description: 'Qual aviso mandar'
         type: choice
-        options: [pelo horário, manha1, manha2, tarde1, tarde2]
+        options: [pelo horário, manha1, manha2, manha3, tarde1, tarde2, fim]
         default: pelo horário
       teste:
         description: 'Só mostrar o que faria, sem enviar'

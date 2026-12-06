@@ -21,7 +21,8 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/ligacoes.html";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(janelas => {
-    for (const j of janelas) if (j.url.includes("/ligacoes")) return j.focus();
+    // Página já aberta: leva até o endereço do aviso (o cliente da ligação ou a lista de pendentes) e traz para frente
+    for (const j of janelas) if (j.url.includes("/ligacoes")) return (url.includes("?") && j.navigate ? j.navigate(url).then(w => (w || j).focus()) : j.focus());
     return self.clients.openWindow(url);
   }));
 });

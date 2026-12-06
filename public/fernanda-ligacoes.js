@@ -296,7 +296,7 @@
       if (st !== "desligado" && st !== "iphone_instalar") return;
       try { localStorage.setItem("fe_lig_avisos_oferta", "1"); } catch (e) {}
       bot("Quer que eu te avise aqui no " + (/Mobi|Android|iPhone/.test(navigator.userAgent) ? "celular" : "computador") +
-          ", mesmo com a página fechada? 🔔 De segunda a sábado, 2 vezes de manhã e 2 à tarde, só com os seus números.");
+          ", mesmo com a página fechada? 🔔 De segunda a sábado, 3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você), só com os seus números.");
       chips(["Sim, quero receber avisos", ...CHIPS.slice(0, 3)]);
     });
   }
@@ -314,7 +314,12 @@
     if (ja) return true;
     const bub = document.getElementById("feBub"), painel = document.getElementById("fePanel");
     const txt = (m.titulo ? m.titulo + " " : "") + m.texto;
-    if (painel && painel.classList.contains("on")) { bot((m.titulo ? m.titulo + "\n\n" : "") + m.texto); chips(CHIPS); }
+    if (painel && painel.classList.contains("on")) {
+      bot((m.titulo ? m.titulo + "\n\n" : "") + m.texto);
+      if (/^lig-\d+$/.test(m.turno)) mostrarPendentes("cliente", Number(m.turno.slice(4)));
+      else if (/^(manha2|manha3|tarde1|tarde2)$/.test(m.turno)) mostrarPendentes("pendentes");
+      else chips(CHIPS);
+    }
     else if (bub) { const fx = bub.querySelector(".fx"); bub.textContent = ""; if (fx) bub.appendChild(fx); bub.appendChild(document.createTextNode(txt)); bub.style.display = ""; }
     try { localStorage.setItem(chave, "1"); localStorage.setItem(chaveAviso(), "1"); } catch (e) {}
     return true;
@@ -353,5 +358,21 @@
     ".fe-lig-mais{font-size:12px;color:#6B7280;margin:2px 0 6px}";
   document.head.appendChild(st);
 
-  window.feLig = {resposta, boasVindas, mostrarBalao, mensagemDoPeriodo, numeros};
+  // Aberta pelo aviso do computador/celular (TI, 06/12/2026): a ligação não atendida ou a lista de pendentes
+  function mostrarPendentes(tipo, id) {
+    const F = L(); if (!F || !F.pronto()) return;
+    if (tipo === "cliente") {
+      const l = numeros().meus.find(x => x.id === id);
+      if (l) { bot("📞 Esse é o cliente que ligou para a sua loja e não foi atendido. Retorne agora: ligue ou mande WhatsApp pelos botões! 👇"); listaClientes([l], () => "ligação não atendida" + (l.ligacao_hora ? " às " + l.ligacao_hora : ""), 1); }
+      else bot("Esse cliente já não está na sua lista (outra pessoa pode ter retornado). 👍");
+      return;
+    }
+    const lst = numeros().semContato.slice().sort((a, b) => (b.origem === "ligacao") - (a.origem === "ligacao") || Number(b.valor || 0) - Number(a.valor || 0));
+    if (!lst.length) { bot("Você não tem nenhum cliente pendente agora. Mandou bem! 👏"); return; }
+    bot(`Aqui estão os seus ${plural(lst.length, "cliente pendente", "clientes pendentes")} de contato (as ligações primeiro, depois os de maior valor): 👇`);
+    listaClientes(lst, l => (l.origem === "ligacao" ? "📞 ligação não atendida" : F.fmtR0(l.valor)) + (l.medida ? " · " + l.medida : ""), 10);
+    html(`<button class="fe-lig-bt" onclick="FE_LIG.abrirAba('pendentes')">Abrir os pendentes →</button>`);
+  }
+
+  window.feLig = {resposta, boasVindas, mostrarBalao, mensagemDoPeriodo, numeros, mostrarPendentes};
 })();

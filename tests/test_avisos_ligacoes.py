@@ -82,9 +82,19 @@ def test_bom_dia_espera_ate_as_8h():
 
 
 def test_turno_pelo_horario():
-    t = lambda h, m=0: av.turno_do_horario(datetime(2026, 11, 23, h, m))
-    assert (t(8), t(10), t(14), t(16, 30)) == ("manha1", "manha2", "tarde1", "tarde2")
-    assert (t(9, 40), t(12, 10), t(15, 40)) == ("manha2", "tarde1", "tarde2")
+    t = lambda h, m=0, d=23: av.turno_do_horario(datetime(2026, 11, d, h, m))
+    # 6 avisos (TI, 06/12/2026): acordado uns minutos antes de 8h, 10h, 12h, 14h, 16h e 17h55
+    assert (t(7, 50), t(9, 50), t(11, 50), t(13, 50), t(15, 50), t(17, 47)) == av.TURNOS
+    assert (t(8, 5), t(10, 5), t(12, 5), t(14, 5), t(16, 5), t(18, 5)) == av.TURNOS      # reserva atrasada
+    assert (t(7, 50, 28), t(9, 50, 28), t(11, 47, 28)) == ("manha1", "manha2", "fim")    # sábado: resumo às 11h55
+
+
+def test_cada_aviso_espera_a_sua_hora():
+    t = lambda h, m, d=23: datetime(2026, 11, d, h, m, tzinfo=av.TZ_LOJA)
+    assert [av.esperar_ate(t(h, 48), tu, False) // 60 for h, tu in ((7, "manha1"), (9, "manha2"), (11, "manha3"), (13, "tarde1"), (15, "tarde2"))] == [12] * 5
+    assert av.esperar_ate(t(17, 47), "fim", False) == 8 * 60
+    assert av.esperar_ate(t(11, 47, 28), "fim", False) == 8 * 60        # sábado 11h55
+    assert av.esperar_ate(t(17, 47), "fim", True) == 0
 
 
 FEL = {"id": "u-fel", "nome": "Felipe Seixas", "apelido": "Felipe", "loja": "MATRIZ", "papel_ligacoes": "vendedor", "ativo": True, "ferias": False, "funcoes": []}
@@ -105,30 +115,46 @@ CTX = {"vendedores": [FEL, MAR, OUT], "gerentes": {"MATRIZ": "Wagner", "CACOAL":
 def test_avisos_do_vendedor():
     a = av.montar_aviso("manha1", FEL, LIGS, HOJE, CTX)
     assert a["titulo"] == "🦊 Bom dia, Felipe!"
-    assert "Te mandamos 3 clientes hoje" in a["corpo"] and "O de maior valor é R$ 3.370,68 (cotação 950001)" in a["corpo"]
+    assert "Você recebeu 3 clientes hoje" in a["corpo"] and "O de maior valor é R$ 3.370,68 (cotação 950001)" in a["corpo"]
     assert "1 cliente agendado" in a["corpo"] and "1 agendamento passou" in a["corpo"] and "conto contigo" in a["corpo"]
     a = av.montar_aviso("manha2", FEL, LIGS, HOJE, CTX)
-    assert a["titulo"] == "🦊 Oi, Felipe!" and "estão pendentes 2 clientes de hoje. Aconteceu algo?" in a["corpo"]
-    assert "nenhum agendamento: vamos mudar a estratégia?" in a["corpo"] and "me conte na Anotação" in a["corpo"]
+    assert a["titulo"] == "🦊 Já são 10h, Felipe!" and "Você ainda tem 2 clientes pendentes de contato" in a["corpo"]
+    assert "Toque aqui que eu te mostro a lista" in a["corpo"] and a["url"].endswith("/ligacoes.html?pendentes=1")
+    a = av.montar_aviso("manha3", FEL, LIGS, HOJE, CTX)
+    assert "indo para o almoço" in a["corpo"] and "à tarde temos uma missão: 2 clientes ainda sem contato" in a["corpo"]
     a = av.montar_aviso("tarde1", FEL, LIGS, HOJE, CTX)
-    assert a["titulo"] == "🦊 Boa tarde, Felipe!" and "Dos 3 clientes de hoje, você já falou com 1 e ainda faltam 2 clientes" in a["corpo"]
-    assert "até as 17h" in a["corpo"] and "1 não atendeu: tente pelo WhatsApp" in a["corpo"]
+    assert a["titulo"] == "🦊 Boa tarde, Felipe!" and "bom almoço" in a["corpo"] and "pendentes de contato: 2" in a["corpo"]
+    assert "1 não atendeu: tente pelo WhatsApp" in a["corpo"]
     a = av.montar_aviso("tarde2", FEL, LIGS, HOJE, CTX)
-    assert a["titulo"] == "🦊 Fim do dia, Felipe" and "você falou com 1 dos 3 clientes de hoje (1 ligação sem agendar" in a["corpo"]
-    assert "Se precisar de ajuda, me avise" in a["corpo"] and a["url"].endswith("/ligacoes.html")
+    assert "quase encerrando" in a["corpo"] and "Reforço: ainda tem 2 clientes pendentes" in a["corpo"]
+    a = av.montar_aviso("fim", FEL, LIGS, HOJE, CTX)
+    assert a["titulo"] == "🦊 Como foi o seu dia, Felipe" and "Você recebeu 3 clientes, entrou em contato com 1 e ficaram 2 pendentes" in a["corpo"]
+    assert "Resultado: 1 ligação sem agendar." in a["corpo"] and a["url"].endswith("/ligacoes.html")
 
 
-def test_sempre_4_mensagens_por_dia():
+def test_pendentes_por_origem_e_ligacao_de_hoje():
+    """De onde vieram os pendentes: orçamento da própria pessoa, ligação não atendida (entra no mesmo dia) ou divisão."""
+    ligs = [dict(L(1, "u-fel", "pendente"), origem="loja", operador="FELIPE SEIXAS"),
+            dict(L(2, "u-fel", "pendente"), origem="loja", operador="WAGNER RAIOL"),
+            dict(L(3, "u-fel", "pendente", d=HOJE.isoformat()), origem="ligacao"),
+            dict(L(4, "u-fel", "pendente", d=HOJE.isoformat()), origem="ligacao")]
+    a = av.montar_aviso("manha1", FEL, ligs, HOJE, CTX)
+    assert "Você recebeu 4 clientes hoje" in a["corpo"] and "2 clientes ligaram para a loja e não foram atendidos" in a["corpo"]
+    a = av.montar_aviso("tarde1", FEL, ligs, HOJE, CTX)
+    assert "(1 dos seus orçamentos, 2 ligações não atendidas e 1 recebido na divisão)" in a["corpo"]
+
+
+def test_sempre_6_mensagens_por_dia():
     tudo_feito = [L(1, "u-fel", "venda_ganha"), L(2, "u-fel", "sem_interesse")]
     for p in (FEL, WAG, JON):
-        for t in ("manha1", "manha2", "tarde1", "tarde2"):
+        for t in av.TURNOS:
             assert av.montar_aviso(t, p, LIGS, HOJE, CTX), (p["id"], t)
             assert av.montar_aviso(t, p, tudo_feito, HOJE, CTX), (p["id"], t)     # mesmo com tudo feito, avisa (parabeniza)
     assert "Mandou bem" in av.montar_aviso("manha2", FEL, tudo_feito, HOJE, CTX)["corpo"]
 
 
 def test_sem_dados_de_cliente():
-    for t in ("manha1", "manha2", "tarde1", "tarde2"):
+    for t in av.TURNOS:
         for p in (FEL, WAG, JON):
             a = av.montar_aviso(t, p, LIGS + [dict(L(99, "u-fel", "pendente"), cliente="Zuleica Mendes", telefone="69 99999-0000")], HOJE, CTX)
             assert a is None or ("Zuleica" not in json.dumps(a) and "9999" not in json.dumps(a))
@@ -152,25 +178,51 @@ def test_gerente_cobra_cada_vendedor():
     assert "Marcos ainda não entrou hoje no sistema de ligações" in a["corpo"]
     a = av.montar_aviso("manha2", LUC, LIGS, HOJE, CTX)
     assert "ainda não entraram em contato com nenhum dos 2 clientes de hoje" in a["corpo"]
-    a = av.montar_aviso("tarde2", WAG, LIGS, HOJE, CTX)
+    a = av.montar_aviso("fim", WAG, LIGS, HOJE, CTX)
     assert "Marcos não entrou hoje no sistema de ligações: vamos cobrar?" in a["corpo"] and "Felipe não entrou" not in a["corpo"]
     assert "Por vendedor: Marcos ainda não falou com nenhum (1) · Felipe falou com 1" in a["corpo"]
 
 
 def test_jonathan_cobra_as_lojas():
+    """Jonathan (TI, 06/12/2026): 8h divisão · 10h quem não trabalha · 12h resumo e quem cobrar · 14h % de cada loja ·
+    16h o que mudou desde as 14h · 17h55 o dia, 3 melhores, 3 piores e o tempo de retorno das ligações."""
     a = av.montar_aviso("manha1", JON, LIGS, HOJE, CTX)
-    assert "Hoje as lojas receberam 6 clientes: MATRIZ 4, CACOAL 2" in a["corpo"]
+    assert "Hoje as lojas receberam 6 clientes, divididos assim: MATRIZ 4, CACOAL 2" in a["corpo"]
     a = av.montar_aviso("manha2", JON, LIGS, HOJE, CTX)
-    assert a["titulo"] == "🦊 Opa, Jonathan!" and "A loja CACOAL (gerente: Luciana) ainda não falou com nenhum cliente" in a["corpo"]
-    assert "CACOAL 0/2 (0%) · MATRIZ 1/4 (25%)" in a["corpo"] and "Abaixo de 30%: MATRIZ (gerente: Wagner)" in a["corpo"]
+    assert "Não entraram em contato com ninguém hoje: CACOAL (gerente Luciana)" in a["corpo"]
+    assert "Entraram em contato com poucos (menos de 30%): MATRIZ (gerente Wagner) 25%" in a["corpo"]
+    a = av.montar_aviso("manha3", JON, LIGS, HOJE, CTX)
+    assert "Resumo da manhã: 1 de 6 clientes com contato (17%)" in a["corpo"] and "Aconselho cobrar CACOAL (gerente Luciana) e MATRIZ (gerente Wagner)" in a["corpo"]
+    a = av.montar_aviso("tarde1", JON, LIGS, HOJE, CTX)
+    assert a["titulo"] == "🦊 Boa tarde, Jonathan, tudo bem?" and "Estão trabalhando: MATRIZ 25% (1/4)" in a["corpo"] and "Ainda sem nenhum contato: CACOAL" in a["corpo"]
     a = av.montar_aviso("tarde2", JON, LIGS, HOJE, CTX)
-    assert "1 de 6 clientes com contato (17%)" in a["corpo"] and "Por loja: CACOAL 0/2 (0%)" in a["corpo"]
+    assert "Depois do último aviso (14h) não teve mudança" in a["corpo"]
+    h = lambda i, quem, hh, mm: {"ligacao_id": i, "quem": quem, "quando": f"2026-11-23T{hh + 4:02d}:{mm:02d}:00+00:00", "obs": None}
+    lig = dict(L(20, "u-out", "nao_atende", d="2026-11-23", loja="CACOAL"), origem="ligacao", criado_em="2026-11-23T13:00:00+00:00")   # entrou 9h00
+    ctx = dict(CTX, hist=[h(1, "felipe", 9, 0), h(3, "felipe", 9, 30), h(8, "lurdes", 15, 0), h(20, "lurdes", 9, 40)])
+    ligs = LIGS + [lig]
+    a = av.montar_aviso("tarde2", JON, ligs, HOJE, ctx)
+    assert "Depois do último aviso (14h): CACOAL +1 contato" in a["corpo"]
+    a = av.montar_aviso("fim", JON, ligs, HOJE, ctx)
+    assert a["titulo"] == "🦊 Como foi o dia nas lojas, Jonathan"
+    assert "🏆 Destaques: Felipe (MATRIZ) 2 contatos, Lurdes (CACOAL) 2 contatos" in a["corpo"]
+    assert "Fizeram menos: Marcos (MATRIZ) nenhum contato" in a["corpo"]
+    assert "Ligações não atendidas: 1, a equipe retornou 1 (em média 40 min depois de entrar no sistema)" in a["corpo"]
+
+
+def test_aviso_na_hora_da_ligacao():
+    l = {"id": 77, "data_cotacao": "2026-11-23", "ligacao_hora": "14:04", "ligacao_tipo": "nao_atendida"}
+    a = av.aviso_ligacao(l, FEL, HOJE)
+    assert a["titulo"] == "📞 Ligação não atendida, Felipe!" and "ligou para a sua loja às 14:04 e não foi atendido" in a["corpo"]
+    assert a["url"].endswith("/ligacoes.html?cliente=77")
+    a = av.aviso_ligacao(dict(l, data_cotacao="2026-11-21", ligacao_tipo="ura"), FEL, HOJE)
+    assert "no sábado às 14:04 e ficou retido na URA" in a["corpo"]
 
 
 def test_robo_nao_conta_como_contato():
     ligs = [L(1, "u-fel", "agendou", ag="2026-11-25", por="Robô (Kommo)"), L(2, "u-fel", "pendente")]
-    a = av.montar_aviso("tarde1", FEL, ligs, HOJE, CTX)
-    assert "você já falou com 0" in a["corpo"]
+    a = av.montar_aviso("fim", FEL, ligs, HOJE, CTX)
+    assert "entrou em contato com 0" in a["corpo"]
 
 
 # ── Rodada completa com a rede imitada ──
