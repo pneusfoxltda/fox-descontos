@@ -17,6 +17,7 @@
   const CLASSE = {"destaque": ["⭐ Destaque", "#16a34a"], "dentro do esperado": ["✓ Dentro do esperado", "#475569"],
                   "precisa de apoio": ["⚠ Precisa de apoio", "#CC1F1F"], "inconclusivo": ["… Inconclusivo", "#9aabb8"]};
   let R = {}, ABERTOS = [], periodo = "mes", operadora = "", soAtrasados = true;
+  let M = {}, M_EM = "", mPer = "90d", mLoja = "";        // 12. Inteligência de mercado (mercado_resumo, SQL 49)
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
@@ -189,6 +190,72 @@
     return p.join("");
   }
 
+  // ── 12. Inteligência de mercado (briefing do TI, 06/12/2026) ─────────────────────────────────────────────────────────
+  const TIPO_PERDA = {comprou_outro: "🏪 Comprou em outro lugar", preco: "💲 Preço", sem_estoque: "📦 Sem estoque / não trabalhamos",
+                      sem_interesse: "⏸️ Sem interesse / adiou", sumiu: "🔇 Sumiu (recebeu o preço e não falou mais nada)", outros: "❔ Outros"};
+  const COR_SEG = {Liso: "#475569", Misto: "#b45309", Lameiro: "#7c2d12", "Não identificado": "#9aabb8"};
+  function segMix(segs) {
+    const t = Object.values(segs || {}).reduce((a, b) => a + b, 0);
+    return Object.entries(segs || {}).sort((a, b) => b[1] - a[1]).map(([s, n]) =>
+      `<span style="color:${COR_SEG[s] || "#475569"};font-weight:${s === "Misto" || s === "Lameiro" ? 700 : 400}">${E(s)} ${pct(t ? n / t : null)}</span>`).join(" · ");
+  }
+  function mercado() {
+    const ps = [["90d", "Últimos 90 dias"], ["desde_0109", "Desde 01/09/2026"]].filter(([k]) => M[k]);
+    const titulo = "12. Inteligência de mercado";
+    if (!ps.length) return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde.",
+      `<div style="font-size:13px;color:var(--fx-tx3,#7a8ba0)">Ainda sem dados. O robô roda todo sábado e fica pronto às 7h.</div>`);
+    if (!M[mPer]) mPer = ps[0][0];
+    const r = M[mPer], lojas = Object.keys(r.lojas || {});
+    if (mLoja && !r.lojas[mLoja]) mLoja = "";
+    const g = mLoja ? r.lojas[mLoja] : r.geral, top = mLoja ? r.lojas[mLoja].top : r.top_geral;
+    let h = `<div class="ft-bar" style="margin-bottom:10px">${ps.map(([k, n]) => `<button data-mp="${k}" class="${k === mPer ? "on" : ""}">${n}</button>`).join("")}
+      <select id="ft-mloja"><option value="">Todas as lojas</option>${lojas.map(l => `<option ${l === mLoja ? "selected" : ""}>${E(l)}</option>`).join("")}</select></div>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-bottom:10px">Atualizado ${E(M_EM)} · ${num(r.leads)} clientes entraram no Kommo · ${num(r.com_medida)} informaram a medida · ${num(r.com_conversa)} com a conversa lida</div>`;
+    const avisos = [];
+    if (r.recentes) avisos.push(`${num(r.recentes)} clientes entraram nos últimos 60 dias e ainda podem comprar: a conversão das últimas semanas parece menor e sobe nas próximas rodadas.`);
+    avisos.push(`Em muitas medidas de carro só existe pneu liso: o "Liso" que vem da cotação da IA mostra o que foi orçado, não uma escolha do cliente.`);
+    if (r.com_medida && r.com_conversa < r.com_medida * 0.8) avisos.push(`Parte das conversas antigas ainda não foi lida (carga pelo Chrome): sem a conversa, não dá para saber quem sumiu depois do preço, e esses clientes ficam em "Outros".`);
+    h += `<div class="ft-alerta">ℹ️ ${avisos.map(E).join("<br>ℹ️ ")}</div>`;
+    const perdidos = Math.max(0, g.cotacoes - g.fechadas);
+    h += `<div class="ft-grid">
+      <div class="ft-k"><span>Procuras</span><b>${num(g.procuras)}</b><small>clientes que pediram uma medida</small></div>
+      <div class="ft-k"><span>Cotações</span><b>${num(g.cotacoes)}</b><small>receberam o preço · ${pct(g.procuras ? g.cotacoes / g.procuras : null)}</small></div>
+      <div class="ft-k"><span>Fechadas</span><b>${num(g.fechadas)}</b><small>${num(g.vendas)} vendas · ${brl(g.faturamento)}</small></div>
+      <div class="ft-k"><span>Conversão da cotação</span><b>${pct(g.conv_cotacao, 1)}</b><small>fechou ÷ recebeu preço</small></div>
+      <div class="ft-k"><span>Conversão geral</span><b>${pct(g.conv_geral, 1)}</b><small>fechou ÷ procurou</small></div></div>`;
+    // Funil das perdas
+    const maxP = Math.max(1, ...Object.values(g.perdas || {}));
+    let perdas = `<div style="font-size:13px;margin-bottom:8px">De <b>${num(g.cotacoes)}</b> cotações, <b>${num(g.fechadas)}</b> fecharam (${pct(g.conv_cotacao, 1)}) e <b>${num(perdidos)}</b> se perderam (${pct(g.cotacoes ? perdidos / g.cotacoes : null, 1)}). Cada cliente perdido entra em um tipo só, nesta ordem de prioridade:</div>`;
+    perdas += `<div class="ft-tw"><table><tr><th style="text-align:left">Por que perdemos</th><th>Clientes</th><th>% das perdas</th><th style="width:35%"></th></tr>` +
+      Object.keys(TIPO_PERDA).map(t => { const n = (g.perdas || {})[t] || 0; return `<tr><td style="text-align:left">${TIPO_PERDA[t]}</td><td>${num(n)}</td><td>${pct(perdidos ? n / perdidos : null, 1)}</td><td><div style="height:10px;border-radius:5px;background:${t === "sumiu" || t === "preco" ? "#CC1F1F" : "#64748b"};width:${(n / maxP * 100).toFixed(0)}%"></div></td></tr>`; }).join("") + `</table></div>`;
+    const om = g.outros_motivos || [], of = g.outros_frases || [];
+    if (om.length || of.length) perdas += `<div style="font-size:12px;margin-top:8px;color:var(--fx-tx2,#475569)">${om.length ? `<b>Em "Outros", o motivo do Kommo:</b> ${om.map(([m, n]) => `${E(m)} (${num(n)})`).join(" · ")}<br>` : ""}${of.length ? `<b>Frases mais comuns em "Outros":</b> ${of.map(([f, n]) => `"${E(f)}" (${num(n)})`).join(" · ")}` : ""}</div>`;
+    if (g.perdas_sem_conversa) perdas += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">${num(g.perdas_sem_conversa)} perdas sem a conversa lida: o tipo saiu só do motivo do Kommo.</div>`;
+    h += `<h4 style="font-size:13px;margin:6px 0">📉 Funil de conversão e perdas${mLoja ? " · " + E(mLoja) : ""}</h4>` + perdas;
+    // Top 10 medidas
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🛞 As 10 medidas mais procuradas${mLoja ? " · " + E(mLoja) : " · todas as lojas"}</h4>
+      <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th></tr>` +
+      (top || []).map((x, i) => `<tr><td>${i + 1}</td><td><b>${E(x.medida)}</b></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td></tr>`).join("") + `</table></div>`;
+    // Por loja
+    if (!mLoja) {
+      h += `<h4 style="font-size:13px;margin:16px 0 6px">🏬 Por loja</h4><div class="ft-tw"><table><tr><th style="text-align:left">Loja</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th><th>Medida mais procurada</th><th style="text-align:left">Maior perda</th></tr>` +
+        lojas.map(l => { const x = r.lojas[l], t = (x.top || [])[0], mp = Object.entries(x.perdas || {}).sort((a, b) => b[1] - a[1])[0];
+          return `<tr><td style="text-align:left"><a href="#" data-ml="${E(l)}" style="color:inherit;font-weight:700">${E(l)}</a></td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td><td>${t ? `${E(t.medida)} <small style="color:#64748b">(${E(t.segmento)})</small>` : ""}</td><td style="text-align:left">${mp && mp[1] ? `${TIPO_PERDA[mp[0]]} (${num(mp[1])})` : ""}</td></tr>`; }).join("") + `</table></div>
+        <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Clique na loja para ver as 10 medidas dela. Loja = campo "Lojas" do cartão no Kommo.</div>`;
+      const sg = r.segmentos || {}, ts = Object.values(sg).reduce((a, b) => a + b, 0);
+      h += `<div class="ft-2" style="margin-top:14px"><div><h4 style="font-size:13px;margin:0 0 6px">Segmento pedido</h4>${["Liso", "Misto", "Lameiro", "Não identificado"].map(s => `<div style="font-size:13px">${E(s)}: <b>${pct(ts ? (sg[s] || 0) / ts : null)}</b> <small style="color:#64748b">(${num(sg[s] || 0)})</small></div>`).join("")}</div>
+        <div><h4 style="font-size:13px;margin:0 0 6px">Misto (A/T) mais procurado</h4>${(r.misto_top || []).slice(0, 6).map(([m, n]) => `<div style="font-size:13px">${E(m)} <small style="color:#64748b">(${num(n)})</small></div>`).join("") || "<small>Nenhum ainda</small>"}</div></div>`;
+    }
+    // Caminhos
+    const c = r.caminhos || {};
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como achamos as vendas no Movere</h4><div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
+      <tr><td style="text-align:left">1. Telefone direto na venda</td><td>${num(c.telefone)}</td><td>${num(c.so_telefone)}</td></tr>
+      <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
+      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>
+      <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
+    return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo sábado (pronto às 7h).", h);
+  }
+
   function desenhar() {
     const box = document.getElementById("funil-tv"); if (!box) return;
     // Períodos: os que o robô gravou (o ano passado só aparece quando a carga do histórico chegar lá)
@@ -319,11 +386,15 @@
     const fc = Object.entries(r.fontes_compra || {}), tf = fc.reduce((a, [, n]) => a + n, 0);
     if (tf) h += sec("11. De onde veio cada compra", "Como o sistema soube que o cliente comprou. Quanto mais vier do Movere (O.S. ou nota), mais confiável o número.",
       `<div class="ft-tw"><table><tr><th>Fonte</th><th>Compras</th><th>%</th></tr>` + fc.sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td style="text-align:left">${E(FONTES[k] || k)}</td><td>${num(n)}</td><td>${pct(n / tf, 1)}</td></tr>`).join("") + `</table></div>`);
+    h += mercado();
     h += sec("📋 Leitura estruturada", "Texto automático com os números do período.", `<div class="ft-leitura">${leitura(r, ops)}</div>`);
     box.querySelector(".ft-corpo").innerHTML = h;
     const a1 = document.getElementById("ft-atr"), a2 = document.getElementById("ft-tod");
     if (a1) a1.onclick = () => { soAtrasados = true; desenhar(); };
     if (a2) a2.onclick = () => { soAtrasados = false; desenhar(); };
+    box.querySelectorAll("[data-mp]").forEach(b => b.onclick = () => { mPer = b.dataset.mp; desenhar(); });
+    const ml = box.querySelector("#ft-mloja"); if (ml) ml.onchange = e => { mLoja = e.target.value; desenhar(); };
+    box.querySelectorAll("[data-ml]").forEach(a => a.onclick = ev => { ev.preventDefault(); mLoja = a.dataset.ml; desenhar(); ml && ml.scrollIntoView({behavior: "smooth", block: "center"}); });
     box.querySelector(".ft-hora").textContent = r && R._em ? "Atualizado " + R._em : "";
     const so = box.querySelector("#ft-op");
     so.innerHTML = `<option value="">Equipe toda</option>` + opList.map(n => `<option ${n === operadora ? "selected" : ""}>${E(n)}</option>`).join("");
@@ -334,8 +405,11 @@
     const box = document.getElementById("funil-tv");
     box.querySelector(".ft-corpo").innerHTML = `<div class="ft-sec">Carregando o funil…</div>`;
     try {
-      const [a, b] = await Promise.all([lerTV(`${SB_URL}/rest/v1/funil_resumo?select=periodo,dados,atualizado_em`),
-                                       lerTV(`${SB_URL}/rest/v1/funil_abertos?select=*&limit=5000`)]);
+      const [a, b, m] = await Promise.all([lerTV(`${SB_URL}/rest/v1/funil_resumo?select=periodo,dados,atualizado_em`),
+                                       lerTV(`${SB_URL}/rest/v1/funil_abertos?select=*&limit=5000`),
+                                       lerTV(`${SB_URL}/rest/v1/mercado_resumo?select=periodo,dados,atualizado_em`).catch(() => null)]);
+      M = {}; M_EM = "";
+      if (m && m.ok) (await m.json()).forEach(x => { M[x.periodo] = x.dados; M_EM = new Date(x.atualizado_em).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); });
       if (!a.ok) throw new Error(a.status === 404 ? "falta rodar o passo 33 no Supabase" : "erro " + a.status);
       const rows = await a.json();
       R = {}; rows.forEach(x => { R[x.periodo] = x.dados; R._em = new Date(x.atualizado_em).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); });
