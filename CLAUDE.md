@@ -701,6 +701,20 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Perda pela equipe × automática** (SQL 35 `perda_auto`, TI 28/11/2026): motivo na etapa "venda perdida" (loss_reason) = a equipe marcou;
   motivo só no campo "Motivo de perda" (783662) = o Kommo perdeu sozinho (ex.: Não respondeu, Não respondeu as tentativas, Agendou e não foi
   na loja, Cotação: Pendente de encerramento). "Por que perdemos" mostra as duas tabelas (`motivos_equipe` / `motivos_auto`).
+- **12. Inteligência de mercado** (briefing do TI, 06/12/2026; seção nova das Estatísticas abaixo da "11"). O **KOMMO_TOKEN não lê o texto das
+  conversas** (`/ajax/v3/leads/{id}/events_timeline` dá 403 com o token; `/api/v4/events` não traz o texto; nenhum campo do lead guarda a medida).
+  **Coleta (etapa 1)**: SQL **`49_inteligencia_mercado.sql`** (`mercado_conversas`: um registro por lead com medidas do cliente, medidas orçadas
+  pela IA "MEDIDA|Segmento", segmentos falados, 1º/último preço (⦿ … por *R$), 1ª/última mensagem do cliente, sem_estoque, categorias preco ·
+  comprou_outro · sem_interesse e as 3 últimas frases curtas mascaradas; só o admin lê; `mercado_juntar_lote` só a chave de serviço;
+  `mercado_resumo` periodo 90d/desde_0109 lido por `ve_funil()`). Função **`supabase/functions/kommo-mensagens/index.ts`** (colada pelo TI;
+  Verify JWT desligado; segredo `KOMMO_WEBHOOK_SEGREDO` no endereço `?k=`): recebe o **webhook do Kommo** ("Incoming message received" e
+  "Outgoing message sent", formulário `message[add][N][text|entity_id|type|created_at]`) e a **carga única pelo Chrome**
+  (`public/mercado-carga.js`, colado no Console do Kommo logado ou rodado pelo Claude for Chrome: lê `/api/v4/leads` desde 01/09/2026 e o
+  `events_timeline` de cada um com a sessão do navegador, type 89 = cliente, 90 = enviada, manda lotes de 20; continua de onde parou).
+  Regras da leitura (`medidas`, `segmentoDe`, `categorias`, `resumir`, `agregar`): largura 135–335, perfil 25–85, aro 12–24; "Ex: 175/65R14" da
+  IA não conta; medida/segmento da IA só das linhas "⦿". Testes: `node tests/test_kommo_mensagens.mjs`. **Etapa 2 (a fazer)**: robô de sábado
+  `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
+  o operador do televendas na venda**.
 - SQL **`33_funil_televendas.sql`**: `funil_resumo` (jsonb por período mes/30d/90d) e `funil_abertos` (lead_id do Kommo, sem nome nem
   telefone); lê quem tem `ve_funil()`. Testes: `python tests/test_funil_estatistica.py` e `python tests/test_funil_calculo.py`.
 
