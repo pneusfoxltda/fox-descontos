@@ -715,6 +715,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   IA não conta; medida/segmento da IA só das linhas "⦿". Testes: `node tests/test_kommo_mensagens.mjs`. **Etapa 2 (a fazer)**: robô de sábado
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
+  **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
+  2 Preço · 3 Sem estoque / não trabalhamos · 4 Sem interesse / adiou · 5 Sumiu (recebeu preço e não falou mais nada) · 6 Outros (com as frases
+  mais comuns). Fontes: frases do cliente (categorias), resposta da IA (sem_estoque) e o motivo do Kommo (loss_reason e campo 783662).
 - SQL **`33_funil_televendas.sql`**: `funil_resumo` (jsonb por período mes/30d/90d) e `funil_abertos` (lead_id do Kommo, sem nome nem
   telefone); lê quem tem `ve_funil()`. Testes: `python tests/test_funil_estatistica.py` e `python tests/test_funil_calculo.py`.
 
