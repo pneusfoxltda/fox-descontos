@@ -1,0 +1,120 @@
+"""Testes da seção 12 · Inteligência de mercado (sem rede): python tests/test_inteligencia_mercado.py"""
+import os, sys
+from datetime import date, datetime, timezone
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import inteligencia_mercado as im
+
+D = date
+
+
+def t_medidas():
+    assert im.medidas("175/75R14 / 175/70R14") == ["175/75R14", "175/70R14"]
+    assert im.medidas("pneu 185 65 r15 e 295/80R22,5") == ["185/65R15", "295/80R22.5"]
+    assert im.medidas("205/55-16") == ["205/55R16"]
+    assert im.medidas("100/90R18 999/99R99") == []                       # fora da faixa
+    assert im.segs_texto("Liso / Misto") == ["Liso", "Misto"]
+
+
+def t_telefones():
+    for t in ("88888888", "99999999", "00000000", "12345678", "(69) 9 9999-9999"):
+        assert not im.tels_validos(t), t
+    assert im.tels_validos("(69) 99231-4455") == {"92314455"}
+
+
+def t_segmento():
+    conv = {"medidas": ["185/65R15"], "segmentos": [], "medidas_ia": ["185/65R15|Liso", "175/70R14|Liso", "175/70R14|Misto"]}
+    s = im.segmentos_por_medida(["185/65R15", "175/70R14", "205/60R15"], "", conv)
+    assert s == {"185/65R15": ["Liso"], "175/70R14": [im.NAO_ID], "205/60R15": [im.NAO_ID]}   # IA com 2 segmentos = não identificado
+    assert im.segmentos_por_medida(["185/65R15"], "Misto", conv) == {"185/65R15": ["Misto"]}  # o cliente falou vence a IA
+
+
+def t_preenchimento():
+    conv = {"medidas": ["175/75R14", "175/70R14"], "segmentos": [], "medidas_ia": ["175/75R14|Misto", "205/55R16|Liso"]}
+    assert im.preenchimento("", "", conv) == {"produtos": "175/75R14 / 175/70R14", "segmento": "Misto"}
+    assert im.preenchimento("175/65R14", "", conv) is None                 # já tem Produtos: não sobrescreve
+    assert im.preenchimento("", "Liso", conv) is None                      # já tem Segmento
+    assert im.preenchimento("", "", {"medidas": [], "medidas_ia": ["205/55R16|Liso"]}) is None   # cliente não pediu medida
+    assert im.preenchimento("", "", {"medidas": ["205/55R16"], "segmentos": ["Lameiro"]}) == {"produtos": "205/55R16", "segmento": "Lameiro"}
+    assert im.preenchimento("", "", {"medidas": ["205/55R16"]}) == {"produtos": "205/55R16", "segmento": None}
+
+
+def t_60_dias():
+    E = D(2026, 1, 1)
+    c = lambda d, op=False, cam="telefone", v=100: {"dia": d, "valor": v, "caminho": cam, "op": op}
+    # exemplo do briefing: entrou 01/01, comprou 01/01 e voltou 01/03 (prazo até 02/03): as duas contam
+    v = im.compras_validas(E, [], [c(D(2026, 1, 1)), c(D(2026, 3, 1))])
+    assert [x["dia"] for x in v] == [D(2026, 1, 1), D(2026, 3, 1)]
+    # abril sem orçamento novo: não conta; com operador: conta; com cotação nova 20 dias antes: conta
+    assert im.compras_validas(E, [], [c(D(2026, 4, 10))]) == []
+    assert im.compras_validas(E, [], [c(D(2026, 4, 10), op=True)])[0]["regra"] == "operador"
+    assert im.compras_validas(E, [D(2026, 3, 21)], [c(D(2026, 4, 10))])[0]["regra"] == "60d"
+    # venda antes da entrada nunca conta; mesmo dia por 2 caminhos = 1 venda (maior valor)
+    assert im.compras_validas(E, [], [c(D(2025, 12, 31))]) == []
+    v = im.compras_validas(E, [], [c(D(2026, 1, 5), v=100), c(D(2026, 1, 5), cam="cotacao", v=150)])
+    assert len(v) == 1 and v[0]["valor"] == 150 and v[0]["caminhos"] == {"telefone", "cotacao"}
+
+
+def t_perdas():
+    p = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+    assert im.tipo_perda({"categorias": ["preco", "comprou_outro"]}) == "comprou_outro"      # prioridade 1
+    assert im.tipo_perda({"categorias": ["preco"], "sem_estoque": True}) == "preco"
+    assert im.tipo_perda({"motivo": "Sem estoque"}) == "sem_estoque"
+    assert im.tipo_perda({"categorias": ["sem_interesse"], "preco_em": p}) == "sem_interesse"
+    assert im.tipo_perda({"preco_em": p, "cli_ult": datetime(2026, 11, 10, 11, tzinfo=timezone.utc)}) == "sumiu"
+    assert im.tipo_perda({"preco_em": p, "cli_ult": datetime(2026, 11, 10, 13, tzinfo=timezone.utc)}) == "outros"
+    assert im.tipo_perda({"motivo": "Sem retorno: Cotação criada (follow up)"}) == "sumiu"
+
+
+def t_cruzar_e_montar():
+    E = D(2026, 11, 1)
+    base = dict(segs={}, cotou=False, fechou=False, compras=[], motivo=None, categorias=[], sem_estoque=False,
+                preco_em=None, cli_ult=None, frases=[], conversa=False)
+    leads = [dict(base, id=1, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"}, segs={"175/75R14": ["Misto"]}),
+             dict(base, id=2, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"81112222"}, segs={"175/75R14": ["Liso"]}),
+             dict(base, id=3, loja="Manaus", entrou=E, medidas=["185/65R15"], tels={"73334444"}, segs={"185/65R15": ["Liso"]}),
+             dict(base, id=4, loja="Manaus", entrou=E, medidas=["185/65R15"], tels={"65556666"}, segs={"185/65R15": ["Liso"]},
+                  motivo="Preço"),
+             dict(base, id=5, loja="Sem loja", entrou=E, medidas=[], tels=set())]
+    cot_tel = {"81112222": [(D(2026, 11, 2), "900")], "73334444": [(D(2026, 11, 3), "901")], "65556666": [(D(2026, 11, 3), "902")]}
+    v_tel = {"92314455": [(D(2026, 11, 5), 800.0, False)]}                 # caminho 1
+    os_lista = [{"cot": "900", "dia": D(2026, 11, 6), "valor": 700.0, "cod": "5555", "op": True, "tels": set()},   # caminho 2
+                {"cot": "", "dia": D(2026, 11, 20), "valor": 650.0, "cod": "7777", "op": False, "tels": {"73334444"}}]
+    v_cod = {"7777": [(D(2026, 11, 25), 300.0, False, frozenset({"10001000"}))]}                    # caminho 3 (código achado pela O.S. do telefone)
+    from collections import defaultdict
+    tel_por_cod = defaultdict(set, {"7777": {"73334444"}})
+    im.cruzar(leads, cot_tel, v_tel, v_cod, tel_por_cod, os_lista)
+    assert [l["fechou"] for l in leads[:4]] == [True, True, True, False]
+    assert leads[1]["cotou"] and not leads[0]["cotou"]
+    r = im.montar(leads, D(2026, 10, 1), D(2026, 11, 30))
+    g = r["geral"]
+    assert (g["procuras"], g["cotacoes"], g["fechadas"]) == (4, 3, 3)
+    assert g["perdas"]["preco"] == 1 and g["conv_geral"] == 0.75
+    assert g["vendas"] == 4 and g["faturamento"] == 800 + 700 + 650 + 300
+    assert list(r["lojas"]) == ["Cacoal", "Manaus"]
+    t = r["lojas"]["Cacoal"]["top"][0]
+    assert t["medida"] == "175/75R14" and t["segs"] == {"Misto": 1, "Liso": 1} and t["fechadas"] == 2
+    assert r["caminhos"]["telefone"] == 2 and r["caminhos"]["cotacao"] == 1 and r["caminhos"]["codigo"] == 1
+    assert r["misto_top"] == [("175/75R14", 1)]
+    # a mesma O.S. achada pelo telefone E pela cotação: os 2 caminhos, uma venda só
+    l = dict(base, id=9, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"})
+    o = [{"cot": "950", "dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": False, "tels": {"92314455"}}]
+    im.cruzar([l], {"92314455": [(D(2026, 11, 2), "950")]}, {}, {}, defaultdict(set), o)
+    assert len(l["compras"]) == 1 and l["compras"][0]["caminhos"] == {"telefone", "cotacao"}
+
+
+def t_codigo_generico():
+    """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
+    from collections import defaultdict
+    E = D(2026, 11, 1)
+    l = dict(id=1, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"}, segs={}, cotou=True, fechou=False, compras=[])
+    tel_por_cod = defaultdict(set, {"9": {"92314455", "1", "2", "3", "4", "5"}})
+    im.cruzar([l], {}, {}, {"9": [(D(2026, 11, 9), 50.0, False, frozenset())]}, tel_por_cod, [])
+    assert not l["fechou"]
+
+
+if __name__ == "__main__":
+    n = 0
+    for nome, f in list(globals().items()):
+        if nome.startswith("t_"):
+            f(); n += 1; print("ok", nome)
+    print(f"✅ {n} testes passaram")

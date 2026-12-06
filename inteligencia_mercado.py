@@ -1,0 +1,586 @@
+"""
+inteligencia_mercado.py · Robô da seção "12. Inteligência de mercado" (Estatísticas do televendas) · TI Fox Pneus, 06/12/2026
+==============================================================================================================================
+Todo sábado, pronto às 7h de Porto Velho. Responde: quais medidas cada loja mais procura, quanto vira venda e por que o resto
+se perde. Lê:
+  · Kommo (todos os funis, leads criados desde 01/09/2026): loja (campo 776466), Produtos (829923) e Segmento (829925),
+    marcações de cotação (campos 2 e 3), motivo de perda (etapa e campo 783662);
+  · mercado_conversas (SQL 49, gravado pela função kommo-mensagens: webhook + carga pelo Chrome): medidas do cliente,
+    segmento, se recebeu preço, se sumiu, tipo de frase;
+  · Movere: cotações do televendas pelo telefone (782403), vendas (742591, com o código do cliente) e as O.S. da API
+    (ConsultaOrcamentos status 2 e 1: nº da cotação, código do cliente, operador do televendas).
+Fechou = 3 caminhos (sempre pelos últimos 8 dígitos; telefones genéricos fora): 1 telefone na venda · 2 a cotação virou O.S.
+· 3 o código do cliente aparece numa venda. Regra dos 60 dias (TI, 05/12/2026): a venda conta até 60 dias depois da entrada,
+de uma cotação ou de outro lead do mesmo telefone; depois disso só com o operador do televendas na O.S.
+Também preenche Produtos e Segmento nos cartões da semana que estão vazios (nunca sobrescreve; não mexe em mais nada).
+Grava o resumo pronto em mercado_resumo (90d e desde_0109). Registro público: só contagens e medidas de pneu.
+Segredos: KOMMO_TOKEN, SUPABASE_SERVICE_KEY, ANALYTICS_LOGIN, ANALYTICS_SENHA, MOVERE_API_*. Sem gravar: DRY_RUN=1.
+Sem preencher o Kommo: PREENCHER_KOMMO=0.
+"""
+import os, re, sys, time
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import conferir_vendas_movere as cv
+
+ROBO = "inteligencia_mercado"
+DRY = os.environ.get("DRY_RUN") == "1"
+PREENCHER = os.environ.get("PREENCHER_KOMMO", "1") != "0"
+KOMMO = "https://foxpneusltda.kommo.com/api/v4"
+INICIO = date(2026, 9, 1)
+JANELA = 60                                   # dias que a venda conta depois da entrada / da cotação (TI, 05/12/2026)
+C_PRODUTOS, C_SEGMENTO, C_LOJA, C_MOTIVO = 829923, 829925, 776466, 783662
+C_COTOU = (586966, 798926)                    # "2 - Fez cotação" e "3 - Cotação criada pela IA"
+GANHA, PERDIDA = 142, 143
+SEGS = ("Liso", "Misto", "Lameiro")
+NAO_ID = "Não identificado"
+SEM_LOJA = "Sem loja"
+LOJAS = {"Matriz - RO": "Matriz (Porto Velho)", "Porto Velho - RO": "Matriz (Porto Velho)", "Cauto Pvh - RO": "C.Auto Porto Velho",
+         "Ariquemes - RO": "Ariquemes", "Ji-Paraná - RO": "Ji-Paraná", "Cacoal - RO": "Cacoal", "Vilhena - RO": "Vilhena",
+         "Manaus - AM": "Manaus", "Rio Branco - AC": "Rio Branco"}
+REL_COT, DASH_COT = 782403, 782276            # cotações do televendas (as mesmas do funil e das Ligações)
+TIPOS = ["comprou_outro", "preco", "sem_estoque", "sem_interesse", "sumiu", "outros"]   # prioridade aprovada pelo TI (06/12/2026)
+MOTIVO_TIPO = {
+    "Comprou em outro local com valor mas acessível": "comprou_outro", "Fechou com outra empresa": "comprou_outro",
+    "Preço": "preco", "Não conseguimos cobrir a concorrente": "preco",
+    "Sem estoque": "sem_estoque", "Outros produtos": "sem_estoque",
+    "Sem interesse agora!": "sem_interesse", "Cliente informou que não tem interesse": "sem_interesse",
+    "Sem retorno: Cotação criada (follow up)": "sumiu", "Não respondeu": "sumiu", "Não respondeu as tentativas": "sumiu",
+}
+DETALHES = {}
+
+
+# ── Regras (sem rede, testadas em tests/test_inteligencia_mercado.py) ─────────────────────────────────────────────────
+RX_MED = [re.compile(r"(\d{3})\s*[/\s-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)", re.I),
+          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
+
+
+def medidas(texto) -> list:
+    """Medidas de pneu num texto, no formato 175/70R14 (caminhão 295/80R22.5), na ordem em que aparecem."""
+    out = []
+    for rx in RX_MED:
+        for m in rx.finditer(str(texto or "")):
+            l, p, a = int(m.group(1)), int(m.group(2)), m.group(3).replace(",", ".")
+            if 135 <= l <= 335 and 25 <= p <= 85 and 12 <= float(a) <= 24:
+                v = f"{l}/{p}R{a}"
+                if v not in out:
+                    out.append(v)
+    return out
+
+
+def segs_texto(texto) -> list:
+    """'Liso / Misto' → ['Liso', 'Misto'] (só os 3 segmentos conhecidos, na ordem Liso, Misto, Lameiro)."""
+    t = str(texto or "").lower()
+    return [s for s in SEGS if s.lower() in t]
+
+
+def tel_generico(k8: str) -> bool:
+    """88888888, 99999999, 00000000, 12345678 e qualquer número com todos os dígitos iguais ficam fora."""
+    return not k8 or len(set(k8)) == 1 or k8 in ("12345678", "87654321", "01234567")
+
+
+def tels_validos(texto) -> set:
+    return {k for k in cv.chaves_tel(texto) if not tel_generico(k)}
+
+
+def medidas_do_lead(produtos, conv) -> list:
+    """Medidas pedidas pelo cliente: o campo Produtos do Kommo + as que o cliente escreveu na conversa (sem repetir)."""
+    out = medidas(produtos)
+    for m in (conv or {}).get("medidas") or []:
+        for x in medidas(m):
+            if x not in out:
+                out.append(x)
+    return out
+
+
+def segmentos_por_medida(meds, seg_campo, conv) -> dict:
+    """{medida: [segmentos]}: 1º o que o cliente falou (campo Segmento + conversa); senão o da IA para aquela medida, quando
+    só há um; senão 'Não identificado'."""
+    cliente = [s for s in SEGS if s in set(segs_texto(seg_campo)) | set((conv or {}).get("segmentos") or [])]
+    ia = defaultdict(set)
+    for x in (conv or {}).get("medidas_ia") or []:
+        m, _, s = str(x).partition("|")
+        if s in SEGS:
+            ia[m].add(s)
+    out = {}
+    for m in meds:
+        if cliente:
+            out[m] = cliente
+        elif len(ia.get(m, ())) == 1:
+            out[m] = list(ia[m])
+        else:
+            out[m] = [NAO_ID]
+    return out
+
+
+def preenchimento(produtos, seg_campo, conv):
+    """O que gravar nos campos Produtos e Segmento do cartão (ou None). Nunca sobrescreve: se algum dos dois já tem valor,
+    não mexe. Produtos = medidas que o CLIENTE pediu (mesmo que a IA tenha oferecido outra). Segmento = o que o cliente falou;
+    senão o da IA para essas medidas; sem segmento fica só Produtos."""
+    if str(produtos or "").strip() or str(seg_campo or "").strip() or not conv:
+        return None
+    meds = [x for m in conv.get("medidas") or [] for x in medidas(m)]
+    meds = list(dict.fromkeys(meds))
+    if not meds:
+        return None
+    segs = [s for s in SEGS if s in set(conv.get("segmentos") or [])]
+    if not segs:
+        ia = {s for x in conv.get("medidas_ia") or [] for m, _, s in [str(x).partition("|")] if m in meds and s in SEGS}
+        segs = [s for s in SEGS if s in ia]
+    return {"produtos": " / ".join(meds), "segmento": " / ".join(segs) or None}
+
+
+def compras_validas(entrou: date, ancoras, compras) -> list:
+    """compras = [{dia, valor, caminho, op}] → as que contam, juntando o mesmo dia (vale o maior valor; caminhos somados).
+    Conta se: dia ≥ entrada E (até 60 dias depois de alguma âncora: entrada, cotação ou outro lead do mesmo telefone,
+    ou o operador do televendas está na O.S.)."""
+    ancs = sorted({a for a in ancoras if a and a >= entrou} | {entrou})
+    por_dia = {}
+    for c in compras:
+        d = c["dia"]
+        if not d or d < entrou:
+            continue
+        x = por_dia.setdefault(d, {"dia": d, "valor": 0.0, "caminhos": set(), "op": False})
+        x["valor"] = max(x["valor"], float(c.get("valor") or 0))
+        x["caminhos"].add(c["caminho"])
+        x["op"] = x["op"] or bool(c.get("op"))
+    out = []
+    for d in sorted(por_dia):
+        x = por_dia[d]
+        dentro = any(a <= d <= a + timedelta(days=JANELA) for a in ancs)
+        if dentro or x["op"]:
+            x["regra"] = "60d" if dentro else "operador"
+            out.append(x)
+    return out
+
+
+def tipo_perda(l: dict) -> str:
+    """Quem recebeu preço e não fechou → um tipo só, na prioridade aprovada: comprou em outro lugar · preço · sem estoque ·
+    sem interesse · sumiu · outros. Fontes: frases do cliente, resposta da IA e motivo do Kommo."""
+    cats = set(l.get("categorias") or [])
+    mot = MOTIVO_TIPO.get(l.get("motivo") or "")
+    if "comprou_outro" in cats or mot == "comprou_outro":
+        return "comprou_outro"
+    if "preco" in cats or mot == "preco":
+        return "preco"
+    if l.get("sem_estoque") or mot == "sem_estoque":
+        return "sem_estoque"
+    if "sem_interesse" in cats or mot == "sem_interesse":
+        return "sem_interesse"
+    pe, cu = l.get("preco_em"), l.get("cli_ult")
+    if (pe and (not cu or cu <= pe)) or mot == "sumiu":
+        return "sumiu"
+    return "outros"
+
+
+def _bloco():
+    return {"procuras": 0, "cotacoes": 0, "fechadas": 0, "vendas": 0, "faturamento": 0.0,
+            "perdas": {t: 0 for t in TIPOS}, "perdas_sem_conversa": 0, "_motivos": Counter(), "_frases": Counter()}
+
+
+def _somar(b, l):
+    b["procuras"] += 1
+    if l["cotou"]:
+        b["cotacoes"] += 1
+    if l["fechou"]:
+        b["fechadas"] += 1
+        b["vendas"] += len(l["compras"])
+        b["faturamento"] += sum(c["valor"] for c in l["compras"])
+    elif l["cotou"]:
+        t = tipo_perda(l)
+        b["perdas"][t] += 1
+        if not l.get("conversa"):
+            b["perdas_sem_conversa"] += 1
+        if t == "outros":
+            if l.get("motivo"):
+                b["_motivos"][l["motivo"]] += 1
+            for f in l.get("frases") or []:
+                b["_frases"][f.strip().lower()[:80]] += 1
+
+
+def _fechar(b):
+    b["conv_cotacao"] = round(b["fechadas"] / b["cotacoes"], 4) if b["cotacoes"] else None
+    b["conv_geral"] = round(b["fechadas"] / b["procuras"], 4) if b["procuras"] else None
+    b["faturamento"] = round(b["faturamento"], 2)
+    b["outros_motivos"] = b.pop("_motivos").most_common(8)
+    b["outros_frases"] = [[f, n] for f, n in b.pop("_frases").most_common(30) if n >= 2][:10]   # só frases repetidas (sem caso único)
+    return b
+
+
+def montar(leads: list, desde: date, ate: date) -> dict:
+    """leads = [{loja, entrou, medidas, segs{medida: [..]}, cotou, fechou, compras, caminhos, motivo, categorias, ...}]
+    → o resumo da seção 12 para os leads que entraram entre desde e ate."""
+    L = [l for l in leads if desde <= l["entrou"] <= ate]
+    com = [l for l in L if l["medidas"]]
+    geral, lojas, med_loja, med_geral = _bloco(), defaultdict(_bloco), defaultdict(dict), {}
+    seg_geral, misto = Counter(), Counter()
+    cam = Counter(); so = Counter(); op61 = 0
+    for l in com:
+        _somar(geral, l)
+        _somar(lojas[l["loja"]], l)
+        for m in l["medidas"]:
+            for alvo in (med_loja[l["loja"]], med_geral):
+                x = alvo.setdefault(m, {"medida": m, "procuras": 0, "cotacoes": 0, "fechadas": 0, "segs": Counter()})
+                x["procuras"] += 1; x["cotacoes"] += l["cotou"]; x["fechadas"] += l["fechou"]
+                for s in l["segs"].get(m, [NAO_ID]):
+                    x["segs"][s] += 1
+            for s in l["segs"].get(m, [NAO_ID]):
+                seg_geral[s] += 1
+                if s == "Misto":
+                    misto[m] += 1
+        if l["fechou"]:
+            cs = set().union(*[c["caminhos"] for c in l["compras"]])
+            for c in cs:
+                cam[c] += 1
+            if len(cs) == 1:
+                so[next(iter(cs))] += 1
+            op61 += any(c["regra"] == "operador" for c in l["compras"])
+
+    def top(d, n=10):
+        out = []
+        for x in sorted(d.values(), key=lambda x: (-x["procuras"], x["medida"]))[:n]:
+            out.append({"medida": x["medida"], "procuras": x["procuras"], "cotacoes": x["cotacoes"], "fechadas": x["fechadas"],
+                        "conv_cotacao": round(x["fechadas"] / x["cotacoes"], 4) if x["cotacoes"] else None,
+                        "conv_geral": round(x["fechadas"] / x["procuras"], 4) if x["procuras"] else None,
+                        "segs": dict(x["segs"]), "segmento": x["segs"].most_common(1)[0][0] if x["segs"] else NAO_ID})
+        return out
+
+    ordem = sorted(lojas, key=lambda k: (k == SEM_LOJA, -lojas[k]["procuras"]))
+    recente = ate - timedelta(days=JANELA)
+    return {"desde": desde.isoformat(), "ate": ate.isoformat(), "leads": len(L), "com_medida": len(com),
+            "com_conversa": sum(1 for l in com if l.get("conversa")),
+            "recentes": sum(1 for l in com if l["entrou"] > recente),
+            "geral": _fechar(geral), "top_geral": top(med_geral),
+            "lojas": {k: dict(_fechar(lojas[k]), top=top(med_loja[k])) for k in ordem},
+            "segmentos": dict(seg_geral), "misto_top": misto.most_common(10),
+            "caminhos": {"telefone": cam["telefone"], "cotacao": cam["cotacao"], "codigo": cam["codigo"],
+                         "so_telefone": so["telefone"], "so_cotacao": so["cotacao"], "so_codigo": so["codigo"], "operador_depois_60": op61}}
+
+
+# ── Kommo ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+class Kommo:
+    def __init__(self, cli, token):
+        self.cli, self.h = cli, {"Authorization": "Bearer " + token.strip()}
+
+    def pedir(self, metodo, rota, **kw):
+        for t in range(6):
+            try:
+                r = self.cli.request(metodo, KOMMO + rota, headers=self.h, **kw)
+            except httpx.TransportError:
+                time.sleep(3 * (t + 1)); continue
+            if r.status_code == 429:
+                time.sleep(2 * (t + 1)); continue
+            if r.status_code == 204:
+                return None
+            if r.status_code == 401:
+                raise RuntimeError("token do Kommo expirado ou inválido (401)")
+            r.raise_for_status()
+            return r.json()
+        raise RuntimeError("Kommo não respondeu depois de 6 tentativas")
+
+    def todas(self, rota, chave):
+        out, pg, sep = [], 1, "&" if "?" in rota else "?"
+        while True:
+            d = self.pedir("GET", f"{rota}{sep}limit=250&page={pg}")
+            if not d:
+                return out
+            out += (d.get("_embedded") or {}).get(chave) or []
+            if not (d.get("_links") or {}).get("next"):
+                return out
+            pg += 1
+
+
+def _ts(d: date) -> int:
+    return int(datetime(d.year, d.month, d.day, tzinfo=cv.TZ_LOJA).timestamp())
+
+
+def _dia(ts):
+    return datetime.fromtimestamp(int(ts), cv.TZ_LOJA).date() if ts else None
+
+
+def _campo(lead, fid):
+    for f in lead.get("custom_fields_values") or []:
+        if f.get("field_id") == fid:
+            return (f.get("values") or [{}])[0].get("value")
+    return None
+
+
+def telefones(k: Kommo, cids) -> dict:
+    """{contato: {últimos 8 dígitos}} (o número não vai para o banco nem para o registro)."""
+    tel, cids = {}, sorted(cids)
+    for i in range(0, len(cids), 50):
+        d = k.pedir("GET", "/contacts?" + "&".join(f"filter%5Bid%5D%5B%5D={x}" for x in cids[i:i + 50]) + "&limit=250")
+        for c in (d or {}).get("_embedded", {}).get("contacts", []):
+            for f in c.get("custom_fields_values") or []:
+                if f.get("field_code") == "PHONE":
+                    tel[c["id"]] = {kk for v in f.get("values") or [] for kk in tels_validos(v.get("value"))}
+    return tel
+
+
+def preencher_kommo(k: Kommo, mudancas: list) -> int:
+    """PATCH /api/v4/leads em lotes de 50: só Produtos e Segmento, só nos cartões vazios."""
+    feitos = 0
+    for i in range(0, len(mudancas), 50):
+        corpo = []
+        for lid, p in mudancas[i:i + 50]:
+            cf = [{"field_id": C_PRODUTOS, "values": [{"value": p["produtos"]}]}]
+            if p.get("segmento"):
+                cf.append({"field_id": C_SEGMENTO, "values": [{"value": p["segmento"]}]})
+            corpo.append({"id": lid, "custom_fields_values": cf})
+        k.pedir("PATCH", "/leads", json=corpo)
+        feitos += len(corpo)
+    return feitos
+
+
+# ── Movere ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+def _pedacos(ini: date, fim: date, dias=31):
+    d = ini
+    while d <= fim:
+        yield d, min(fim, d + timedelta(days=dias - 1))
+        d += timedelta(days=dias)
+
+
+def _filtro(cli, tt, ini, fim):
+    return [u for u in (cv.elemento_dia(cli, tt, ini + timedelta(days=i)) for i in range((fim - ini).days + 1)) if u]
+
+
+def ler_analytics(cli, seg, ini: date, fim: date):
+    """Cotações do televendas por telefone {k8: [(dia, nº)]} e vendas (742591) por telefone e por código do cliente."""
+    import ligacoes_lojas as ll
+    cot_tel, v_tel, v_cod, tel_por_cod = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(set)
+    for a, b in _pedacos(ini, fim):
+        tt = cv.login_analytics(cli, seg["ANALYTICS_LOGIN"], seg["ANALYTICS_SENHA"])
+        els = _filtro(cli, tt, a, b)
+        if not els:
+            continue
+        for c in ll.cotacoes(cv.relatorio(cli, tt, REL_COT, DASH_COT, ll.filtro_dias(els))):
+            for kk in tels_validos(c["telefone"]):
+                cot_tel[kk].append((c["data"], str(c["cotacao"])))
+        tt = cv.login_analytics(cli, seg["ANALYTICS_LOGIN"], seg["ANALYTICS_SENHA"])   # o token do Analytics vence rápido
+        linhas = cv.relatorio(cli, tt, cv.REL_VENDAS, None, ll.filtro_dias(els))
+        n = vendas_analytics(linhas, v_tel, v_cod, tel_por_cod)
+        print(f"📄 Analytics {a:%d/%m} a {b:%d/%m}: {n} linhas de venda")
+    return cot_tel, v_tel, v_cod, tel_por_cod
+
+
+def vendas_analytics(linhas, v_tel, v_cod, tel_por_cod) -> int:
+    """CSV do 742591 (Date, Nome Cliente, Telefone Celular, Telefone Comercial, Cód cliente, idnotafiscal, …, Faturamento)."""
+    if not linhas:
+        return 0
+    cab = [c.strip().lower() for c in linhas[0]]
+    i_tel = [i for i, c in enumerate(cab) if c.startswith("telefone")]
+    i_cod = next((i for i, c in enumerate(cab) if c.startswith("cód") or c.startswith("cod")), None)
+    i_val = next((i for i, c in enumerate(cab) if "fatur" in c or "valor" in c), None)
+    n = 0
+    for r in linhas[1:]:
+        d = cv.data_br(r[0]) if r else None
+        if not d:
+            continue
+        val = cv.numero_br(r[i_val]) if i_val is not None and i_val < len(r) else 0.0
+        if val <= 0:
+            continue                                  # devolução: não é compra
+        tels = {k for i in i_tel if i < len(r) for k in tels_validos(r[i])}
+        cod = str(r[i_cod]).strip() if i_cod is not None and i_cod < len(r) else ""
+        for k in tels:
+            v_tel[k].append((d, val, False))
+        if cod and cod not in ("0", "1"):
+            v_cod[cod].append((d, val, False, frozenset(tels)))
+            tel_por_cod[cod] |= tels
+        n += 1
+    return n
+
+
+def ler_os(ini: date, fim: date) -> list:
+    """O.S. de venda da API (status 2 = com nota, 1 = aberta) → [{cot, dia, valor, cod, tels, op}]. Falhou → [] (segue sem)."""
+    import movere_api as ma
+    import televendas_config as tc
+    ops = {o["codigo"] for o in tc.OPERADORES}
+    if not ma.configurada():
+        print("ℹ️ API do Movere não configurada: sem os caminhos 2 e 3")
+        return []
+    out = []
+    try:
+        with httpx.Client(timeout=120) as c:
+            tok = ma.login(c)
+            for st in (2, 1):
+                for x in ma.buscar_paralelo(c, tok, "/api/ConsultaOrcamentos", ini, fim, extra={"status": st}):
+                    o = x.get("orcamento") or x
+                    if "VENDA" not in str(o.get("descricaoentradaesaida") or "VENDA").upper():
+                        continue
+                    dia = ma._dia(o.get("dataemissaonf") if st == 2 else None) or ma._dia(o.get("datacricaoos"))
+                    if not dia:
+                        continue
+                    cl = o.get("cliente") or {}
+                    out.append({"cot": str(o.get("idcotacao") or ""), "dia": dia, "valor": float(o.get("valortotalorcamento") or 0),
+                                "cod": str(cl.get("idclifor") or ""), "op": str((o.get("comercial") or {}).get("idoperador") or "") in ops,
+                                "tels": tels_validos(cl.get("fonecelular")) | tels_validos(cl.get("fonecom"))})
+        print(f"🧾 API do Movere: {len(out)} O.S. de venda ({sum(1 for x in out if x['cot'])} vieram de cotação · {sum(1 for x in out if x['op'])} com operador)")
+    except Exception as e:
+        print(f"⚠️ API do Movere falhou ({type(e).__name__}): segue só com o Analytics")
+        DETALHES["api_erro"] = type(e).__name__
+    return out
+
+
+def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> None:
+    """Para cada lead com medida: cotou? fechou? (3 caminhos + regra dos 60 dias). Mexe nos dicionários dos leads."""
+    os_cot = defaultdict(list)
+    os_tel, os_cod = defaultdict(list), defaultdict(list)
+    for x in os_lista:
+        if x["cot"]:
+            os_cot[x["cot"]].append(x)
+        for t in x["tels"]:
+            os_tel[t].append(x)
+        if x["cod"] and x["cod"] not in ("0", "1"):
+            os_cod[x["cod"]].append(x)
+            tel_por_cod[x["cod"]] |= x["tels"]
+    genericos = {c for c, ts in tel_por_cod.items() if len(ts) > 5}      # "consumidor final" e afins: código de muita gente
+    entradas = defaultdict(list)
+    for l in leads:
+        for t in l["tels"]:
+            entradas[t].append(l["entrou"])
+    for l in leads:
+        if not l["medidas"]:
+            continue
+        E = l["entrou"]
+        cots = sorted({(d, n) for t in l["tels"] for d, n in cot_tel.get(t, []) if d >= E - timedelta(days=1)})
+        l["cotou"] = bool(l["cotou"] or cots or l.get("preco_em"))
+        nums = {n for _, n in cots}
+        compras, codigos, vistas = [], set(), set()
+        for t in l["tels"]:
+            compras += [{"dia": d, "valor": v, "caminho": "telefone", "op": op} for d, v, op in v_tel.get(t, [])]
+            for x in os_tel.get(t, []):
+                compras.append({"dia": x["dia"], "valor": x["valor"], "caminho": "telefone", "op": x["op"]})
+                codigos.add(x["cod"]); vistas.add(id(x))
+            codigos |= {c for c, ts in tel_por_cod.items() if t in ts}
+        for n in nums:
+            for x in os_cot.get(n, []):     # mesmo que já achada pelo telefone: marca os 2 caminhos (o dia junta numa venda só)
+                compras.append({"dia": x["dia"], "valor": x["valor"], "caminho": "cotacao", "op": x["op"]})
+                codigos.add(x["cod"]); vistas.add(id(x))
+        # caminho 3: só as vendas desse código que NÃO foram achadas pelo telefone nem pela cotação (cadastro com outro telefone)
+        for c in codigos - genericos - {"", "0", "1"}:
+            compras += [{"dia": d, "valor": v, "caminho": "codigo", "op": op} for d, v, op, ts in v_cod.get(c, []) if not (ts & l["tels"])]
+            compras += [{"dia": x["dia"], "valor": x["valor"], "caminho": "codigo", "op": x["op"]} for x in os_cod.get(c, []) if id(x) not in vistas]
+        ancoras = [d for d, _ in cots] + [e for t in l["tels"] for e in entradas[t]]
+        l["compras"] = compras_validas(E, ancoras, compras)
+        l["fechou"] = bool(l["compras"])
+
+
+# ── Supabase ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+def ler_conversas(cli, chave) -> dict:
+    out, ini = {}, 0
+    sel = "lead_id,medidas,medidas_ia,segmentos,preco_em,cliente_ult,sem_estoque,categorias,frases"
+    while True:
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/mercado_conversas?select={sel}&order=lead_id",
+                    headers=cv._sb_headers(chave, {"Range": f"{ini}-{ini + 999}"}))
+        if r.status_code == 404:
+            raise RuntimeError("falta rodar o SQL 49 no Supabase")
+        r.raise_for_status()
+        p = r.json()
+        for x in p:
+            out[x["lead_id"]] = x
+        if len(p) < 1000:
+            return out
+        ini += 1000
+
+
+def _dt(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+def registrar(chave, ok, msg, inicio):
+    if not chave or DRY:
+        return
+    corpo = {"robo": ROBO, "ok": ok, "teste": False, "inicio": inicio.isoformat(), "fim": datetime.now(timezone.utc).isoformat(),
+             "mensagem": (msg or "")[:300] or None, "detalhes": DETALHES}
+    try:
+        with httpx.Client(timeout=20) as c:
+            c.post(f"{cv.SUPABASE_URL}/rest/v1/robo_execucoes", headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}), json=corpo)
+    except Exception as e:
+        print(f"⚠️ Não consegui registrar a rodada: {type(e).__name__}")
+
+
+def main() -> int:
+    inicio = datetime.now(timezone.utc)
+    hoje = datetime.now(cv.TZ_LOJA).date()
+    seg = {n: os.environ.get(n, "") for n in ("KOMMO_TOKEN", "ANALYTICS_LOGIN", "ANALYTICS_SENHA", "SUPABASE_SERVICE_KEY")}
+    faltam = [n for n, v in seg.items() if not v]
+    if faltam:
+        print("❌ Faltam segredos:", ", ".join(faltam)); return 1
+    chave = seg["SUPABASE_SERVICE_KEY"]
+    try:
+        with httpx.Client(timeout=180) as cli:
+            conv = ler_conversas(cli, chave)
+            print(f"💬 Conversas lidas (webhook + carga): {len(conv)} cartões")
+            k = Kommo(cli, seg["KOMMO_TOKEN"])
+            t0 = time.time()
+            brutos = k.todas(f"/leads?filter%5Bcreated_at%5D%5Bfrom%5D={_ts(INICIO)}&with=contacts,loss_reason", "leads")
+            print(f"📥 Kommo: {len(brutos)} leads desde {INICIO:%d/%m/%Y} ({time.time() - t0:.0f}s)")
+            # Preencher Produtos e Segmento nos cartões vazios (antes de contar: a conta usa o mesmo valor)
+            mud = []
+            for l in brutos:
+                p = preenchimento(_campo(l, C_PRODUTOS), _campo(l, C_SEGMENTO), conv.get(l["id"]))
+                if p:
+                    mud.append((l["id"], p))
+            DETALHES["kommo_para_preencher"] = len(mud)
+            if mud and PREENCHER and not DRY:
+                DETALHES["kommo_preenchidos"] = preencher_kommo(k, mud)
+                print(f"✍️ Produtos/Segmento preenchidos no Kommo: {DETALHES['kommo_preenchidos']} cartões")
+            else:
+                print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(mud)} ({'teste' if DRY else 'desligado'})" if mud else "✍️ Nenhum cartão novo para preencher")
+            preenchido = dict(mud)
+            leads = []
+            for l in brutos:
+                c = conv.get(l["id"])
+                prod, segc = _campo(l, C_PRODUTOS), _campo(l, C_SEGMENTO)
+                if l["id"] in preenchido:
+                    prod, segc = preenchido[l["id"]]["produtos"], preenchido[l["id"]]["segmento"]
+                meds = medidas_do_lead(prod, c)
+                lr = ((l.get("_embedded") or {}).get("loss_reason") or [{}])
+                motivo = (lr[0].get("name") if lr and isinstance(lr[0], dict) else None) or _campo(l, C_MOTIVO)
+                leads.append({"id": l["id"], "loja": LOJAS.get(str(_campo(l, C_LOJA) or ""), SEM_LOJA), "entrou": _dia(l.get("created_at")),
+                              "medidas": meds, "segs": segmentos_por_medida(meds, segc, c),
+                              "cotou": any(_campo(l, f) for f in C_COTOU), "fechou": False, "compras": [],
+                              "motivo": motivo if l.get("status_id") == PERDIDA else None, "conversa": bool(c),
+                              "categorias": (c or {}).get("categorias") or [], "sem_estoque": bool((c or {}).get("sem_estoque")),
+                              "preco_em": _dt((c or {}).get("preco_em")), "cli_ult": _dt((c or {}).get("cliente_ult")),
+                              "frases": (c or {}).get("frases") or [],
+                              "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
+            com = [l for l in leads if l["medidas"]]
+            print(f"📏 Com medida: {len(com)} · com a conversa lida: {sum(1 for l in com if l['conversa'])}")
+            tel = telefones(k, {c for l in com for c in l["_cids"]})
+            for l in leads:
+                l["tels"] = set().union(*[tel.get(c, set()) for c in l.pop("_cids")] or [set()])
+            print(f"📞 Telefones lidos de {len(tel)} contatos (genéricos fora)")
+            cot_tel, v_tel, v_cod, tel_por_cod = ler_analytics(cli, seg, INICIO - timedelta(days=1), hoje)
+            os_lista = ler_os(INICIO, hoje)
+            cruzar(com, cot_tel, v_tel, v_cod, tel_por_cod, os_lista)
+            resumos = {"90d": montar(leads, hoje - timedelta(days=89), hoje), "desde_0109": montar(leads, INICIO, hoje)}
+            for p, r in resumos.items():
+                g = r["geral"]
+                print(f"📊 {p}: procuras {g['procuras']} · cotações {g['cotacoes']} · fechadas {g['fechadas']} · "
+                      f"conv. cotação {g['conv_cotacao']} · conv. geral {g['conv_geral']} · perdas {g['perdas']}")
+                print(f"   caminhos {r['caminhos']} · top {[(x['medida'], x['procuras']) for x in r['top_geral'][:5]]}")
+            DETALHES.update(leads=len(leads), com_medida=len(com), conversas=len(conv), os=len(os_lista),
+                            fechadas_90d=resumos["90d"]["geral"]["fechadas"])
+            if DRY:
+                print("TESTE: nada foi gravado."); return 0
+            agora = datetime.now(timezone.utc).isoformat()
+            H = cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+            cli.post(f"{cv.SUPABASE_URL}/rest/v1/mercado_resumo?on_conflict=periodo", headers=H,
+                     json=[{"periodo": p, "dados": d, "atualizado_em": agora} for p, d in resumos.items()]).raise_for_status()
+            cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/mercado_limpar", headers=cv._sb_headers(chave), json={})
+        print("✅ Gravado.")
+        registrar(chave, True, None, inicio)
+        return 0
+    except Exception as e:
+        msg = f"{type(e).__name__}: {str(e)[:200]}"
+        print("❌ Erro:", msg)
+        registrar(chave, False, msg, inicio)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
