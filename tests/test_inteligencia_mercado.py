@@ -131,6 +131,32 @@ def t_lista_vendas():
     assert im.lista_vendas([l2])[0]["situacao"] == "os_aberta"
 
 
+def t_sem_cartao():
+    """Vendas com operador do televendas na O.S. que não ligam a nenhum cartão com medida: separadas pela origem."""
+    from collections import defaultdict
+    E = D(2026, 11, 1)
+    l = dict(id=7, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"}, segs={}, cotou=True, fechou=False, compras=[])
+    base = {"dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": True, "op_nome": "Kessya Marques", "nota": "1", "aberta": False}
+    o = [dict(base, cot="950", tels={"92314455"}, os="1", loja_cod="6", loja="CACOAL"),          # ligada ao cartão 7
+         dict(base, cot="951", tels={"70000001"}, os="2", loja_cod="6", loja="CACOAL"),          # cotação do televendas, outro telefone
+         dict(base, cot="", tels={"70000002"}, os="3", loja_cod="201", loja="PARINTINS"),        # 348: sem cotação do televendas
+         dict(base, cot="777", tels={"70000003"}, os="4", loja_cod="1", loja="MATRIZ"),          # cotação da loja + 348
+         dict(base, cot="", tels={"80000000"}, os="5", loja_cod="8", loja="C.AUTO PVH"),         # cartão do Kommo sem medida
+         dict(base, cot="", tels={"70000009"}, os="6", loja_cod="8", loja="C.AUTO PVH", op=False),  # sem operador: fora
+         dict(base, cot="", tels={"70000010"}, os="7", loja_cod="8", loja="C.AUTO PVH", dia=D(2026, 8, 30))]  # antes de 01/09: fora
+    lig = im.cruzar([l], {"92314455": [(D(2026, 11, 2), "950")]}, {}, {}, defaultdict(set), o)
+    sc = im.vendas_sem_cartao(o, lig, {"92314455", "80000000"}, {"950"}, {"950", "951"})
+    assert [(v["os"], v["origem"], v["loja"]) for v in sc] == [
+        ("2", "cotacao_outro_tel", "Cacoal"), ("3", "inserido_validacao", "Manaus"), ("4", "inserido_validacao", "Matriz (Porto Velho)"),
+        ("5", "cartao_sem_medida", "C.Auto Porto Velho")]
+    r = im.resumo_sem_cartao(sc, D(2026, 11, 1), D(2026, 11, 30))
+    assert r["vendas"] == 4 and r["valor"] == 2000 and r["origens"]["inserido_validacao"]["vendas"] == 2
+    assert r["operadores"] == {"Kessya Marques": {"vendas": 4, "valor": 2000.0}}
+    assert im.resumo_sem_cartao(sc, D(2026, 12, 1), D(2026, 12, 7))["vendas"] == 0
+    v = [x for x in im.lista_vendas([l], sc) if x["lead_id"] == 0]
+    assert len(v) == 4 and v[0]["caminhos"] == ["cotacao_outro_tel"] and v[0]["regra"] == "sem_cartao" and v[0]["entrou"] is None
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict
