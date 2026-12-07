@@ -181,16 +181,25 @@ def tipo_perda(l: dict) -> str:
 
 
 def _bloco():
-    return {"procuras": 0, "cotacoes": 0, "fechadas": 0, "vendas": 0, "faturamento": 0.0,
-            "perdas": {t: 0 for t in TIPOS}, "perdas_sem_conversa": 0, "_motivos": Counter(), "_frases": Counter()}
+    return {"procuras": 0, "cotacoes": 0, "fechadas": 0, "fechadas_cotacao": 0, "sem_preco": 0, "sem_preco_fechou": 0,
+            "vendas": 0, "faturamento": 0.0, "perdas": {t: 0 for t in TIPOS}, "perdas_sem_conversa": 0,
+            "_motivos": Counter(), "_frases": Counter(), "_ids_sem_preco_fechou": [], "_ids_sem_preco": []}
 
 
 def _somar(b, l):
     b["procuras"] += 1
     if l["cotou"]:
         b["cotacoes"] += 1
+    if not l["cotou"]:
+        # Pediu a medida e não aparece que recebeu o preço (TI, 07/12/2026: "quero entender"): lista dos cartões para conferir no Kommo
+        b["sem_preco"] += 1
+        b["_ids_sem_preco"].append((l["entrou"].isoformat(), l["id"]))
+        if l["fechou"]:
+            b["sem_preco_fechou"] += 1
+            b["_ids_sem_preco_fechou"].append((l["entrou"].isoformat(), l["id"]))
     if l["fechou"]:
         b["fechadas"] += 1
+        b["fechadas_cotacao"] += bool(l["cotou"])
         b["vendas"] += len(l["compras"])
         b["faturamento"] += sum(c["valor"] for c in l["compras"])
     elif l["cotou"]:
@@ -206,7 +215,10 @@ def _somar(b, l):
 
 
 def _fechar(b):
-    b["conv_cotacao"] = round(b["fechadas"] / b["cotacoes"], 4) if b["cotacoes"] else None
+    # conversão da cotação = quem RECEBEU O PREÇO e fechou ÷ quem recebeu o preço (antes contava também quem fechou sem cotação)
+    b["conv_cotacao"] = round(b["fechadas_cotacao"] / b["cotacoes"], 4) if b["cotacoes"] else None
+    for k in ("_ids_sem_preco_fechou", "_ids_sem_preco"):          # os 40 mais recentes (só o nº do cartão do Kommo)
+        b[k[1:]] = [i for _, i in sorted(b.pop(k), reverse=True)[:40]]
     b["conv_geral"] = round(b["fechadas"] / b["procuras"], 4) if b["procuras"] else None
     b["faturamento"] = round(b["faturamento"], 2)
     b["outros_motivos"] = b.pop("_motivos").most_common(8)

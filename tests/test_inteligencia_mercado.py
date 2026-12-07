@@ -91,6 +91,9 @@ def t_cruzar_e_montar():
     g = r["geral"]
     assert (g["procuras"], g["cotacoes"], g["fechadas"]) == (4, 3, 3)
     assert g["perdas"]["preco"] == 1 and g["conv_geral"] == 0.75
+    # lead 1: procurou, não recebeu preço e comprou (vai para a lista para conferir no Kommo)
+    assert (g["sem_preco"], g["sem_preco_fechou"], g["ids_sem_preco_fechou"]) == (1, 1, [1])
+    assert g["fechadas_cotacao"] == 2 and g["conv_cotacao"] == round(2 / 3, 4)
     assert g["vendas"] == 4 and g["faturamento"] == 800 + 700 + 650 + 300
     assert list(r["lojas"]) == ["Cacoal", "Manaus"]
     t = r["lojas"]["Cacoal"]["top"][0]
