@@ -54,9 +54,10 @@ MOTIVO_TIPO = {
 LOJA_MOVERE_KOMMO = {"1": "Matriz (Porto Velho)", "5": "Ji-Paraná", "6": "Cacoal", "8": "C.Auto Porto Velho", "9": "Vilhena",
                      "11": "Ariquemes", "101": "Rio Branco", "201": "Manaus"}
 # Vendas com o operador do televendas na O.S. que não ligam a nenhum cartão do Kommo (TI, 07/12/2026): de onde vieram
-ORIGENS_SEM_CARTAO = ["cartao_sem_medida", "cotacao_outro_tel", "inserido_validacao"]
+ORIGENS_SEM_CARTAO = ["cartao_sem_medida", "cotacao_outro_tel", "inserido_validacao", "antes_do_cartao"]
 DETALHES = {}
-COT_TV = set()                                # todos os nºs de cotação do televendas (782403) lidos na rodada
+COT_TV = set()
+NF_CANCELADAS, NF_VENDAS = set(), set()      # nº das notas canceladas / de venda válidas na API (conferência profunda, TI 07/12/2026)                                # todos os nºs de cotação do televendas (782403) lidos na rodada
 
 
 # ── Regras (sem rede, testadas em tests/test_inteligencia_mercado.py) ─────────────────────────────────────────────────
@@ -150,7 +151,9 @@ def compras_validas(entrou: date, ancoras, compras) -> list:
         if not d or d < entrou:
             continue
         x = por_dia.setdefault(d, {"dia": d, "valor": 0.0, "caminhos": set(), "op": False,
-                                   "cots": set(), "os": set(), "notas": set(), "lojas": set(), "aberta": True})
+                                   "cots": set(), "os": set(), "notas": set(), "lojas": set(), "aberta": True, "_ids": set()})
+        if c.get("_id"):
+            x["_ids"].add(c["_id"])
         x["valor"] = max(x["valor"], float(c.get("valor") or 0))
         x["caminhos"].add(c["caminho"])
         x["op"] = x["op"] or bool(c.get("op"))
@@ -495,6 +498,7 @@ def ler_os(ini: date, fim: date) -> list:
         with httpx.Client(timeout=120) as c:
             tok = ma.login(c)
             nomes = nomes_lojas(ma, c, tok)
+            vendas_os = notas_por_os(ma, c, tok, ini, fim)
             for st in (2, 1):
                 for x in ma.buscar_paralelo(c, tok, "/api/ConsultaOrcamentos", ini, fim, extra={"status": st}):
                     o = x.get("orcamento") or x
@@ -505,17 +509,91 @@ def ler_os(ini: date, fim: date) -> list:
                         continue
                     cl = o.get("cliente") or {}
                     op = str((o.get("comercial") or {}).get("idoperador") or "")
-                    out.append({"cot": str(o.get("idcotacao") or ""), "dia": dia, "valor": float(o.get("valortotalorcamento") or 0),
+                    val, nota = float(o.get("valortotalorcamento") or 0), ""
+                    if st == 2 and vendas_os is not None:
+                        # Com nota: vale a NOTA de venda da API (como o painel do Televendas). Só cancelada / não é venda → não conta.
+                        nv = vendas_os.get((str(x.get("_loja") or ""), str(o.get("idorcamento") or "")))
+                        if not nv:
+                            DETALHES["os_sem_nota_venda"] = DETALHES.get("os_sem_nota_venda", 0) + 1
+                            continue
+                        val, dia, nota = nv["valor"], nv["dia"] or dia, nv["nota"]
+                    out.append({"cot": str(o.get("idcotacao") or ""), "dia": dia, "valor": val,
                                 "cod": str(cl.get("idclifor") or ""), "op": op in ops, "op_nome": ops.get(op, ""),
                                 "tels": tels_validos(cl.get("fonecelular")) | tels_validos(cl.get("fonecom")),
                                 "os": str(o.get("idorcamento") or ""), "aberta": st == 1,
-                                "nota": str(o.get("idnotafiscal") or o.get("numeronf") or o.get("numeronotafiscal") or "") if st == 2 else "",
+                                "nota": (nota or str(o.get("idnotafiscal") or o.get("numeronf") or o.get("numeronotafiscal") or "")) if st == 2 else "",
                                 "loja": nomes.get(str(x.get("_loja") or ""), str(x.get("_loja") or "")), "loja_cod": str(x.get("_loja") or "")})
         print(f"🧾 API do Movere: {len(out)} O.S. de venda ({sum(1 for x in out if x['cot'])} vieram de cotação · {sum(1 for x in out if x['op'])} com operador)")
     except Exception as e:
         print(f"⚠️ API do Movere falhou ({type(e).__name__}): segue só com o Analytics")
         DETALHES["api_erro"] = type(e).__name__
     return out
+
+
+def notas_por_os(ma, c, tok, ini: date, fim: date):
+    """Notas da API no período → {(loja, nº da O.S.): {valor, dia, nota}} só das notas de VENDA válidas (sem canceladas,
+    transferências, remessas). Mesma base do painel do Televendas. Também guarda os nºs das canceladas e das vendas (para tirar
+    do relatório 742591 as notas canceladas que ainda aparecem no BI). Falhou → None (segue com o valor da O.S.)."""
+    try:
+        t0 = time.time()
+        out = {}
+        for x in ma.buscar_paralelo(c, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=ma.lojas(c, tok)):
+            nf = x.get("NF") or x
+            n = str(nf.get("idnotafiscal") or "").strip()
+            t = ma.tipo_nota(nf)
+            if ma.cancelada(nf):
+                NF_CANCELADAS.add(n); continue
+            if t != "venda":
+                continue
+            NF_VENDAS.add(n)
+            k = (str(x.get("_loja") or ""), str((nf.get("Comercial") or {}).get("idorcamento") or ""))
+            if not k[1]:
+                continue
+            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n})
+            r["valor"] += float(nf.get("valortotalnota") or 0)
+            d = ma._dia(nf.get("dtaemissao"))
+            r["dia"] = min([y for y in (r["dia"], d) if y], default=None)
+        print(f"🧾 Notas de venda da API: {len(NF_VENDAS)} · canceladas {len(NF_CANCELADAS)} ({time.time() - t0:.0f}s)")
+        return out
+    except Exception as e:
+        print(f"⚠️ Não li as notas da API ({type(e).__name__}): o valor fica o da O.S.")
+        DETALHES["notas_erro"] = type(e).__name__
+        return None
+
+
+def tirar_canceladas(v_tel, v_cod) -> int:
+    """Tira do 742591 (BI) as notas que a API diz canceladas (o BI ainda mostra algumas)."""
+    n = 0
+    for d in (v_tel, v_cod):
+        for k in list(d):
+            antes = len(d[k])
+            d[k] = [v for v in d[k] if not (len(v) > 3 and v[-2] and v[-2] in NF_CANCELADAS and v[-2] not in NF_VENDAS)]
+            n += antes - len(d[k])
+    return n
+
+
+def uma_venda_por_cartao(leads: list) -> int:
+    """A mesma venda (nº da nota ou da O.S.) achada em 2+ cartões (cliente com 2 cartões no Kommo, mesmo telefone) conta só
+    UMA vez: fica no cartão que entrou por último antes da venda (o que estava ativo). Devolve quantas vendas saíram de cartões."""
+    dono = {}
+    def chaves(c):
+        lj = ",".join(sorted(c.get("lojas") or []))
+        return [("nf", n) for n in c.get("notas") or []] + [("os", lj, o) for o in c.get("os") or []]
+    for l in leads:
+        for c in l.get("compras") or []:
+            for k in chaves(c):
+                atual = dono.get(k)
+                if atual is None or (l["entrou"], l["id"]) > (atual["entrou"], atual["id"]):
+                    dono[k] = l
+    tirou = 0
+    for l in leads:
+        if not l.get("compras"):
+            continue
+        fica = [c for c in l["compras"] if all(dono.get(k) is l for k in chaves(c))]
+        tirou += len(l["compras"]) - len(fica)
+        l["compras"] = fica
+        l["fechou"] = bool(fica)
+    return tirou
 
 
 def _venda_bi(v, caminho) -> dict:
@@ -527,7 +605,7 @@ def _venda_bi(v, caminho) -> dict:
 def _venda_os(x, caminho) -> dict:
     """O.S. da API → compra (com o nº da O.S., da nota e a loja)."""
     return {"dia": x["dia"], "valor": x["valor"], "caminho": caminho, "op": x["op"], "os": x.get("os"),
-            "nota": x.get("nota"), "loja": x.get("loja"), "aberta": x.get("aberta")}
+            "nota": x.get("nota"), "loja": x.get("loja"), "aberta": x.get("aberta"), "_id": id(x)}
 
 
 def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> set:
@@ -580,18 +658,23 @@ def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> set:
     return todas
 
 
-def vendas_sem_cartao(os_lista, ligadas: set, tels_kommo: set, cot_kommo: set, cot_tv: set) -> list:
+def vendas_sem_cartao(os_lista, ligadas: set, tels_kommo: set, cot_kommo: set, cot_tv: set, contadas: set = None) -> list:
     """O.S. com o operador do televendas (a rotina 348 grava na hora) que NÃO ligaram a nenhum cartão do Kommo com medida
     (TI, 07/12/2026: "me mostre certinho de onde vieram"). Uma linha por O.S., com a origem:
       cartao_sem_medida  · o telefone ou a cotação é de um cartão do Kommo que não tem medida (não entra nas procuras)
       cotacao_outro_tel  · cotação do televendas que virou venda com o telefone de outra pessoa (não é o do Kommo)
       inserido_validacao · cotação feita na loja (ou sem cotação) e o operador foi incluído na validação, rotina 348
-                           (ex.: o cliente disse que o pai, irmão ou primo está na loja)."""
+                           (ex.: o cliente disse que o pai, irmão ou primo está na loja)
+      antes_do_cartao    · bate com um cartão do Kommo, mas a compra foi antes do cartão ser criado."""
     out = []
     for x in os_lista:
-        if not x.get("op") or id(x) in ligadas or not x.get("dia") or x["dia"] < INICIO:
+        if not x.get("op") or not x.get("dia") or x["dia"] < INICIO:
             continue
-        if (x.get("tels") or set()) & tels_kommo or (x.get("cot") and x["cot"] in cot_kommo):
+        if id(x) in (contadas if contadas is not None else ligadas):
+            continue                               # já contada num cartão
+        if id(x) in ligadas:
+            orig = "antes_do_cartao"               # ligou a um cartão, mas a compra foi ANTES do cartão entrar no Kommo
+        elif (x.get("tels") or set()) & tels_kommo or (x.get("cot") and x["cot"] in cot_kommo):
             orig = "cartao_sem_medida"
         elif x.get("cot") and x["cot"] in cot_tv:
             orig = "cotacao_outro_tel"
@@ -743,10 +826,17 @@ def main() -> int:
             print(f"📞 Telefones lidos de {len(tel)} contatos (genéricos fora)")
             cot_tel, v_tel, v_cod, tel_por_cod = ler_analytics(cli, seg, INICIO - timedelta(days=1), hoje)
             os_lista = ler_os(INICIO, hoje)
+            nc = tirar_canceladas(v_tel, v_cod)
+            if nc:
+                print(f"🚫 Notas canceladas tiradas do 742591: {nc}")
             ligadas = cruzar(com, cot_tel, v_tel, v_cod, tel_por_cod, os_lista)
+            dup = uma_venda_por_cartao(com)
+            print(f"🔁 Vendas achadas em 2+ cartões (contadas só no último cartão): {dup}")
+            DETALHES.update(canceladas_bi=nc, vendas_repetidas=dup)
+            contadas = {i for l in com for c in l["compras"] for i in c.get("_ids") or ()}
             tels_kommo = set().union(*[l["tels"] for l in leads] or [set()])
             cot_kommo = {n for t in tels_kommo for _, n in cot_tel.get(t, [])}
-            sc = vendas_sem_cartao(os_lista, ligadas, tels_kommo, cot_kommo, COT_TV)
+            sc = vendas_sem_cartao(os_lista, ligadas, tels_kommo, cot_kommo, COT_TV, contadas)
             per = {"mes": (hoje.replace(day=1), hoje), "90d": (hoje - timedelta(days=89), hoje), "desde_0109": (INICIO, hoje)}
             resumos = {p: dict(montar(leads, a, b), sem_cartao=resumo_sem_cartao(sc, a, b)) for p, (a, b) in per.items()}   # "Este mês" (TI, 07/12/2026)
             for p, r in resumos.items():

@@ -23,12 +23,14 @@
   const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)",
     cotacao_outro_tel: "🧾 sem cartão: cotação do televendas, telefone de outra pessoa",
     inserido_validacao: "✍️ sem cartão: operador incluído na validação (rotina 348)",
-    cartao_sem_medida: "🗂️ sem cartão com medida: o cartão do Kommo não tem medida"};
+    cartao_sem_medida: "🗂️ sem cartão com medida: o cartão do Kommo não tem medida",
+    antes_do_cartao: "🕒 sem cartão: comprou antes de o cartão ser criado no Kommo"};
   // Vendas com o operador do televendas na O.S. que não ligam a nenhum cartão com medida (TI, 07/12/2026): de onde vieram
   const ORIGEM_SC = {
     cotacao_outro_tel: ["🧾 Cotação do televendas que virou venda com o telefone de outra pessoa", "A cotação foi feita pelo televendas, mas o telefone dela (e da nota) não é o do cartão no Kommo. Ex.: o cliente cotou com um número e a compra saiu no nome e no telefone de outra pessoa."],
     inserido_validacao: ["✍️ Operador incluído na validação (rotina 348)", "A cotação foi feita na loja (ou a venda não tem cotação) e o operador do televendas foi colocado depois, na validação. Ex.: o cliente falou com o televendas e quem foi à loja foi o pai, o irmão, o primo."],
-    cartao_sem_medida: ["🗂️ O cliente tem cartão no Kommo, mas sem medida", "O telefone ou a cotação é de um cartão do Kommo que não tem medida de pneu (ex.: pediu peça, serviço, ou a medida não foi escrita). Por isso não entra nas procuras."]};
+    cartao_sem_medida: ["🗂️ O cliente tem cartão no Kommo, mas sem medida", "O telefone ou a cotação é de um cartão do Kommo que não tem medida de pneu (ex.: pediu peça, serviço, ou a medida não foi escrita). Por isso não entra nas procuras."],
+    antes_do_cartao: ["🕒 Comprou antes de o cartão ser criado no Kommo", "O telefone bate com um cartão do Kommo, mas a compra foi antes desse cartão ser criado (ex.: comprou e depois chamou de novo no WhatsApp). Não pode contar como venda daquele cartão."]};
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
@@ -299,7 +301,7 @@
       const orig = Object.keys(ORIGEM_SC).map(k => [k, (SC.origens || {})[k] || {vendas: 0, valor: 0}]);
       h += `<h4 style="font-size:13px;margin:16px 0 6px">📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo</h4>
         <div style="font-size:12.5px;margin-bottom:6px"><b>${num(scG.vendas || 0)}</b> vendas · <b>${brl(scG.valor || 0)}</b>${mLoja ? " · " + E(mLoja) : " · todas as lojas"} (pelo dia da venda no período escolhido).
-        O.S. com um operador do televendas (gravado na cotação ou incluído depois pela rotina 348) que não batem com nenhum cliente que pediu medida no Kommo.
+        O.S. com um operador do televendas (gravado na cotação ou incluído depois pela rotina 348) que não batem com nenhum cliente que pediu medida no Kommo. Valor = a nota de venda (canceladas e transferências ficam fora, igual ao painel do Televendas).
         <b>Contam como venda do televendas para a loja que vendeu</b>, mas ficam fora das procuras e da conversão (não dá para saber o que o cliente pediu no Kommo).</div>` +
         (mLoja ? "" : `<div class="ft-tw"><table><tr><th style="text-align:left">De onde veio</th><th>Vendas</th><th>Valor</th><th style="text-align:left">O que quer dizer</th></tr>` +
           orig.map(([k, x]) => `<tr><td style="text-align:left"><b>${E(ORIGEM_SC[k][0])}</b></td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td><td style="text-align:left;font-size:11.5px">${E(ORIGEM_SC[k][1])}</td></tr>`).join("") +
@@ -319,7 +321,7 @@
       1. <b>Telefone direto na venda</b>: nota de venda no BI do Movere (relatório de vendas de todas as lojas) ou O.S. na API do Movere com o telefone do cliente.<br>
       2. <b>A cotação virou venda</b>: o nº da cotação do Movere desse telefone aparece numa O.S. (com nota ou ainda aberta), mesmo que a nota tenha outro telefone ou nenhum.<br>
       3. <b>Código do cliente</b>: o código do cadastro achado nos caminhos 1 ou 2 aparece em outra venda com outro telefone (cadastro antigo). Código usado por muita gente (consumidor final) fica fora.<br>
-      Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%).</p>
+      Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%) · <b>valor = a nota de venda da API do Movere</b> (a mesma base do painel do Televendas): nota cancelada, transferência e remessa não contam, nem quando o BI ainda mostra · <b>cliente com 2 cartões no Kommo</b> (mesmo telefone): a venda conta <b>uma vez só</b>, no cartão que entrou por último antes da compra.</p>
       <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
       <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
     return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo dia à meia-noite.", h);
