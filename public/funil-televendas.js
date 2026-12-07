@@ -248,10 +248,25 @@
     }
     // Caminhos
     const c = r.caminhos || {};
-    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como achamos as vendas no Movere</h4><div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
+    // Cada cliente que comprou numa linha só, pela combinação de caminhos que confirmou a venda (TI, 07/12/2026: "não entendi")
+    const COMBO = {
+      "cotacao+telefone": ["📞🧾 Telefone e cotação batem", "Cotou com o telefone do Kommo, a cotação virou O.S. e a nota saiu com o mesmo telefone. É a confirmação mais forte."],
+      "telefone": ["📞 Só pelo telefone", "A nota de venda (ou a O.S.) tem o mesmo telefone do Kommo, mas a venda não veio de uma cotação do televendas. Ex.: o cliente foi direto à loja e comprou."],
+      "cotacao": ["🧾 Só pela cotação", "A cotação do cliente virou O.S., mas a nota saiu com outro telefone ou sem telefone."],
+      "codigo": ["🪪 Só pelo código do cadastro", "A venda saiu com outro telefone, mas no cadastro do mesmo cliente (código achado numa venda ou O.S. dele)."],
+      "codigo+telefone": ["📞🪪 Telefone e código do cadastro", "Comprou com o mesmo telefone e também em outra venda no mesmo cadastro."],
+      "codigo+cotacao": ["🧾🪪 Cotação e código do cadastro", "A cotação virou O.S. e o mesmo cadastro comprou de novo com outro telefone."],
+      "codigo+cotacao+telefone": ["📞🧾🪪 Os 3 caminhos", "Telefone, cotação e cadastro confirmam a venda."]};
+    const cb = Object.entries(c.combos || {}).sort((a, b) => b[1] - a[1]), totCb = cb.reduce((a, [, n]) => a + n, 0);
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como confirmamos as vendas no Movere</h4>
+      <div style="font-size:12px;margin-bottom:6px">Dos <b>${num(totCb || c.telefone)}</b> clientes que compraram (todas as lojas), cada um aparece em <b>uma linha só</b>, conforme o que confirmou a venda:</div>` +
+      (cb.length ? `<div class="ft-tw"><table><tr><th style="text-align:left">Como a venda foi confirmada</th><th>Clientes</th><th>%</th><th style="text-align:left">O que quer dizer</th></tr>` +
+        cb.map(([k, n]) => { const [t, d] = COMBO[k] || [k, ""]; return `<tr><td style="text-align:left;white-space:nowrap"><b>${E(t)}</b></td><td>${num(n)}</td><td>${pct(totCb ? n / totCb : null, 1)}</td><td style="text-align:left;font-size:11.5px">${E(d)}</td></tr>`; }).join("") +
+        `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(totCb)}</b></td><td>100%</td><td></td></tr></table></div>`
+      : `<div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
       <tr><td style="text-align:left">1. Telefone direto na venda</td><td>${num(c.telefone)}</td><td>${num(c.so_telefone)}</td></tr>
       <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
-      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>
+      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>`) + `
       <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
     h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
       <div style="margin-top:8px">
