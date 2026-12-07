@@ -17,6 +17,9 @@ on:
         description: 'Preencher Produtos e Segmento nos cartões vazios do Kommo'
         type: boolean
         default: true
+      minutos_conversas:
+        description: 'Minutos lendo as conversas do Kommo pela API (a 1ª carga leva várias rodadas; o resto continua na próxima)'
+        default: '90'
 
 concurrency:
   group: inteligencia-mercado
@@ -25,7 +28,7 @@ concurrency:
 jobs:
   mercado:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
 
@@ -40,6 +43,8 @@ jobs:
         env:
           PYTHONUNBUFFERED: '1'
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
+          KOMMO_TOKEN_CHATS: ${{ secrets.KOMMO_TOKEN_CHATS }}   # integração privada "Histórico de chats externos" (só leitura das conversas)
+          CONVERSAS_MINUTOS: ${{ inputs.minutos_conversas || '90' }}
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

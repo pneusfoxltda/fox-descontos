@@ -170,8 +170,12 @@ def tipo_perda(l: dict) -> str:
         return "sem_estoque"
     if "sem_interesse" in cats or mot == "sem_interesse":
         return "sem_interesse"
+    # Sumiu = recebeu o preço e o cliente não escreveu mais nada. Só dá para saber com a conversa (webhook ou carga):
+    # sem ela, a última mensagem do cliente é desconhecida. Preço = mensagem da IA com "⦿ … por R$" ou, como o webhook do
+    # Kommo só manda as mensagens RECEBIDAS (TI, 07/12/2026), a hora em que o cartão foi marcado "2 - Fez cotação" / "3 - Cotação
+    # criada pela IA" (marcacoes_preco).
     pe, cu = l.get("preco_em"), l.get("cli_ult")
-    if (pe and (not cu or cu <= pe)) or mot == "sumiu":
+    if (pe and l.get("conversa") and (not cu or cu <= pe)) or mot == "sumiu":
         return "sumiu"
     return "outros"
 
@@ -306,6 +310,22 @@ def _campo(lead, fid):
         if f.get("field_id") == fid:
             return (f.get("values") or [{}])[0].get("value")
     return None
+
+
+def marcacoes_preco(k: Kommo, desde: date) -> dict:
+    """{lead: hora em que o cartão foi marcado "2 - Fez cotação" ou "3 - Cotação criada pela IA" pela última vez} (histórico de
+    eventos do Kommo). Serve de "recebeu o preço" porque o webhook não traz as mensagens enviadas pela IA."""
+    out = {}
+    for fid in C_COTOU:
+        for ev in k.todas(f"/events?filter%5Btype%5D=custom_field_{fid}_value_changed&filter%5Bcreated_at%5D%5Bfrom%5D={_ts(desde)}", "events"):
+            va = ev.get("value_after") or []
+            if not any(str((x.get("custom_field_value") or {}).get("text")) in ("1", "true") for x in va):
+                continue
+            q = datetime.fromtimestamp(int(ev.get("created_at") or 0), timezone.utc)
+            lid = ev.get("entity_id")
+            if lid and (lid not in out or q > out[lid]):
+                out[lid] = q
+    return out
 
 
 def telefones(k: Kommo, cids) -> dict:
@@ -471,7 +491,7 @@ def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> None:
 # ── Supabase ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def ler_conversas(cli, chave) -> dict:
     out, ini = {}, 0
-    sel = "lead_id,medidas,medidas_ia,segmentos,preco_em,cliente_ult,sem_estoque,categorias,frases"
+    sel = "lead_id,medidas,medidas_ia,segmentos,preco_em,cliente_ult,sem_estoque,categorias,frases,fonte,atualizado_em"
     while True:
         r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/mercado_conversas?select={sel}&order=lead_id",
                     headers=cv._sb_headers(chave, {"Range": f"{ini}-{ini + 999}"}))
@@ -513,7 +533,28 @@ def main() -> int:
     try:
         with httpx.Client(timeout=180) as cli:
             conv = ler_conversas(cli, chave)
-            print(f"💬 Conversas lidas (webhook + carga): {len(conv)} cartões")
+            # Conversas pela API do Kommo (TI, 07/12/2026: integração privada com o escopo "Histórico de chats externos").
+            # Lê as novas/mudadas por até CONVERSAS_MINUTOS; o que faltar continua na próxima rodada.
+            tok_chats = os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
+            if tok_chats:
+                import mercado_conversas as mc
+
+                def gravar_lote(lote):
+                    if DRY:
+                        return
+                    cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/mercado_juntar_lote", headers=cv._sb_headers(chave),
+                             json={"p_lote": lote, "p_fonte": "carga"}).raise_for_status()
+                try:
+                    DETALHES["conversas_api"] = mc.ler_e_gravar(tok_chats, gravar_lote, conv, _ts(INICIO),
+                                                                float(os.environ.get("CONVERSAS_MINUTOS") or 90))
+                    if not DRY:
+                        conv = ler_conversas(cli, chave)
+                except Exception as e:
+                    print(f"⚠️ Conversas pela API do Kommo: {type(e).__name__}: {str(e)[:160]} (segue com o que já tem)")
+                    DETALHES["conversas_api_erro"] = type(e).__name__
+            else:
+                print("ℹ️ Sem o segredo KOMMO_TOKEN_CHATS: as conversas vêm só do webhook")
+            print(f"💬 Conversas lidas (webhook + API): {len(conv)} cartões")
             k = Kommo(cli, seg["KOMMO_TOKEN"])
             t0 = time.time()
             brutos = k.todas(f"/leads?filter%5Bcreated_at%5D%5Bfrom%5D={_ts(INICIO)}&with=contacts,loss_reason", "leads")
@@ -531,6 +572,12 @@ def main() -> int:
             else:
                 print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(mud)} ({'teste' if DRY else 'desligado'})" if mud else "✍️ Nenhum cartão novo para preencher")
             preenchido = dict(mud)
+            try:
+                marc = marcacoes_preco(k, INICIO)
+                print(f"💲 Cartões marcados como cotação (hora do preço): {len(marc)}")
+            except Exception as e:
+                marc = {}
+                print(f"⚠️ Não li as marcações de cotação do Kommo ({type(e).__name__}): segue sem")
             leads = []
             for l in brutos:
                 c = conv.get(l["id"])
@@ -545,7 +592,8 @@ def main() -> int:
                               "cotou": any(_campo(l, f) for f in C_COTOU), "fechou": False, "compras": [],
                               "motivo": motivo if l.get("status_id") == PERDIDA else None, "conversa": bool(c),
                               "categorias": (c or {}).get("categorias") or [], "sem_estoque": bool((c or {}).get("sem_estoque")),
-                              "preco_em": _dt((c or {}).get("preco_em")), "cli_ult": _dt((c or {}).get("cliente_ult")),
+                              "preco_em": max([x for x in (_dt((c or {}).get("preco_em")), marc.get(l["id"])) if x], default=None),
+                              "cli_ult": _dt((c or {}).get("cliente_ult")),
                               "frases": (c or {}).get("frases") or [],
                               "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
             com = [l for l in leads if l["medidas"]]

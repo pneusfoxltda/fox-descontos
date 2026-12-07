@@ -1,0 +1,217 @@
+"""
+mercado_conversas.py · Lê as conversas do Kommo pela API (integração privada "Robô Fox Mercado", escopo "Histórico de chats externos";
+segredo KOMMO_TOKEN_CHATS) e guarda SÓ o resumo de cada cartão em mercado_conversas (SQL 49), com as MESMAS regras da função
+kommo-mensagens (supabase/functions/kommo-mensagens/index.ts): medidas do cliente, medidas orçadas pela IA com o segmento, preço, datas,
+"sem estoque", tipo de frase e as 3 últimas frases curtas (números → ••••). O texto inteiro não é guardado.
+TI, 07/12/2026: o webhook da tela do Kommo só manda as mensagens RECEBIDAS; pela API vêm as duas (incoming = cliente, outgoing = IA/equipe).
+  · GET /api/v4/talks (conversa → lead, updated_at) e GET /api/v4/talks/{talk_id}/messages (250 por página).
+  · Continua de onde parou: conversa cujo cartão já foi lido pela API (fonte carga) depois da última mensagem é pulada.
+Registro público: só contagens.
+"""
+import re, threading, time, unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+import httpx
+
+KOMMO = "https://foxpneusltda.kommo.com/api/v4"
+SEGS = ("Liso", "Misto", "Lameiro")
+RX_MED = [re.compile(r"(\d{3})\s*[/\s-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)", re.I),
+          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
+RX_EX = re.compile(r"ex(?:emplo)?\s*[:.]?\s*\d{3}\s*/\s*\d{2}\s*r?\s*\d{2}", re.I)
+
+
+def _sem_acento(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def medidas(texto) -> list:
+    t = RX_EX.sub(" ", str(texto or ""))                        # "Ex: 175/65R14" da IA não conta
+    out = []
+    for rx in RX_MED:
+        for m in rx.finditer(t):
+            l, p, a = int(m.group(1)), int(m.group(2)), m.group(3).replace(",", ".")
+            if 135 <= l <= 335 and 25 <= p <= 85 and 12 <= float(a) <= 24:
+                v = f"{l}/{p}R{a}"
+                if v not in out:
+                    out.append(v)
+    return out
+
+
+def segmento_de(texto) -> list:
+    t = " " + _sem_acento(texto) + " "
+    s = []
+    if re.search(r"\b(liso|lisos|h\s*/\s*t|asfalto)\b", t):
+        s.append("Liso")
+    if re.search(r"\b(misto|mistos|a\s*/\s*t)\b", t):
+        s.append("Misto")
+    if re.search(r"\b(lameiro|lameiros|m\s*/\s*t|borrachudo|borrachudos|off\s*-?\s*road)\b", t):
+        s.append("Lameiro")
+    return s
+
+
+CAT = {
+    "preco": re.compile(r"\b(caro|cara|carissimo|mais barato|barato em outro|outro lugar faz|outra loja faz|faz por|ta salgado|preco alto|valor alto|muito alto|desconto|abaixa)\b"),
+    "comprou_outro": re.compile(r"\b(ja comprei|comprei em outro|comprei la|fechei com outr|ja fechei|ja resolvi|ja troquei|comprei no)\b"),
+    "sem_interesse": re.compile(r"\b(depois vejo|agora nao|so pesquisando|so cotando|vou ver|vou pensar|mais pra frente|mais para frente|nao tenho interesse|nao quero|outro dia|semana que vem|mes que vem)\b"),
+}
+
+
+def categorias(texto) -> list:
+    t = " " + _sem_acento(texto) + " "
+    return [k for k, rx in CAT.items() if rx.search(t)]
+
+
+def frase(texto) -> str:
+    t = re.sub(r"\s+", " ", re.sub(r"\d[\d\s.\-()]{3,}\d", "••••", str(texto or ""))).strip()
+    return t[:100] if len(t) >= 3 else ""
+
+
+def resumir(msg: dict) -> dict:
+    texto = str(msg.get("texto") or "")
+    if msg.get("cliente"):
+        return {"cliente": True, "medidas": medidas(texto), "medidas_ia": [], "segmentos": segmento_de(texto), "preco": False,
+                "sem_estoque": False, "categorias": categorias(texto), "frase": frase(texto)}
+    ia = []
+    for l in (x for x in texto.split("\n") if "⦿" in x):          # medida e segmento da IA só das linhas de orçamento "⦿ …"
+        seg = segmento_de(l)
+        for m in medidas(l):
+            v = f"{m}|{seg[0] if len(seg) == 1 else ''}"
+            if v not in ia:
+                ia.append(v)
+    t = _sem_acento(texto)
+    return {"cliente": False, "medidas": [], "medidas_ia": ia, "segmentos": [],
+            "preco": "⦿" in texto and bool(re.search(r"por\s*\*?\s*r\$", texto, re.I)),
+            "sem_estoque": bool(re.search(r"no momento nao temos|^\s*infelizmente", t)), "categorias": [], "frase": None}
+
+
+def agregar(lead: int, msgs: list) -> dict:
+    """Várias mensagens de um cartão → um registro para mercado_juntar_lote (o mesmo formato da função kommo-mensagens)."""
+    r = {"lead": lead, "medidas": [], "medidas_ia": [], "segmentos": [], "categorias": [], "frases": [], "sem_estoque": False,
+         "preco_prim": None, "preco_ult": None, "cli_prim": None, "cli_ult": None}
+    add = lambda k, vs: [r[k].append(v) for v in vs if v not in r[k]]
+    for m in sorted(msgs, key=lambda m: int(m.get("em") or 0)):
+        x = resumir(m)
+        em = datetime.fromtimestamp(int(m.get("em") or time.time()), timezone.utc).isoformat()
+        add("medidas", x["medidas"]); add("medidas_ia", x["medidas_ia"]); add("segmentos", x["segmentos"]); add("categorias", x["categorias"])
+        if x["frase"]:
+            r["frases"].append(x["frase"])
+        r["sem_estoque"] = r["sem_estoque"] or x["sem_estoque"]
+        if x["preco"]:
+            r["preco_prim"] = r["preco_prim"] or em
+            r["preco_ult"] = em
+        if x["cliente"]:
+            r["cli_prim"] = r["cli_prim"] or em
+            r["cli_ult"] = em
+    r["frases"] = list(dict.fromkeys(r["frases"]))[-3:]
+    return r
+
+
+# ── Leitura pela API ────────────────────────────────────────────────────────────────────────────────────────────────────
+class Chats:
+    INTERVALO = 0.2          # no máximo 5 pedidos por segundo: a IA do Kommo usa a mesma conta (limite do Kommo ≈ 7/s)
+
+    def __init__(self, token: str):
+        self.cli = httpx.Client(timeout=60, headers={"Authorization": "Bearer " + token.strip(), "Accept": "application/hal+json"})
+        self._trava, self._ultimo = threading.Lock(), 0.0
+
+    def _esperar_vez(self):
+        with self._trava:
+            agora = time.time()
+            espera = self._ultimo + self.INTERVALO - agora
+            if espera > 0:
+                time.sleep(espera)
+            self._ultimo = max(agora, self._ultimo + self.INTERVALO)
+
+    def get(self, rota: str, params=None):
+        for t in range(7):
+            self._esperar_vez()
+            try:
+                r = self.cli.get(KOMMO + rota, params=params or {})
+            except httpx.TransportError:
+                time.sleep(2 * (t + 1)); continue
+            if r.status_code == 429:
+                time.sleep(2 * (t + 1)); continue
+            if r.status_code == 204:
+                return None
+            if r.status_code in (401, 402, 403):
+                raise RuntimeError(f"o Kommo recusou a leitura das conversas ({r.status_code}): confira o KOMMO_TOKEN_CHATS e o escopo")
+            r.raise_for_status()
+            return r.json()
+        raise RuntimeError("Kommo não respondeu (conversas)")
+
+    def conversas(self, desde_ts: int) -> list:
+        """Conversas de cartões (lead) atualizadas desde desde_ts → [(talk_id, lead_id, updated_at)]. O Kommo devolve da mais nova
+        para a mais antiga (talk_id decrescente) e SEM o link de próxima página (conferido 07/12/2026): segue até uma página inteira
+        mais antiga que desde_ts, ou até não vir nada novo."""
+        out, pg, vistos = [], 1, set()
+        while pg <= 2000:
+            d = self.get("/talks", {"limit": 250, "page": pg})
+            ts = ((d or {}).get("_embedded") or {}).get("talks") or []
+            novos = [t for t in ts if t.get("talk_id") not in vistos]
+            if not novos:
+                return out
+            for t in novos:
+                vistos.add(t.get("talk_id"))
+                leads = ((t.get("_embedded") or {}).get("leads") or [])
+                lid = (leads[0].get("id") if leads else None) or (t.get("entity_id") if t.get("entity_type") == "lead" else None)
+                if lid and int(t.get("updated_at") or 0) >= desde_ts:
+                    out.append((int(t["talk_id"]), int(lid), int(t.get("updated_at") or 0)))
+            if len(ts) < 250 or max(int(t.get("updated_at") or 0) for t in ts) < desde_ts:
+                return out
+            pg += 1
+        return out
+
+    def mensagens(self, talk_id: int) -> list:
+        out, pg = [], 1
+        while True:
+            d = self.get(f"/talks/{talk_id}/messages", {"limit": 250, "page": pg})
+            ms = ((d or {}).get("_embedded") or {}).get("messages") or []
+            out += [{"cliente": m.get("type") == "incoming", "em": int(m.get("created_at") or 0), "texto": m.get("text") or ""}
+                    for m in ms if m.get("text")]
+            if len(ms) < 250:
+                return out
+            pg += 1
+
+
+def ja_lida(conv: dict, updated_at: int) -> bool:
+    """O cartão já foi lido pela API (fonte carga) depois da última mensagem desta conversa?"""
+    if not conv or "carga" not in str(conv.get("fonte") or ""):
+        return False
+    try:
+        lido = datetime.fromisoformat(str(conv["atualizado_em"]).replace("Z", "+00:00")).timestamp()
+    except (KeyError, ValueError):
+        return False
+    return lido >= updated_at
+
+
+def ler_e_gravar(token: str, gravar, conv_banco: dict, desde_ts: int, minutos: float, log=print) -> dict:
+    """Lê as conversas novas ou mudadas (as mais recentes primeiro) por até `minutos` e grava em lotes de 50 cartões.
+    gravar(lote) → grava a lista de registros (agregar) no banco. Devolve as contagens."""
+    ch = Chats(token)
+    fim = time.time() + minutos * 60
+    todas = ch.conversas(desde_ts)
+    fila = sorted([t for t in todas if not ja_lida(conv_banco.get(t[1]), t[2])], key=lambda t: -t[2])
+    log(f"💬 Conversas do Kommo desde 01/09: {len(todas)} · para ler agora: {len(fila)}")
+    feitos, msgs, lote, por_lead = 0, 0, [], {}
+
+    def uma(t):
+        return t, ch.mensagens(t[0])
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for i in range(0, len(fila), 20):
+            if time.time() > fim:
+                break
+            for (tid, lid, _), ms in ex.map(uma, fila[i:i + 20]):
+                if ms:
+                    por_lead.setdefault(lid, []).extend(ms)
+                    msgs += len(ms)
+                feitos += 1
+            if len(por_lead) >= 50:
+                gravar([agregar(l, m) for l, m in por_lead.items()])
+                por_lead = {}
+    if por_lead:
+        gravar([agregar(l, m) for l, m in por_lead.items()])
+    falta = len(fila) - feitos
+    log(f"💬 Conversas lidas pela API: {feitos} ({msgs} mensagens)" + (f" · faltam {falta} (continua na próxima rodada)" if falta else ""))
+    return {"conversas": len(todas), "lidas": feitos, "mensagens": msgs, "faltam": falta}

@@ -59,9 +59,11 @@ def t_perdas():
     assert im.tipo_perda({"categorias": ["preco", "comprou_outro"]}) == "comprou_outro"      # prioridade 1
     assert im.tipo_perda({"categorias": ["preco"], "sem_estoque": True}) == "preco"
     assert im.tipo_perda({"motivo": "Sem estoque"}) == "sem_estoque"
-    assert im.tipo_perda({"categorias": ["sem_interesse"], "preco_em": p}) == "sem_interesse"
-    assert im.tipo_perda({"preco_em": p, "cli_ult": datetime(2026, 11, 10, 11, tzinfo=timezone.utc)}) == "sumiu"
-    assert im.tipo_perda({"preco_em": p, "cli_ult": datetime(2026, 11, 10, 13, tzinfo=timezone.utc)}) == "outros"
+    assert im.tipo_perda({"categorias": ["sem_interesse"], "preco_em": p, "conversa": True}) == "sem_interesse"
+    assert im.tipo_perda({"preco_em": p, "conversa": True, "cli_ult": datetime(2026, 11, 10, 11, tzinfo=timezone.utc)}) == "sumiu"
+    assert im.tipo_perda({"preco_em": p, "conversa": True, "cli_ult": datetime(2026, 11, 10, 13, tzinfo=timezone.utc)}) == "outros"
+    # sem a conversa lida não dá para saber se sumiu (a última mensagem do cliente é desconhecida)
+    assert im.tipo_perda({"preco_em": p, "conversa": False}) == "outros"
     assert im.tipo_perda({"motivo": "Sem retorno: Cotação criada (follow up)"}) == "sumiu"
 
 
