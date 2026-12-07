@@ -734,7 +734,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   e "Sumiu" só é decidido com a conversa lida (`conversa`). Documentação do Kommo (lida pelo GitHub, 07/12/2026): **`GET /api/v4/talks/{talk_id}/messages`**
   (texto, `type` incoming/outgoing, filtro por data, 250 por página) e `GET /api/v4/talks` (conversa → lead) exigem o escopo **"Histórico de chats
   externos"** (integração privada + token de longa duração; planos Trial/Pro/Enterprise, senão 402); o webhook **`add_outgoing_message`** (mensagem
-  enviada) existe, mas só pela API `POST /api/v4/webhooks` (a tela só mostra a recebida).
+  enviada) existe, mas só pela API `POST /api/v4/webhooks` (a tela só mostra a recebida). **Integração privada "Robô Fox Mercado"** (TI, 07/12/2026;
+  escopos "Acesso aos dados da conta" + "Histórico de chats externos"; token de longa duração no segredo **`KOMMO_TOKEN_CHATS`**): funciona
+  (teste: 8 conversas, 78 enviadas + 58 do cliente, todas com texto). **`mercado_conversas.py`** lê `/api/v4/talks` (da mais nova para a mais
+  antiga, SEM link de próxima página: segue até a página mais antiga que 01/09) e `/talks/{id}/messages`, resume com as MESMAS regras da função
+  kommo-mensagens (porte em Python; testes `python tests/test_mercado_conversas.py` com os mesmos exemplos) e grava por `mercado_juntar_lote`
+  (fonte `carga`). No máximo 5 pedidos/s (a IA do Kommo usa a mesma conta). ≈ 1.250 conversas por dia (~120 mil desde 01/09): a 1ª carga vai em
+  partes (`CONVERSAS_MINUTOS`, padrão 90; entrada `minutos_conversas`); continua de onde parou (`ja_lida`: cartão lido pela API depois da última
+  mensagem da conversa). A carga pelo Chrome (`mercado-carga.js`) não é mais necessária.
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
