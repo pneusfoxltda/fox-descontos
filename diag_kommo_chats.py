@@ -1,30 +1,26 @@
-"""Diagnóstico (só leitura): o token da integração privada (escopo Histórico de chats externos) lê as mensagens das conversas?
-Só status e contagens: nenhum texto, nome ou telefone no registro."""
-import os, time, collections, httpx
+"""Diagnóstico (só leitura): paginação de /api/v4/talks (só contagens e datas)."""
+import os, time, datetime, httpx
 B = "https://foxpneusltda.kommo.com/api/v4"
-tok = os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
-if not tok:
-    print("SEM o segredo KOMMO_TOKEN_CHATS"); raise SystemExit
-H = {"Authorization": "Bearer " + tok, "Accept": "application/hal+json"}
+H = {"Authorization": "Bearer " + os.environ["KOMMO_TOKEN_CHATS"].strip(), "Accept": "application/hal+json"}
 c = httpx.Client(timeout=60)
-r = c.get(f"{B}/account", headers=H); print("account", r.status_code)
-r = c.get(f"{B}/talks?limit=50", headers=H); print("talks", r.status_code, r.text[:120] if r.status_code != 200 else "")
-talks = (r.json().get("_embedded") or {}).get("talks", []) if r.status_code == 200 else []
-print("conversas na 1ª página:", len(talks), "· com lead:", sum(1 for t in talks if (t.get("_embedded") or {}).get("leads")),
-      "· canais:", collections.Counter(t.get("origin") for t in talks).most_common(5))
-if talks:
-    print("campos da conversa:", sorted(talks[0].keys()))
-tot = collections.Counter()
-for t in talks[:8]:
-    tid = t.get("talk_id") or t.get("id")
-    r = c.get(f"{B}/talks/{tid}/messages?limit=250", headers=H)
-    if r.status_code != 200:
-        print("mensagens", tid, r.status_code, r.text[:160]); continue
-    ms = (r.json().get("_embedded") or {}).get("messages", [])
-    tipos = collections.Counter(m.get("type") for m in ms)
-    com_txt = sum(1 for m in ms if m.get("text"))
-    preco = sum(1 for m in ms if "⦿" in str(m.get("text") or "") and "R$" in str(m.get("text") or ""))
-    print(f"conversa: {len(ms)} msgs · {dict(tipos)} · com texto {com_txt} · orçamento da IA (⦿ + R$) {preco}")
-    tot.update(tipos); tot["preco"] += preco
-    time.sleep(0.3)
-print("TOTAL", dict(tot))
+d = lambda ts: datetime.datetime.utcfromtimestamp(ts).strftime("%d/%m/%Y") if ts else None
+for params in ({"limit": 250, "page": 1}, {"limit": 250, "page": 2}, {"limit": 250, "page": 5}, {"limit": 250, "page": 40},
+               {"limit": 250, "page": 2, "order[updated_at]": "desc"}, {"limit": 50, "page": 2}):
+    r = c.get(f"{B}/talks", headers=H, params=params)
+    j = r.json() if r.status_code == 200 else {}
+    ts = (j.get("_embedded") or {}).get("talks") or []
+    ids = [t["talk_id"] for t in ts]
+    up = [t.get("updated_at") or 0 for t in ts]
+    print(params, "→", r.status_code, "qtd", len(ts), "ids", (min(ids), max(ids)) if ids else None,
+          "atualiz.", (d(min(up)), d(max(up))) if up else None, "links", list((j.get("_links") or {}).keys()), "total", j.get("_total_items"))
+    time.sleep(0.5)
+# contar até o fim (máx 400 páginas)
+tot, pg, vistos = 0, 1, set()
+while pg <= 400:
+    r = c.get(f"{B}/talks", headers=H, params={"limit": 250, "page": pg})
+    ts = ((r.json() if r.status_code == 200 else {}).get("_embedded") or {}).get("talks") or []
+    novos = {t["talk_id"] for t in ts} - vistos
+    if not ts or not novos:
+        break
+    vistos |= novos; pg += 1; time.sleep(0.2)
+print("páginas", pg - 1, "conversas distintas", len(vistos))
