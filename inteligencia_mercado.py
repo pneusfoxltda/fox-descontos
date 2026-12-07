@@ -491,7 +491,7 @@ def cruzar(leads: list, cot_tel, v_tel, v_cod, tel_por_cod, os_lista) -> None:
 # ── Supabase ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def ler_conversas(cli, chave) -> dict:
     out, ini = {}, 0
-    sel = "lead_id,medidas,medidas_ia,segmentos,preco_em,cliente_ult,sem_estoque,categorias,frases"
+    sel = "lead_id,medidas,medidas_ia,segmentos,preco_em,cliente_ult,sem_estoque,categorias,frases,fonte,atualizado_em"
     while True:
         r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/mercado_conversas?select={sel}&order=lead_id",
                     headers=cv._sb_headers(chave, {"Range": f"{ini}-{ini + 999}"}))
@@ -533,7 +533,28 @@ def main() -> int:
     try:
         with httpx.Client(timeout=180) as cli:
             conv = ler_conversas(cli, chave)
-            print(f"💬 Conversas lidas (webhook + carga): {len(conv)} cartões")
+            # Conversas pela API do Kommo (TI, 07/12/2026: integração privada com o escopo "Histórico de chats externos").
+            # Lê as novas/mudadas por até CONVERSAS_MINUTOS; o que faltar continua na próxima rodada.
+            tok_chats = os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
+            if tok_chats:
+                import mercado_conversas as mc
+
+                def gravar_lote(lote):
+                    if DRY:
+                        return
+                    cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/mercado_juntar_lote", headers=cv._sb_headers(chave),
+                             json={"p_lote": lote, "p_fonte": "carga"}).raise_for_status()
+                try:
+                    DETALHES["conversas_api"] = mc.ler_e_gravar(tok_chats, gravar_lote, conv, _ts(INICIO),
+                                                                float(os.environ.get("CONVERSAS_MINUTOS") or 90))
+                    if not DRY:
+                        conv = ler_conversas(cli, chave)
+                except Exception as e:
+                    print(f"⚠️ Conversas pela API do Kommo: {type(e).__name__}: {str(e)[:160]} (segue com o que já tem)")
+                    DETALHES["conversas_api_erro"] = type(e).__name__
+            else:
+                print("ℹ️ Sem o segredo KOMMO_TOKEN_CHATS: as conversas vêm só do webhook")
+            print(f"💬 Conversas lidas (webhook + API): {len(conv)} cartões")
             k = Kommo(cli, seg["KOMMO_TOKEN"])
             t0 = time.time()
             brutos = k.todas(f"/leads?filter%5Bcreated_at%5D%5Bfrom%5D={_ts(INICIO)}&with=contacts,loss_reason", "leads")
