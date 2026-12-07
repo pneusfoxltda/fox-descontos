@@ -109,6 +109,28 @@ def t_cruzar_e_montar():
     assert len(l["compras"]) == 1 and l["compras"][0]["caminhos"] == {"telefone", "cotacao"}
 
 
+def t_lista_vendas():
+    """Uma linha por venda, com cartão, cotação, O.S., nota, loja e como achou (sem nome nem telefone)."""
+    from collections import defaultdict
+    E = D(2026, 11, 1)
+    l = dict(id=7, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"}, segs={}, cotou=True, fechou=False, compras=[])
+    o = [{"cot": "950", "dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": True, "tels": set(), "os": "85289",
+          "nota": "", "loja": "CACOAL", "aberta": False}]
+    v_tel = {"92314455": [(D(2026, 11, 6), 520.0, False, "69751", "CACOAL")]}    # a mesma venda no 742591 (com a nota)
+    im.cruzar([l], {"92314455": [(D(2026, 11, 2), "950")]}, v_tel, {}, defaultdict(set), o)
+    v = im.lista_vendas([l])
+    assert len(v) == 1
+    x = v[0]
+    assert (x["lead_id"], x["dia"], x["valor"]) == (7, "2026-11-06", 520.0)
+    assert x["caminhos"] == ["cotacao", "telefone"] and x["cotacoes"] == ["950"] and x["os"] == ["85289"]
+    assert x["notas"] == ["69751"] and x["lojas"] == ["CACOAL"] and x["situacao"] == "nota" and x["operador"]
+    assert x["recebeu_preco"] and x["loja_kommo"] == "Cacoal"
+    # O.S. ainda aberta (sem nota)
+    l2 = dict(l, id=8, compras=[], fechou=False)
+    im.cruzar([l2], {"92314455": [(D(2026, 11, 2), "950")]}, {}, {}, defaultdict(set), [dict(o[0], aberta=True)])
+    assert im.lista_vendas([l2])[0]["situacao"] == "os_aberta"
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict
