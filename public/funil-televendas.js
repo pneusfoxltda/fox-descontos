@@ -20,7 +20,15 @@
   let M = {}, M_EM = "", mPer = "90d", mLoja = "";        // 12. Inteligência de mercado (mercado_resumo, SQL 49)
   // Lista venda por venda (SQL 50, mercado_vendas; só o admin lê): carregada ao abrir, filtrada na tela
   let V = null, vAberta = false, vBusca = "", vCam = "", vMais = 100;
-  const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)"};
+  const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)",
+    cotacao_outro_tel: "🧾 sem cartão: cotação do televendas, telefone de outra pessoa",
+    inserido_validacao: "✍️ sem cartão: operador incluído na validação (rotina 348)",
+    cartao_sem_medida: "🗂️ sem cartão com medida: o cartão do Kommo não tem medida"};
+  // Vendas com o operador do televendas na O.S. que não ligam a nenhum cartão com medida (TI, 07/12/2026): de onde vieram
+  const ORIGEM_SC = {
+    cotacao_outro_tel: ["🧾 Cotação do televendas que virou venda com o telefone de outra pessoa", "A cotação foi feita pelo televendas, mas o telefone dela (e da nota) não é o do cartão no Kommo. Ex.: o cliente cotou com um número e a compra saiu no nome e no telefone de outra pessoa."],
+    inserido_validacao: ["✍️ Operador incluído na validação (rotina 348)", "A cotação foi feita na loja (ou a venda não tem cotação) e o operador do televendas foi colocado depois, na validação. Ex.: o cliente falou com o televendas e quem foi à loja foi o pai, o irmão, o primo."],
+    cartao_sem_medida: ["🗂️ O cliente tem cartão no Kommo, mas sem medida", "O telefone ou a cotação é de um cartão do Kommo que não tem medida de pneu (ex.: pediu peça, serviço, ou a medida não foi escrita). Por isso não entra nas procuras."]};
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
@@ -211,6 +219,7 @@
     const r = M[mPer], lojas = Object.keys(r.lojas || {});
     if (mLoja && !r.lojas[mLoja]) mLoja = "";
     const g = mLoja ? r.lojas[mLoja] : r.geral, top = mLoja ? r.lojas[mLoja].top : r.top_geral;
+    const SC = r.sem_cartao || null, scG = !SC ? {} : mLoja ? ((SC.lojas || {})[mLoja] || {vendas: 0, valor: 0}) : SC;
     let h = `<div class="ft-bar" style="margin-bottom:10px">${ps.map(([k, n]) => `<button data-mp="${k}" class="${k === mPer ? "on" : ""}">${n}</button>`).join("")}
       <select id="ft-mloja"><option value="">Todas as lojas</option>${lojas.map(l => `<option ${l === mLoja ? "selected" : ""}>${E(l)}</option>`).join("")}</select></div>`;
     h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-bottom:10px">Atualizado ${E(M_EM)} · ${num(r.leads)} clientes entraram no Kommo · ${num(r.com_medida)} informaram a medida · ${num(r.com_conversa)} com a conversa lida</div>`;
@@ -223,7 +232,7 @@
     h += `<div class="ft-grid">
       <div class="ft-k"><span>Procuras</span><b>${num(g.procuras)}</b><small>clientes que pediram uma medida</small></div>
       <div class="ft-k"><span>Cotações</span><b>${num(g.cotacoes)}</b><small>receberam o preço · ${pct(g.procuras ? g.cotacoes / g.procuras : null)}</small></div>
-      <div class="ft-k"><span>Fechadas</span><b>${num(g.fechadas)}</b><small>${num(g.vendas)} vendas · ${brl(g.faturamento)}</small></div>
+      <div class="ft-k"><span>Fechadas</span><b>${num(g.fechadas)}</b><small>${num(g.vendas)} vendas · ${brl(g.faturamento)}${scG.vendas ? `<br>+ ${num(scG.vendas)} vendas sem cartão (operador) · ${brl(scG.valor)}` : ""}</small></div>
       <div class="ft-k"><span>Conversão da cotação</span><b>${pct(g.conv_cotacao, 1)}</b><small>quem recebeu o preço e fechou ÷ recebeu preço</small></div>
       <div class="ft-k"><span>Conversão geral</span><b>${pct(g.conv_geral, 1)}</b><small>fechou ÷ procurou</small></div></div>`;
     // Funil das perdas
@@ -253,9 +262,9 @@
       (top || []).map((x, i) => `<tr><td>${i + 1}</td><td><b>${E(x.medida)}</b></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td></tr>`).join("") + `</table></div>`;
     // Por loja
     if (!mLoja) {
-      h += `<h4 style="font-size:13px;margin:16px 0 6px">🏬 Por loja</h4><div class="ft-tw"><table><tr><th style="text-align:left">Loja</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th><th>Medida mais procurada</th><th style="text-align:left">Maior perda</th></tr>` +
-        lojas.map(l => { const x = r.lojas[l], t = (x.top || [])[0], mp = Object.entries(x.perdas || {}).sort((a, b) => b[1] - a[1])[0];
-          return `<tr><td style="text-align:left"><a href="#" data-ml="${E(l)}" style="color:inherit;font-weight:700">${E(l)}</a></td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td><td>${t ? `${E(t.medida)} <small style="color:#64748b">(${E(t.segmento)})</small>` : ""}</td><td style="text-align:left">${mp && mp[1] ? `${TIPO_PERDA[mp[0]]} (${num(mp[1])})` : ""}</td></tr>`; }).join("") + `</table></div>
+      h += `<h4 style="font-size:13px;margin:16px 0 6px">🏬 Por loja</h4><div class="ft-tw"><table><tr><th style="text-align:left">Loja</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th><th>Medida mais procurada</th><th style="text-align:left">Maior perda</th>${SC ? "<th>Vendas sem cartão<br><small>(operador na O.S.)</small></th>" : ""}</tr>` +
+        lojas.map(l => { const s = SC ? (SC.lojas || {})[l] : null; const x = r.lojas[l], t = (x.top || [])[0], mp = Object.entries(x.perdas || {}).sort((a, b) => b[1] - a[1])[0];
+          return `<tr><td style="text-align:left"><a href="#" data-ml="${E(l)}" style="color:inherit;font-weight:700">${E(l)}</a></td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td><td>${t ? `${E(t.medida)} <small style="color:#64748b">(${E(t.segmento)})</small>` : ""}</td><td style="text-align:left">${mp && mp[1] ? `${TIPO_PERDA[mp[0]]} (${num(mp[1])})` : ""}</td>${SC ? `<td>${s ? `${num(s.vendas)} <small style="color:#64748b">${brl(s.valor)}</small>` : ""}</td>` : ""}</tr>`; }).join("") + `</table></div>
         <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Clique na loja para ver as 10 medidas dela. Loja = campo "Lojas" do cartão no Kommo.</div>`;
       const sg = r.segmentos || {}, ts = Object.values(sg).reduce((a, b) => a + b, 0);
       h += `<div class="ft-2" style="margin-top:14px"><div><h4 style="font-size:13px;margin:0 0 6px">Segmento pedido</h4>${["Liso", "Misto", "Lameiro", "Não identificado"].map(s => `<div style="font-size:13px">${E(s)}: <b>${pct(ts ? (sg[s] || 0) / ts : null)}</b> <small style="color:#64748b">(${num(sg[s] || 0)})</small></div>`).join("")}</div>
@@ -285,6 +294,20 @@
       <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
       <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>`) + `
       <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
+    if (SC) {
+      const sl = Object.entries(SC.lojas || {}).filter(([l]) => !mLoja || l === mLoja), so = Object.entries(SC.operadores || {});
+      const orig = Object.keys(ORIGEM_SC).map(k => [k, (SC.origens || {})[k] || {vendas: 0, valor: 0}]);
+      h += `<h4 style="font-size:13px;margin:16px 0 6px">📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo</h4>
+        <div style="font-size:12.5px;margin-bottom:6px"><b>${num(scG.vendas || 0)}</b> vendas · <b>${brl(scG.valor || 0)}</b>${mLoja ? " · " + E(mLoja) : " · todas as lojas"} (pelo dia da venda no período escolhido).
+        O.S. com um operador do televendas (gravado na cotação ou incluído depois pela rotina 348) que não batem com nenhum cliente que pediu medida no Kommo.
+        <b>Contam como venda do televendas para a loja que vendeu</b>, mas ficam fora das procuras e da conversão (não dá para saber o que o cliente pediu no Kommo).</div>` +
+        (mLoja ? "" : `<div class="ft-tw"><table><tr><th style="text-align:left">De onde veio</th><th>Vendas</th><th>Valor</th><th style="text-align:left">O que quer dizer</th></tr>` +
+          orig.map(([k, x]) => `<tr><td style="text-align:left"><b>${E(ORIGEM_SC[k][0])}</b></td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td><td style="text-align:left;font-size:11.5px">${E(ORIGEM_SC[k][1])}</td></tr>`).join("") +
+          `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(SC.vendas)}</b></td><td><b>${brl(SC.valor)}</b></td><td></td></tr></table></div>`) +
+        `<div class="ft-2" style="margin-top:8px">${sl.length && !mLoja ? `<div class="ft-tw"><table><tr><th style="text-align:left">Loja que vendeu</th><th>Vendas</th><th>Valor</th></tr>${sl.map(([l, x]) => `<tr><td style="text-align:left">${E(l)}</td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td></tr>`).join("")}</table></div>` : "<div></div>"}
+          ${so.length && !mLoja ? `<div class="ft-tw"><table><tr><th style="text-align:left">Operador na O.S.</th><th>Vendas</th><th>Valor</th></tr>${so.map(([l, x]) => `<tr><td style="text-align:left">${E(l)}</td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td></tr>`).join("")}</table></div>` : "<div></div>"}</div>
+        <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Para ver cada uma (cotação, O.S., nota e loja): abra "🧾 Conferir venda por venda" logo abaixo e escolha a origem no filtro de caminhos.</div>`;
+    }
     h += `<details id="ft-vendas" ${vAberta ? "open" : ""} style="margin-top:16px;font-size:12.5px"><summary style="cursor:pointer;font-weight:800;font-size:13px">🧾 Conferir venda por venda (cartão do Kommo → cotação → O.S. → nota)</summary><div id="ft-vendas-corpo" style="margin-top:8px">${vAberta ? listaVendas() : ""}</div></details>`;
     h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
       <div style="margin-top:8px">
@@ -308,11 +331,12 @@
     if (V.erro) return `<div style="color:var(--fx-tx3,#7a8ba0)">${E(V.erro)}</div>`;
     const r = M[mPer] || {}, de = r.desde || "", ate = r.ate || "9999";
     const b = vBusca.replace(/\D/g, "");
-    const L = V.filter(v => (v.entrou || "") >= de && (v.entrou || "") <= ate && (!mLoja || v.loja_kommo === mLoja)
+    const qd = v => v.lead_id ? (v.entrou || "") : (v.dia || "");      // sem cartão: pelo dia da venda
+    const L = V.filter(v => qd(v) >= de && qd(v) <= ate && (!mLoja || v.loja_kommo === mLoja)
       && (!vCam || (v.caminhos || []).includes(vCam))
       && (!b || [v.lead_id, ...(v.cotacoes || []), ...(v.os || []), ...(v.notas || [])].some(x => String(x).includes(b))));
-    const tot = L.reduce((a, v) => a + Number(v.valor || 0), 0), cli = new Set(L.map(v => v.lead_id)).size;
-    let h = `<div style="margin-bottom:8px">Cada linha é <b>uma venda</b> de um cliente que passou pelo Kommo (período e loja escolhidos lá em cima, pela data em que entrou no Kommo). Clique no cartão para abrir no Kommo; a cotação, a O.S. e a nota são os números do Movere. Nada de nome nem telefone.</div>
+    const tot = L.reduce((a, v) => a + Number(v.valor || 0), 0), cli = new Set(L.filter(v => v.lead_id).map(v => v.lead_id)).size;
+    let h = `<div style="margin-bottom:8px">Cada linha é <b>uma venda</b> de um cliente que passou pelo Kommo (período e loja escolhidos lá em cima, pela data em que entrou no Kommo). As vendas "sem cartão" (operador do televendas na O.S.) entram pelo dia da venda. Clique no cartão para abrir no Kommo; a cotação, a O.S. e a nota são os números do Movere. Nada de nome nem telefone.</div>
       <div class="ft-bar" style="margin-bottom:8px"><input id="ft-vbusca" type="search" inputmode="numeric" placeholder="Procurar nº (cartão, cotação, O.S. ou nota)" value="${E(vBusca)}" style="border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:7px 10px;font-size:12px;min-width:290px;max-width:100%">
       <select id="ft-vcam"><option value="">Todos os caminhos</option>${Object.entries(CAM).map(([k, n]) => `<option value="${k}" ${k === vCam ? "selected" : ""}>${n}</option>`).join("")}</select>
       <span style="font-size:12px"><b>${num(L.length)}</b> vendas · <b>${num(cli)}</b> clientes · <b>${brl(tot)}</b></span></div>`;
@@ -322,8 +346,8 @@
       L.slice().sort((a, c) => (c.dia || "").localeCompare(a.dia || "") || c.lead_id - a.lead_id).slice(0, vMais).map(v => {
         const como = (v.caminhos || []).map(k => CAM[k] || E(k)).join(" + ")
           + (v.regra === "operador" ? `<br><small>depois dos 60 dias: operador do televendas na O.S.</small>` : v.operador ? `<br><small>📞 operador do televendas na O.S.</small>` : "")
-          + (v.recebeu_preco ? "" : `<br><small>⚠️ não aparece que recebeu o preço</small>`);
-        return `<tr><td style="text-align:left"><a href="${KOMMO}${encodeURIComponent(v.lead_id)}" target="_blank" rel="noopener">#${E(v.lead_id)}</a></td><td>${fmtD(v.entrou)}</td><td style="text-align:left">${E(v.loja_kommo)}</td>
+          + (v.recebeu_preco || !v.lead_id ? "" : `<br><small>⚠️ não aparece que recebeu o preço</small>`);
+        return `<tr><td style="text-align:left">${v.lead_id ? `<a href="${KOMMO}${encodeURIComponent(v.lead_id)}" target="_blank" rel="noopener">#${E(v.lead_id)}</a>` : `<small>sem cartão</small>`}</td><td>${fmtD(v.entrou)}</td><td style="text-align:left">${E(v.loja_kommo)}</td>
           <td>${ls(v.cotacoes)}</td><td>${ls(v.os)}</td><td>${v.situacao === "os_aberta" ? "<small>O.S. aberta, sem nota</small>" : ls(v.notas)}</td><td style="text-align:left">${ls(v.lojas)}</td>
           <td>${fmtD(v.dia)}</td><td>${brl(v.valor)}</td><td style="text-align:left;font-size:11.5px">${como}</td></tr>`; }).join("") + `</table></div>`;
     if (L.length > vMais) h += `<button id="ft-vmais" type="button" class="ft-botao on" style="margin-top:8px">Mostrar mais (${num(L.length - vMais)} restantes)</button>`;

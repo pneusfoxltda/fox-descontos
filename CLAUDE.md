@@ -748,9 +748,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vendeu · data · valor · como achou (📞 telefone · 🧾 cotação virou O.S. · 🪪 cadastro; "operador do televendas na O.S."; "O.S. aberta, sem nota";
   ⚠️ não aparece que recebeu o preço). Segue o período e a loja escolhidos em cima (pela data de entrada no Kommo), busca por nº e filtro por
   caminho. `lista_vendas` no robô (só números, nada de nome nem telefone). Sem o SQL 50 o robô avisa e segue.
-  **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: na seção 12 o operador só vale para a regra dos 60 dias; venda em outro nome e
-  telefone sem cotação do televendas não liga ao cartão (o operador não diz de qual cliente do Kommo é). Falta conferir se a 348 muda o
-  `comercial.idoperador` da O.S. na API (o TI vai mandar uma nota corrigida pela 348).
+  **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: conferido 07/12/2026 (nota 398459, Kessya): a 348 muda **na hora** o
+  `comercial.idoperador` da O.S. na API. **📞 Vendas com operador do televendas sem cartão do Kommo** (TI, 07/12/2026; sem SQL novo):
+  `vendas_sem_cartao` pega as O.S. com operador de `televendas_config.OPERADORES` (desde 01/09) que não ligaram a nenhum cartão com medida
+  (`cruzar` devolve as ligadas) e separa a origem: `cartao_sem_medida` (telefone/cotação de um cartão do Kommo sem medida; o robô lê agora
+  os telefones de TODOS os cartões) · `cotacao_outro_tel` (cotação do televendas, 782403, com telefone de outra pessoa) · `inserido_validacao`
+  (cotação da loja ou sem cotação: operador incluído pela 348, ex.: pai/irmão/primo na loja). Contam para a loja que vendeu
+  (`LOJA_MOVERE_KOMMO`, código do estabelecimento → nome da loja do Kommo), fora das procuras e da conversão. `mercado_resumo.dados.sem_cartao`
+  por período (pelo dia da venda; origens, lojas, operadores); tela: cartão "Fechadas" (+ N sem cartão), coluna "Vendas sem cartão" no Por loja
+  (TI: a tabela fica) e quadro "📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo"; na lista venda por venda
+  viram linhas com `lead_id` 0, caminho = a origem e `regra` "sem_cartao".
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
