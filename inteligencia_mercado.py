@@ -605,7 +605,8 @@ def main() -> int:
             cot_tel, v_tel, v_cod, tel_por_cod = ler_analytics(cli, seg, INICIO - timedelta(days=1), hoje)
             os_lista = ler_os(INICIO, hoje)
             cruzar(com, cot_tel, v_tel, v_cod, tel_por_cod, os_lista)
-            resumos = {"90d": montar(leads, hoje - timedelta(days=89), hoje), "desde_0109": montar(leads, INICIO, hoje)}
+            resumos = {"mes": montar(leads, hoje.replace(day=1), hoje), "90d": montar(leads, hoje - timedelta(days=89), hoje),
+                       "desde_0109": montar(leads, INICIO, hoje)}   # "Este mês" (TI, 07/12/2026)
             for p, r in resumos.items():
                 g = r["geral"]
                 print(f"📊 {p}: procuras {g['procuras']} · cotações {g['cotacoes']} · fechadas {g['fechadas']} · "

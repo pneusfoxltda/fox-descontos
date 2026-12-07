@@ -741,7 +741,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   kommo-mensagens (porte em Python; testes `python tests/test_mercado_conversas.py` com os mesmos exemplos) e grava por `mercado_juntar_lote`
   (fonte `carga`). No máximo 5 pedidos/s (a IA do Kommo usa a mesma conta). ≈ 1.250 conversas por dia (~120 mil desde 01/09): a 1ª carga vai em
   partes (`CONVERSAS_MINUTOS`, padrão 90; entrada `minutos_conversas`); continua de onde parou (`ja_lida`: cartão lido pela API depois da última
-  mensagem da conversa). A carga pelo Chrome (`mercado-carga.js`) não é mais necessária.
+  mensagem da conversa). A carga pelo Chrome (`mercado-carga.js`) não é mais necessária. Período **"Este mês"** (`mes`, TI 07/12/2026) além de 90 dias e desde 01/09; quadro **"ℹ️ Como cada número é calculado"** no fim da seção 12 (entrada, procura, cotação, venda e os 3 caminhos no Movere, regras, perdas, conversões).
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
