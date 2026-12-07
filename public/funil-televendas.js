@@ -200,7 +200,7 @@
       `<span style="color:${COR_SEG[s] || "#475569"};font-weight:${s === "Misto" || s === "Lameiro" ? 700 : 400}">${E(s)} ${pct(t ? n / t : null)}</span>`).join(" · ");
   }
   function mercado() {
-    const ps = [["90d", "Últimos 90 dias"], ["desde_0109", "Desde 01/09/2026"]].filter(([k]) => M[k]);
+    const ps = [["mes", "Este mês"], ["90d", "Últimos 90 dias"], ["desde_0109", "Desde 01/09/2026"]].filter(([k]) => M[k]);
     const titulo = "12. Inteligência de mercado";
     if (!ps.length) return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde.",
       `<div style="font-size:13px;color:var(--fx-tx3,#7a8ba0)">Ainda sem dados. O robô roda todo sábado e fica pronto às 7h.</div>`);
@@ -214,7 +214,7 @@
     const avisos = [];
     if (r.recentes) avisos.push(`${num(r.recentes)} clientes entraram nos últimos 60 dias e ainda podem comprar: a conversão das últimas semanas parece menor e sobe nas próximas rodadas.`);
     avisos.push(`Em muitas medidas de carro só existe pneu liso: o "Liso" que vem da cotação da IA mostra o que foi orçado, não uma escolha do cliente.`);
-    if (r.com_medida && r.com_conversa < r.com_medida * 0.8) avisos.push(`Parte das conversas antigas ainda não foi lida (carga pelo Chrome): sem a conversa, não dá para saber quem sumiu depois do preço, e esses clientes ficam em "Outros".`);
+    if (r.com_medida && r.com_conversa < r.com_medida * 0.8) avisos.push(`As conversas ainda estão sendo lidas pela API do Kommo (a 1ª carga vai em partes): sem a conversa, não dá para saber quem sumiu depois do preço, e esses clientes ficam em "Outros".`);
     h += `<div class="ft-alerta">ℹ️ ${avisos.map(E).join("<br>ℹ️ ")}</div>`;
     const perdidos = Math.max(0, g.cotacoes - g.fechadas);
     h += `<div class="ft-grid">
@@ -253,6 +253,18 @@
       <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
       <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>
       <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
+    h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
+      <div style="margin-top:8px">
+      <p><b>📥 Entrada (clientes que entraram)</b>: cada cartão (lead) criado no Kommo no período, em <b>qualquer funil</b>, com a data de criação do cartão. A <b>loja</b> é o campo "Lojas" do cartão (sem o campo = "Sem loja").</p>
+      <p><b>🛞 Procura</b>: cartão com pelo menos uma medida de pneu. A medida vem do campo <b>Produtos</b> do Kommo ou do que o <b>cliente escreveu</b> na conversa (lida pela API do Kommo). Medida de exemplo da IA ("Ex: 175/65R14") não conta. O <b>segmento</b> (Liso, Misto, Lameiro) vem do campo Segmento ou do que o cliente falou; se ele não falou, do pneu que a IA orçou para aquela medida.</p>
+      <p><b>💲 Cotação (recebeu o preço)</b>: basta <b>um</b> destes: a mensagem da IA ou da equipe com o orçamento ("⦿ … por R$") na conversa · o campo "2 - Fez cotação" ou "3 - Cotação criada pela IA" do Trackeamento · uma cotação do televendas no Movere (relatório de cotações) com o mesmo telefone, a partir do dia da entrada.</p>
+      <p><b>✅ Venda (fechou)</b>: conferida no <b>Movere</b>, sempre pelos <b>últimos 8 dígitos</b> do telefone do contato no Kommo:<br>
+      1. <b>Telefone direto na venda</b>: nota de venda no BI do Movere (relatório de vendas de todas as lojas) ou O.S. na API do Movere com o telefone do cliente.<br>
+      2. <b>A cotação virou venda</b>: o nº da cotação do Movere desse telefone aparece numa O.S. (com nota ou ainda aberta), mesmo que a nota tenha outro telefone ou nenhum.<br>
+      3. <b>Código do cliente</b>: o código do cadastro achado nos caminhos 1 ou 2 aparece em outra venda com outro telefone (cadastro antigo). Código usado por muita gente (consumidor final) fica fora.<br>
+      Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%).</p>
+      <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
+      <p><b>Conversões</b>: da cotação = fechou ÷ recebeu preço · geral = fechou ÷ procurou.</p></div></details>`;
     return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo sábado (pronto às 7h).", h);
   }
 
