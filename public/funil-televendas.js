@@ -203,7 +203,7 @@
     const ps = [["mes", "Este mês"], ["90d", "Últimos 90 dias"], ["desde_0109", "Desde 01/09/2026"]].filter(([k]) => M[k]);
     const titulo = "12. Inteligência de mercado";
     if (!ps.length) return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde.",
-      `<div style="font-size:13px;color:var(--fx-tx3,#7a8ba0)">Ainda sem dados. O robô roda todo sábado e fica pronto às 7h.</div>`);
+      `<div style="font-size:13px;color:var(--fx-tx3,#7a8ba0)">Ainda sem dados. O robô roda todo dia à meia-noite.</div>`);
     if (!M[mPer]) mPer = ps[0][0];
     const r = M[mPer], lojas = Object.keys(r.lojas || {});
     if (mLoja && !r.lojas[mLoja]) mLoja = "";
@@ -295,7 +295,7 @@
       Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%).</p>
       <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
       <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
-    return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo sábado (pronto às 7h).", h);
+    return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo dia à meia-noite.", h);
   }
 
   function desenhar() {
