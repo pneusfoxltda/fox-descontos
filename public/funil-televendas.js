@@ -221,7 +221,7 @@
       <div class="ft-k"><span>Procuras</span><b>${num(g.procuras)}</b><small>clientes que pediram uma medida</small></div>
       <div class="ft-k"><span>Cotações</span><b>${num(g.cotacoes)}</b><small>receberam o preço · ${pct(g.procuras ? g.cotacoes / g.procuras : null)}</small></div>
       <div class="ft-k"><span>Fechadas</span><b>${num(g.fechadas)}</b><small>${num(g.vendas)} vendas · ${brl(g.faturamento)}</small></div>
-      <div class="ft-k"><span>Conversão da cotação</span><b>${pct(g.conv_cotacao, 1)}</b><small>fechou ÷ recebeu preço</small></div>
+      <div class="ft-k"><span>Conversão da cotação</span><b>${pct(g.conv_cotacao, 1)}</b><small>quem recebeu o preço e fechou ÷ recebeu preço</small></div>
       <div class="ft-k"><span>Conversão geral</span><b>${pct(g.conv_geral, 1)}</b><small>fechou ÷ procurou</small></div></div>`;
     // Funil das perdas
     const maxP = Math.max(1, ...Object.values(g.perdas || {}));
@@ -232,6 +232,18 @@
     if (om.length || of.length) perdas += `<div style="font-size:12px;margin-top:8px;color:var(--fx-tx2,#475569)">${om.length ? `<b>Em "Outros", o motivo do Kommo:</b> ${om.map(([m, n]) => `${E(m)} (${num(n)})`).join(" · ")}<br>` : ""}${of.length ? `<b>Frases mais comuns em "Outros":</b> ${of.map(([f, n]) => `"${E(f)}" (${num(n)})`).join(" · ")}` : ""}</div>`;
     if (g.perdas_sem_conversa) perdas += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">${num(g.perdas_sem_conversa)} perdas sem a conversa lida: o tipo saiu só do motivo do Kommo.</div>`;
     h += `<h4 style="font-size:13px;margin:6px 0">📉 Funil de conversão e perdas${mLoja ? " · " + E(mLoja) : ""}</h4>` + perdas;
+    // Pediu a medida e não aparece que recebeu o preço (TI, 07/12/2026): por que conv. geral ≠ conv. da cotação, com os cartões para conferir
+    if (g.sem_preco != null) {
+      const lk = ids => (ids || []).map(i => `<a href="${KOMMO}${encodeURIComponent(i)}" target="_blank" rel="noopener" style="display:inline-block;margin:2px 4px 2px 0;padding:1px 7px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:99px;font-size:11px;color:inherit">#${E(i)}</a>`).join("");
+      h += `<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;font-size:12.5px;line-height:1.55">
+        <b>🔍 Pediram a medida, mas não aparece que receberam o preço: ${num(g.sem_preco)}</b> (${pct(g.procuras ? g.sem_preco / g.procuras : null, 1)} das procuras).
+        É a diferença entre as procuras (${num(g.procuras)}) e as cotações (${num(g.cotacoes)}), e por isso a conversão geral fica um pouco menor que a da cotação.
+        ${g.sem_preco_fechou ? `<b>${num(g.sem_preco_fechou)}</b> deles compraram mesmo assim.` : ""}<br>
+        <span style="color:var(--fx-tx3,#7a8ba0);font-size:11.5px">Motivos mais comuns: a conversa ainda não foi lida (a carga vai em partes) · o preço foi passado de outro jeito (ligação, áudio, mensagem sem o "⦿ … por R$") e o cartão não foi marcado "2 - Fez cotação" nem "3 - Cotação criada pela IA" · o cliente foi direto à loja e a cotação foi feita lá (o relatório de cotações usado é o do televendas) · o cliente não tinha a medida em estoque ou era de outra cidade.</span>
+        ${(g.ids_sem_preco_fechou || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Compraram sem cotação registrada: abrir os cartões no Kommo (${num(g.ids_sem_preco_fechou.length)} mais recentes)</summary><div style="margin-top:4px">${lk(g.ids_sem_preco_fechou)}</div></details>` : ""}
+        ${(g.ids_sem_preco || []).length ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:700">Todos sem preço registrado: abrir os cartões no Kommo (${num(g.ids_sem_preco.length)} mais recentes)</summary><div style="margin-top:4px">${lk(g.ids_sem_preco)}</div></details>` : ""}
+      </div>`;
+    }
     // Top 10 medidas
     h += `<h4 style="font-size:13px;margin:16px 0 6px">🛞 As 10 medidas mais procuradas${mLoja ? " · " + E(mLoja) : " · todas as lojas"}</h4>
       <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th></tr>` +
@@ -248,10 +260,25 @@
     }
     // Caminhos
     const c = r.caminhos || {};
-    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como achamos as vendas no Movere</h4><div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
+    // Cada cliente que comprou numa linha só, pela combinação de caminhos que confirmou a venda (TI, 07/12/2026: "não entendi")
+    const COMBO = {
+      "cotacao+telefone": ["📞🧾 Telefone e cotação batem", "Cotou com o telefone do Kommo, a cotação virou O.S. e a nota saiu com o mesmo telefone. É a confirmação mais forte."],
+      "telefone": ["📞 Só pelo telefone", "A nota de venda (ou a O.S.) tem o mesmo telefone do Kommo, mas a venda não veio de uma cotação do televendas. Ex.: o cliente foi direto à loja e comprou."],
+      "cotacao": ["🧾 Só pela cotação", "A cotação do cliente virou O.S., mas a nota saiu com outro telefone ou sem telefone."],
+      "codigo": ["🪪 Só pelo código do cadastro", "A venda saiu com outro telefone, mas no cadastro do mesmo cliente (código achado numa venda ou O.S. dele)."],
+      "codigo+telefone": ["📞🪪 Telefone e código do cadastro", "Comprou com o mesmo telefone e também em outra venda no mesmo cadastro."],
+      "codigo+cotacao": ["🧾🪪 Cotação e código do cadastro", "A cotação virou O.S. e o mesmo cadastro comprou de novo com outro telefone."],
+      "codigo+cotacao+telefone": ["📞🧾🪪 Os 3 caminhos", "Telefone, cotação e cadastro confirmam a venda."]};
+    const cb = Object.entries(c.combos || {}).sort((a, b) => b[1] - a[1]), totCb = cb.reduce((a, [, n]) => a + n, 0);
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como confirmamos as vendas no Movere</h4>
+      <div style="font-size:12px;margin-bottom:6px">Dos <b>${num(totCb || c.telefone)}</b> clientes que compraram (todas as lojas), cada um aparece em <b>uma linha só</b>, conforme o que confirmou a venda:</div>` +
+      (cb.length ? `<div class="ft-tw"><table><tr><th style="text-align:left">Como a venda foi confirmada</th><th>Clientes</th><th>%</th><th style="text-align:left">O que quer dizer</th></tr>` +
+        cb.map(([k, n]) => { const [t, d] = COMBO[k] || [k, ""]; return `<tr><td style="text-align:left;white-space:nowrap"><b>${E(t)}</b></td><td>${num(n)}</td><td>${pct(totCb ? n / totCb : null, 1)}</td><td style="text-align:left;font-size:11.5px">${E(d)}</td></tr>`; }).join("") +
+        `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(totCb)}</b></td><td>100%</td><td></td></tr></table></div>`
+      : `<div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
       <tr><td style="text-align:left">1. Telefone direto na venda</td><td>${num(c.telefone)}</td><td>${num(c.so_telefone)}</td></tr>
       <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
-      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>
+      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>`) + `
       <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
     h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
       <div style="margin-top:8px">
@@ -264,7 +291,7 @@
       3. <b>Código do cliente</b>: o código do cadastro achado nos caminhos 1 ou 2 aparece em outra venda com outro telefone (cadastro antigo). Código usado por muita gente (consumidor final) fica fora.<br>
       Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%).</p>
       <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
-      <p><b>Conversões</b>: da cotação = fechou ÷ recebeu preço · geral = fechou ÷ procurou.</p></div></details>`;
+      <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
     return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo sábado (pronto às 7h).", h);
   }
 

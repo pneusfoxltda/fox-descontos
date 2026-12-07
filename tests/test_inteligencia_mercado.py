@@ -91,12 +91,16 @@ def t_cruzar_e_montar():
     g = r["geral"]
     assert (g["procuras"], g["cotacoes"], g["fechadas"]) == (4, 3, 3)
     assert g["perdas"]["preco"] == 1 and g["conv_geral"] == 0.75
+    # lead 1: procurou, não recebeu preço e comprou (vai para a lista para conferir no Kommo)
+    assert (g["sem_preco"], g["sem_preco_fechou"], g["ids_sem_preco_fechou"]) == (1, 1, [1])
+    assert g["fechadas_cotacao"] == 2 and g["conv_cotacao"] == round(2 / 3, 4)
     assert g["vendas"] == 4 and g["faturamento"] == 800 + 700 + 650 + 300
     assert list(r["lojas"]) == ["Cacoal", "Manaus"]
     t = r["lojas"]["Cacoal"]["top"][0]
     assert t["medida"] == "175/75R14" and t["segs"] == {"Misto": 1, "Liso": 1} and t["fechadas"] == 2
     assert r["caminhos"]["telefone"] == 2 and r["caminhos"]["cotacao"] == 1 and r["caminhos"]["codigo"] == 1
     assert r["misto_top"] == [("175/75R14", 1)]
+    assert r["caminhos"]["combos"] == {"telefone": 1, "cotacao": 1, "codigo+telefone": 1}
     # a mesma O.S. achada pelo telefone E pela cotação: os 2 caminhos, uma venda só
     l = dict(base, id=9, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"})
     o = [{"cot": "950", "dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": False, "tels": {"92314455"}}]
