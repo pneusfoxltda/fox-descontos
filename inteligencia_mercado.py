@@ -233,7 +233,7 @@ def montar(leads: list, desde: date, ate: date) -> dict:
     com = [l for l in L if l["medidas"]]
     geral, lojas, med_loja, med_geral = _bloco(), defaultdict(_bloco), defaultdict(dict), {}
     seg_geral, misto = Counter(), Counter()
-    cam = Counter(); so = Counter(); combos = Counter(); op61 = 0
+    cam = Counter(); so = Counter(); combos = Counter(); combo_ids = defaultdict(list); op61 = 0
     for l in com:
         _somar(geral, l)
         _somar(lojas[l["loja"]], l)
@@ -252,6 +252,7 @@ def montar(leads: list, desde: date, ate: date) -> dict:
             for c in cs:
                 cam[c] += 1
             combos["+".join(sorted(cs))] += 1        # cada cliente numa linha só (TI, 07/12/2026)
+            combo_ids["+".join(sorted(cs))].append((l["entrou"].isoformat(), l["id"]))   # cartões para conferir no Kommo
             if len(cs) == 1:
                 so[next(iter(cs))] += 1
             op61 += any(c["regra"] == "operador" for c in l["compras"])
@@ -274,7 +275,7 @@ def montar(leads: list, desde: date, ate: date) -> dict:
             "lojas": {k: dict(_fechar(lojas[k]), top=top(med_loja[k])) for k in ordem},
             "segmentos": dict(seg_geral), "misto_top": misto.most_common(10),
             "caminhos": {"telefone": cam["telefone"], "cotacao": cam["cotacao"], "codigo": cam["codigo"],
-                         "combos": dict(combos), "so_telefone": so["telefone"], "so_cotacao": so["cotacao"], "so_codigo": so["codigo"], "operador_depois_60": op61}}
+                         "combos": dict(combos), "combos_ids": {k: [i for _, i in sorted(v, reverse=True)[:30]] for k, v in combo_ids.items()}, "so_telefone": so["telefone"], "so_cotacao": so["cotacao"], "so_codigo": so["codigo"], "operador_depois_60": op61}}
 
 
 # ── Kommo ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
