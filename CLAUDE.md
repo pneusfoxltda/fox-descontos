@@ -742,6 +742,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (fonte `carga`). No máximo 5 pedidos/s (a IA do Kommo usa a mesma conta). ≈ 1.250 conversas por dia (~120 mil desde 01/09): a 1ª carga vai em
   partes (`CONVERSAS_MINUTOS`, padrão 90; entrada `minutos_conversas`); continua de onde parou (`ja_lida`: cartão lido pela API depois da última
   mensagem da conversa). A carga pelo Chrome (`mercado-carga.js`) não é mais necessária. Período **"Este mês"** (`mes`, TI 07/12/2026) além de 90 dias e desde 01/09; quadro **"ℹ️ Como cada número é calculado"** no fim da seção 12 (entrada, procura, cotação, venda e os 3 caminhos no Movere, regras, perdas, conversões). **Cada venda numa linha só** (`caminhos.combos`: 📞🧾 telefone e cotação batem · 📞 só telefone · 🧾 só cotação · 🪪 cadastro). **Conversão da cotação = quem recebeu o preço E fechou ÷ recebeu o preço** (`fechadas_cotacao`; antes o numerador tinha também quem fechou sem cotação). Quadro **🔍 "Pediram a medida, mas não aparece que receberam o preço"** (`sem_preco`, `sem_preco_fechou`) com os 40 cartões mais recentes de cada lista (`ids_sem_preco_fechou`, `ids_sem_preco`, só o nº do cartão) com link para o Kommo, para conferir. Cada linha do quadro das vendas também tem os cartões (`caminhos.combos_ids`, 30 mais recentes). **Liso + Misto no mesmo orçamento não duplica** (TI, 07/12/2026): 1 procura por medida que o CLIENTE pediu; a IA mandou a mesma medida nos 2 segmentos e o cliente não disse = "Não identificado"; o que o cliente falou vence; medida só da IA não conta (explicado no quadro ℹ️).
+  **🧾 Conferir venda por venda** (TI, 07/12/2026; SQL **`50_mercado_vendas.sql`**, tabela `mercado_vendas`, só o admin lê; o robô troca a lista
+  inteira a cada rodada por `mercado_vendas_trocar`): na seção 12, `<details id="ft-vendas">` carrega ao abrir (partes de 1000) uma linha por venda:
+  cartão do Kommo (link) · entrou · loja do cartão · nº da cotação · nº da O.S. · nº da nota (742591 `idnotafiscal` ou a O.S. da API) · loja que
+  vendeu · data · valor · como achou (📞 telefone · 🧾 cotação virou O.S. · 🪪 cadastro; "operador do televendas na O.S."; "O.S. aberta, sem nota";
+  ⚠️ não aparece que recebeu o preço). Segue o período e a loja escolhidos em cima (pela data de entrada no Kommo), busca por nº e filtro por
+  caminho. `lista_vendas` no robô (só números, nada de nome nem telefone). Sem o SQL 50 o robô avisa e segue.
+  **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: na seção 12 o operador só vale para a regra dos 60 dias; venda em outro nome e
+  telefone sem cotação do televendas não liga ao cartão (o operador não diz de qual cliente do Kommo é). Falta conferir se a 348 muda o
+  `comercial.idoperador` da O.S. na API (o TI vai mandar uma nota corrigida pela 348).
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·

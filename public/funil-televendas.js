@@ -18,6 +18,9 @@
                   "precisa de apoio": ["⚠ Precisa de apoio", "#CC1F1F"], "inconclusivo": ["… Inconclusivo", "#9aabb8"]};
   let R = {}, ABERTOS = [], periodo = "mes", operadora = "", soAtrasados = true;
   let M = {}, M_EM = "", mPer = "90d", mLoja = "";        // 12. Inteligência de mercado (mercado_resumo, SQL 49)
+  // Lista venda por venda (SQL 50, mercado_vendas; só o admin lê): carregada ao abrir, filtrada na tela
+  let V = null, vAberta = false, vBusca = "", vCam = "", vMais = 100;
+  const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)"};
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
@@ -282,6 +285,7 @@
       <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
       <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>`) + `
       <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
+    h += `<details id="ft-vendas" ${vAberta ? "open" : ""} style="margin-top:16px;font-size:12.5px"><summary style="cursor:pointer;font-weight:800;font-size:13px">🧾 Conferir venda por venda (cartão do Kommo → cotação → O.S. → nota)</summary><div id="ft-vendas-corpo" style="margin-top:8px">${vAberta ? listaVendas() : ""}</div></details>`;
     h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
       <div style="margin-top:8px">
       <p><b>📥 Entrada (clientes que entraram)</b>: cada cartão (lead) criado no Kommo no período, em <b>qualquer funil</b>, com a data de criação do cartão. A <b>loja</b> é o campo "Lojas" do cartão (sem o campo = "Sem loja").</p>
@@ -296,6 +300,66 @@
       <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
       <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
     return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo dia à meia-noite.", h);
+  }
+
+  // Uma linha por venda, no período e na loja escolhidos lá em cima (pela data em que o cliente entrou no Kommo, igual aos números)
+  function listaVendas() {
+    if (V === null) return `<div style="color:var(--fx-tx3,#7a8ba0)">Carregando a lista…</div>`;
+    if (V.erro) return `<div style="color:var(--fx-tx3,#7a8ba0)">${E(V.erro)}</div>`;
+    const r = M[mPer] || {}, de = r.desde || "", ate = r.ate || "9999";
+    const b = vBusca.replace(/\D/g, "");
+    const L = V.filter(v => (v.entrou || "") >= de && (v.entrou || "") <= ate && (!mLoja || v.loja_kommo === mLoja)
+      && (!vCam || (v.caminhos || []).includes(vCam))
+      && (!b || [v.lead_id, ...(v.cotacoes || []), ...(v.os || []), ...(v.notas || [])].some(x => String(x).includes(b))));
+    const tot = L.reduce((a, v) => a + Number(v.valor || 0), 0), cli = new Set(L.map(v => v.lead_id)).size;
+    let h = `<div style="margin-bottom:8px">Cada linha é <b>uma venda</b> de um cliente que passou pelo Kommo (período e loja escolhidos lá em cima, pela data em que entrou no Kommo). Clique no cartão para abrir no Kommo; a cotação, a O.S. e a nota são os números do Movere. Nada de nome nem telefone.</div>
+      <div class="ft-bar" style="margin-bottom:8px"><input id="ft-vbusca" type="search" inputmode="numeric" placeholder="Procurar nº (cartão, cotação, O.S. ou nota)" value="${E(vBusca)}" style="border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:7px 10px;font-size:12px;min-width:290px;max-width:100%">
+      <select id="ft-vcam"><option value="">Todos os caminhos</option>${Object.entries(CAM).map(([k, n]) => `<option value="${k}" ${k === vCam ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <span style="font-size:12px"><b>${num(L.length)}</b> vendas · <b>${num(cli)}</b> clientes · <b>${brl(tot)}</b></span></div>`;
+    if (!L.length) return h + `<div style="color:var(--fx-tx3,#7a8ba0)">Nenhuma venda com esse filtro.</div>`;
+    const ls = a => (a || []).map(E).join(", ");
+    h += `<div class="ft-tw"><table><tr><th style="text-align:left">Cartão do Kommo</th><th>Entrou</th><th style="text-align:left">Loja do cartão</th><th>Cotação</th><th>O.S.</th><th>Nota</th><th style="text-align:left">Loja que vendeu</th><th>Data da venda</th><th>Valor</th><th style="text-align:left">Como achou</th></tr>` +
+      L.slice().sort((a, c) => (c.dia || "").localeCompare(a.dia || "") || c.lead_id - a.lead_id).slice(0, vMais).map(v => {
+        const como = (v.caminhos || []).map(k => CAM[k] || E(k)).join(" + ")
+          + (v.regra === "operador" ? `<br><small>depois dos 60 dias: operador do televendas na O.S.</small>` : v.operador ? `<br><small>📞 operador do televendas na O.S.</small>` : "")
+          + (v.recebeu_preco ? "" : `<br><small>⚠️ não aparece que recebeu o preço</small>`);
+        return `<tr><td style="text-align:left"><a href="${KOMMO}${encodeURIComponent(v.lead_id)}" target="_blank" rel="noopener">#${E(v.lead_id)}</a></td><td>${fmtD(v.entrou)}</td><td style="text-align:left">${E(v.loja_kommo)}</td>
+          <td>${ls(v.cotacoes)}</td><td>${ls(v.os)}</td><td>${v.situacao === "os_aberta" ? "<small>O.S. aberta, sem nota</small>" : ls(v.notas)}</td><td style="text-align:left">${ls(v.lojas)}</td>
+          <td>${fmtD(v.dia)}</td><td>${brl(v.valor)}</td><td style="text-align:left;font-size:11.5px">${como}</td></tr>`; }).join("") + `</table></div>`;
+    if (L.length > vMais) h += `<button id="ft-vmais" type="button" class="ft-botao on" style="margin-top:8px">Mostrar mais (${num(L.length - vMais)} restantes)</button>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Cotação em branco = o cliente não tem cotação do televendas com esse telefone. Nota em branco com loja = a venda veio da O.S. na API e o nº da nota não veio junto (confira pela O.S.). Duas notas ou O.S. no mesmo dia = a mesma compra achada no BI e na API (vale o maior valor).</div>`;
+    return h;
+  }
+
+  function ligarVendas(box) {
+    const d = box.querySelector("#ft-vendas"); if (!d) return;
+    const corpo = () => { const c = box.querySelector("#ft-vendas-corpo"); if (c) { c.innerHTML = listaVendas(); ligarFiltros(); } };
+    const ligarFiltros = () => {
+      const i = box.querySelector("#ft-vbusca");
+      if (i) i.oninput = () => { vBusca = i.value; vMais = 100; const pos = i.selectionStart; corpo(); const n = box.querySelector("#ft-vbusca"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      const c = box.querySelector("#ft-vcam"); if (c) c.onchange = () => { vCam = c.value; vMais = 100; corpo(); };
+      const m = box.querySelector("#ft-vmais"); if (m) m.onclick = () => { vMais += 200; corpo(); };
+    };
+    d.ontoggle = async () => {
+      vAberta = d.open;
+      if (!d.open) return;
+      if (V === null) {
+        corpo();
+        try {
+          const out = [];
+          for (let ini = 0; ini < 100000; ini += 1000) {
+            const r = await lerTV(`${SB_URL}/rest/v1/mercado_vendas?select=lead_id,entrou,loja_kommo,dia,valor,caminhos,cotacoes,os,notas,lojas,situacao,regra,operador,recebeu_preco&order=id&offset=${ini}&limit=1000`);
+            if (!r.ok) throw new Error(r.status === 404 ? "A lista ainda não existe: falta rodar o passo 50 no Supabase." : "erro " + r.status);
+            const p = await r.json(); out.push(...p);
+            if (p.length < 1000) break;
+          }
+          V = out;
+          if (!V.length) V = {erro: "A lista ainda está vazia (ou o seu login não é de admin). O robô preenche na próxima rodada, à meia-noite."};
+        } catch (e) { V = {erro: "Não consegui carregar a lista: " + e.message}; }
+      }
+      corpo();
+    };
+    ligarFiltros();
   }
 
   function desenhar() {
@@ -436,6 +500,7 @@
     if (a2) a2.onclick = () => { soAtrasados = false; desenhar(); };
     box.querySelectorAll("[data-mp]").forEach(b => b.onclick = () => { mPer = b.dataset.mp; desenhar(); });
     const ml = box.querySelector("#ft-mloja"); if (ml) ml.onchange = e => { mLoja = e.target.value; desenhar(); };
+    ligarVendas(box);
     box.querySelectorAll("[data-ml]").forEach(a => a.onclick = ev => { ev.preventDefault(); mLoja = a.dataset.ml; desenhar(); ml && ml.scrollIntoView({behavior: "smooth", block: "center"}); });
     box.querySelector(".ft-hora").textContent = r && R._em ? "Atualizado " + R._em : "";
     const so = box.querySelector("#ft-op");
