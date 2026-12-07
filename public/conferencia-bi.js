@@ -19,7 +19,7 @@
   const dd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const COR = {"Cancelada no Movere e ainda no BI": "#b45309", "Venda no Movere que não foi para o BI": "#1d4ed8",
-               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Devolução": "#0369a1", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Devolução emitida pelo cliente (desconta)": "#0369a1", "Valor diferente": "#475569"};
+               "No BI e não na API": "#7c3aed", "No BI com outro operador": "#be185d", "No BI sem operador": "#9333ea", "Frete": "#0f766e", "Devolução": "#0369a1", "Cliente REVENDA": "#c2410c", "Loja fora do Varejo": "#64748b", "Tipo de preço não é ATACADO": "#a16207", "Outro tipo de preço (conta)": "#a16207", "Venda da equipe do Atacado (não conta no Varejo)": "#64748b", "Devolução emitida pelo cliente (desconta)": "#0369a1", "Valor diferente": "#475569"};
   const URL_ = typeof SB_URL !== "undefined" ? SB_URL : (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
   const KEY_ = typeof SB_KEY !== "undefined" ? SB_KEY : (typeof SUPA_KEY !== "undefined" ? SUPA_KEY : "");
   let LINHAS = [], mesSel = "", aberto = "";
@@ -65,6 +65,7 @@
   const GERAL = {"Devolução": "Nota de devolução: o painel e a rotina 553 descontam; o BI não desconta deste grupo.",
                  "No BI com outro operador": "O BI pôs a venda em outra pessoa; no Movere a O.S. é desta operadora.",
                  "No BI sem operador": "O BI tem a venda sem operador (Não informado); no Movere a O.S. é desta operadora.",
+                 "Venda da equipe do Atacado (não conta no Varejo)": "Quem vendeu é da equipe do Atacado: a venda conta só no Resultado Atacado. Se a O.S. tiver operador do televendas, o nome aparece embaixo do cliente.",
                  "Devolução emitida pelo cliente (desconta)": "O cliente (empresa) devolveu com a nota dele; a API não traz notas de entrada, então o painel pega a devolução do BI e desconta de quem vendeu."};
   const primeiraFrase = t => String(t || "").split(/(?<=\.)\s/)[0];
   function tabelaMotivos(g) {
@@ -72,7 +73,7 @@
     const detalhe = m => (m.motivo in GERAL) ? `<div class="cb-det">${E(primeiraFrase(m.explica))}</div>` : m.motivo === "Loja fora do Varejo" ? `<div class="cb-det">${E(m.explica)}</div>` : "";
     const linhas = g.motivos.map(m => `<tr>
       <td class="cb-mt"><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}">${E(m.motivo)}</span></td>
-      <td class="cb-cl">${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<div class="cb-det">vendedor: ${E(m.vendedor)}</div>` : ""}${detalhe(m)}</td>
+      <td class="cb-cl">${E(m.cliente)}${m.nome ? " · " + E(m.nome) : ""}${m.vendedor ? `<div class="cb-det">vendedor: ${E(m.vendedor)}</div>` : ""}${m.operador ? `<div class="cb-det">📞 operador do televendas na O.S.: <b>${E(m.operador)}</b></div>` : ""}${detalhe(m)}</td>
       <td>${dd(m.dia)}</td><td>${E(m.nota)}</td><td>${E(m.os)}</td>
       <td class="n">${brl(m.api)}</td><td class="n">${brl(m.bi)}</td><td class="n ${m.diferenca < 0 ? "ruim" : ""}">${brl(m.diferenca)}</td></tr>`).join("");
     const conta = {};

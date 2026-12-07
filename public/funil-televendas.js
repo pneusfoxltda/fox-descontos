@@ -17,6 +17,18 @@
   const CLASSE = {"destaque": ["⭐ Destaque", "#16a34a"], "dentro do esperado": ["✓ Dentro do esperado", "#475569"],
                   "precisa de apoio": ["⚠ Precisa de apoio", "#CC1F1F"], "inconclusivo": ["… Inconclusivo", "#9aabb8"]};
   let R = {}, ABERTOS = [], periodo = "mes", operadora = "", soAtrasados = true;
+  let M = {}, M_EM = "", mPer = "90d", mLoja = "";        // 12. Inteligência de mercado (mercado_resumo, SQL 49)
+  // Lista venda por venda (SQL 50, mercado_vendas; só o admin lê): carregada ao abrir, filtrada na tela
+  let V = null, vAberta = false, vBusca = "", vCam = "", vMais = 100;
+  const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)",
+    cotacao_outro_tel: "🧾 sem cartão: cotação do televendas, telefone de outra pessoa",
+    inserido_validacao: "✍️ sem cartão: operador incluído na validação (rotina 348)",
+    cartao_sem_medida: "🗂️ sem cartão com medida: o cartão do Kommo não tem medida"};
+  // Vendas com o operador do televendas na O.S. que não ligam a nenhum cartão com medida (TI, 07/12/2026): de onde vieram
+  const ORIGEM_SC = {
+    cotacao_outro_tel: ["🧾 Cotação do televendas que virou venda com o telefone de outra pessoa", "A cotação foi feita pelo televendas, mas o telefone dela (e da nota) não é o do cartão no Kommo. Ex.: o cliente cotou com um número e a compra saiu no nome e no telefone de outra pessoa."],
+    inserido_validacao: ["✍️ Operador incluído na validação (rotina 348)", "A cotação foi feita na loja (ou a venda não tem cotação) e o operador do televendas foi colocado depois, na validação. Ex.: o cliente falou com o televendas e quem foi à loja foi o pai, o irmão, o primo."],
+    cartao_sem_medida: ["🗂️ O cliente tem cartão no Kommo, mas sem medida", "O telefone ou a cotação é de um cartão do Kommo que não tem medida de pneu (ex.: pediu peça, serviço, ou a medida não foi escrita). Por isso não entra nas procuras."]};
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
@@ -189,6 +201,191 @@
     return p.join("");
   }
 
+  // ── 12. Inteligência de mercado (briefing do TI, 06/12/2026) ─────────────────────────────────────────────────────────
+  const TIPO_PERDA = {comprou_outro: "🏪 Comprou em outro lugar", preco: "💲 Preço", sem_estoque: "📦 Sem estoque / não trabalhamos",
+                      sem_interesse: "⏸️ Sem interesse / adiou", sumiu: "🔇 Sumiu (recebeu o preço e não falou mais nada)", outros: "❔ Outros"};
+  const COR_SEG = {Liso: "#475569", Misto: "#b45309", Lameiro: "#7c2d12", "Não identificado": "#9aabb8"};
+  function segMix(segs) {
+    const t = Object.values(segs || {}).reduce((a, b) => a + b, 0);
+    return Object.entries(segs || {}).sort((a, b) => b[1] - a[1]).map(([s, n]) =>
+      `<span style="color:${COR_SEG[s] || "#475569"};font-weight:${s === "Misto" || s === "Lameiro" ? 700 : 400}">${E(s)} ${pct(t ? n / t : null)}</span>`).join(" · ");
+  }
+  function mercado() {
+    const ps = [["mes", "Este mês"], ["90d", "Últimos 90 dias"], ["desde_0109", "Desde 01/09/2026"]].filter(([k]) => M[k]);
+    const titulo = "12. Inteligência de mercado";
+    if (!ps.length) return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde.",
+      `<div style="font-size:13px;color:var(--fx-tx3,#7a8ba0)">Ainda sem dados. O robô roda todo dia à meia-noite.</div>`);
+    if (!M[mPer]) mPer = ps[0][0];
+    const r = M[mPer], lojas = Object.keys(r.lojas || {});
+    if (mLoja && !r.lojas[mLoja]) mLoja = "";
+    const g = mLoja ? r.lojas[mLoja] : r.geral, top = mLoja ? r.lojas[mLoja].top : r.top_geral;
+    const SC = r.sem_cartao || null, scG = !SC ? {} : mLoja ? ((SC.lojas || {})[mLoja] || {vendas: 0, valor: 0}) : SC;
+    let h = `<div class="ft-bar" style="margin-bottom:10px">${ps.map(([k, n]) => `<button data-mp="${k}" class="${k === mPer ? "on" : ""}">${n}</button>`).join("")}
+      <select id="ft-mloja"><option value="">Todas as lojas</option>${lojas.map(l => `<option ${l === mLoja ? "selected" : ""}>${E(l)}</option>`).join("")}</select></div>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-bottom:10px">Atualizado ${E(M_EM)} · ${num(r.leads)} clientes entraram no Kommo · ${num(r.com_medida)} informaram a medida · ${num(r.com_conversa)} com a conversa lida</div>`;
+    const avisos = [];
+    if (r.recentes) avisos.push(`${num(r.recentes)} clientes entraram nos últimos 60 dias e ainda podem comprar: a conversão das últimas semanas parece menor e sobe nas próximas rodadas.`);
+    avisos.push(`Em muitas medidas de carro só existe pneu liso: o "Liso" que vem da cotação da IA mostra o que foi orçado, não uma escolha do cliente.`);
+    if (r.com_medida && r.com_conversa < r.com_medida * 0.8) avisos.push(`As conversas ainda estão sendo lidas pela API do Kommo (a 1ª carga vai em partes): sem a conversa, não dá para saber quem sumiu depois do preço, e esses clientes ficam em "Outros".`);
+    h += `<div class="ft-alerta">ℹ️ ${avisos.map(E).join("<br>ℹ️ ")}</div>`;
+    const perdidos = Math.max(0, g.cotacoes - g.fechadas);
+    h += `<div class="ft-grid">
+      <div class="ft-k"><span>Procuras</span><b>${num(g.procuras)}</b><small>clientes que pediram uma medida</small></div>
+      <div class="ft-k"><span>Cotações</span><b>${num(g.cotacoes)}</b><small>receberam o preço · ${pct(g.procuras ? g.cotacoes / g.procuras : null)}</small></div>
+      <div class="ft-k"><span>Fechadas</span><b>${num(g.fechadas)}</b><small>${num(g.vendas)} vendas · ${brl(g.faturamento)}${scG.vendas ? `<br>+ ${num(scG.vendas)} vendas sem cartão (operador) · ${brl(scG.valor)}` : ""}</small></div>
+      <div class="ft-k"><span>Conversão da cotação</span><b>${pct(g.conv_cotacao, 1)}</b><small>quem recebeu o preço e fechou ÷ recebeu preço</small></div>
+      <div class="ft-k"><span>Conversão geral</span><b>${pct(g.conv_geral, 1)}</b><small>fechou ÷ procurou</small></div></div>`;
+    // Funil das perdas
+    const maxP = Math.max(1, ...Object.values(g.perdas || {}));
+    let perdas = `<div style="font-size:13px;margin-bottom:8px">De <b>${num(g.cotacoes)}</b> cotações, <b>${num(g.fechadas)}</b> fecharam (${pct(g.conv_cotacao, 1)}) e <b>${num(perdidos)}</b> se perderam (${pct(g.cotacoes ? perdidos / g.cotacoes : null, 1)}). Cada cliente perdido entra em um tipo só, nesta ordem de prioridade:</div>`;
+    perdas += `<div class="ft-tw"><table><tr><th style="text-align:left">Por que perdemos</th><th>Clientes</th><th>% das perdas</th><th style="width:35%"></th></tr>` +
+      Object.keys(TIPO_PERDA).map(t => { const n = (g.perdas || {})[t] || 0; return `<tr><td style="text-align:left">${TIPO_PERDA[t]}</td><td>${num(n)}</td><td>${pct(perdidos ? n / perdidos : null, 1)}</td><td><div style="height:10px;border-radius:5px;background:${t === "sumiu" || t === "preco" ? "#CC1F1F" : "#64748b"};width:${(n / maxP * 100).toFixed(0)}%"></div></td></tr>`; }).join("") + `</table></div>`;
+    const om = g.outros_motivos || [], of = g.outros_frases || [];
+    if (om.length || of.length) perdas += `<div style="font-size:12px;margin-top:8px;color:var(--fx-tx2,#475569)">${om.length ? `<b>Em "Outros", o motivo do Kommo:</b> ${om.map(([m, n]) => `${E(m)} (${num(n)})`).join(" · ")}<br>` : ""}${of.length ? `<b>Frases mais comuns em "Outros":</b> ${of.map(([f, n]) => `"${E(f)}" (${num(n)})`).join(" · ")}` : ""}</div>`;
+    if (g.perdas_sem_conversa) perdas += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">${num(g.perdas_sem_conversa)} perdas sem a conversa lida: o tipo saiu só do motivo do Kommo.</div>`;
+    h += `<h4 style="font-size:13px;margin:6px 0">📉 Funil de conversão e perdas${mLoja ? " · " + E(mLoja) : ""}</h4>` + perdas;
+    // Pediu a medida e não aparece que recebeu o preço (TI, 07/12/2026): por que conv. geral ≠ conv. da cotação, com os cartões para conferir
+    if (g.sem_preco != null) {
+      const lk = ids => (ids || []).map(i => `<a href="${KOMMO}${encodeURIComponent(i)}" target="_blank" rel="noopener" style="display:inline-block;margin:2px 4px 2px 0;padding:1px 7px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:99px;font-size:11px;color:inherit">#${E(i)}</a>`).join("");
+      h += `<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;font-size:12.5px;line-height:1.55">
+        <b>🔍 Pediram a medida, mas não aparece que receberam o preço: ${num(g.sem_preco)}</b> (${pct(g.procuras ? g.sem_preco / g.procuras : null, 1)} das procuras).
+        É a diferença entre as procuras (${num(g.procuras)}) e as cotações (${num(g.cotacoes)}), e por isso a conversão geral fica um pouco menor que a da cotação.
+        ${g.sem_preco_fechou ? `<b>${num(g.sem_preco_fechou)}</b> deles compraram mesmo assim.` : ""}<br>
+        <span style="color:var(--fx-tx3,#7a8ba0);font-size:11.5px">Motivos mais comuns: a conversa ainda não foi lida (a carga vai em partes) · o preço foi passado de outro jeito (ligação, áudio, mensagem sem o "⦿ … por R$") e o cartão não foi marcado "2 - Fez cotação" nem "3 - Cotação criada pela IA" · o cliente foi direto à loja e a cotação foi feita lá (o relatório de cotações usado é o do televendas) · o cliente não tinha a medida em estoque ou era de outra cidade.</span>
+        ${(g.ids_sem_preco_fechou || []).length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Compraram sem cotação registrada: abrir os cartões no Kommo (${num(g.ids_sem_preco_fechou.length)} mais recentes)</summary><div style="margin-top:4px">${lk(g.ids_sem_preco_fechou)}</div></details>` : ""}
+        ${(g.ids_sem_preco || []).length ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:700">Todos sem preço registrado: abrir os cartões no Kommo (${num(g.ids_sem_preco.length)} mais recentes)</summary><div style="margin-top:4px">${lk(g.ids_sem_preco)}</div></details>` : ""}
+      </div>`;
+    }
+    // Top 10 medidas
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🛞 As 10 medidas mais procuradas${mLoja ? " · " + E(mLoja) : " · todas as lojas"}</h4>
+      <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th></tr>` +
+      (top || []).map((x, i) => `<tr><td>${i + 1}</td><td><b>${E(x.medida)}</b></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td></tr>`).join("") + `</table></div>`;
+    // Por loja
+    if (!mLoja) {
+      h += `<h4 style="font-size:13px;margin:16px 0 6px">🏬 Por loja</h4><div class="ft-tw"><table><tr><th style="text-align:left">Loja</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th><th>Medida mais procurada</th><th style="text-align:left">Maior perda</th>${SC ? "<th>Vendas sem cartão<br><small>(operador na O.S.)</small></th>" : ""}</tr>` +
+        lojas.map(l => { const s = SC ? (SC.lojas || {})[l] : null; const x = r.lojas[l], t = (x.top || [])[0], mp = Object.entries(x.perdas || {}).sort((a, b) => b[1] - a[1])[0];
+          return `<tr><td style="text-align:left"><a href="#" data-ml="${E(l)}" style="color:inherit;font-weight:700">${E(l)}</a></td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td><td>${t ? `${E(t.medida)} <small style="color:#64748b">(${E(t.segmento)})</small>` : ""}</td><td style="text-align:left">${mp && mp[1] ? `${TIPO_PERDA[mp[0]]} (${num(mp[1])})` : ""}</td>${SC ? `<td>${s ? `${num(s.vendas)} <small style="color:#64748b">${brl(s.valor)}</small>` : ""}</td>` : ""}</tr>`; }).join("") + `</table></div>
+        <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Clique na loja para ver as 10 medidas dela. Loja = campo "Lojas" do cartão no Kommo.</div>`;
+      const sg = r.segmentos || {}, ts = Object.values(sg).reduce((a, b) => a + b, 0);
+      h += `<div class="ft-2" style="margin-top:14px"><div><h4 style="font-size:13px;margin:0 0 6px">Segmento pedido</h4>${["Liso", "Misto", "Lameiro", "Não identificado"].map(s => `<div style="font-size:13px">${E(s)}: <b>${pct(ts ? (sg[s] || 0) / ts : null)}</b> <small style="color:#64748b">(${num(sg[s] || 0)})</small></div>`).join("")}</div>
+        <div><h4 style="font-size:13px;margin:0 0 6px">Misto (A/T) mais procurado</h4>${(r.misto_top || []).slice(0, 6).map(([m, n]) => `<div style="font-size:13px">${E(m)} <small style="color:#64748b">(${num(n)})</small></div>`).join("") || "<small>Nenhum ainda</small>"}</div></div>`;
+    }
+    // Caminhos
+    const c = r.caminhos || {};
+    // Cada cliente que comprou numa linha só, pela combinação de caminhos que confirmou a venda (TI, 07/12/2026: "não entendi")
+    const COMBO = {
+      "cotacao+telefone": ["📞🧾 Telefone e cotação batem", "Cotou com o telefone do Kommo, a cotação virou O.S. e a nota saiu com o mesmo telefone. É a confirmação mais forte."],
+      "telefone": ["📞 Só pelo telefone", "A nota de venda (ou a O.S.) tem o mesmo telefone do Kommo, mas a venda não veio de uma cotação do televendas. Ex.: o cliente foi direto à loja e comprou."],
+      "cotacao": ["🧾 Só pela cotação", "A cotação do cliente virou O.S., mas a nota saiu com outro telefone ou sem telefone (ex.: no nome do marido, da esposa ou da empresa). Não é erro: o nº da cotação não repete. Vale abrir o cartão para conferir."],
+      "codigo": ["🪪 Só pelo código do cadastro", "A venda saiu com outro telefone, mas no cadastro do mesmo cliente (código achado numa venda ou O.S. dele)."],
+      "codigo+telefone": ["📞🪪 Telefone e código do cadastro", "Comprou com o mesmo telefone e também em outra venda no mesmo cadastro."],
+      "codigo+cotacao": ["🧾🪪 Cotação e código do cadastro", "A cotação virou O.S. e o mesmo cadastro comprou de novo com outro telefone."],
+      "codigo+cotacao+telefone": ["📞🧾🪪 Os 3 caminhos", "Telefone, cotação e cadastro confirmam a venda."]};
+    const cb = Object.entries(c.combos || {}).sort((a, b) => b[1] - a[1]), totCb = cb.reduce((a, [, n]) => a + n, 0);
+    h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como confirmamos as vendas no Movere</h4>
+      <div style="font-size:12px;margin-bottom:6px">Dos <b>${num(totCb || c.telefone)}</b> clientes que compraram (todas as lojas), cada um aparece em <b>uma linha só</b>, conforme o que confirmou a venda:</div>` +
+      (cb.length ? `<div class="ft-tw"><table><tr><th style="text-align:left">Como a venda foi confirmada</th><th>Clientes</th><th>%</th><th style="text-align:left">O que quer dizer</th></tr>` +
+        cb.map(([k, n]) => { const [t, d] = COMBO[k] || [k, ""], ids = (c.combos_ids || {})[k] || [];
+          const lks = ids.length ? `<details style="margin-top:3px"><summary style="cursor:pointer;color:var(--fx-tx3,#7a8ba0)">ver ${ids.length < n ? "os " + ids.length + " mais recentes" : (ids.length === 1 ? "o cartão" : "os " + ids.length + " cartões")} no Kommo</summary>${ids.map(i => `<a href="${KOMMO}${encodeURIComponent(i)}" target="_blank" rel="noopener" style="display:inline-block;margin:2px 4px 0 0;padding:0 6px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:99px;color:inherit">#${E(i)}</a>`).join("")}</details>` : "";
+          return `<tr><td style="text-align:left;white-space:nowrap"><b>${E(t)}</b></td><td>${num(n)}</td><td>${pct(totCb ? n / totCb : null, 1)}</td><td style="text-align:left;font-size:11.5px">${E(d)}${lks}</td></tr>`; }).join("") +
+        `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(totCb)}</b></td><td>100%</td><td></td></tr></table></div>`
+      : `<div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
+      <tr><td style="text-align:left">1. Telefone direto na venda</td><td>${num(c.telefone)}</td><td>${num(c.so_telefone)}</td></tr>
+      <tr><td style="text-align:left">2. A cotação virou venda (O.S.)</td><td>${num(c.cotacao)}</td><td>${num(c.so_cotacao)}</td></tr>
+      <tr><td style="text-align:left">3. Código do cliente numa venda (cadastro com outro telefone)</td><td>${num(c.codigo)}</td><td>${num(c.so_codigo)}</td></tr></table></div>`) + `
+      <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Sempre pelos últimos 8 dígitos do telefone; telefones genéricos (88888888, 12345678…) ficam fora. A venda conta até 60 dias depois da entrada no Kommo ou de uma cotação nova${c.operador_depois_60 ? `; ${num(c.operador_depois_60)} clientes contaram depois dos 60 dias porque o operador do televendas estava na venda` : ""}. Cliente que fechou por mais de um caminho conta uma vez.</div>`;
+    if (SC) {
+      const sl = Object.entries(SC.lojas || {}).filter(([l]) => !mLoja || l === mLoja), so = Object.entries(SC.operadores || {});
+      const orig = Object.keys(ORIGEM_SC).map(k => [k, (SC.origens || {})[k] || {vendas: 0, valor: 0}]);
+      h += `<h4 style="font-size:13px;margin:16px 0 6px">📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo</h4>
+        <div style="font-size:12.5px;margin-bottom:6px"><b>${num(scG.vendas || 0)}</b> vendas · <b>${brl(scG.valor || 0)}</b>${mLoja ? " · " + E(mLoja) : " · todas as lojas"} (pelo dia da venda no período escolhido).
+        O.S. com um operador do televendas (gravado na cotação ou incluído depois pela rotina 348) que não batem com nenhum cliente que pediu medida no Kommo.
+        <b>Contam como venda do televendas para a loja que vendeu</b>, mas ficam fora das procuras e da conversão (não dá para saber o que o cliente pediu no Kommo).</div>` +
+        (mLoja ? "" : `<div class="ft-tw"><table><tr><th style="text-align:left">De onde veio</th><th>Vendas</th><th>Valor</th><th style="text-align:left">O que quer dizer</th></tr>` +
+          orig.map(([k, x]) => `<tr><td style="text-align:left"><b>${E(ORIGEM_SC[k][0])}</b></td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td><td style="text-align:left;font-size:11.5px">${E(ORIGEM_SC[k][1])}</td></tr>`).join("") +
+          `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(SC.vendas)}</b></td><td><b>${brl(SC.valor)}</b></td><td></td></tr></table></div>`) +
+        `<div class="ft-2" style="margin-top:8px">${sl.length && !mLoja ? `<div class="ft-tw"><table><tr><th style="text-align:left">Loja que vendeu</th><th>Vendas</th><th>Valor</th></tr>${sl.map(([l, x]) => `<tr><td style="text-align:left">${E(l)}</td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td></tr>`).join("")}</table></div>` : "<div></div>"}
+          ${so.length && !mLoja ? `<div class="ft-tw"><table><tr><th style="text-align:left">Operador na O.S.</th><th>Vendas</th><th>Valor</th></tr>${so.map(([l, x]) => `<tr><td style="text-align:left">${E(l)}</td><td>${num(x.vendas)}</td><td>${brl(x.valor)}</td></tr>`).join("")}</table></div>` : "<div></div>"}</div>
+        <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Para ver cada uma (cotação, O.S., nota e loja): abra "🧾 Conferir venda por venda" logo abaixo e escolha a origem no filtro de caminhos.</div>`;
+    }
+    h += `<details id="ft-vendas" ${vAberta ? "open" : ""} style="margin-top:16px;font-size:12.5px"><summary style="cursor:pointer;font-weight:800;font-size:13px">🧾 Conferir venda por venda (cartão do Kommo → cotação → O.S. → nota)</summary><div id="ft-vendas-corpo" style="margin-top:8px">${vAberta ? listaVendas() : ""}</div></details>`;
+    h += `<details style="margin-top:16px;font-size:12.5px;line-height:1.6;color:var(--fx-tx,#1a2332)"><summary style="cursor:pointer;font-weight:800;font-size:13px">ℹ️ Como cada número é calculado (de onde vem cada dado)</summary>
+      <div style="margin-top:8px">
+      <p><b>📥 Entrada (clientes que entraram)</b>: cada cartão (lead) criado no Kommo no período, em <b>qualquer funil</b>, com a data de criação do cartão. A <b>loja</b> é o campo "Lojas" do cartão (sem o campo = "Sem loja").</p>
+      <p><b>🛞 Procura</b>: cartão com pelo menos uma medida de pneu. A medida vem do campo <b>Produtos</b> do Kommo ou do que o <b>cliente escreveu</b> na conversa (lida pela API do Kommo). Medida de exemplo da IA ("Ex: 175/65R14") não conta. O <b>segmento</b> (Liso, Misto, Lameiro) vem do campo Segmento ou do que o cliente falou; se ele não falou, do pneu que a IA orçou para aquela medida.</p>
+      <p><b>🧩 Liso e Misto no mesmo orçamento</b>: não duplica. Cada cliente conta <b>1 procura por medida que ELE pediu</b>. Se a IA mandou a mesma medida em Liso e em Misto, o segmento daquela medida fica "Não identificado" (a IA ofereceu os dois, o cliente não escolheu). Se o cliente falou "quero misto", vale Misto, mesmo que a IA tenha mandado o liso também. Medida que só a IA ofereceu (alternativa) não conta como procura. Se o cliente pediu os dois ("liso ou misto"), a medida conta 1 vez nas procuras e aparece nos 2 segmentos no quadro de segmento.</p>
+      <p><b>💲 Cotação (recebeu o preço)</b>: basta <b>um</b> destes: a mensagem da IA ou da equipe com o orçamento ("⦿ … por R$") na conversa · o campo "2 - Fez cotação" ou "3 - Cotação criada pela IA" do Trackeamento · uma cotação do televendas no Movere (relatório de cotações) com o mesmo telefone, a partir do dia da entrada.</p>
+      <p><b>✅ Venda (fechou)</b>: conferida no <b>Movere</b>, sempre pelos <b>últimos 8 dígitos</b> do telefone do contato no Kommo:<br>
+      1. <b>Telefone direto na venda</b>: nota de venda no BI do Movere (relatório de vendas de todas as lojas) ou O.S. na API do Movere com o telefone do cliente.<br>
+      2. <b>A cotação virou venda</b>: o nº da cotação do Movere desse telefone aparece numa O.S. (com nota ou ainda aberta), mesmo que a nota tenha outro telefone ou nenhum.<br>
+      3. <b>Código do cliente</b>: o código do cadastro achado nos caminhos 1 ou 2 aparece em outra venda com outro telefone (cadastro antigo). Código usado por muita gente (consumidor final) fica fora.<br>
+      Regras: venda <b>antes</b> da entrada no Kommo nunca conta · conta até <b>60 dias</b> depois da entrada, de uma cotação nova ou de outro cartão do mesmo telefone · depois disso, só se o <b>operador do televendas</b> estiver na O.S. · telefones genéricos (88888888, 12345678, todos iguais) ficam fora · a mesma venda achada por 2 caminhos conta uma vez · na conversão, cada cliente conta uma vez (nunca passa de 100%).</p>
+      <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
+      <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
+    return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo dia à meia-noite.", h);
+  }
+
+  // Uma linha por venda, no período e na loja escolhidos lá em cima (pela data em que o cliente entrou no Kommo, igual aos números)
+  function listaVendas() {
+    if (V === null) return `<div style="color:var(--fx-tx3,#7a8ba0)">Carregando a lista…</div>`;
+    if (V.erro) return `<div style="color:var(--fx-tx3,#7a8ba0)">${E(V.erro)}</div>`;
+    const r = M[mPer] || {}, de = r.desde || "", ate = r.ate || "9999";
+    const b = vBusca.replace(/\D/g, "");
+    const qd = v => v.lead_id ? (v.entrou || "") : (v.dia || "");      // sem cartão: pelo dia da venda
+    const L = V.filter(v => qd(v) >= de && qd(v) <= ate && (!mLoja || v.loja_kommo === mLoja)
+      && (!vCam || (v.caminhos || []).includes(vCam))
+      && (!b || [v.lead_id, ...(v.cotacoes || []), ...(v.os || []), ...(v.notas || [])].some(x => String(x).includes(b))));
+    const tot = L.reduce((a, v) => a + Number(v.valor || 0), 0), cli = new Set(L.filter(v => v.lead_id).map(v => v.lead_id)).size;
+    let h = `<div style="margin-bottom:8px">Cada linha é <b>uma venda</b> de um cliente que passou pelo Kommo (período e loja escolhidos lá em cima, pela data em que entrou no Kommo). As vendas "sem cartão" (operador do televendas na O.S.) entram pelo dia da venda. Clique no cartão para abrir no Kommo; a cotação, a O.S. e a nota são os números do Movere. Nada de nome nem telefone.</div>
+      <div class="ft-bar" style="margin-bottom:8px"><input id="ft-vbusca" type="search" inputmode="numeric" placeholder="Procurar nº (cartão, cotação, O.S. ou nota)" value="${E(vBusca)}" style="border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:7px 10px;font-size:12px;min-width:290px;max-width:100%">
+      <select id="ft-vcam"><option value="">Todos os caminhos</option>${Object.entries(CAM).map(([k, n]) => `<option value="${k}" ${k === vCam ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <span style="font-size:12px"><b>${num(L.length)}</b> vendas · <b>${num(cli)}</b> clientes · <b>${brl(tot)}</b></span></div>`;
+    if (!L.length) return h + `<div style="color:var(--fx-tx3,#7a8ba0)">Nenhuma venda com esse filtro.</div>`;
+    const ls = a => (a || []).map(E).join(", ");
+    h += `<div class="ft-tw"><table><tr><th style="text-align:left">Cartão do Kommo</th><th>Entrou</th><th style="text-align:left">Loja do cartão</th><th>Cotação</th><th>O.S.</th><th>Nota</th><th style="text-align:left">Loja que vendeu</th><th>Data da venda</th><th>Valor</th><th style="text-align:left">Como achou</th></tr>` +
+      L.slice().sort((a, c) => (c.dia || "").localeCompare(a.dia || "") || c.lead_id - a.lead_id).slice(0, vMais).map(v => {
+        const como = (v.caminhos || []).map(k => CAM[k] || E(k)).join(" + ")
+          + (v.regra === "operador" ? `<br><small>depois dos 60 dias: operador do televendas na O.S.</small>` : v.operador ? `<br><small>📞 operador do televendas na O.S.</small>` : "")
+          + (v.recebeu_preco || !v.lead_id ? "" : `<br><small>⚠️ não aparece que recebeu o preço</small>`);
+        return `<tr><td style="text-align:left">${v.lead_id ? `<a href="${KOMMO}${encodeURIComponent(v.lead_id)}" target="_blank" rel="noopener">#${E(v.lead_id)}</a>` : `<small>sem cartão</small>`}</td><td>${fmtD(v.entrou)}</td><td style="text-align:left">${E(v.loja_kommo)}</td>
+          <td>${ls(v.cotacoes)}</td><td>${ls(v.os)}</td><td>${v.situacao === "os_aberta" ? "<small>O.S. aberta, sem nota</small>" : ls(v.notas)}</td><td style="text-align:left">${ls(v.lojas)}</td>
+          <td>${fmtD(v.dia)}</td><td>${brl(v.valor)}</td><td style="text-align:left;font-size:11.5px">${como}</td></tr>`; }).join("") + `</table></div>`;
+    if (L.length > vMais) h += `<button id="ft-vmais" type="button" class="ft-botao on" style="margin-top:8px">Mostrar mais (${num(L.length - vMais)} restantes)</button>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Cotação em branco = o cliente não tem cotação do televendas com esse telefone. Nota em branco com loja = a venda veio da O.S. na API e o nº da nota não veio junto (confira pela O.S.). Duas notas ou O.S. no mesmo dia = a mesma compra achada no BI e na API (vale o maior valor).</div>`;
+    return h;
+  }
+
+  function ligarVendas(box) {
+    const d = box.querySelector("#ft-vendas"); if (!d) return;
+    const corpo = () => { const c = box.querySelector("#ft-vendas-corpo"); if (c) { c.innerHTML = listaVendas(); ligarFiltros(); } };
+    const ligarFiltros = () => {
+      const i = box.querySelector("#ft-vbusca");
+      if (i) i.oninput = () => { vBusca = i.value; vMais = 100; const pos = i.selectionStart; corpo(); const n = box.querySelector("#ft-vbusca"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      const c = box.querySelector("#ft-vcam"); if (c) c.onchange = () => { vCam = c.value; vMais = 100; corpo(); };
+      const m = box.querySelector("#ft-vmais"); if (m) m.onclick = () => { vMais += 200; corpo(); };
+    };
+    d.ontoggle = async () => {
+      vAberta = d.open;
+      if (!d.open) return;
+      if (V === null) {
+        corpo();
+        try {
+          const out = [];
+          for (let ini = 0; ini < 100000; ini += 1000) {
+            const r = await lerTV(`${SB_URL}/rest/v1/mercado_vendas?select=lead_id,entrou,loja_kommo,dia,valor,caminhos,cotacoes,os,notas,lojas,situacao,regra,operador,recebeu_preco&order=id&offset=${ini}&limit=1000`);
+            if (!r.ok) throw new Error(r.status === 404 ? "A lista ainda não existe: falta rodar o passo 50 no Supabase." : "erro " + r.status);
+            const p = await r.json(); out.push(...p);
+            if (p.length < 1000) break;
+          }
+          V = out;
+          if (!V.length) V = {erro: "A lista ainda está vazia (ou o seu login não é de admin). O robô preenche na próxima rodada, à meia-noite."};
+        } catch (e) { V = {erro: "Não consegui carregar a lista: " + e.message}; }
+      }
+      corpo();
+    };
+    ligarFiltros();
+  }
+
   function desenhar() {
     const box = document.getElementById("funil-tv"); if (!box) return;
     // Períodos: os que o robô gravou (o ano passado só aparece quando a carga do histórico chegar lá)
@@ -218,6 +415,20 @@
     if (K && !sel) {
       const pc = (a, b) => b ? ` <i style="color:#64748b;font-style:normal">(${pct(a / b)})</i>` : "";
       const lin = (n, v, sub) => `<tr><td style="text-align:left">${n}</td><td><b>${num(v)}</b></td><td style="text-align:left;color:#64748b">${sub || ""}</td></tr>`;
+      // Os 7 campos do Trackeamento com o significado do TI (05/12/2026). Cotação = 2 OU 3 (a IA fez o orçamento = fez cotação; sem contar 2x).
+      const cotou23 = (K.cotou || 0) + (K.so_cotacao_ia || 0);
+      const lin7 = (n, sig, v, det) => `<tr><td style="text-align:left;white-space:nowrap"><b>${n}</b></td><td style="text-align:left;color:#64748b">${sig}</td><td><b>${num(v)}</b></td><td>${n.startsWith("1 ") ? "" : pc(v, K.contato).replace(/[()]/g, "")}</td><td style="text-align:left;color:#64748b">${det || ""}</td></tr>`;
+      h += sec("📋 Trackeamento do Kommo · campos 1 a 7", "Cartões criados no período (Funil Principal, sem disparos) com o campo marcado. O % é sobre quem chamou (1 · Contato Inicial).",
+        `<div class="ft-tw"><table><tr><th style="text-align:left">Campo</th><th style="text-align:left">O que quer dizer</th><th>Clientes</th><th>% de quem chamou</th><th style="text-align:left">Detalhe</th></tr>` +
+        lin7("1 · Contato Inicial", "Cliente que chamou: entrou no Kommo", K.contato, `${num(K.sem_contato)} cartões sem o Contato Inicial`) +
+        lin7("2 + 3 · Fez cotação", "Cliente que fez orçamento, pela equipe (2) ou pela IA (3). Os dois são cotação: soma sem contar o mesmo cliente 2 vezes", cotou23,
+             `só 2 (equipe) ${num(K.cotou_sem_ia)} · só 3 (IA) ${num(K.so_cotacao_ia)} · os dois ${num(K.cotou_ia_e_2)}`) +
+        lin7("4 · Negociação realizada", "Cliente que em algum momento negociou", K.negociou, "") +
+        lin7("5 · Recuperação Inicial", "Cliente que retornou de algum disparo", K.recuperacao, `${num(K.recuperacao_comprou)} compraram depois`) +
+        lin7("6 · Agendamento IA", "A IA atendeu e agendou, porque o cliente disse que iria à loja", K.ag_ia, `só a IA ${num(K.ag_so_ia)} · confirmado pela equipe ${num(K.ag_ia_e_equipe)}`) +
+        lin7("7 · Agendamento", "Cliente que fez agendamento", K.ag_equipe, `só a equipe ${num(K.ag_so_equipe)} · agendou de algum jeito (6 ou 7): ${num(K.agendou)}`) +
+        lin7("🟢 VENDA GANHA", "Cartão na etapa VENDA GANHA", K.venda_ganha, `com nota ou O.S. no Movere: ${num(K.comprou_real)} compraram`) +
+        `</table></div>`);
       h += sec("📋 Pelo Kommo (Trackeamento)", "Como os filtros do Kommo: campos do cartão marcados como Sim agora, nos cartões criados no período (Funil Principal, sem disparos). Bate com o que a equipe vê no Kommo.",
         `<div class="ft-tw"><table><tr><th style="text-align:left">No Kommo</th><th>Cartões</th><th style="text-align:left">Detalhe</th></tr>` +
         lin("Entrou no Kommo de alguma forma", K.alguma_forma, "todos os cartões criados") +
@@ -233,7 +444,7 @@
         lin("Contato Inicial + Fez cotação + Agendamento IA", K.caminho_cot_agia, `VENDA GANHA ${num(K.caminho_cot_agia_ganha)} · venda perdida ${num(K.caminho_cot_agia_perdida)}`) +
                 lin("🟢 VENDA GANHA (etapa)", K.venda_ganha, `com o Movere (nota ou O.S.): ${num(K.comprou_real)} compraram`) +
         lin("🔴 venda perdida (etapa)", K.venda_perdida, "") +
-        lin("5 · Recuperação Inicial (disparo noturno)", K.recuperacao, `passou pela etapa Disparo Noturno e recebeu a mensagem das 19h30 · ${num(K.recuperacao_comprou)} compraram depois`) +
+        lin("5 · Recuperação Inicial", K.recuperacao, `cliente que retornou de algum disparo · ${num(K.recuperacao_comprou)} compraram depois`) +
         `</table></div>`);
       const D = K.disparo;
       if (D && D.recebeu && D.recebeu.n) {
@@ -305,11 +516,16 @@
     const fc = Object.entries(r.fontes_compra || {}), tf = fc.reduce((a, [, n]) => a + n, 0);
     if (tf) h += sec("11. De onde veio cada compra", "Como o sistema soube que o cliente comprou. Quanto mais vier do Movere (O.S. ou nota), mais confiável o número.",
       `<div class="ft-tw"><table><tr><th>Fonte</th><th>Compras</th><th>%</th></tr>` + fc.sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td style="text-align:left">${E(FONTES[k] || k)}</td><td>${num(n)}</td><td>${pct(n / tf, 1)}</td></tr>`).join("") + `</table></div>`);
+    h += mercado();
     h += sec("📋 Leitura estruturada", "Texto automático com os números do período.", `<div class="ft-leitura">${leitura(r, ops)}</div>`);
     box.querySelector(".ft-corpo").innerHTML = h;
     const a1 = document.getElementById("ft-atr"), a2 = document.getElementById("ft-tod");
     if (a1) a1.onclick = () => { soAtrasados = true; desenhar(); };
     if (a2) a2.onclick = () => { soAtrasados = false; desenhar(); };
+    box.querySelectorAll("[data-mp]").forEach(b => b.onclick = () => { mPer = b.dataset.mp; desenhar(); });
+    const ml = box.querySelector("#ft-mloja"); if (ml) ml.onchange = e => { mLoja = e.target.value; desenhar(); };
+    ligarVendas(box);
+    box.querySelectorAll("[data-ml]").forEach(a => a.onclick = ev => { ev.preventDefault(); mLoja = a.dataset.ml; desenhar(); ml && ml.scrollIntoView({behavior: "smooth", block: "center"}); });
     box.querySelector(".ft-hora").textContent = r && R._em ? "Atualizado " + R._em : "";
     const so = box.querySelector("#ft-op");
     so.innerHTML = `<option value="">Equipe toda</option>` + opList.map(n => `<option ${n === operadora ? "selected" : ""}>${E(n)}</option>`).join("");
@@ -320,8 +536,11 @@
     const box = document.getElementById("funil-tv");
     box.querySelector(".ft-corpo").innerHTML = `<div class="ft-sec">Carregando o funil…</div>`;
     try {
-      const [a, b] = await Promise.all([lerTV(`${SB_URL}/rest/v1/funil_resumo?select=periodo,dados,atualizado_em`),
-                                       lerTV(`${SB_URL}/rest/v1/funil_abertos?select=*&limit=5000`)]);
+      const [a, b, m] = await Promise.all([lerTV(`${SB_URL}/rest/v1/funil_resumo?select=periodo,dados,atualizado_em`),
+                                       lerTV(`${SB_URL}/rest/v1/funil_abertos?select=*&limit=5000`),
+                                       lerTV(`${SB_URL}/rest/v1/mercado_resumo?select=periodo,dados,atualizado_em`).catch(() => null)]);
+      M = {}; M_EM = "";
+      if (m && m.ok) (await m.json()).forEach(x => { M[x.periodo] = x.dados; M_EM = new Date(x.atualizado_em).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); });
       if (!a.ok) throw new Error(a.status === 404 ? "falta rodar o passo 33 no Supabase" : "erro " + a.status);
       const rows = await a.json();
       R = {}; rows.forEach(x => { R[x.periodo] = x.dados; R._em = new Date(x.atualizado_em).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); });

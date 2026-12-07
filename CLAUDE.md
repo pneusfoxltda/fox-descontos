@@ -46,7 +46,7 @@ pula: step `hora`, entrada `forcar` roda à mão) e, logo depois, os jobs `varej
 `SO_API=1`: se a API falhar sai com 3 e o job instala o navegador e roda pela 553). Prontos ≈ :53. Conferências com o BI (Televendas,
 Varejo modo `completo`, Atacado) só na rodada das **7h45**. Despertador (`acordar-robos`): Descontos em toda hora de resultados ·
 Funil 6h45, 11h45 e 16h45 (seg–sex; sáb 6h45 e 11h45) → prontas 7h, 12h, 17h · Ligações 6h45, 9h45, 14h45, 17h45 · Avisos 7h45 (espera
-até 8h), 9h45, 13h45, 16h45. O Sync extra das 16h45 saiu (entrada `extra` não faz mais nada). **Rodada completa × de hoje** (TI, 30/11/2026: das 9h45 em diante a API do Movere estourou o tempo e tudo caía na 553, ~40 min): o step `hora` dá `rodada` = **completo** às 7h45 (`forcar` também) e **hoje** nas outras horas, inclusive a última do dia (env `RODADA`/`MODO`). **Fechamento** (30/11/2026: à tarde o mês inteiro pela API levou 35 min e atrasaria as 18h): na última do dia (seg–sex 17h45, sáb 11h45) o step dá `fechar=true` e, DEPOIS dos números de hoje prontos, os jobs `fech-televendas`, `fech-varejo` e `fech-atacado` releem o mês inteiro até hoje (~35 min, sem reserva 553: se falhar, fica o de hoje e o mês volta às 7h45). Completo = mês inteiro (de manhã o retrato vai até ONTEM e a página soma o hoje; a partir das 17h, sáb 11h, vai até hoje). Hoje = só as notas de hoje (Televendas `dias_desta_rodada`, Varejo `ler_api`, Atacado `meses=[]`, Venda GM `gravar_gm_hoje`; Descontos 1 dia de API). As páginas somam mês (retrato) + hoje (resultados.html `somarHoje`, atacado.html `somaH`/`somaG`). `ma._get` tenta de novo até 4x (240 s), 5 pedidos ao mesmo tempo; cadastro de pneus de carro guardado 1 dia em `.cache` (actions/cache). **Domingo o despertador não acorda ninguém**
+até 8h), 9h45, 13h45, 16h45. O Sync extra das 16h45 saiu (entrada `extra` não faz mais nada). **Rodada completa × de hoje** (TI, 30/11/2026: das 9h45 em diante a API do Movere estourou o tempo e tudo caía na 553, ~40 min): o step `hora` dá `rodada` = **completo** às 7h45 (`forcar` também) e **hoje** nas outras horas, inclusive a última do dia (env `RODADA`/`MODO`). **Fechamento** (30/11/2026: à tarde o mês inteiro pela API levou 35 min e atrasaria as 18h): na última do dia (seg–sex 17h45, sáb 11h45) o step dá `fechar=true` e, DEPOIS dos números de hoje prontos, os jobs `fech-televendas`, `fech-varejo` e `fech-atacado` releem o mês inteiro até hoje (~35 min, sem reserva 553: se falhar, fica o de hoje e o mês volta às 7h45). Completo = mês inteiro (de manhã o retrato vai até ONTEM e a página soma o hoje; a partir das 17h, sáb 11h, vai até hoje). Hoje = só as notas de hoje (Televendas `dias_desta_rodada`: **hoje + o dia útil anterior** desde 05/12/2026, TI: ajuste de ontem entra na hora seguinte; Varejo `ler_api`, Atacado `meses=[]`, Venda GM `gravar_gm_hoje`; Descontos 1 dia de API). As páginas somam mês (retrato) + hoje (resultados.html `somarHoje`, atacado.html `somaH`/`somaG`). `ma._get` tenta de novo até 4x (240 s), 5 pedidos ao mesmo tempo; cadastro de pneus de carro guardado 1 dia em `.cache` (actions/cache). **Domingo o despertador não acorda ninguém**
 e o `avisos_ligacoes.py` não manda nada. Os crons de cada robô ficam de reserva. Monitor → "⏰ Horários de atualização" (`HORARIOS`).
 Robôs: GitHub Actions `sync-televendas.yml` (Movere → Supabase, de hora em hora) e
 Google Apps Scripts fora do repositório (planilhas de ligações das lojas; e-mail de
@@ -141,8 +141,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
     quem não atende, meu resumo, dicas de abordagem (nunca prometer pneu separado), como fazer.
     Botões "Ver na lista" (destaca a linha), Ligar e WhatsApp (os mesmos links da tela).
   · **Avisos no computador e no celular** (notificação push do navegador, grátis; SQL `17_avisos_push.sql`,
-    robô `avisos_ligacoes.py`, workflow `avisos-ligacoes.yml`): **seg–sáb 8h, 9h45, 13h45 e 16h45** (decisão do TI:
-    2x de manhã, 2x à tarde). Cada pessoa liga no 🔔 do topo das Ligações ou pela Fernanda ("Sim, quero
+    robô `avisos_ligacoes.py`, workflow `avisos-ligacoes.yml`): **6 por dia** (TI, 06/12/2026; `TURNOS`): **manha1 8h** (bom dia,
+    recebeu X) · **manha2 10h** (pendentes) · **manha3 12h** (almoço: a missão da tarde) · **tarde1 14h** (bom almoço, focar) · **tarde2 16h**
+    (quase encerrando, reforço) · **fim 17h55** (como foi o dia: recebeu, contato, pendentes, vendas, agendou…); **sábado 8h, 10h e o resumo
+    às 11h55**. Acordado pelo Sync 7h45/9h45/11h45/13h45/15h45/17h45 e espera a hora (`esperar_ate`). Pendentes por origem (`origem_pendentes`:
+    dos seus orçamentos · ligação não atendida · recebido na divisão); a ligação não atendida conta como recebida no mesmo dia (`recebido_hoje`).
+    Aviso de pendentes abre `/ligacoes.html?pendentes=1` (a Fernanda abre com a lista, `feLig.mostrarPendentes`). **Jonathan/admin** (`aviso_rede`):
+    8h a divisão por loja · 10h lojas sem contato / abaixo de 30% · 12h resumo da manhã e quem cobrar (com o gerente) · 14h quais lojas estão
+    trabalhando e o % · 16h o que mudou desde as 14h (`contatos_de_hoje`, pelo histórico) · 17h55 % por loja, 🏆 3 destaques e ⚠️ 3 que fizeram
+    menos, e as ligações não atendidas (quantas retornadas e o tempo médio desde que entraram no sistema). **Ligação não atendida = aviso NA HORA**
+    para o responsável (`avisar_ligacoes`, chamado pelo `ligacoes_voip.py` depois da divisão; `?cliente=ID` abre direto o cliente; também na raposa,
+    `avisos_fernanda` turno `lig-ID`). Antes eram 4 (8h, 9h45, 13h45, 16h45). Cada pessoa liga no 🔔 do topo das Ligações ou pela Fernanda ("Sim, quero
     receber avisos"); a Fernanda oferece uma vez por aparelho. Vendedor: os números dele; gerente: a loja e
     quem tem mais sem contato; gerente de todas/admin: a rede. **Só números** (nada de cliente). Férias e
     desativado não recebem; sem nada a dizer não manda. Criptografia RFC 8291 + VAPID feita no próprio
@@ -196,6 +205,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
     com 5% para visita em 48 h · 21x · cobrir orçamento com o gerente; regra de ouro: contrapartida = dia da visita),
     cobrir orçamento na mesma ligação. **Regras da Fox**: não faz entrega; **preço garantido pela data da cotação:
     7 dias (cotação do televendas) ou 3 dias (cotação da loja)**; nunca travar box nem separar pneu.
+  · **Ensinadas em 06/12/2026** (Monitor "não soube responder", texto do TI): "quero aprender a vender" = o caminho (orçamento feito: mensagem,
+    até 3 tentativas, entender o que faltou: negociação, preço, parcelamento ou comprou em outro lugar; vender de primeira: entender o que o cliente
+    precisa; aulas do Flávio) + menu do treino · "qual é seu telefone" = não tenho telefone, sou a assistente virtual · "dispensa/folga amanhã" = fale
+    com o seu gerente, sempre com o motivo · "não é a Kessya / eu sou o Gilcimar" = esquece `fe_tv_quem` · "insistir é ruim?" começa com "Depende" ·
+    **nas Ligações** (`fernanda-ligacoes.js`): "esses 3 somente?" confere e lista as pendências · "já está sendo respondida" = "Tudo bem, perfeito"
+    + as pendências · "quantidade de pneus hoje" = medidas das cotações em aberto da pessoa (o relatório 782403 não traz a quantidade de pneus de
+    cada cotação, só a medida) · "venda" = as vendas ganhas da pessoa.
   · **"Quantos pneus hoje?"** (Monitor "não soube responder", 27/11/2026): `respostaPneusHoje` no fernanda-ajuda.js (antes da
     treinadora e dos pneus) lê `window.FE_RES` (exposto no `desenharVarejo()` do resultados.html: por loja hoje, pneus de hoje,
     pneus do mês). Fora de /resultados leva até lá.
@@ -320,6 +336,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
     (R$ 3.168 em nov, R$ 924 em dez), nenhuma no BI do Varejo (1111480): o BI já tirava; a causa era a regra da API (loja + tipo de preço, sem
     olhar o vendedor) e o Atacado conta todos os tipos de preço da equipe, então a mesma venda entrava nos dois. Vendedor novo no Atacado:
     pôr em `EQUIPE_ATACADO` e `CODIGO_553` (resultados_atacado.py) e o Varejo já tira.
+    **Na conferência do Varejo** (TI, 05/12/2026) essas vendas aparecem como motivo informativo **"Venda da equipe do Atacado (não conta no
+    Varejo)"** (diferença 0; `notas_varejo(..., so_atacado=True)` + `motivos_atacado_no_varejo`), com o **operador do televendas da O.S.** quando
+    tiver (`operadores_das_os`, ConsultaOrcamentos status 2 só das lojas dessas notas; a tela mostra "📞 operador do televendas na O.S."). Ex.: nota
+    69751 (Camila Ramos, XAPURI, R$ 924, 02/12): O.S. 85289 sem operador, não conta no Televendas. Teste sem gravar: diag-api-varejo parte 26.
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
   · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
     `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
@@ -332,6 +352,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
     **Varejo** (`conferir_varejo`, BI 1111480 por loja, rodada `completo` do resultados_varejo ou `CONFERIR=1`): motivos extras Cliente REVENDA
     (o BI tira o segmento) e "Loja fora do Varejo" (ex.: Guajará-Mirim no BI, mostrado à parte, não conta). Substituiu a seta vermelha
     antiga no /resultados. **Atacado** (`conferir_atacado`, na rodada das 18h do resultados_atacado ou `conferir`): BI = "Faturamento LOJAS" (1186672) do painel do Kleber (1186670; os outros 7 relatórios são "Vendas Guajará Região …"), por Vendedor (1669) filtrado nos 7 da equipe; o BI soma TODOS os tipos de preço. 1ª conferência: −2,51% a +0,83% (Camila Silva: 9 vendas com outro tipo). **Desde 29/11/2026 o Atacado pela API conta TODOS os tipos de preço da equipe** (TI: "pode contar") e cada venda que não é 4 ATACADO aparece na conferência como motivo informativo "Outro tipo de preço (conta)" (diferença 0, com cliente, nota e o tipo usado, para corrigir no Movere se errado). **Devolução emitida pelo cliente** (TI, 30/11/2026: notas 7480 −R$ 4.152 e 10040 −R$ 572 da Alyssandra em JI-PARANA): cliente empresa devolve com a nota DELE (nota de entrada de terceiros); a API só tem `NotasFiscaisEmitidas` (sem rota de notas de entrada, conferido no Swagger), então só o BI tem. `cb.devolucoes_do_cliente` pega as linhas NEGATIVAS do BI do Kleber cuja nota não é da API e vira nota de devolução (`_devolucao_do_cliente`); o `ler_api` do Atacado soma nas rodadas completas (até ontem) e a conferência mostra o motivo informativo "Devolução emitida pelo cliente (desconta)". Varejo, Televendas e Venda GM ainda não têm isso.
+  · **Vendido ontem no Varejo** (TI, 05/12/2026; SQL **`48_varejo_ontem.sql`**: período `'ontem'` em `varejo_lojas`/`varejo_vendedores`):
+    a rodada completa (6h40, pronta às 7h) grava o **dia útil anterior** (`dia_util_anterior`: segunda → sábado; no dia 1º lê também o último
+    dia do mês anterior), com vendido, vendas e pneus por loja e vendedor (loja sem venda = zero). As rodadas de hora em hora não mexem.
+    Página: faixa "📅 Vendido ontem" embaixo dos 4 cartões (ao lado do "Pneus no mês"; Vendido, Pneus, Ticket médio, Melhor loja) e colunas
+    no ranking na ordem **Ontem · Hoje · Pneus ontem · Pneus hoje** (TI: pneus de ontem e de hoje lado a lado, no lugar que ele marcou; lojas, vendedores, total); as colunas de ontem em **vermelho clarinho** (`th.on`/`td.on`, rgba(239,68,68,.09)), as de pneus de hoje/mês em verde claro.
+    No **Atacado** a coluna "Pneus hoje" fica logo depois do dia de hoje (último dos 5 dias úteis), antes do "Faturamento do mês". Sem o SQL 48 o robô avisa e segue sem o ontem; a página fica como antes.
+    **Tabelas FROTAS LEVE (17), FROTAS TICKET LOG (14) e RECAPAGEM DIFERENCIADA (10)** (diagnóstico 05/12/2026, branch `diag-tabelas-varejo`):
+    estão no filtro do BI do Jonathan (1111480) e no Varejo pela API (vêm com tipo de preço 1 VAREJO). Nov/2026 no BI: R$ 172.708 · R$ 109.417 ·
+    R$ 6.017. Fora do Varejo nas 8 lojas só Licitação, B2 FLEET (Felipe) e notinhas tipo ATACADO (TI: deixar como está).
   · **Varejo pela 553 (antes)**: tipo 1/11 sem pneu de caminhão (pela medida) bate em 5 lojas (−2,2% a +2,0%), mas JI-PARANA, CACOAL e
     ARIQUEMES dão +14% a +18% (itens com nome que não diz o produto, "II E IPI EM GM", "COD FAB ANTIGO…", e sem família na API).
 
@@ -499,6 +528,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   valor). Domingo e sábado à tarde (o robô não roda): a rodada de segunda 7h45 lê os 2 dias antes e as ligações entram no dia em que o
   cliente ligou (ex.: chip "dom"), inclusive as da URA. Senha do painel trocada pelo TI em 02/12/2026 (só `NEWAVE_SENHA` no Supabase;
   o GitHub não tem a senha do painel).
+- **📞 Rio Branco (XAPURI) nas ligações não atendidas** (TI, 05/12/2026; `ligacoes_voip.py`, sem SQL novo): Rio Branco é da **Directcall**
+  (painel.directcallsoft.com, conta XAPURI PNEUS). API documentada em docs.api.directcall.com.br (Confluence público; diagnósticos
+  `diag_directcall_docs.py`/`diag_directcall_api.py` na branch `diag-tabelas-varejo`): `POST api.directcallsoft.com/request_token`
+  {client_id, client_secret} = usuário/senha "Directcall APP/API/Gestor" (usuário **Robô Ligações**, administrador; segredos
+  `DIRECTCALL_USUARIO`/`DIRECTCALL_SENHA`) → access_token de 1 h. `/extrato/list` `tipoFiltro=3` (não atendidas) responde "contratar com
+  posvendas", MAS o **HELPER do painel** (`/consumivel/relatorio/ligacoes-recebidas-nao-atendidas/access_token/<tok>/dataInicio/AAAA-MM-DD_00-00-00/
+  dataFim/…/qtd_por_pagina/1000`, documentado em "Histórico de Telefonia na sua aplicação - HELPER") entrega a tabela; `ler_relatorio_dc`
+  lê as colunas Origem Número e Data Inicio. "Destino não atendeu" e "Destino indisponível" = não atendida; as atendidas (`ligacoes-recebidas`)
+  servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
+  Sem os segredos, Rio Branco fica de fora sem erro. Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
+  recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
@@ -666,12 +706,63 @@ vendas para o televendas; `apps-script/` tem o do painel).
   sozinha agendou · 7 Agendamento = a equipe agendou ou conferiu o da IA (IA confirmada = 6 e 7). Nov/2026 no Kommo: alguma forma 16.073 ·
   Contato 11.136 · cotou (só o campo 2 "Fez cotação", o geral) 7.212 · cotação da IA (campo 3) 7.102 (a diferença = cotou sem passar pela IA) · sem Contato e cotou 71 · adicionados 4.937 · Agend. IA 1.758 · Agend. 1.828 · os dois 1.632 (VENDA GANHA 462 ·
   perdida 820). A 1ª rodada com o SQL 35 relê os cartões só para os campos (`campos_desde` em `funil_estado`).
+  **📋 Trackeamento do Kommo · campos 1 a 7** (TI, 05/12/2026; só na tela, `funil-televendas.js`, acima do "Pelo Kommo"): tabela simples Campo ·
+  O que quer dizer · Clientes · % de quem chamou (sobre o 1) · Detalhe, com o significado do TI: 1 Contato Inicial = cliente que chamou (entrou no
+  Kommo) · **2 + 3 = Fez cotação** (a cotação da IA é cotação: soma sem contar o mesmo cliente 2 vezes = `cotou` + `so_cotacao_ia`) · 4 Negociação
+  realizada · 5 Recuperação Inicial = **cliente que retornou de algum disparo** (TI 05/12; antes estava "recebeu a mensagem") · 6 Agendamento IA = a IA
+  atendeu e agendou porque o cliente disse que iria à loja · 7 Agendamento = cliente que fez agendamento · VENDA GANHA.
   **🌙 Disparo noturno** (mesmo SQL 35: `respondeu`, `disparo` = grupo "Disparos" do Kommo, campos "Respondeu" e "Disparo" id 777920 com 9
   opções: Sucesso no disparo, Não tem interesse, Não respondeu 48h, Falha no envio, Outras respostas, Oferta 5 anos, Avaliação, Resgate, Já recebeu
   tentativa de resgate): recebeu (campo 5) × não recebeu, por resposta → cotou, agendou, VENDA GANHA e compra no Movere (`disparos` no funil_calculo).
   **Perda pela equipe × automática** (SQL 35 `perda_auto`, TI 28/11/2026): motivo na etapa "venda perdida" (loss_reason) = a equipe marcou;
   motivo só no campo "Motivo de perda" (783662) = o Kommo perdeu sozinho (ex.: Não respondeu, Não respondeu as tentativas, Agendou e não foi
   na loja, Cotação: Pendente de encerramento). "Por que perdemos" mostra as duas tabelas (`motivos_equipe` / `motivos_auto`).
+- **12. Inteligência de mercado** (briefing do TI, 06/12/2026; seção nova das Estatísticas abaixo da "11"). O **KOMMO_TOKEN não lê o texto das
+  conversas** (`/ajax/v3/leads/{id}/events_timeline` dá 403 com o token; `/api/v4/events` não traz o texto; nenhum campo do lead guarda a medida).
+  **Coleta (etapa 1)**: SQL **`49_inteligencia_mercado.sql`** (`mercado_conversas`: um registro por lead com medidas do cliente, medidas orçadas
+  pela IA "MEDIDA|Segmento", segmentos falados, 1º/último preço (⦿ … por *R$), 1ª/última mensagem do cliente, sem_estoque, categorias preco ·
+  comprou_outro · sem_interesse e as 3 últimas frases curtas mascaradas; só o admin lê; `mercado_juntar_lote` só a chave de serviço;
+  `mercado_resumo` periodo 90d/desde_0109 lido por `ve_funil()`). Função **`supabase/functions/kommo-mensagens/index.ts`** (colada pelo TI;
+  Verify JWT desligado; segredo `KOMMO_WEBHOOK_SEGREDO` no endereço `?k=`): recebe o **webhook do Kommo** ("Incoming message received" e
+  "Outgoing message sent", formulário `message[add][N][text|entity_id|type|created_at]`) e a **carga única pelo Chrome**
+  (`public/mercado-carga.js`, colado no Console do Kommo logado ou rodado pelo Claude for Chrome: lê `/api/v4/leads` desde 01/09/2026 e o
+  `events_timeline` de cada um com a sessão do navegador, type 89 = cliente, 90 = enviada, manda lotes de 20; continua de onde parou).
+  Regras da leitura (`medidas`, `segmentoDe`, `categorias`, `resumir`, `agregar`): largura 135–335, perfil 25–85, aro 12–24; "Ex: 175/65R14" da
+  IA não conta; medida/segmento da IA só das linhas "⦿". Testes: `node tests/test_kommo_mensagens.mjs`. **Etapa 2** (TI, 06/12/2026; robô **`inteligencia_mercado.py`**, workflow `inteligencia-mercado.yml`, **todo dia à meia-noite de Porto Velho** (cron `0 4 * * *`, TI 07/12/2026; antes sábado 6h); ~25 min + as conversas do dia): lê do Kommo TODOS os funis desde 01/09/2026 (55 mil cartões em ~4 min), loja = campo 776466 ("Porto Velho - RO" = Matriz; sem loja = "Sem loja"), medidas = campo **Produtos (829923)** + as do cliente nas conversas, segmento = campo **Segmento (829925)** + conversa; senão o da IA para a medida (só se for um) ; senão "Não identificado". Cotou = recebeu preço na conversa, campos 2/3 do Trackeamento ou cotação do televendas (782403) pelo telefone. Fechou = 3 caminhos: telefone na venda (742591 + O.S. da API) · cotação virou O.S. (ConsultaOrcamentos status 2 e 1, `idcotacao`; o nº é igual ao do 782403, conferido) · código do cliente (`Cód cliente` do 742591 / `cliente.idclifor` da O.S.; código com mais de 5 telefones = consumidor final, fora; só vendas que não foram achadas pelo telefone). Telefones genéricos fora (`tel_generico`). Regra dos 60 dias em `compras_validas` (âncoras: entrada, cotação, outro lead do mesmo telefone; depois só com `comercial.idoperador` de `televendas_config.OPERADORES`). Grava `mercado_resumo` (90d, desde_0109). **Preenche Produtos e Segmento** (PATCH em lotes de 50, só cartões com os DOIS vazios e medida do CLIENTE na conversa; `preenchimento`); a carga inicial (12.618) foi feita pelo Chrome do TI. Teste sem gravar: diag-api-varejo parte 31 (06/12: 12.619 com medida, 1.436 fecharam desde 01/09). Tela: seção "12. Inteligência de mercado" (`mercado()` no funil-televendas.js): seletor 90 dias / desde 01/09 e loja, cartões, funil das perdas (6 tipos), top 10 medidas com o segmento, por loja, segmento, Misto mais procurado e os 3 caminhos. Testes: `python tests/test_inteligencia_mercado.py`.
+  **O webhook da tela do Kommo só tem "Mensagem recebida"** (TI, 07/12/2026: 224 cartões em 1 noite, nenhum com a mensagem da IA). Por isso a
+  **hora do preço** também vem da marcação "2 - Fez cotação"/"3 - Cotação criada pela IA" no histórico de eventos (`marcacoes_preco`, 23 mil cartões)
+  e "Sumiu" só é decidido com a conversa lida (`conversa`). Documentação do Kommo (lida pelo GitHub, 07/12/2026): **`GET /api/v4/talks/{talk_id}/messages`**
+  (texto, `type` incoming/outgoing, filtro por data, 250 por página) e `GET /api/v4/talks` (conversa → lead) exigem o escopo **"Histórico de chats
+  externos"** (integração privada + token de longa duração; planos Trial/Pro/Enterprise, senão 402); o webhook **`add_outgoing_message`** (mensagem
+  enviada) existe, mas só pela API `POST /api/v4/webhooks` (a tela só mostra a recebida). **Integração privada "Robô Fox Mercado"** (TI, 07/12/2026;
+  escopos "Acesso aos dados da conta" + "Histórico de chats externos"; token de longa duração no segredo **`KOMMO_TOKEN_CHATS`**): funciona
+  (teste: 8 conversas, 78 enviadas + 58 do cliente, todas com texto). **`mercado_conversas.py`** lê `/api/v4/talks` (da mais nova para a mais
+  antiga, SEM link de próxima página: segue até a página mais antiga que 01/09) e `/talks/{id}/messages`, resume com as MESMAS regras da função
+  kommo-mensagens (porte em Python; testes `python tests/test_mercado_conversas.py` com os mesmos exemplos) e grava por `mercado_juntar_lote`
+  (fonte `carga`). No máximo 5 pedidos/s (a IA do Kommo usa a mesma conta). ≈ 1.250 conversas por dia (~120 mil desde 01/09): a 1ª carga vai em
+  partes (`CONVERSAS_MINUTOS`, padrão 90; entrada `minutos_conversas`); continua de onde parou (`ja_lida`: cartão lido pela API depois da última
+  mensagem da conversa). A carga pelo Chrome (`mercado-carga.js`) não é mais necessária. Período **"Este mês"** (`mes`, TI 07/12/2026) além de 90 dias e desde 01/09; quadro **"ℹ️ Como cada número é calculado"** no fim da seção 12 (entrada, procura, cotação, venda e os 3 caminhos no Movere, regras, perdas, conversões). **Cada venda numa linha só** (`caminhos.combos`: 📞🧾 telefone e cotação batem · 📞 só telefone · 🧾 só cotação · 🪪 cadastro). **Conversão da cotação = quem recebeu o preço E fechou ÷ recebeu o preço** (`fechadas_cotacao`; antes o numerador tinha também quem fechou sem cotação). Quadro **🔍 "Pediram a medida, mas não aparece que receberam o preço"** (`sem_preco`, `sem_preco_fechou`) com os 40 cartões mais recentes de cada lista (`ids_sem_preco_fechou`, `ids_sem_preco`, só o nº do cartão) com link para o Kommo, para conferir. Cada linha do quadro das vendas também tem os cartões (`caminhos.combos_ids`, 30 mais recentes). **Liso + Misto no mesmo orçamento não duplica** (TI, 07/12/2026): 1 procura por medida que o CLIENTE pediu; a IA mandou a mesma medida nos 2 segmentos e o cliente não disse = "Não identificado"; o que o cliente falou vence; medida só da IA não conta (explicado no quadro ℹ️).
+  **🧾 Conferir venda por venda** (TI, 07/12/2026; SQL **`50_mercado_vendas.sql`**, tabela `mercado_vendas`, só o admin lê; o robô troca a lista
+  inteira a cada rodada por `mercado_vendas_trocar`): na seção 12, `<details id="ft-vendas">` carrega ao abrir (partes de 1000) uma linha por venda:
+  cartão do Kommo (link) · entrou · loja do cartão · nº da cotação · nº da O.S. · nº da nota (742591 `idnotafiscal` ou a O.S. da API) · loja que
+  vendeu · data · valor · como achou (📞 telefone · 🧾 cotação virou O.S. · 🪪 cadastro; "operador do televendas na O.S."; "O.S. aberta, sem nota";
+  ⚠️ não aparece que recebeu o preço). Segue o período e a loja escolhidos em cima (pela data de entrada no Kommo), busca por nº e filtro por
+  caminho. `lista_vendas` no robô (só números, nada de nome nem telefone). Sem o SQL 50 o robô avisa e segue.
+  **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: conferido 07/12/2026 (nota 398459, Kessya): a 348 muda **na hora** o
+  `comercial.idoperador` da O.S. na API. **📞 Vendas com operador do televendas sem cartão do Kommo** (TI, 07/12/2026; sem SQL novo):
+  `vendas_sem_cartao` pega as O.S. com operador de `televendas_config.OPERADORES` (desde 01/09) que não ligaram a nenhum cartão com medida
+  (`cruzar` devolve as ligadas) e separa a origem: `cartao_sem_medida` (telefone/cotação de um cartão do Kommo sem medida; o robô lê agora
+  os telefones de TODOS os cartões) · `cotacao_outro_tel` (cotação do televendas, 782403, com telefone de outra pessoa) · `inserido_validacao`
+  (cotação da loja ou sem cotação: operador incluído pela 348, ex.: pai/irmão/primo na loja). Contam para a loja que vendeu
+  (`LOJA_MOVERE_KOMMO`, código do estabelecimento → nome da loja do Kommo), fora das procuras e da conversão. `mercado_resumo.dados.sem_cartao`
+  por período (pelo dia da venda; origens, lojas, operadores); tela: cartão "Fechadas" (+ N sem cartão), coluna "Vendas sem cartão" no Por loja
+  (TI: a tabela fica) e quadro "📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo"; na lista venda por venda
+  viram linhas com `lead_id` 0, caminho = a origem e `regra` "sem_cartao".
+  `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
+  o operador do televendas na venda**.
+  **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
+  2 Preço · 3 Sem estoque / não trabalhamos · 4 Sem interesse / adiou · 5 Sumiu (recebeu preço e não falou mais nada) · 6 Outros (com as frases
+  mais comuns). Fontes: frases do cliente (categorias), resposta da IA (sem_estoque) e o motivo do Kommo (loss_reason e campo 783662).
 - SQL **`33_funil_televendas.sql`**: `funil_resumo` (jsonb por período mes/30d/90d) e `funil_abertos` (lead_id do Kommo, sem nome nem
   telefone); lê quem tem `ve_funil()`. Testes: `python tests/test_funil_estatistica.py` e `python tests/test_funil_calculo.py`.
 

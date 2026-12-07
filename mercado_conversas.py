@@ -8,7 +8,7 @@ TI, 07/12/2026: o webhook da tela do Kommo só manda as mensagens RECEBIDAS; pel
   · Continua de onde parou: conversa cujo cartão já foi lido pela API (fonte carga) depois da última mensagem é pulada.
 Registro público: só contagens.
 """
-import re, time, unicodedata
+import re, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -109,11 +109,23 @@ def agregar(lead: int, msgs: list) -> dict:
 
 # ── Leitura pela API ────────────────────────────────────────────────────────────────────────────────────────────────────
 class Chats:
+    INTERVALO = 0.2          # no máximo 5 pedidos por segundo: a IA do Kommo usa a mesma conta (limite do Kommo ≈ 7/s)
+
     def __init__(self, token: str):
         self.cli = httpx.Client(timeout=60, headers={"Authorization": "Bearer " + token.strip(), "Accept": "application/hal+json"})
+        self._trava, self._ultimo = threading.Lock(), 0.0
+
+    def _esperar_vez(self):
+        with self._trava:
+            agora = time.time()
+            espera = self._ultimo + self.INTERVALO - agora
+            if espera > 0:
+                time.sleep(espera)
+            self._ultimo = max(agora, self._ultimo + self.INTERVALO)
 
     def get(self, rota: str, params=None):
         for t in range(7):
+            self._esperar_vez()
             try:
                 r = self.cli.get(KOMMO + rota, params=params or {})
             except httpx.TransportError:
@@ -129,19 +141,26 @@ class Chats:
         raise RuntimeError("Kommo não respondeu (conversas)")
 
     def conversas(self, desde_ts: int) -> list:
-        """Todas as conversas de cartões (lead) atualizadas desde desde_ts → [(talk_id, lead_id, updated_at)]."""
-        out, pg = [], 1
-        while True:
+        """Conversas de cartões (lead) atualizadas desde desde_ts → [(talk_id, lead_id, updated_at)]. O Kommo devolve da mais nova
+        para a mais antiga (talk_id decrescente) e SEM o link de próxima página (conferido 07/12/2026): segue até uma página inteira
+        mais antiga que desde_ts, ou até não vir nada novo."""
+        out, pg, vistos = [], 1, set()
+        while pg <= 2000:
             d = self.get("/talks", {"limit": 250, "page": pg})
             ts = ((d or {}).get("_embedded") or {}).get("talks") or []
-            for t in ts:
+            novos = [t for t in ts if t.get("talk_id") not in vistos]
+            if not novos:
+                return out
+            for t in novos:
+                vistos.add(t.get("talk_id"))
                 leads = ((t.get("_embedded") or {}).get("leads") or [])
                 lid = (leads[0].get("id") if leads else None) or (t.get("entity_id") if t.get("entity_type") == "lead" else None)
                 if lid and int(t.get("updated_at") or 0) >= desde_ts:
                     out.append((int(t["talk_id"]), int(lid), int(t.get("updated_at") or 0)))
-            if len(ts) < 250 or not ((d or {}).get("_links") or {}).get("next"):
+            if len(ts) < 250 or max(int(t.get("updated_at") or 0) for t in ts) < desde_ts:
                 return out
             pg += 1
+        return out
 
     def mensagens(self, talk_id: int) -> list:
         out, pg = [], 1

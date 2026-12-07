@@ -797,6 +797,7 @@
   function respostaPneusHoje(q) {
     const n = N(q);
     if (!/\bpneus?\b/.test(n) || !/\b(hoje|do dia|no dia|agora)\b/.test(n) || !/quant|vend|sai|numero|total|resultado/.test(n)) return false;
+    if (/\/ligacoes/.test(location.pathname) && !/vend/.test(n)) return false;   // nas Ligações: os pneus das cotações da pessoa (fernanda-ligacoes.js)
     const R = window.FE_RES;
     const ir = () => { if (typeof window.feHtml === "function") window.feHtml(`<button class="fe-a" onclick="location.href='/resultados'"><b>Resultados Fox Pneus →</b><small>Varejo: vendido hoje, no mês e pneus por loja</small></button>`); };
     if (!R) { bot("Os pneus vendidos ficam em Resultados Fox Pneus (Varejo), na coluna 🛞 Pneus de cada loja. Abra por aqui e me pergunte lá que eu te digo os números de hoje. 😊"); ir(); return true; }
@@ -817,6 +818,24 @@
       bot("Eu sou a Fernanda, a assistente do FOXNET! 🦊\nAjudo a encontrar as coisas no site, explico tudo sobre pneus (medida, segmentos, quando trocar…), treino vendas (simulação com nota, objeções, auditoria de conversa), preencho o cadastro de desconto (até lendo o orçamento em PDF ou imagem), mostro os seus números no painel do televendas e faço contas.\nOs arquivos (PDF e imagem) ficam só no seu computador. O que você escreve aqui o TI acompanha para me deixar cada vez melhor (telefones ficam escondidos). 🔒");
       return true;
     }
+    // Ensinadas pelo TI (Monitor "não soube responder", 06/12/2026)
+    if (/\b(seu|teu|sua|tua) (telefone|numero|celular|whats|whatsapp|zap|contato)\b|\b(te ligar|ligar (pra|para) (voce|vc|fernanda))\b|fernanda tem (telefone|numero|whats)/.test(n)) {
+      bot("Eu não tenho telefone. 😊 Sou apenas a assistente virtual da Fox Pneus, a Fernanda! 🦊 Estou sempre aqui no chat. Se precisar falar com uma pessoa, procure o seu gerente ou o TI.");
+      return true;
+    }
+    if (/\b(dispensa|dispensado|dispensada|folga|day ?off|atestado)\b|faltar (amanha|hoje|no trabalho|ao trabalho|o dia)|sair mais cedo|nao vou (trabalhar|vir) (amanha|hoje)/.test(n)) {
+      bot("A dispensa você combina direto com o seu gerente. 😊 Ele vê as possibilidades.\nSempre leve o motivo: saúde (com atestado), resolver algum problema pessoal… Quanto antes avisar, melhor para a equipe se organizar.");
+      return true;
+    }
+    // "eu sou o Gilcimar, não é a Kessya", "aqui não é a Kessya": esquece quem estava guardado no painel do televendas
+    if (/\bnao (e|sou|eh) (a |o )?(kessya|graziele|sabrina|ana( clara)?|ela|eu)\b|\baqui nao e (a |o )?[a-z]+/.test(n)) {
+      gravarQuem(null);
+      const m = n.match(/\b(?:eu sou|sou|aqui e|quem fala e|meu nome e) (?:a |o )?([a-z]+)/);
+      const OPS = ["kessya", "graziele", "sabrina", "ana"];
+      const nome = m && !OPS.includes(m[1]) && m[1] !== "nao" ? m[1][0].toUpperCase() + m[1].slice(1) : (typeof feNomeLogado === "function" && feNomeLogado()) || "";
+      bot(`Desculpa${nome ? ", " + nome : ""}! 😊 Já esqueci por aqui.` + (/televendas/.test(location.pathname) ? " No painel, eu mostro os números das vendedoras do televendas: se quiser os de alguma, diga \"sou a …\" ou pergunte pelo nome dela." : " Em que posso te ajudar?"));
+      return true;
+    }
     // Treinadora de vendas (fernanda-vendas.js): simulação, auditoria, objeções. Vem antes: no meio de um
     // treino, a resposta do vendedor fala de pneu e não pode cair na parte de pneus.
     if (respostaPneusHoje(q)) return true;
@@ -826,6 +845,10 @@
     if (respostaConta(q)) return true;
     // Tela das Ligações: a Fernanda conhece os clientes da pessoa (fernanda-ligacoes.js)
     if (/\/ligacoes/.test(location.pathname) && window.feLig && window.feLig.resposta(q)) return true;
+    // "já está sendo respondida" fora das Ligações: só confirma (nas Ligações mostra as pendências)
+    if (!telaCadastro() && /(ja|tambem) (esta|ta|estao|tao|foi|foram) (sendo )?respondid|ja (estou|to|estamos|tamos) respondendo|ja esta sendo atendid/.test(n)) {
+      bot("Tudo bem, perfeito! 👍 Precisa de mais alguma coisa?"); return true;
+    }
     // "faltou algum?" fora das Ligações e do Cadastrar: pergunta o que a pessoa quer conferir
     if (!telaCadastro() && /^(sera que )?(faltou|falta|ficou faltando|esqueci)( de)? (algum|alguma|alguem|algo|coisa|nada)/.test(n)) {
       bot("Faltou o quê? 🤔 Me diga o que você quer conferir:\n· Clientes para ligar: abra as Ligações e pergunte \"quantos faltam?\"\n· Um desconto: na tela de Cadastrar eu digo o que falta preencher\n· A meta: no painel do Televendas pergunte \"quanto falta para a meta?\"");

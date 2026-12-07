@@ -257,9 +257,10 @@ REL_VAREJO = 1111480        # "Jonathan - Faturamento Varejo"
 A_SEGMENTO = 1539
 
 
-def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
+def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date, so_atacado: bool = False) -> list:
     """Notas do Varejo (8 lojas, tipo de preço 1/11) nota por nota, com o valor só da parte do varejo (igual ao
-    montar_varejo), INCLUSIVE as canceladas (marcadas). Grupo = loja. O.S. = Comercial.idorcamento."""
+    montar_varejo), INCLUSIVE as canceladas (marcadas). Grupo = loja. O.S. = Comercial.idorcamento.
+    so_atacado=True: o contrário, só as da equipe do Atacado (ficam fora do Varejo; aparecem na conferência como motivo)."""
     import movere_api as ma
     from varejo_filtros import LOJAS_VAREJO, TIPOS_VAREJO, fora_do_varejo, vendedor_do_atacado
     out = []
@@ -270,7 +271,7 @@ def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
         d = ma._dia(nf.get("dtaemissao"))
         if not loja or cm.get("tipopreco") not in TIPOS_VAREJO or not d or not (ini <= d <= fim):
             continue
-        if vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")):    # equipe do Atacado: fica fora do Varejo
+        if vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")) != so_atacado:   # equipe do Atacado: fora do Varejo
             continue
         tipo = ma.tipo_nota({k: v for k, v in nf.items() if k not in ("Cancelamento", "NFe")})
         if tipo == "outra":
@@ -288,7 +289,57 @@ def notas_varejo(notas_brutas: list, cad: set, ini: date, fim: date) -> list:
                     "nota": str(nf.get("idnotafiscal") or "").strip(), "os": str(cm.get("idorcamento") or ""),
                     "vendedor": " ".join(str(cm.get("nomevendedor") or "").split()).title(),
                     "valor": round(s * float(nf.get("valortotalnota") or 0) * parte, 2),
-                    "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0) * parte, "cancelada": ma.cancelada(nf)})
+                    "frete": float((nf.get("Frete") or {}).get("valorfrete") or 0) * parte, "cancelada": ma.cancelada(nf),
+                    "_loja": str(x.get("_loja", ""))})
+    return out
+
+
+MOTIVO_ATACADO = "Venda da equipe do Atacado (não conta no Varejo)"
+
+
+def operadores_das_os(chaves: set, log=print) -> dict:
+    """{(loja, nº da O.S.): código do operador} das O.S. (status 2) dessas lojas, desde 30 dias antes da 1ª nota. Só se houver chaves."""
+    if not chaves:
+        return {}
+    import httpx, movere_api as ma
+    from televendas_api import chave_os
+    lojas_ = sorted({l for l, _ in chaves})
+    try:
+        with httpx.Client(timeout=120) as cli:
+            tok = ma.login(cli)
+            ini = date.today().replace(day=1) - timedelta(days=60)
+            os_ = ma.buscar_paralelo(cli, tok, "/api/ConsultaOrcamentos", ini, date.today(), {"status": 2}, lojas_=lojas_)
+    except Exception as e:
+        log(f"   operador das O.S. não lido ({type(e).__name__})")
+        return {}
+    out = {}
+    for x in os_:
+        o = x.get("orcamento") or x
+        k = chave_os(x.get("_loja"), o.get("idorcamento"))
+        if k in chaves:
+            out[k] = str((o.get("comercial") or {}).get("idoperador") or "")
+    return out
+
+
+def motivos_atacado_no_varejo(atac: list, operador: dict) -> dict:
+    """{loja: [motivo informativo]}: venda de alguém da equipe do Atacado numa loja do Varejo (TI, 05/12/2026). Não conta no Varejo
+    (conta só no Resultado Atacado); aparece aqui para a equipe saber o que houve. Se a O.S. tiver operador do televendas, mostra quem."""
+    from televendas_api import chave_os
+    from televendas_config import OPERADORES
+    nomes = {str(o["codigo"]): o["nome"] for o in OPERADORES}
+    out = {}
+    for x in atac:
+        if x.get("cancelada"):
+            continue
+        op = operador.get(chave_os(x.get("_loja"), x.get("os")), "")
+        quem = nomes.get(op)
+        txt = (f"{x.get('vendedor') or 'Vendedor'} é da equipe do Atacado: a venda conta só no Resultado Atacado, não no Varejo."
+               + (f" A O.S. tem o operador do televendas {quem}: conta também no Televendas dela." if quem else
+                  f" Operador na O.S.: código {op} (não é do televendas)." if op else " A O.S. não tem operador do televendas."))
+        out.setdefault(x["grupo"], []).append({
+            "motivo": MOTIVO_ATACADO, "explica": txt, "cliente": x["cliente"], "nome": x.get("nome") or "", "dia": x["dia"],
+            "nota": x["nota"], "os": x["os"], "vendedor": x.get("vendedor") or "", "operador": quem or "",
+            "api": round(x["valor"], 2), "bi": 0.0, "diferenca": 0.0})
     return out
 
 
@@ -355,6 +406,13 @@ def conferir_varejo(hoje: date, notas=None, cad=None, chave: str = "", log=print
                 m["vendedor"] = vend[(m["cliente"], m["dia"])]
     for loja in lojas:
         conf.setdefault(loja, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
+    # Vendas da equipe do Atacado nas lojas do Varejo: não contam (API e BI sem elas), só o motivo informativo, com o operador da O.S.
+    atac = notas_varejo(notas, cad, ini, ate, so_atacado=True)
+    if atac:
+        from televendas_api import chave_os
+        ops = operadores_das_os({chave_os(x["_loja"], x["os"]) for x in atac if x.get("os")}, log)
+        for loja, ms in motivos_atacado_no_varejo(atac, ops).items():
+            conf.setdefault(loja, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})["motivos"] += ms
     for loja, val in fora.items():
         if abs(val) >= 0.05:
             conf[f"{loja} (fora do Varejo)"] = {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": [{

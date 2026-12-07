@@ -119,6 +119,51 @@
     if (tem(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|opa|tudo bem)\b/) && n0.split(" ").length <= 4) {
       bot(mensagemDoPeriodo(false)); chips(CHIPS); return true;
     }
+    // Ensinadas pelo TI (Monitor "não soube responder", 06/12/2026)
+    const pendentesLista = () => numeros().semContato.slice().sort((a, b) => Number(b.valor || 0) - Number(a.valor || 0));
+    // "esses 3 somente?", "só esses 2?", "apenas 4?": confere a quantidade de pendências e mostra
+    const soN = n0.match(/^(?:e )?(?:(?:so|somente|apenas|soh) )?(?:esses?|eses|essas?|estes?|estas?)? ?(\d{1,3}) ?(?:somente|so|apenas|mesmo|clientes?|pendentes?)?[?!. ]*$/) ||
+                n0.match(/^(?:so|somente|apenas) (?:esses?|eses|essas?)? ?(\d{1,3})[?!. ]*$/);
+    if (soN && /(somente|so|apenas|esses?|eses|essas?|mesmo)/.test(n0)) {
+      const lst = pendentesLista(), k = Number(soN[1]);
+      if (!lst.length) { bot("Você não tem nenhum cliente pendente agora. 👏"); return true; }
+      bot(lst.length === k ? `Sim, isso mesmo! São ${plural(k, "pendente", "pendentes")}. Aqui estão, é só entrar em contato:` :
+          `Na verdade são ${plural(lst.length, "pendente", "pendentes")}. Aqui estão, é só entrar em contato:`);
+      listaClientes(lst, l => F.fmtR0(l.valor) + (l.medida ? " · " + l.medida : ""), 10);
+      html(`<button class="fe-lig-bt" onclick="FE_LIG.abrirAba('pendentes')">Abrir os pendentes →</button>`);
+      return true;
+    }
+    // "mas já está sendo respondida", "já respondi", "o cliente já respondeu" (ex.: pelo disparo)
+    if (tem(/(ja|tambem) (esta|ta|estao|tao|foi|foram) (sendo )?respondid|ja (estou|to|estamos|tamos) respondendo|ja (respondi|responderam|respondeu)|ja esta sendo atendid/)) {
+      const lst = pendentesLista();
+      bot("Tudo bem, perfeito! 👍 " + (lst.length ? `Então aqui estão as suas pendências (${plural(lst.length, "cliente", "clientes")} ainda sem contato):` : "Você não tem mais nenhum cliente pendente."));
+      listaClientes(lst, l => F.fmtR0(l.valor) + (l.medida ? " · " + l.medida : ""), 10);
+      return true;
+    }
+    // "quantidade de pneus hoje": os pneus (medidas) das cotações em aberto da pessoa nos dias da lista
+    if (tem(/\bpneus?\b/) && tem(/quant|quantos|numero|total/)) {
+      const ab = numeros().meus.filter(l => ABERTO.includes(l.status));
+      const por = {};
+      ab.forEach(l => { const m = l.medida || "sem medida na cotação"; por[m] = (por[m] || 0) + 1; });
+      const lista = Object.entries(por).sort((a, b) => b[1] - a[1]);
+      if (!ab.length) { bot("Você não tem cotação em aberto agora. 👏"); return true; }
+      bot(`🛞 Nas suas cotações em aberto (últimos ${F.diasNaLista ? F.diasNaLista() : 5} dias) tem pneu para ${plural(ab.length, "cliente", "clientes")}:\n` +
+          lista.slice(0, 10).map(([m, k]) => `• ${m}: ${plural(k, "cliente", "clientes")}`).join("\n") +
+          `\n\nSão ${F.fmtR0(ab.reduce((t, l) => t + Number(l.valor || 0), 0))} em cotações. Comece pelos de maior valor! 💪`);
+      chips(["Por onde começo?", "Quantos faltam?", "Quem não atende?"]);
+      return true;
+    }
+    // "venda" / "vendas" / "minhas vendas": as vendas que a pessoa já fez na lista
+    if (tem(/^(minhas? )?(venda|vendas|vendi)[?!. ]*$|^(quais|que) vendas/)) {
+      const n = numeros();
+      if (!n.ganhas.length && !n.sistema.length) { bot("Ainda não tem venda marcada nos clientes da sua lista. Bora buscar a primeira! 💪"); chips(["Por onde começo?", "🎯 Treinar vendas"]); return true; }
+      bot(`🏆 ${plural(n.ganhas.length, "venda ganha", "vendas ganhas")} ${eu.papel === "vendedor" ? "por você" : "pela loja"}` +
+          (n.ganhas.length ? ` (${F.fmtR0(n.ganhas.reduce((t, l) => t + Number(l.valor || 0), 0))})` : "") +
+          (n.sistema.length ? `\n🤖 ${plural(n.sistema.length, "cliente comprou", "clientes compraram")} sem a venda marcada na lista (achado pelo sistema).` : ""));
+      listaClientes(n.ganhas, l => F.fmtR0(l.valor) + (l.medida ? " · " + l.medida : ""), 10);
+      if (n.sistema.length > n.ganhas.length) bot("Dica: quando o cliente comprar com você, marque \"Venda ganha\" com o nº da O.S. Assim a venda conta para você! 🏆");
+      return true;
+    }
     if (tem(/agend/) && tem(/hoje|vem|vir|vao/) || tem(/quem vem hoje|vem hoje/)) {
       const n = numeros();
       if (!n.agHoje.length) { bot("Hoje não tem nenhum cliente agendado para vir na loja. 😊" + (n.agAtras.length ? `\n\nMas ${plural(n.agAtras.length, "agendamento passou", "agendamentos passaram")} da data. Quer ver?` : "")); chips(n.agAtras.length ? ["Agendados atrasados", "Por onde começo?"] : CHIPS); return true; }
@@ -251,7 +296,7 @@
       if (st !== "desligado" && st !== "iphone_instalar") return;
       try { localStorage.setItem("fe_lig_avisos_oferta", "1"); } catch (e) {}
       bot("Quer que eu te avise aqui no " + (/Mobi|Android|iPhone/.test(navigator.userAgent) ? "celular" : "computador") +
-          ", mesmo com a página fechada? 🔔 De segunda a sábado, 2 vezes de manhã e 2 à tarde, só com os seus números.");
+          ", mesmo com a página fechada? 🔔 De segunda a sábado, 3 vezes de manhã e 3 à tarde (e na hora, quando entrar uma ligação para você), só com os seus números.");
       chips(["Sim, quero receber avisos", ...CHIPS.slice(0, 3)]);
     });
   }
@@ -269,7 +314,12 @@
     if (ja) return true;
     const bub = document.getElementById("feBub"), painel = document.getElementById("fePanel");
     const txt = (m.titulo ? m.titulo + " " : "") + m.texto;
-    if (painel && painel.classList.contains("on")) { bot((m.titulo ? m.titulo + "\n\n" : "") + m.texto); chips(CHIPS); }
+    if (painel && painel.classList.contains("on")) {
+      bot((m.titulo ? m.titulo + "\n\n" : "") + m.texto);
+      if (/^lig-\d+$/.test(m.turno)) mostrarPendentes("cliente", Number(m.turno.slice(4)));
+      else if (/^(manha2|manha3|tarde1|tarde2)$/.test(m.turno)) mostrarPendentes("pendentes");
+      else chips(CHIPS);
+    }
     else if (bub) { const fx = bub.querySelector(".fx"); bub.textContent = ""; if (fx) bub.appendChild(fx); bub.appendChild(document.createTextNode(txt)); bub.style.display = ""; }
     try { localStorage.setItem(chave, "1"); localStorage.setItem(chaveAviso(), "1"); } catch (e) {}
     return true;
@@ -308,5 +358,21 @@
     ".fe-lig-mais{font-size:12px;color:#6B7280;margin:2px 0 6px}";
   document.head.appendChild(st);
 
-  window.feLig = {resposta, boasVindas, mostrarBalao, mensagemDoPeriodo, numeros};
+  // Aberta pelo aviso do computador/celular (TI, 06/12/2026): a ligação não atendida ou a lista de pendentes
+  function mostrarPendentes(tipo, id) {
+    const F = L(); if (!F || !F.pronto()) return;
+    if (tipo === "cliente") {
+      const l = numeros().meus.find(x => x.id === id);
+      if (l) { bot("📞 Esse é o cliente que ligou para a sua loja e não foi atendido. Retorne agora: ligue ou mande WhatsApp pelos botões! 👇"); listaClientes([l], () => "ligação não atendida" + (l.ligacao_hora ? " às " + l.ligacao_hora : ""), 1); }
+      else bot("Esse cliente já não está na sua lista (outra pessoa pode ter retornado). 👍");
+      return;
+    }
+    const lst = numeros().semContato.slice().sort((a, b) => (b.origem === "ligacao") - (a.origem === "ligacao") || Number(b.valor || 0) - Number(a.valor || 0));
+    if (!lst.length) { bot("Você não tem nenhum cliente pendente agora. Mandou bem! 👏"); return; }
+    bot(`Aqui estão os seus ${plural(lst.length, "cliente pendente", "clientes pendentes")} de contato (as ligações primeiro, depois os de maior valor): 👇`);
+    listaClientes(lst, l => (l.origem === "ligacao" ? "📞 ligação não atendida" : F.fmtR0(l.valor)) + (l.medida ? " · " + l.medida : ""), 10);
+    html(`<button class="fe-lig-bt" onclick="FE_LIG.abrirAba('pendentes')">Abrir os pendentes →</button>`);
+  }
+
+  window.feLig = {resposta, boasVindas, mostrarBalao, mensagemDoPeriodo, numeros, mostrarPendentes};
 })();

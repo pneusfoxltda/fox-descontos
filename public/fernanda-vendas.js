@@ -357,7 +357,7 @@
   }
 
   // Perguntas que a Fernanda não sabia (Monitor, 25/11/2026)
-  const INSISTIR = "🤝 Boa reflexão! Insistir do jeito errado cansa o cliente. Acompanhar do jeito certo é atendimento, e é isso que a Fox faz:\n" +
+  const INSISTIR = "🤝 Depende! Se o contato for estratégico (com um motivo e algo novo para o cliente), não tem problema nenhum. Se for aleatório, sim: cansa o cliente e prejudica a imagem da Fox. Acompanhar do jeito certo é atendimento:\n" +
     "· No máximo 3 ligações por cliente (as Ligações já travam o 📞 depois da 3ª). Depois, só WhatsApp.\n" +
     "· Cada contato leva algo NOVO: uma condição, uma dúvida respondida, a validade do preço (3 dias cotação da loja, 7 dias televendas). Nunca só \"e aí, vai fechar?\".\n" +
     "· Horário comercial e o canal que o cliente prefere (se ele pediu WhatsApp, siga no WhatsApp).\n" +
@@ -393,11 +393,18 @@
     if (/^💬 mensagem de resgate$/.test(n)) { const r = SABER.find(x => /resgate/.test(x.re.source)); if (r) { bot(r.txt); chips(["📞 Roteiro de ligação", "🎯 Treinar vendas"]); return true; } }
     // "quero aprender a vender", "me ensina a vender"
     if (/(quero |preciso |como )?(aprender|aperender|aprende|ensina|ensinar|ensine|melhorar) (a |as |minhas? )?(vender|vendas)|(vender|vendas) melhor|ser (um |uma )?(bom|boa|melhor) vendedor/.test(n)) {
-      bot("Bora! 💪 Vender bem se aprende praticando. Eu te ajudo de 3 jeitos:");
+      bot("Bora! 💪 O caminho é este:\n\n" +
+        "1️⃣ Cliente que já fez orçamento com você:\n" +
+        "· Mande uma mensagem e tente ligar (até 3 tentativas; depois, WhatsApp).\n" +
+        "· Entenda o que faltou para fechar: foi a negociação? o preço? o parcelamento? ou ele comprou em outro lugar com preço melhor? Cada resposta tem um caminho.\n\n" +
+        "2️⃣ Para vender de primeira:\n" +
+        "· Sempre entenda o que o cliente precisa antes de falar de preço (qual carro, como usa, asfalto ou terra, quando precisa).\n" +
+        "· Use o que você aprendeu nas aulas do Flávio: diagnóstico, mostrar o valor da Fox (montagem e checklist gratuitos) e combinar o dia da visita.\n\n" +
+        "E para praticar, eu te ajudo de 3 jeitos:");
       menu(); return true;
     }
     // Só "venda" / "vendas": o que eu sei sobre vendas
-    if (/^(venda|vendas|vender)[?!.]*$/.test(n)) {
+    if (/^(venda|vendas|vender)[?!.]*$/.test(n) && !(/\/ligacoes/.test(location.pathname) && /^vendas?/.test(n) && window.feLig)) {   // nas Ligações: mostra as vendas da pessoa
       bot("Sobre vendas eu posso te ajudar com:\n🎯 Treinar vendas (simulação com nota, auditoria de conversa, resposta rápida a objeção)\n📞 Roteiro de ligação para resgatar orçamento\n🪜 Escada de condições (parcelamento e até onde ir)\n💡 Dicas de venda\n\nO que você quer?");
       chips(["🎯 Treinar vendas", "📞 Roteiro de ligação", "🪜 Escada de condições", "💡 Dicas de venda"]); return true;
     }

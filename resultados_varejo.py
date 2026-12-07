@@ -425,7 +425,8 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
     import movere_api as ma
     from varejo_filtros import LOJAS_VAREJO
     t0 = time.monotonic()
-    ini = hoje if modo == "hoje" else hoje.replace(day=1)
+    ontem = dia_util_anterior(hoje)    # "Vendido ontem" (TI, 05/12/2026): o dia útil anterior (segunda → sábado)
+    ini = hoje if modo == "hoje" else min(hoje.replace(day=1), ontem)   # dia 1º: o "ontem" é do mês anterior
     with httpx.Client(timeout=120) as cli:
         tok = ma.login(cli)
         cad = cadastro_carro(cli, tok)
@@ -436,19 +437,23 @@ def ler_api(hoje: date, modo: str, ao_ler=None) -> dict:
                 notas.append(x)
     print(f"🛰️ API do Movere ({modo}): {len(notas)} notas das 8 lojas ({ini:%d/%m} a {hoje:%d/%m}) · cadastro de pneus de carro: "
           f"{len(cad)} itens ({time.monotonic() - t0:.0f}s)")
-    res = {"mes": {"lojas": [], "vend": []}, "hoje": {"lojas": [], "vend": []}, "erros": [], "sem_hoje": [], "repescados": 0,
-           "juntas": None, "fonte": "api", "_notas": notas, "_cad": cad}
+    res = {"mes": {"lojas": [], "vend": []}, "hoje": {"lojas": [], "vend": []}, "ontem": {"lojas": [], "vend": []}, "erros": [],
+           "sem_hoje": [], "repescados": 0, "juntas": None, "fonte": "api", "_notas": notas, "_cad": cad}
     # Retrato do mês até ONTEM em toda rodada completa, menos a última do dia (seg-sex 17h45, sáb 11h45): assim as rodadas de
     # "só hoje" somam certinho na página. (30/11/2026: a rodada das 8h45 gravou o mês até hoje e o mês/pneus ficaram parados.)
     _ag = datetime.now(TZ)
     manha = not (_ag.hour >= 17 or (_ag.weekday() == 5 and _ag.hour >= 11)) and hoje.day > 1 and hoje == _ag.date()   # mês fechado: até o fim
     fim_mes = hoje - timedelta(days=1) if manha else hoje
-    periodos = [("hoje", hoje, hoje)] + ([] if modo == "hoje" else [("mes", hoje.replace(day=1), fim_mes)])
+    periodos = [("hoje", hoje, hoje)] + ([] if modo == "hoje" else [("mes", hoje.replace(day=1), fim_mes), ("ontem", ontem, ontem)])
     for periodo, a, b in periodos:
         lj, vd = montar_varejo(notas, cad, a, b)
         res[periodo]["lojas"], res[periodo]["vend"] = lj, vd
         if periodo == "mes":
             res["mes"]["dia"] = b
+        if periodo == "ontem":           # loja sem venda ontem: zero (sem nota = sem venda)
+            for loja in set(LOJAS_VAREJO.values()) - {l["loja"] for l in lj}:
+                lj.append({"loja": loja, "cod": int(next(k for k, v in LOJAS_VAREJO.items() if v == loja)), "venda": 0.0,
+                           "clientes": 0, "itens": 0.0, "ticket": 0.0, "pneus": 0.0, "pneus_vendas": 0})
         for l in lj:
             if ao_ler:
                 ao_ler(periodo, l, [v for v in vd if v["loja"] == l["loja"]], b)
@@ -613,12 +618,18 @@ def main() -> int:
     cli = None if DRY else httpx.Client(timeout=60)
     falhas_gravar = []
 
+    sem_sql48 = []
+
     def ao_ler(periodo, lj, vd, dia=None):
-        if cli is None:
+        if cli is None or (periodo == "ontem" and sem_sql48):
             return
         try:
             gravar_loja(cli, chave, hoje, periodo, lj, vd, dia)
         except httpx.HTTPStatusError as e:
+            if periodo == "ontem" and e.response.status_code == 400:   # sem o SQL 48 o banco não aceita o "ontem": segue sem ele
+                sem_sql48.append(1)
+                print("⚠️ Falta rodar o SQL 48 (vendido ontem): sigo sem o \"ontem\"")
+                return
             falhas_gravar.append(f"{periodo} {lj['loja']} ({e.response.status_code})")
 
     conf, aviso = {}, ""

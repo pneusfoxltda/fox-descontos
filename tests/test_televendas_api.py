@@ -24,6 +24,13 @@ def t_janela_e_dias():
     assert rapido[0] >= date(2026, 11, 20) and rapido[-1] == date(2026, 11, 27)
     assert tv.dias_desta_rodada(date(2026, 11, 27), 17, False) == tv.janela(date(2026, 11, 27))
     assert tv.dias_desta_rodada(date(2026, 11, 27), 10, True) == tv.janela(date(2026, 11, 27))
+    os.environ["RODADA"] = "hoje"     # de hora em hora: hoje + o dia útil anterior (TI, 05/12/2026)
+    try:
+        assert tv.dias_desta_rodada(date(2026, 12, 5), 9, False) == [date(2026, 12, 4), date(2026, 12, 5)]
+        assert tv.dias_desta_rodada(date(2026, 12, 7), 9, False) == [date(2026, 12, 5), date(2026, 12, 7)]   # segunda: sábado + segunda
+        assert tv.dias_desta_rodada(date(2026, 12, 1), 9, False) == [date(2026, 11, 30), date(2026, 12, 1)]  # dia 1º: o último do mês anterior
+    finally:
+        del os.environ["RODADA"]
 
 
 def t_operador_e_montar():
