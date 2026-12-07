@@ -430,7 +430,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - run: pip install httpx
+      - run: pip install httpx cryptography   # cryptography: o aviso na hora para quem recebeu a ligação
       - name: Ligações não atendidas → lista das lojas
         env:
           PYTHONUNBUFFERED: '1'
@@ -483,15 +483,18 @@ jobs:
           RES=false
           if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then RES=true; fi
           if [ "$RES" = "true" ]; then acordar conferir-vendas-movere.yml; fi
+          # Avisos (TI, 06/12/2026): 6 por dia, acordado uns minutos antes e esperando a hora: 7h45 → 8h · 9h45 → 10h · 11h45 → 12h
+          # (sábado: o resumo do dia às 11h55) · 13h45 → 14h · 15h45 → 16h · 17h45 → 17h55 (como foi o dia).
           case "$H" in
             6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;
             7)  acordar avisos-ligacoes.yml ;;
             9)  acordar ligacoes-lojas.yml; acordar avisos-ligacoes.yml ;;
-            11) acordar funil-televendas.yml ;;
+            11) acordar funil-televendas.yml; acordar avisos-ligacoes.yml ;;
             13) acordar avisos-ligacoes.yml ;;
             14) acordar ligacoes-lojas.yml ;;
-            16) acordar avisos-ligacoes.yml; if [ "$DOW" -le 5 ]; then acordar funil-televendas.yml; fi ;;
-            17) acordar ligacoes-lojas.yml ;;
+            15) acordar avisos-ligacoes.yml ;;
+            16) if [ "$DOW" -le 5 ]; then acordar funil-televendas.yml; fi ;;
+            17) acordar ligacoes-lojas.yml; acordar avisos-ligacoes.yml ;;
             EXTRA) echo "Sync extra antigo: não é mais usado (as rodadas agora são de hora em hora)." ;;
             *)  echo "Nenhum robô extra para acordar nesta hora." ;;
           esac

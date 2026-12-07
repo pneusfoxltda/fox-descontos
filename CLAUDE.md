@@ -141,8 +141,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
     quem não atende, meu resumo, dicas de abordagem (nunca prometer pneu separado), como fazer.
     Botões "Ver na lista" (destaca a linha), Ligar e WhatsApp (os mesmos links da tela).
   · **Avisos no computador e no celular** (notificação push do navegador, grátis; SQL `17_avisos_push.sql`,
-    robô `avisos_ligacoes.py`, workflow `avisos-ligacoes.yml`): **seg–sáb 8h, 9h45, 13h45 e 16h45** (decisão do TI:
-    2x de manhã, 2x à tarde). Cada pessoa liga no 🔔 do topo das Ligações ou pela Fernanda ("Sim, quero
+    robô `avisos_ligacoes.py`, workflow `avisos-ligacoes.yml`): **6 por dia** (TI, 06/12/2026; `TURNOS`): **manha1 8h** (bom dia,
+    recebeu X) · **manha2 10h** (pendentes) · **manha3 12h** (almoço: a missão da tarde) · **tarde1 14h** (bom almoço, focar) · **tarde2 16h**
+    (quase encerrando, reforço) · **fim 17h55** (como foi o dia: recebeu, contato, pendentes, vendas, agendou…); **sábado 8h, 10h e o resumo
+    às 11h55**. Acordado pelo Sync 7h45/9h45/11h45/13h45/15h45/17h45 e espera a hora (`esperar_ate`). Pendentes por origem (`origem_pendentes`:
+    dos seus orçamentos · ligação não atendida · recebido na divisão); a ligação não atendida conta como recebida no mesmo dia (`recebido_hoje`).
+    Aviso de pendentes abre `/ligacoes.html?pendentes=1` (a Fernanda abre com a lista, `feLig.mostrarPendentes`). **Jonathan/admin** (`aviso_rede`):
+    8h a divisão por loja · 10h lojas sem contato / abaixo de 30% · 12h resumo da manhã e quem cobrar (com o gerente) · 14h quais lojas estão
+    trabalhando e o % · 16h o que mudou desde as 14h (`contatos_de_hoje`, pelo histórico) · 17h55 % por loja, 🏆 3 destaques e ⚠️ 3 que fizeram
+    menos, e as ligações não atendidas (quantas retornadas e o tempo médio desde que entraram no sistema). **Ligação não atendida = aviso NA HORA**
+    para o responsável (`avisar_ligacoes`, chamado pelo `ligacoes_voip.py` depois da divisão; `?cliente=ID` abre direto o cliente; também na raposa,
+    `avisos_fernanda` turno `lig-ID`). Antes eram 4 (8h, 9h45, 13h45, 16h45). Cada pessoa liga no 🔔 do topo das Ligações ou pela Fernanda ("Sim, quero
     receber avisos"); a Fernanda oferece uma vez por aparelho. Vendedor: os números dele; gerente: a loja e
     quem tem mais sem contato; gerente de todas/admin: a rede. **Só números** (nada de cliente). Férias e
     desativado não recebem; sem nada a dizer não manda. Criptografia RFC 8291 + VAPID feita no próprio

@@ -209,6 +209,7 @@ def main() -> int:
     dias = dias_da_rodada(datetime.now(TZ).date())
     det = Counter()
     erros = []
+    ids_novos = []
     with httpx.Client(timeout=60) as cli:
         desde = (min(dias) - timedelta(days=7)).isoformat()
         r = cli.get(f"{SUPABASE_URL}/rest/v1/ligacoes?select=id,cotacao,tel_chave,status,status_por,origem,data_cotacao"
@@ -267,7 +268,9 @@ def main() -> int:
                 if r.status_code >= 300:
                     erros.append(f"{dia:%d/%m}: gravar {r.status_code}")
                     print(f"❌ Não gravei ({r.status_code}; rodou o SQL 42?)"); continue
-                det["novos"] += len(r.json())
+                gravados = r.json()
+                det["novos"] += len(gravados)
+                ids_novos += [x["id"] for x in gravados if x.get("id")]
                 lista += [{**n, "status": "pendente", "status_por": None} for n in novos]
             for l in sair:
                 if not l.get("id"):
@@ -283,6 +286,14 @@ def main() -> int:
             r = cli.post(f"{SUPABASE_URL}/rest/v1/rpc/distribuir_ligacoes", headers=_h(chave_sb), json={})
             det["divididos"] = int(r.json() or 0) if r.status_code < 300 else 0
             print(f"👥 Divididos entre os vendedores: {det['divididos']}")
+            # Aviso NA HORA para quem recebeu a ligação (TI, 06/12/2026): ligação é muito importante
+            try:
+                import avisos_ligacoes as av
+                a = av.avisar_ligacoes(cli, chave_sb, ids_novos, datetime.now(TZ).date())
+                det["avisados"] = a.get("enviados", 0)
+                print(f"🔔 Avisos de ligação enviados: {a.get('enviados', 0)} (para {a.get('pessoas', 0)} pessoa(s))")
+            except Exception as e:
+                print(f"⚠️ Não consegui mandar o aviso das ligações: {type(e).__name__}")
         msg = (f"novos {det['novos']} · saíram {det['sairam']} · recebidas {det['recebidas']}"
                + (" · ERRO " + " | ".join(erros) if erros else ""))
         print(("❌ " if erros else "✅ ") + msg + (" (teste, nada gravado)" if dry else ""))
