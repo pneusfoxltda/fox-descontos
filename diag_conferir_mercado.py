@@ -46,9 +46,16 @@ with httpx.Client(timeout=180) as cli:
         l["tels"] = set().union(*[tel.get(c, set()) for c in l.pop("_cids")] or [set()])
     cot_tel, v_tel, v_cod, tel_por_cod = im.ler_analytics(cli, seg, im.INICIO - timedelta(days=1), hoje)
     os_lista = im.ler_os(im.INICIO, hoje)
+    print("canceladas tiradas do BI:", im.tirar_canceladas(v_tel, v_cod))
     ligadas = im.cruzar(com, cot_tel, v_tel, v_cod, tel_por_cod, os_lista)
+    print("vendas repetidas em 2+ cartões tiradas:", im.uma_venda_por_cartao(com))
+    contadas = {i for l in com for c in l["compras"] for i in c.get("_ids") or ()}
     tk = set().union(*[l["tels"] for l in leads] or [set()])
-    sc = im.vendas_sem_cartao(os_lista, ligadas, tk, {n for t in tk for _, n in cot_tel.get(t, [])}, im.COT_TV)
+    sc = im.vendas_sem_cartao(os_lista, ligadas, tk, {n for t in tk for _, n in cot_tel.get(t, [])}, im.COT_TV, contadas)
+    print("sem cartão por origem:", dict(Counter(v["origem"] for v in sc)))
+    for p_, (a_, b_) in {"mes": (hoje.replace(day=1), hoje), "90d": (hoje - timedelta(days=89), hoje), "desde_0109": (im.INICIO, hoje)}.items():
+        g = im.montar(leads, a_, b_)["geral"]; s_ = im.resumo_sem_cartao(sc, a_, b_)
+        print(f"📊 {p_}: procuras {g['procuras']} · cotações {g['cotacoes']} · fechadas {g['fechadas']} · vendas {g['vendas']} · {R(g['faturamento'])} · conv. cotação {g['conv_cotacao']} · sem cartão {s_['vendas']} {R(s_['valor'])}")
 print(f"\n=== Base: {len(leads)} cartões · {len(com)} com medida · {sum(l['fechou'] for l in com)} fecharam · {len(os_lista)} O.S. · {len(sc)} sem cartão")
 
 # ── Notas da API (a mesma base do painel do Televendas) ──
@@ -129,7 +136,7 @@ for x in os_lista:
         continue
     if (x.get("os"), x["dia"]) in sc_os:
         g = "sem cartão"
-    elif id(x) in ligadas and x.get("os") in ids_cont:
+    elif id(x) in contadas:
         g = "ligada e contada num cartão"
     elif id(x) in ligadas:
         g = "ligada a cartão mas NÃO contada (antes da entrada no Kommo)"
