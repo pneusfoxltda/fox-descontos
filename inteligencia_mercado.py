@@ -170,8 +170,12 @@ def tipo_perda(l: dict) -> str:
         return "sem_estoque"
     if "sem_interesse" in cats or mot == "sem_interesse":
         return "sem_interesse"
+    # Sumiu = recebeu o preço e o cliente não escreveu mais nada. Só dá para saber com a conversa (webhook ou carga):
+    # sem ela, a última mensagem do cliente é desconhecida. Preço = mensagem da IA com "⦿ … por R$" ou, como o webhook do
+    # Kommo só manda as mensagens RECEBIDAS (TI, 07/12/2026), a hora em que o cartão foi marcado "2 - Fez cotação" / "3 - Cotação
+    # criada pela IA" (marcacoes_preco).
     pe, cu = l.get("preco_em"), l.get("cli_ult")
-    if (pe and (not cu or cu <= pe)) or mot == "sumiu":
+    if (pe and l.get("conversa") and (not cu or cu <= pe)) or mot == "sumiu":
         return "sumiu"
     return "outros"
 
@@ -306,6 +310,22 @@ def _campo(lead, fid):
         if f.get("field_id") == fid:
             return (f.get("values") or [{}])[0].get("value")
     return None
+
+
+def marcacoes_preco(k: Kommo, desde: date) -> dict:
+    """{lead: hora em que o cartão foi marcado "2 - Fez cotação" ou "3 - Cotação criada pela IA" pela última vez} (histórico de
+    eventos do Kommo). Serve de "recebeu o preço" porque o webhook não traz as mensagens enviadas pela IA."""
+    out = {}
+    for fid in C_COTOU:
+        for ev in k.todas(f"/events?filter%5Btype%5D=custom_field_{fid}_value_changed&filter%5Bcreated_at%5D%5Bfrom%5D={_ts(desde)}", "events"):
+            va = ev.get("value_after") or []
+            if not any(str((x.get("custom_field_value") or {}).get("text")) in ("1", "true") for x in va):
+                continue
+            q = datetime.fromtimestamp(int(ev.get("created_at") or 0), timezone.utc)
+            lid = ev.get("entity_id")
+            if lid and (lid not in out or q > out[lid]):
+                out[lid] = q
+    return out
 
 
 def telefones(k: Kommo, cids) -> dict:
@@ -531,6 +551,12 @@ def main() -> int:
             else:
                 print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(mud)} ({'teste' if DRY else 'desligado'})" if mud else "✍️ Nenhum cartão novo para preencher")
             preenchido = dict(mud)
+            try:
+                marc = marcacoes_preco(k, INICIO)
+                print(f"💲 Cartões marcados como cotação (hora do preço): {len(marc)}")
+            except Exception as e:
+                marc = {}
+                print(f"⚠️ Não li as marcações de cotação do Kommo ({type(e).__name__}): segue sem")
             leads = []
             for l in brutos:
                 c = conv.get(l["id"])
@@ -545,7 +571,8 @@ def main() -> int:
                               "cotou": any(_campo(l, f) for f in C_COTOU), "fechou": False, "compras": [],
                               "motivo": motivo if l.get("status_id") == PERDIDA else None, "conversa": bool(c),
                               "categorias": (c or {}).get("categorias") or [], "sem_estoque": bool((c or {}).get("sem_estoque")),
-                              "preco_em": _dt((c or {}).get("preco_em")), "cli_ult": _dt((c or {}).get("cliente_ult")),
+                              "preco_em": max([x for x in (_dt((c or {}).get("preco_em")), marc.get(l["id"])) if x], default=None),
+                              "cli_ult": _dt((c or {}).get("cliente_ult")),
                               "frases": (c or {}).get("frases") or [],
                               "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
             com = [l for l in leads if l["medidas"]]
