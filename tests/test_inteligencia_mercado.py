@@ -101,6 +101,7 @@ def t_cruzar_e_montar():
     assert r["caminhos"]["telefone"] == 2 and r["caminhos"]["cotacao"] == 1 and r["caminhos"]["codigo"] == 1
     assert r["misto_top"] == [("175/75R14", 1)]
     assert r["caminhos"]["combos"] == {"telefone": 1, "cotacao": 1, "codigo+telefone": 1}
+    assert r["caminhos"]["combos_ids"]["cotacao"] == [2]
     # a mesma O.S. achada pelo telefone E pela cotação: os 2 caminhos, uma venda só
     l = dict(base, id=9, loja="Cacoal", entrou=E, medidas=["175/75R14"], tels={"92314455"})
     o = [{"cot": "950", "dia": D(2026, 11, 6), "valor": 500.0, "cod": "", "op": False, "tels": {"92314455"}}]

@@ -264,7 +264,7 @@
     const COMBO = {
       "cotacao+telefone": ["📞🧾 Telefone e cotação batem", "Cotou com o telefone do Kommo, a cotação virou O.S. e a nota saiu com o mesmo telefone. É a confirmação mais forte."],
       "telefone": ["📞 Só pelo telefone", "A nota de venda (ou a O.S.) tem o mesmo telefone do Kommo, mas a venda não veio de uma cotação do televendas. Ex.: o cliente foi direto à loja e comprou."],
-      "cotacao": ["🧾 Só pela cotação", "A cotação do cliente virou O.S., mas a nota saiu com outro telefone ou sem telefone."],
+      "cotacao": ["🧾 Só pela cotação", "A cotação do cliente virou O.S., mas a nota saiu com outro telefone ou sem telefone (ex.: no nome do marido, da esposa ou da empresa). Não é erro: o nº da cotação não repete. Vale abrir o cartão para conferir."],
       "codigo": ["🪪 Só pelo código do cadastro", "A venda saiu com outro telefone, mas no cadastro do mesmo cliente (código achado numa venda ou O.S. dele)."],
       "codigo+telefone": ["📞🪪 Telefone e código do cadastro", "Comprou com o mesmo telefone e também em outra venda no mesmo cadastro."],
       "codigo+cotacao": ["🧾🪪 Cotação e código do cadastro", "A cotação virou O.S. e o mesmo cadastro comprou de novo com outro telefone."],
@@ -273,7 +273,9 @@
     h += `<h4 style="font-size:13px;margin:16px 0 6px">🔗 Como confirmamos as vendas no Movere</h4>
       <div style="font-size:12px;margin-bottom:6px">Dos <b>${num(totCb || c.telefone)}</b> clientes que compraram (todas as lojas), cada um aparece em <b>uma linha só</b>, conforme o que confirmou a venda:</div>` +
       (cb.length ? `<div class="ft-tw"><table><tr><th style="text-align:left">Como a venda foi confirmada</th><th>Clientes</th><th>%</th><th style="text-align:left">O que quer dizer</th></tr>` +
-        cb.map(([k, n]) => { const [t, d] = COMBO[k] || [k, ""]; return `<tr><td style="text-align:left;white-space:nowrap"><b>${E(t)}</b></td><td>${num(n)}</td><td>${pct(totCb ? n / totCb : null, 1)}</td><td style="text-align:left;font-size:11.5px">${E(d)}</td></tr>`; }).join("") +
+        cb.map(([k, n]) => { const [t, d] = COMBO[k] || [k, ""], ids = (c.combos_ids || {})[k] || [];
+          const lks = ids.length ? `<details style="margin-top:3px"><summary style="cursor:pointer;color:var(--fx-tx3,#7a8ba0)">ver ${ids.length < n ? "os " + ids.length + " mais recentes" : (ids.length === 1 ? "o cartão" : "os " + ids.length + " cartões")} no Kommo</summary>${ids.map(i => `<a href="${KOMMO}${encodeURIComponent(i)}" target="_blank" rel="noopener" style="display:inline-block;margin:2px 4px 0 0;padding:0 6px;border:1px solid var(--fx-bd,#e2e8f0);border-radius:99px;color:inherit">#${E(i)}</a>`).join("")}</details>` : "";
+          return `<tr><td style="text-align:left;white-space:nowrap"><b>${E(t)}</b></td><td>${num(n)}</td><td>${pct(totCb ? n / totCb : null, 1)}</td><td style="text-align:left;font-size:11.5px">${E(d)}${lks}</td></tr>`; }).join("") +
         `<tr><td style="text-align:left"><b>Total</b></td><td><b>${num(totCb)}</b></td><td>100%</td><td></td></tr></table></div>`
       : `<div class="ft-tw"><table><tr><th style="text-align:left">Caminho</th><th>Clientes</th><th>Só por este caminho</th></tr>
       <tr><td style="text-align:left">1. Telefone direto na venda</td><td>${num(c.telefone)}</td><td>${num(c.so_telefone)}</td></tr>
@@ -284,6 +286,7 @@
       <div style="margin-top:8px">
       <p><b>📥 Entrada (clientes que entraram)</b>: cada cartão (lead) criado no Kommo no período, em <b>qualquer funil</b>, com a data de criação do cartão. A <b>loja</b> é o campo "Lojas" do cartão (sem o campo = "Sem loja").</p>
       <p><b>🛞 Procura</b>: cartão com pelo menos uma medida de pneu. A medida vem do campo <b>Produtos</b> do Kommo ou do que o <b>cliente escreveu</b> na conversa (lida pela API do Kommo). Medida de exemplo da IA ("Ex: 175/65R14") não conta. O <b>segmento</b> (Liso, Misto, Lameiro) vem do campo Segmento ou do que o cliente falou; se ele não falou, do pneu que a IA orçou para aquela medida.</p>
+      <p><b>🧩 Liso e Misto no mesmo orçamento</b>: não duplica. Cada cliente conta <b>1 procura por medida que ELE pediu</b>. Se a IA mandou a mesma medida em Liso e em Misto, o segmento daquela medida fica "Não identificado" (a IA ofereceu os dois, o cliente não escolheu). Se o cliente falou "quero misto", vale Misto, mesmo que a IA tenha mandado o liso também. Medida que só a IA ofereceu (alternativa) não conta como procura. Se o cliente pediu os dois ("liso ou misto"), a medida conta 1 vez nas procuras e aparece nos 2 segmentos no quadro de segmento.</p>
       <p><b>💲 Cotação (recebeu o preço)</b>: basta <b>um</b> destes: a mensagem da IA ou da equipe com o orçamento ("⦿ … por R$") na conversa · o campo "2 - Fez cotação" ou "3 - Cotação criada pela IA" do Trackeamento · uma cotação do televendas no Movere (relatório de cotações) com o mesmo telefone, a partir do dia da entrada.</p>
       <p><b>✅ Venda (fechou)</b>: conferida no <b>Movere</b>, sempre pelos <b>últimos 8 dígitos</b> do telefone do contato no Kommo:<br>
       1. <b>Telefone direto na venda</b>: nota de venda no BI do Movere (relatório de vendas de todas as lojas) ou O.S. na API do Movere com o telefone do cliente.<br>
