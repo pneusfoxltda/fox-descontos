@@ -758,6 +758,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   por período (pelo dia da venda; origens, lojas, operadores); tela: cartão "Fechadas" (+ N sem cartão), coluna "Vendas sem cartão" no Por loja
   (TI: a tabela fica) e quadro "📞 Vendas com operador do televendas que não estão ligadas a nenhum cartão do Kommo"; na lista venda por venda
   viram linhas com `lead_id` 0, caminho = a origem e `regra` "sem_cartao".
+  **Conferência profunda** (TI, 07/12/2026; diagnóstico `diag_conferir_mercado.py`, diag-api-varejo parte **37**, só leitura): conferiu contra as notas
+  da API. Acertos: nenhuma O.S. repetida; nenhuma venda antes da entrada nem com valor zero; O.S. com operador × notas: set/2026 igual no centavo.
+  Corrigido no robô: (1) **valor = a NOTA de venda** (`notas_por_os`, NotasFiscaisEmitidas, ~11 min): O.S. só com nota cancelada/transferência
+  sai (461 em 3 meses, +R$ 49 mil a mais que o painel), e 32 O.S. com valor diferente da nota; (2) **nota cancelada que o BI 742591 ainda mostra**
+  sai (`tirar_canceladas`, `NF_CANCELADAS`); (3) **mesma venda em 2+ cartões** (59 vendas, 45 do mesmo telefone, +R$ 84 mil) conta uma vez, no cartão
+  que entrou por último antes da venda (`uma_venda_por_cartao`); (4) O.S. com operador que bate com um cartão mas foi comprada ANTES do cartão
+  (23, R$ 13.661) virou a origem `antes_do_cartao` (antes sumia). Agora O.S. com operador = contadas num cartão + sem cartão (nada sem destino).
   `inteligencia_mercado.py` + seção na tela. Decisões do TI: seletor **90 dias / desde 01/09/2026**; dia 61+ sem orçamento novo **conta se tiver
   o operador do televendas na venda**.
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·

@@ -157,6 +157,33 @@ def t_sem_cartao():
     assert len(v) == 4 and v[0]["caminhos"] == ["cotacao_outro_tel"] and v[0]["regra"] == "sem_cartao" and v[0]["entrou"] is None
 
 
+def t_conferencia_profunda():
+    """Conferência de 07/12/2026: venda em 2 cartões conta 1 vez · nota cancelada do BI sai · compra antes do cartão vai para 'sem cartão'."""
+    from collections import defaultdict
+    base = dict(segs={}, cotou=True, fechou=False, compras=[], medidas=["175/75R14"])
+    a = dict(base, id=1, loja="Cacoal", entrou=D(2026, 10, 1), tels={"92314455"})
+    b = dict(base, id=2, loja="Cacoal", entrou=D(2026, 11, 1), tels={"92314455"})      # mesmo cliente, cartão novo
+    v_tel = {"92314455": [(D(2026, 11, 5), 800.0, False, "5001", "CACOAL")]}
+    im.cruzar([a, b], {}, v_tel, {}, defaultdict(set), [])
+    assert a["fechou"] and b["fechou"]                       # antes: a venda contava nos 2 cartões
+    assert im.uma_venda_por_cartao([a, b]) == 1
+    assert not a["fechou"] and b["fechou"]                   # fica no cartão que entrou por último antes da venda
+    # nota cancelada que o BI ainda mostra
+    im.NF_CANCELADAS.clear(); im.NF_VENDAS.clear(); im.NF_CANCELADAS.add("5001")
+    vt = {"92314455": [(D(2026, 11, 5), 800.0, False, "5001", "CACOAL"), (D(2026, 11, 6), 90.0, False, "5002", "CACOAL")]}
+    vc = {"77": [(D(2026, 11, 5), 800.0, False, frozenset(), "5001", "CACOAL")]}
+    assert im.tirar_canceladas(vt, vc) == 2 and [v[3] for v in vt["92314455"]] == ["5002"] and vc["77"] == []
+    im.NF_CANCELADAS.clear()
+    # O.S. com operador que bate com um cartão, mas a compra foi antes do cartão existir
+    c = dict(base, id=3, loja="Cacoal", entrou=D(2026, 11, 10), tels={"81112222"})
+    o = [{"cot": "", "dia": D(2026, 11, 2), "valor": 300.0, "cod": "", "op": True, "op_nome": "Ana Clara", "tels": {"81112222"},
+          "os": "9", "nota": "1", "loja": "CACOAL", "loja_cod": "6", "aberta": False}]
+    lig = im.cruzar([c], {}, {}, {}, defaultdict(set), o)
+    cont = {i for l in [c] for x in l["compras"] for i in x.get("_ids") or ()}
+    sc = im.vendas_sem_cartao(o, lig, {"81112222"}, set(), set(), cont)
+    assert not c["fechou"] and [v["origem"] for v in sc] == ["antes_do_cartao"]
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict
