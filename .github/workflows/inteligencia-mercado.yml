@@ -2,11 +2,11 @@ name: Inteligência de mercado
 
 # Seção "12. Inteligência de mercado" das Estatísticas do televendas (TI, 06/12/2026): medidas mais procuradas por loja,
 # cotações, vendas (3 caminhos no Movere, regra dos 60 dias) e motivos de perda. Também preenche Produtos e Segmento nos
-# cartões do Kommo que estão vazios. Todo sábado, pronto às 7h de Porto Velho (UTC−4).
-# Disparo de fora (workflow_dispatch) no sábado às 6h; o cron abaixo é a reserva (o horário do GitHub atrasa ou pula).
+# cartões do Kommo que estão vazios. Todo dia à meia-noite de Porto Velho (UTC−4), decisão do TI (07/12/2026): a essa hora quase
+# não há conversas (não atrapalha a IA do Kommo) e cada noite lê só as conversas do dia. O horário do GitHub pode atrasar um pouco.
 on:
   schedule:
-    - cron: '30 10 * * 6'   # reserva: sábado 6h30 de Porto Velho
+    - cron: '0 4 * * *'     # 00h00 de Porto Velho, todo dia
   workflow_dispatch:
     inputs:
       teste:

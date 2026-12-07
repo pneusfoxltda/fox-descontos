@@ -1,7 +1,7 @@
 """
 inteligencia_mercado.py · Robô da seção "12. Inteligência de mercado" (Estatísticas do televendas) · TI Fox Pneus, 06/12/2026
 ==============================================================================================================================
-Todo sábado, pronto às 7h de Porto Velho. Responde: quais medidas cada loja mais procura, quanto vira venda e por que o resto
+Todo dia à meia-noite de Porto Velho (TI, 07/12/2026; antes era sábado 7h). Responde: quais medidas cada loja mais procura, quanto vira venda e por que o resto
 se perde. Lê:
   · Kommo (todos os funis, leads criados desde 01/09/2026): loja (campo 776466), Produtos (829923) e Segmento (829925),
     marcações de cotação (campos 2 e 3), motivo de perda (etapa e campo 783662);
