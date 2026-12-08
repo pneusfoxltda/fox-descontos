@@ -617,6 +617,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - Conferido em 24/11/2026 (01 a 21/11): 6 lojas batem no centavo com o Analytics; a diferença das outras é REVENDA
   (devoluções/vendas de clientes com segmento REVENDA). Segmento REVENDA não existe como filtro na 553 (procurado nas 21 listas).
 
+- **Horários a mais só do Varejo** (TI, 08/12/2026; workflow **`varejo-extra.yml`**, disparado de fora pelo serviço do TI, crons de reserva):
+  seg–sex **16h25, 17h25 e 18h25** (prontos 16h30, 17h30, 18h30; só o hoje) e, depois da das 18h25, o **fechamento** (mês inteiro até hoje);
+  **domingo 6h40** rodada completa (mês até ontem, "ontem" = sábado, hoje e conferência com o BI), pronta às 7h. O Sync continua atualizando o
+  Varejo nas horas dele; o fechamento do Varejo de seg–sex saiu do Sync (`fech-varejo` só no sábado, saída `dia`). `status-rodada.js`:
+  `prontas(dow, sistema)` com 16h30/17h30/18h30 e domingo 7h no Varejo; `rotulo` :20–:29 → "h30".
 - **Situação da atualização nas telas** (TI, 02/12/2026; SQL **`41_robo_status.sql`**, tabela `robo_status`, uma linha por sistema:
   televendas · varejo · atacado; só horários, leitura aberta, só o robô grava): o `sync-televendas.yml` marca "rodando" no começo de cada
   job (sync, varejo, atacado) e "ok"/"erro" no fim (`if: always()`, ok = API ou a reserva 553 deu certo) com `status_rodada.py`.

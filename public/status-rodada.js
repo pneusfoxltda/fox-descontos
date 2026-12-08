@@ -18,20 +18,24 @@
   const mesmoDia = (a, b) => { const x = pvh(a), y = pvh(b); return x.toISOString().slice(0, 10) === y.toISOString().slice(0, 10); };
 
   // Horas em que os números ficam prontos (Porto Velho): seg–sex 7h … 18h + 18h15 · sáb 7h … 12h + 12h15 · domingo nada
-  function prontas(dow) {
+  // Varejo (TI, 08/12/2026): a mais 16h30, 17h30 e 18h30 (seg a sex) e domingo 7h (rodada completa)
+  function prontas(dow, sistema) {
+    const vj = sistema === "varejo";
+    if (dow === 0) return vj ? [[7, 0]] : [];
     const fim = dow >= 1 && dow <= 5 ? 18 : dow === 6 ? 12 : -1;
     if (fim < 0) return [];
     const r = [];
     for (let h = 7; h <= fim; h++) r.push([h, 0]);
     r.push([fim, 15]);
-    return r;
+    if (vj && fim === 18) r.push([16, 30], [17, 30], [18, 30]);
+    return r.sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
   }
   // Próxima rodada ainda não feita: a hora pronta S depois de agora cuja rodada ainda não terminou. Uma rodada conta para S se
   // terminou até 15 min antes de S (8h45 → 9h, 7h55 → 8h, 6h40 → 7h) ou, na última (18h15/12h15), até 10 min antes (18h10).
-  function proxima(agora, ok) {
+  function proxima(agora, ok, sistema) {
     for (let k = 0; k < 8; k++) {
       const p = pvh(new Date(agora.getTime() + k * 864e5));
-      for (const [h, m] of prontas(p.getUTCDay())) {
+      for (const [h, m] of prontas(p.getUTCDay(), sistema)) {
         const alvo = new Date(Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), h, m) + 4 * 3600e3);
         const feita = ok && ok >= new Date(alvo.getTime() - (m ? 10 : 15) * 6e4);
         if (alvo > agora && !feita) return alvo;
@@ -42,12 +46,13 @@
   // A rodada que começou em "iso" fica pronta: aos :30 ou depois → a hora seguinte (17h55 → 18h); antes → a das :15 (18h10 → 18h15)
   const rotulo = iso => {
     const d = pvh(new Date(iso)), h = d.getUTCHours(), m = d.getUTCMinutes();
-    return m >= 30 ? (h + 1) + "h" : h + "h15";    // antes dos :30 = a última do dia (18h10 ou o fechamento → 18h15)
+    // aos :30 ou depois → a hora seguinte · :20 a :29 → a das :30 (16h25 → 16h30, só o Varejo) · antes → a das :15 (18h10 → 18h15)
+    return m >= 30 ? (h + 1) + "h" : m >= 20 ? h + "h30" : h + "h15";
   };
   const hora = iso => { const t = hhmm(iso); return t.endsWith("h00") ? t.slice(0, -2) : t; };
   // "ok": a rodada que acabou de ficar pronta já conta (atualizado 17h57 → aguarda a das 18h15, não a das 18h)
-  const textoProxima = (agora, ok) => {
-    const p = proxima(agora, ok);
+  const textoProxima = (agora, ok, sistema) => {
+    const p = proxima(agora, ok, sistema);
     if (!p) return "";
     const hoje = mesmoDia(p, agora), amanha = mesmoDia(p, new Date(agora.getTime() + 864e5));
     return `aguardando a das ${hora(p.toISOString())}` + (hoje ? "" : amanha ? " de amanhã" : ` de ${diaMes(p.toISOString())}`);
@@ -80,10 +85,10 @@
       cls = "rod"; txt = `🔄 <b>Atualizando agora</b> (começou às ${hhmm(x.inicio)})` + (numeros ? ` · ${numeros}` : "");
     } else if (x.situacao === "erro" || x.situacao === "rodando") {
       cls = "err";
-      txt = `🔴 <b>Erro na atualização das ${x.inicio ? rotulo(x.inicio) : hhmm(x.fim)}</b>` + (numeros ? ` · ${numeros}` : "") + ` · ${textoProxima(agora, x.inicio ? new Date(x.inicio) : null)}`;
+      txt = `🔴 <b>Erro na atualização das ${x.inicio ? rotulo(x.inicio) : hhmm(x.fim)}</b>` + (numeros ? ` · ${numeros}` : "") + ` · ${textoProxima(agora, x.inicio ? new Date(x.inicio) : null, el.dataset.sistema)}`;
     } else {
       txt = (meta ? `✅ <b>${meta}</b>` : `✅ <b>Atualizado ${okTxt ? (okTxt.includes("/") ? "em " : "às ") + okTxt : ""}</b>`)
-        + ` · ${textoProxima(agora, x.ultimo_ok ? new Date(x.ultimo_ok) : null)}`;
+        + ` · ${textoProxima(agora, x.ultimo_ok ? new Date(x.ultimo_ok) : null, el.dataset.sistema)}`;
     }
     el.innerHTML = `<span class="sr-pill sr-${cls}" title="Situação do robô que atualiza estes números">${txt}</span>`;
   }

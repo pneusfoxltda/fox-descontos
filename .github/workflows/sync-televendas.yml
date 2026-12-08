@@ -58,6 +58,7 @@ jobs:
       hora: ${{ steps.hora.outputs.hora }}
       rodada: ${{ steps.hora.outputs.rodada }}
       fechar: ${{ steps.hora.outputs.fechar }}
+      dia: ${{ steps.hora.outputs.dia }}
 
     steps:
       # Horário (TI, 04/12/2026): Televendas, Varejo e Atacado + Venda GM começam 5 min antes e ficam PRONTOS em ponto:
@@ -90,7 +91,7 @@ jobs:
           if [ "${{ inputs.hoje }}" = "true" ]; then R=true; RD=hoje; FE=false; fi
           # Entrada "mes_televendas" (à mão): relê o mês inteiro do Televendas; Varejo e Atacado só o de hoje
           if [ -n "${{ inputs.mes_televendas }}" ]; then R=true; RD=hoje; FE=false; fi
-          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
+          echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT; echo "dia=$DOW" >> $GITHUB_OUTPUT
           echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às ${P}h$([ "$ULTIMA" = true ] && echo 15) · rodada de resultados: $R · $RD · fechamento depois: $FE"
 
       - name: Checkout do repositório
@@ -341,9 +342,10 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py televendas ${{ steps.fech_tv.outcome == 'success' && 'ok' || 'erro' }}
 
+  # Seg a sex o fechamento do Varejo é no varejo-extra.yml, depois da das 18h25 (TI, 08/12/2026); aqui só o de sábado (12h10)
   fech-varejo:
     needs: [sync, varejo, atacado]
-    if: always() && needs.sync.outputs.fechar == 'true'
+    if: always() && needs.sync.outputs.fechar == 'true' && needs.sync.outputs.dia == '6'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
