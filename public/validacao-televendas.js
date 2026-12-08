@@ -8,7 +8,9 @@
   const dm = s => s ? String(s).slice(0, 10).split("-").reverse().slice(0, 2).join("/") : "";
   const SIT = {pendente: ["⏳ Para lançar na 348", "#b45309"], erro: ["🔴 Erro ao lançar", "#b91c1c"],
                lancado: ["✅ Lançado pelo robô", "#15803d"], resolvido: ["✅ Já tem operador", "#15803d"]};
-  let L = null, filtro = "";
+  let L = null, filtro = "", aba = "telefone";
+  const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da cotação mais recente."],
+                codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a da venda anterior mais recente. Código de consumidor final fica fora."]};
   // o mesmo visual das Estatísticas (copiado do funil-televendas.js, só trocando o #funil-tv)
   const CSS = `
   #valid-tv{margin-top:28px}#valid-tv[hidden]{display:none}
@@ -37,13 +39,15 @@
   #valid-tv svg text{font-family:inherit}`;
 
   function html() {
-    let h = `<h2>✅ Validação do televendas</h2><div class="sub">Cliente cotou com o televendas, foi à loja e a loja fez outra cotação: a venda saiu <b>sem operador</b>.
-      O robô cruza as cotações do televendas que não viraram venda (desde o dia 1º de dois meses atrás) com as vendas do Varejo dos <b>últimos 7 dias</b> de todas as lojas,
-      pelos 8 últimos dígitos do telefone, e mostra a operadora a colocar. Venda que já tem operador fica como está. Atualiza todo dia às 5h30.</div>`;
+    let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo dos <b>últimos 7 dias</b> (todas as lojas) que saíram <b>sem operador</b>, de clientes
+      do televendas desde o dia 1º de dois meses atrás. Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza todo dia às 5h30.</div>`;
     if (L === null) return h + `<div class="ft-sec">Carregando…</div>`;
     if (L.erro) return h + `<div class="ft-sec">${E(L.erro)}</div>`;
     const ini = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const R = L.filter(x => (x.dia || "") >= ini);
+    const R = L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === aba));
+    const qt = k => L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === k)).length;
+    h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
+      <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
     const n = k => R.filter(x => x.situacao === k).length;
     const btn = (k, t) => `<button type="button" data-vsit="${k}" class="ft-botao ${filtro === k ? "on" : ""}" style="margin:0 6px 6px 0">${t}</button>`;
     h += `<div class="ft-bar">${btn("", `Todas (${R.length})`)}${btn("pendente", `⏳ Para lançar (${n("pendente")})`)}${btn("erro", `🔴 Com erro (${n("erro")})`)}${btn("lancado", `✅ Lançadas pelo robô (${n("lancado")})`)}${btn("resolvido", `✅ Já com operador (${n("resolvido")})`)}</div>`;
@@ -51,12 +55,15 @@
     const op = {}; S.forEach(x => { const o = op[x.operador_nome || x.operador_cod] ||= {n: 0, v: 0}; o.n++; o.v += Number(x.valor || 0); });
     if (Object.keys(op).length) h += `<div style="font-size:12.5px;margin:4px 0 10px">${Object.entries(op).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<b>${E(k)}</b>: ${o.n} · ${brl(o.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
     if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro nos últimos 7 dias.</div>`;
-    h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th><th>Cotação do televendas</th><th>Cotação da loja</th><th style="text-align:left">Situação</th></tr>` +
+    const ref = x => aba === "telefone"
+      ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 também pelo código</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
+      : `<td>${dm(x.ref_dia)} · ${E(x.ref_loja || "")}<br><small style="color:#64748b">O.S. ${E(x.ref_os || "")}${x.ref_nota ? " · nota " + E(x.ref_nota) : ""}</small>${x.validacao === "ambos" ? `<br><small>📞 também pela cotação ${E(x.cotacao || "")}</small>` : ""}</td>`;
+    h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th>${aba === "telefone" ? "<th>Cotação do televendas</th><th>Cotação da loja</th>" : "<th>Venda anterior com o televendas</th>"}<th style="text-align:left">Situação</th></tr>` +
       S.sort((a, b) => (b.dia || "").localeCompare(a.dia || "") || Number(b.valor) - Number(a.valor)).map(x => {
         const [t, cor] = SIT[x.situacao] || [x.situacao, "#475569"];
         return `<tr><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td>
           <td style="text-align:left"><b>${E(x.operador_nome)}</b> <small style="color:#64748b">${E(x.operador_cod)}</small></td>
-          <td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small></td><td>${E(x.cotacao_os || "")}</td>
+          ${ref(x)}
           <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}</td></tr>`;
       }).join("") + `</table></div>`;
     h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Na rotina 348: Estabelecimento + nota → <b>Destino Op. Pré-Venda</b> = código da operadora → Adicionar → salvar. Depois disso a venda entra no painel do Televendas na próxima atualização e aqui aparece "Já com operador".</div>`;
@@ -65,7 +72,8 @@
 
   async function carregar(box) {
     const corpo = box.querySelector(".vt-corpo");
-    const pinta = () => { corpo.innerHTML = html(); corpo.querySelectorAll("[data-vsit]").forEach(b => b.onclick = () => { filtro = b.dataset.vsit; pinta(); }); };
+    const pinta = () => { corpo.innerHTML = html(); corpo.querySelectorAll("[data-vsit]").forEach(b => b.onclick = () => { filtro = b.dataset.vsit; pinta(); });
+      corpo.querySelectorAll("[data-vaba]").forEach(b => b.onclick = () => { aba = b.dataset.vaba; filtro = ""; pinta(); }); };
     L = null; pinta();
     try {
       const desde = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);

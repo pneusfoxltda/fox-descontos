@@ -43,6 +43,27 @@ def t_cruzar():
     assert vt.cruzar_validacao(cots, set(), os_info, notas, D(2026, 12, 6), D(2026, 12, 7))[0] == []
 
 
+def t_codigo_cliente():
+    """Comprou com a Grazi em 01/10 (cotação já virou O.S.), voltou em 05/12 e a loja vendeu sem operador → Grazi."""
+    G, K = OPS[0], OPS[1]
+    ant = {"279047": [{"dia": D(2026, 10, 1), "op": G, "os": "101000", "loja": "201", "loja_nome": "PARINTINS", "nota": "390000"},
+                      {"dia": D(2026, 9, 1), "op": K, "os": "90000", "loja": "201", "loja_nome": "PARINTINS", "nota": None}],
+           "1": [{"dia": D(2026, 10, 2), "op": K, "os": "5", "loja": "1", "loja_nome": "MATRIZ", "nota": None}]}
+    notas = [{"loja": "201", "loja_nome": "PARINTINS", "os": "105693", "nota": "398456", "dia": D(2026, 12, 5), "valor": 836, "tels": set(), "tipo": 1, "cli": "279047"},
+             {"loja": "1", "os": "6", "nota": "7", "dia": D(2026, 12, 5), "valor": 100, "tels": set(), "tipo": 1, "cli": "1"},          # consumidor final
+             {"loja": "1", "os": "8", "nota": "9", "dia": D(2026, 12, 5), "valor": 100, "tels": set(), "tipo": 1, "cli": "555"},        # sem venda antes
+             {"loja": "6", "os": "10", "nota": "11", "dia": D(2026, 12, 6), "valor": 300, "tels": set(), "tipo": 1, "cli": "279047"}]   # já tem operador
+    os_info = {("6", "10"): {"op": "298172", "cot": ""}}
+    pend, resol, cont = vt.cruzar_codigo(ant, {"1"}, os_info, notas, D(2026, 12, 1), D(2026, 12, 7))
+    assert [(p["os"], p["operador_cod"], p["ref_os"], p["ref_dia"], p["validacao"]) for p in pend] == [("105693", "294862", "101000", "2026-10-01", "codigo")]
+    assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 2, "ja_tem_operador": 1, "sem_operador": 1}
+    # a mesma venda nas duas validações: fica a da cotação, marcada "ambos"
+    tel = [{"loja_cod": "201", "os": "105693", "operador_cod": "299497", "cotacao": "964685"}]
+    j = vt.juntar(tel, pend)
+    assert len(j) == 1 and j[0]["validacao"] == "ambos" and j[0]["operador_cod"] == "299497" and j[0]["ref_os"] == "101000"
+    assert vt.juntar([], pend)[0]["validacao"] == "codigo"
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

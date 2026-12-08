@@ -8,6 +8,10 @@ venda não conta para a operadora. Este robô faz o "PROCV" do TI, todo dia de m
   · × vendas do VAREJO (tipo de preço 1 e 11) dos últimos 7 dias de todas as lojas (API, NotasFiscaisEmitidas, sem canceladas),
     pelos 8 últimos dígitos do telefone (celular ou comercial do cadastro da nota); a venda tem de ser no dia da cotação ou depois;
   · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da cotação mais recente.
+  · 🪪 Validação pelo CÓDIGO DO CLIENTE (TI, 08/12/2026): o cliente já comprou com o televendas (O.S. com operador, a cotação já virou venda e
+    não aparece no PROCV) e volta a comprar na loja sem operador: o mesmo código do cliente com venda do televendas desde o dia 1º de dois
+    meses atrás → a operadora da venda anterior mais recente. Código de "consumidor final" (usado por mais de 5 telefones) fica fora.
+    A mesma venda nas duas validações: vale a da cotação ("ambos").
 Grava em validacao_televendas (SQL 52). A API do Movere NÃO grava operador (conferido no Swagger em 08/12/2026); quem coloca é a rotina 348
 (pela tela, robô em preparação). Registro público: só contagens. Sem gravar: DRY_RUN=1.
 Segredos: ANALYTICS_LOGIN, ANALYTICS_SENHA, SUPABASE_SERVICE_KEY, MOVERE_API_*.
@@ -89,6 +93,52 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
     return pend, resol, dict(cont)
 
 
+def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: date, fim_v: date):
+    """ant = {código do cliente: [{dia, op, os, loja, loja_nome, nota}]} (vendas com operador do televendas desde o início da janela)
+    → (pendentes, resolvidas, contagens) da validação pelo código do cliente. Uma linha por (loja, O.S.)."""
+    cont = defaultdict(int)
+    vendas = {}
+    for n in notas:
+        if not (ini_v <= n["dia"] <= fim_v) or n.get("tipo") not in TIPOS_VAREJO or not n.get("os"):
+            continue
+        k = (n["loja"], n["os"])
+        v = vendas.setdefault(k, dict(n, valor=0.0))
+        v["valor"] += float(n["valor"] or 0)
+        v["dia"] = min(v["dia"], n["dia"])
+    pend, resol = [], []
+    for k, v in vendas.items():
+        cod = str(v.get("cli") or "").strip()
+        if not cod or cod in genericos:
+            continue
+        refs = [a for a in ant.get(cod, []) if a["dia"] <= v["dia"] and (a["loja"], a["os"]) != k]
+        if not refs:
+            continue
+        cont["batem"] += 1
+        if str((os_info.get(k) or {}).get("op") or "").strip() not in ("", "0", "None"):
+            cont["ja_tem_operador"] += 1
+            resol.append({"loja_cod": k[0], "os": k[1]})
+            continue
+        a = max(refs, key=lambda a: (a["dia"], a["os"]))
+        cont["sem_operador"] += 1
+        pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"), "dia": v["dia"].isoformat(),
+                     "valor": round(v["valor"], 2), "operador_cod": a["op"]["codigo"], "operador_nome": a["op"]["nome"],
+                     "validacao": "codigo", "ref_os": a["os"], "ref_nota": a.get("nota") or None, "ref_dia": a["dia"].isoformat(),
+                     "ref_loja": a.get("loja_nome") or a["loja"], "cotacao_os": str((os_info.get(k) or {}).get("cot") or "") or None})
+    return pend, resol, dict(cont)
+
+
+def juntar(pend_tel: list, pend_cod: list) -> list:
+    """A mesma venda nas duas validações: fica a da cotação (prova mais forte), marcada "ambos", com a venda anterior junto."""
+    por = {(p["loja_cod"], p["os"]): dict(p, validacao="telefone") for p in pend_tel}
+    for p in pend_cod:
+        k = (p["loja_cod"], p["os"])
+        if k in por:
+            por[k].update(validacao="ambos", ref_os=p["ref_os"], ref_nota=p["ref_nota"], ref_dia=p["ref_dia"], ref_loja=p["ref_loja"])
+        else:
+            por[k] = p
+    return list(por.values())
+
+
 # ── Leitura ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def ler_cotacoes(cli, seg, ini: date, fim: date, operadores: list) -> list:
     import ligacoes_lojas as ll
@@ -106,10 +156,12 @@ def ler_cotacoes(cli, seg, ini: date, fim: date, operadores: list) -> list:
     return list(out.values())
 
 
-def ler_movere(ini_os: date, ini_v: date, fim_v: date):
+def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
     import movere_api as ma
     import inteligencia_mercado as im
     convertidas, os_info, notas = set(), {}, []
+    ops = {o["codigo"]: o for o in operadores}
+    ant, tel_por_cod = defaultdict(list), defaultdict(set)
     with httpx.Client(timeout=180) as c:
         tok = ma.login(c)
         lojas = ma.lojas(c, tok)
@@ -120,8 +172,16 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date):
                 if o.get("idcotacao"):
                     convertidas.add(str(o["idcotacao"]))
                 if o.get("idorcamento"):
-                    os_info[(str(x.get("_loja") or ""), str(o["idorcamento"]))] = {
-                        "op": str((o.get("comercial") or {}).get("idoperador") or ""), "cot": str(o.get("idcotacao") or "")}
+                    lj, op = str(x.get("_loja") or ""), str((o.get("comercial") or {}).get("idoperador") or "")
+                    os_info[(lj, str(o["idorcamento"]))] = {"op": op, "cot": str(o.get("idcotacao") or "")}
+                    cl = o.get("cliente") or {}
+                    cod = str(cl.get("idclifor") or "").strip()
+                    if cod:
+                        tel_por_cod[cod] |= tels8(cl.get("fonecelular"), cl.get("fonecom"))
+                    d = ma._dia(o.get("dataemissaonf")) if st == 2 else None
+                    if st == 2 and cod and op in ops and d:          # 🪪 venda anterior com operador do televendas
+                        ant[cod].append({"dia": d, "op": ops[op], "os": str(o["idorcamento"]), "loja": lj, "loja_nome": nomes.get(lj, lj),
+                                         "nota": str(o.get("idnotafiscal") or o.get("numeronf") or "") or None})
         for x in ma.buscar_paralelo(c, tok, "/api/NotasFiscaisEmitidas", ini_v, fim_v, lojas_=lojas):
             nf = x.get("NF") or x
             if ma.tipo_nota(nf) != "venda":
@@ -135,10 +195,14 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date):
             notas.append({"loja": lj, "loja_nome": nomes.get(lj, lj), "os": str(cm.get("idorcamento") or ""),
                           "nota": str(nf.get("idnotafiscal") or ""), "dia": ma._dia(nf.get("dtaemissao")),
                           "valor": float(nf.get("valortotalnota") or 0), "tels": tels8(cl.get("fonecelular"), cl.get("fonecom")),
-                          "tipo": tipo})
+                          "tipo": tipo, "cli": str(cl.get("idclifor") or "").strip()})
+            if str(cl.get("idclifor") or "").strip():
+                tel_por_cod[str(cl.get("idclifor")).strip()] |= tels8(cl.get("fonecelular"), cl.get("fonecom"))
     notas = [n for n in notas if n["dia"]]
-    print(f"🧾 API do Movere: {len(convertidas)} cotações viraram O.S. · {len(os_info)} O.S. · {len(notas)} notas de venda em {DIAS_VENDAS} dias")
-    return convertidas, os_info, notas
+    genericos = {c for c, ts in tel_por_cod.items() if len(ts) > 5} | {"0", "1"}   # "consumidor final" e afins
+    print(f"🧾 API do Movere: {len(convertidas)} cotações viraram O.S. · {len(os_info)} O.S. · {len(notas)} notas de venda em {DIAS_VENDAS} dias"
+          f" · {len(ant)} clientes com venda do televendas · {len(genericos)} códigos genéricos fora")
+    return convertidas, os_info, notas, ant, genericos
 
 
 def gravar(cli, chave, pend, resol):
@@ -162,10 +226,15 @@ def main() -> int:
     with httpx.Client(timeout=180) as cli:
         cots = ler_cotacoes(cli, seg, ini_cot, ontem, tc.OPERADORES)
         print(f"📄 {len(cots)} cotações do televendas · {sum(1 for c in cots if c['op'])} com operadora reconhecida")
-        convertidas, os_info, notas = ler_movere(ini_cot, ini_v, ontem)
-        pend, resol, cont = cruzar_validacao(cots, convertidas, os_info, notas, ini_v, ontem)
-        print(f"📊 vendas do Varejo que batem com cotação do televendas não usada: {cont.get('batem', 0)} · já com operador "
-              f"{cont.get('ja_tem_operador', 0)} · SEM operador (para validar): {cont.get('sem_operador', 0)} · "
+        convertidas, os_info, notas, ant, genericos = ler_movere(ini_cot, ini_v, ontem, tc.OPERADORES)
+        p1, r1, c1 = cruzar_validacao(cots, convertidas, os_info, notas, ini_v, ontem)
+        p2, r2, c2 = cruzar_codigo(ant, genericos, os_info, notas, ini_v, ontem)
+        for nome, p_, c_ in (("📞 8 dígitos (cotação)", p1, c1), ("🪪 código do cliente (venda anterior)", p2, c2)):
+            print(f"📊 {nome}: batem {c_.get('batem', 0)} · já com operador {c_.get('ja_tem_operador', 0)} · SEM operador (para validar): "
+                  f"{c_.get('sem_operador', 0)} · R$ {sum(p['valor'] for p in p_):,.2f}")
+        pend = juntar(p1, p2)
+        resol = [r for r in {(x["loja_cod"], x["os"]): x for x in r1 + r2}.values()]
+        print(f"📊 lista: {len(pend)} vendas para validar (nas duas: {sum(1 for p in pend if p['validacao'] == 'ambos')}) · "
               f"R$ {sum(p['valor'] for p in pend):,.2f}")
         if DRY:
             print("TESTE: nada foi gravado."); return 0
