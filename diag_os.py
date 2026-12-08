@@ -17,6 +17,7 @@ def mes(d): return d.strftime("%Y-%m")
 
 import movere_api as _ma
 ALVO = set(os.environ.get("ALVO", "105656,950760").split(","))
+CLI = {"279047", "332601", "305106", "315671"}   # 4 vendas de PARINTINS 185/65R15 do print do TI (08/12/2026), pelo código do cliente
 CAP = {"os": [], "nf": []}
 _orig = _ma.buscar_paralelo
 def _spy(c, tok, rota, *a, **k):
@@ -25,11 +26,11 @@ def _spy(c, tok, rota, *a, **k):
     for x in r:
         if "ConsultaOrcamentos" in rota:
             o = x.get("orcamento") or x
-            if str(o.get("idorcamento")) in ALVO or str(o.get("idcotacao")) in ALVO:
+            if str(o.get("idorcamento")) in ALVO or str(o.get("idcotacao")) in ALVO or str((o.get("cliente") or {}).get("idclifor")) in CLI:
                 CAP["os"].append((dict(st), x))
         elif "NotasFiscais" in rota:
             nf = x.get("NF") or x
-            if str((nf.get("Comercial") or {}).get("idorcamento")) in ALVO or str(nf.get("idnotafiscal")) in ALVO:
+            if str((nf.get("Comercial") or {}).get("idorcamento")) in ALVO or str(nf.get("idnotafiscal")) in ALVO or str((nf.get("Cliente") or {}).get("idclifor")) in CLI:
                 CAP["nf"].append(x)
     return r
 _ma.buscar_paralelo = _spy
@@ -95,7 +96,7 @@ for st, x in CAP["os"]:
     cm = o.get("comercial") or {}
     cl = o.get("cliente") or {}
     tels = im.tels_validos(cl.get("fonecelular")) | im.tels_validos(cl.get("fonecom"))
-    print(f"\n📋 O.S. {o.get('idorcamento')} · status {st.get('status')} · loja {x.get('_loja')} · cotação {o.get('idcotacao')} · operador {cm.get('idoperador')} {cm.get('nomeoperador')} · "
+    print(f"\n📋 O.S. {o.get('idorcamento')} · cliente {cl.get('idclifor')} · status {st.get('status')} · loja {x.get('_loja')} · cotação {o.get('idcotacao')} · operador {cm.get('idoperador')} {cm.get('nomeoperador')} · "
           f"vendedor {cm.get('nomevendedor')} · criada {o.get('datacricaoos')} · NF {o.get('dataemissaonf')} · valor {o.get('valortotalorcamento')} · descr {o.get('descricaoentradaesaida')}")
     print(f"   telefones do cadastro: {len(tels)} · batem com cartão do Kommo: {[lead_txt(l) for t in tels for l in leads_tel.get(t, [])]}")
     c = str(o.get("idcotacao") or "")
@@ -112,6 +113,8 @@ for x in CAP["nf"]:
     cl = nf.get("Cliente") or {}
     tels = im.tels_validos(cl.get("fonecelular")) | im.tels_validos(cl.get("fonecom"))
     meds = [mm for p in nf.get("Produtos") or [] for mm in im.medidas(str(p.get("descricao") or ""))]
-    print(f"\n🧾 Nota {nf.get('idnotafiscal')} · loja {x.get('_loja')} · O.S. {(nf.get('Comercial') or {}).get('idorcamento')} · emissão {nf.get('dtaemissao')} · tipo {_ma.tipo_nota(nf)} · "
+    print(f"\n🧾 Nota {nf.get('idnotafiscal')} · cliente {cl.get('idclifor')} · loja {x.get('_loja')} · O.S. {(nf.get('Comercial') or {}).get('idorcamento')} · emissão {nf.get('dtaemissao')} · tipo {_ma.tipo_nota(nf)} · "
           f"valor {nf.get('valortotalnota')} · medidas vendidas {meds} · telefones batem com cartão: {[lead_txt(l) for t in tels for l in leads_tel.get(t, [])]}")
     print(f"   nota no 742591 pelo telefone: {[ (str(v[0]), v[1]) for t in tels for v in v_tel.get(t, [])][:5]}")
+
+print("\n📏 Cartões de Manaus que pediram 185/65R15 desde 01/11:", [lead_txt(l) for l in com if l["loja"] == "Manaus" and "185/65R15" in l["medidas"] and l["entrou"] >= date(2026, 11, 1)][:40])
