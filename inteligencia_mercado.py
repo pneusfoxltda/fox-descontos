@@ -294,6 +294,41 @@ def montar(leads: list, desde: date, ate: date) -> dict:
                          "combos": dict(combos), "combos_ids": {k: [i for _, i in sorted(v, reverse=True)[:30]] for k, v in combo_ids.items()}, "so_telefone": so["telefone"], "so_cotacao": so["cotacao"], "so_codigo": so["codigo"], "operador_depois_60": op61}}
 
 
+def vendidos_por_medida(com: list, os_lista: list, contadas: set, sc_ids: set, desde: date, ate: date) -> dict:
+    """Coluna "Vendidos no período" (TI, 08/12/2026): TODAS as vendas do televendas no período (pelo dia da venda), por medida de pneu
+    vendida (itens da nota): as contadas num cartão (mesmo de quem entrou antes do período) e as sem cartão. Por loja: a do cartão; sem
+    cartão, a loja que vendeu. → {"geral": {medida: {vendas, pneus}}, "lojas": {loja: {medida: {...}}}}"""
+    loja_de = {i: l["loja"] for l in com for c in l.get("compras") or [] for i in c.get("_ids") or ()}
+    geral, lojas = defaultdict(lambda: {"vendas": 0, "pneus": 0}), defaultdict(lambda: defaultdict(lambda: {"vendas": 0, "pneus": 0}))
+    for x in os_lista:
+        i = id(x)
+        if not x.get("meds") or not x.get("dia") or not (desde <= x["dia"] <= ate) or not (i in contadas or i in sc_ids):
+            continue
+        lj = loja_de.get(i) or LOJA_MOVERE_KOMMO.get(str(x.get("loja_cod") or "")) or (x.get("loja") or "Outra loja")
+        for m, q in x["meds"].items():
+            for alvo in (geral[m], lojas[lj][m]):
+                alvo["vendas"] += 1; alvo["pneus"] += int(round(q))
+    return {"geral": dict(geral), "lojas": {k: dict(v) for k, v in lojas.items()}}
+
+
+def lista_cartoes(com: list) -> list:
+    """Clicar na medida mostra os cartões (TI, 08/12/2026): um registro por cliente que pediu medida. Só números e a última frase
+    curta do cliente (números → ••••). Nada de nome nem telefone."""
+    out = []
+    for l in com:
+        cs = sorted(l.get("compras") or [], key=lambda c: c["dia"])
+        perde = l.get("cotou") and not l.get("fechou")
+        fr = (l.get("frases") or [])[-1:] or [None]
+        out.append({"lead_id": l["id"], "entrou": l["entrou"].isoformat(), "loja": l["loja"], "medidas": l["medidas"],
+                    "segmentos": l.get("segs") or {}, "recebeu_preco": bool(l.get("cotou")),
+                    "preco_em": l["preco_em"].isoformat() if l.get("preco_em") else None, "cotacoes": list(l.get("cots") or [])[:5],
+                    "fechou": bool(l.get("fechou")), "comprou_em": cs[0]["dia"].isoformat() if cs else None,
+                    "valor": round(sum(float(c["valor"] or 0) for c in cs), 2), "vendas": len(cs),
+                    "perda": tipo_perda(l) if perde else None, "motivo_kommo": l.get("motivo"), "conversa": bool(l.get("conversa")),
+                    "cliente_ult": l["cli_ult"].isoformat() if l.get("cli_ult") else None, "frase": fr[0]})
+    return out
+
+
 def lista_vendas(leads: list, sem_cartao: list = ()) -> list:
     """Cada venda numa linha (TI, 07/12/2026: conferir venda por venda sem depender de ninguém). Só números: cartão do Kommo,
     cotação, O.S., nota, loja, dia, valor e como foi achada. Nada de nome nem telefone."""
@@ -510,20 +545,20 @@ def ler_os(ini: date, fim: date) -> list:
                         continue
                     cl = o.get("cliente") or {}
                     op = str((o.get("comercial") or {}).get("idoperador") or "")
-                    val, nota = float(o.get("valortotalorcamento") or 0), ""
+                    val, nota, meds = float(o.get("valortotalorcamento") or 0), "", {}
                     if st == 2 and vendas_os is not None:
                         # Com nota: vale a NOTA de venda da API (como o painel do Televendas). Só cancelada / não é venda → não conta.
                         nv = vendas_os.get((str(x.get("_loja") or ""), str(o.get("idorcamento") or "")))
                         if not nv:
                             DETALHES["os_sem_nota_venda"] = DETALHES.get("os_sem_nota_venda", 0) + 1
                             continue
-                        val, dia, nota = nv["valor"], nv["dia"] or dia, nv["nota"]
+                        val, dia, nota, meds = nv["valor"], nv["dia"] or dia, nv["nota"], dict(nv["meds"])
                     out.append({"cot": str(o.get("idcotacao") or ""), "dia": dia, "valor": val,
                                 "cod": str(cl.get("idclifor") or ""), "op": op in ops, "op_nome": ops.get(op, ""),
                                 "tels": tels_validos(cl.get("fonecelular")) | tels_validos(cl.get("fonecom")),
                                 "os": str(o.get("idorcamento") or ""), "aberta": st == 1,
                                 "nota": (nota or str(o.get("idnotafiscal") or o.get("numeronf") or o.get("numeronotafiscal") or "")) if st == 2 else "",
-                                "loja": nomes.get(str(x.get("_loja") or ""), str(x.get("_loja") or "")), "loja_cod": str(x.get("_loja") or "")})
+                                "loja": nomes.get(str(x.get("_loja") or ""), str(x.get("_loja") or "")), "loja_cod": str(x.get("_loja") or ""), "meds": meds})
         print(f"🧾 API do Movere: {len(out)} O.S. de venda ({sum(1 for x in out if x['cot'])} vieram de cotação · {sum(1 for x in out if x['op'])} com operador)")
     except Exception as e:
         print(f"⚠️ API do Movere falhou ({type(e).__name__}): segue só com o Analytics")
@@ -550,8 +585,11 @@ def notas_por_os(ma, c, tok, ini: date, fim: date):
             k = (str(x.get("_loja") or ""), str((nf.get("Comercial") or {}).get("idorcamento") or ""))
             if not k[1]:
                 continue
-            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n})
+            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter()})
             r["valor"] += float(nf.get("valortotalnota") or 0)
+            for p in nf.get("Produtos") or []:                 # medidas de pneu vendidas (coluna "Vendidos no período")
+                for m in medidas(str(p.get("descricao") or "")):
+                    r["meds"][m] += float(p.get("quantidade") or 0) or 1
             d = ma._dia(nf.get("dtaemissao"))
             r["dia"] = min([y for y in (r["dia"], d) if y], default=None)
         print(f"🧾 Notas de venda da API: {len(NF_VENDAS)} · canceladas {len(NF_CANCELADAS)} ({time.time() - t0:.0f}s)")
@@ -685,7 +723,7 @@ def vendas_sem_cartao(os_lista, ligadas: set, tels_kommo: set, cot_kommo: set, c
         out.append({"dia": x["dia"], "valor": float(x.get("valor") or 0), "origem": orig,
                     "loja": LOJA_MOVERE_KOMMO.get(cod) or (x.get("loja") or "Outra loja"), "operador": x.get("op_nome") or "",
                     "cot": x.get("cot") or "", "os": x.get("os") or "", "nota": x.get("nota") or "", "loja_movere": x.get("loja") or "",
-                    "aberta": bool(x.get("aberta"))})
+                    "aberta": bool(x.get("aberta")), "_id": id(x)})
     return out
 
 
@@ -730,6 +768,17 @@ def gravar_vendas(cli, chave, vendas: list) -> None:
         print("ℹ️ Falta rodar o SQL 50 no Supabase: a lista venda por venda não foi gravada"); return
     r.raise_for_status()
     print(f"✅ Lista venda por venda gravada: {len(vendas)} linhas")
+
+
+def gravar_cartoes(cli, chave, linhas: list) -> None:
+    """Troca a lista inteira (SQL 51, mercado_cartoes), em partes de 2000. Sem o SQL 51: avisa e segue."""
+    for i in range(0, max(len(linhas), 1), 2000):
+        r = cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/mercado_cartoes_trocar", headers=cv._sb_headers(chave),
+                     json={"p_linhas": linhas[i:i + 2000], "p_limpar": i == 0})
+        if r.status_code == 404:
+            print("ℹ️ Falta rodar o SQL 51 no Supabase: a lista dos cartões por medida não foi gravada"); return
+        r.raise_for_status()
+    print(f"✅ Lista dos cartões por medida gravada: {len(linhas)}")
 
 
 def registrar(chave, ok, msg, inicio):
@@ -839,7 +888,13 @@ def main() -> int:
             cot_kommo = {n for t in tels_kommo for _, n in cot_tel.get(t, [])}
             sc = vendas_sem_cartao(os_lista, ligadas, tels_kommo, cot_kommo, COT_TV, contadas)
             per = {"mes": (hoje.replace(day=1), hoje), "90d": (hoje - timedelta(days=89), hoje), "desde_0109": (INICIO, hoje)}
-            resumos = {p: dict(montar(leads, a, b), sem_cartao=resumo_sem_cartao(sc, a, b)) for p, (a, b) in per.items()}   # "Este mês" (TI, 07/12/2026)
+            sc_ids = {v["_id"] for v in sc}
+            resumos = {}
+            for p, (a, b) in per.items():   # "Este mês" (TI, 07/12/2026)
+                vend = vendidos_por_medida(com, os_lista, contadas, sc_ids, a, b)
+                resumos[p] = dict(montar(leads, a, b), sem_cartao=resumo_sem_cartao(sc, a, b), vendidos=vend["geral"], vendidos_lojas=vend["lojas"])
+                top = sorted(vend["geral"].items(), key=lambda kv: -kv[1]["vendas"])[:5]
+                print(f"🛞 {p}: vendidos no período (televendas) · top {[(m, v['vendas'], v['pneus']) for m, v in top]}")
             for p, r in resumos.items():
                 s_ = r["sem_cartao"]
                 print(f"📞 {p}: vendas com operador do televendas sem cartão do Kommo: {s_['vendas']} · origens "
@@ -850,6 +905,7 @@ def main() -> int:
                       f"conv. cotação {g['conv_cotacao']} · conv. geral {g['conv_geral']} · perdas {g['perdas']}")
                 print(f"   caminhos {r['caminhos']} · top {[(x['medida'], x['procuras']) for x in r['top_geral'][:5]]}")
             vendas = lista_vendas(com, sc)
+            cartoes = lista_cartoes(com)
             print(f"🧾 Lista venda por venda: {len(vendas)} vendas de {len({v['lead_id'] for v in vendas})} cartões")
             DETALHES.update(vendas_lista=len(vendas), leads=len(leads), com_medida=len(com), conversas=len(conv), os=len(os_lista),
                             fechadas_90d=resumos["90d"]["geral"]["fechadas"])
@@ -861,6 +917,7 @@ def main() -> int:
                      json=[{"periodo": p, "dados": d, "atualizado_em": agora} for p, d in resumos.items()]).raise_for_status()
             cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/mercado_limpar", headers=cv._sb_headers(chave), json={})
             gravar_vendas(cli, chave, vendas)
+            gravar_cartoes(cli, chave, cartoes)
         print("✅ Gravado.")
         registrar(chave, True, None, inicio)
         return 0

@@ -20,6 +20,8 @@
   let M = {}, M_EM = "", mPer = "90d", mLoja = "";        // 12. Inteligência de mercado (mercado_resumo, SQL 49)
   // Lista venda por venda (SQL 50, mercado_vendas; só o admin lê): carregada ao abrir, filtrada na tela
   let V = null, vAberta = false, vBusca = "", vCam = "", vMais = 100;
+  // Clicar na medida: os cartões do Kommo daquela medida (TI, 08/12/2026; SQL 51, mercado_cartoes)
+  let mMed = "", cSit = "", cPerda = "", cMais = 100; const CART = {};
   const CAM = {telefone: "📞 mesmo telefone", cotacao: "🧾 cotação virou O.S.", codigo: "🪪 mesmo cadastro (código do cliente)",
     cotacao_outro_tel: "🧾 sem cartão: cotação do televendas, telefone de outra pessoa",
     inserido_validacao: "✍️ sem cartão: operador incluído na validação (rotina 348)",
@@ -258,10 +260,19 @@
         ${(g.ids_sem_preco || []).length ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:700">Todos sem preço registrado: abrir os cartões no Kommo (${num(g.ids_sem_preco.length)} mais recentes)</summary><div style="margin-top:4px">${lk(g.ids_sem_preco)}</div></details>` : ""}
       </div>`;
     }
-    // Top 10 medidas
+    // Top 10 medidas (clicar na medida abre os cartões do Kommo; "Vendidos no período" = todas as vendas do televendas pelo dia da venda)
+    const VEND = r.vendidos ? ((mLoja ? (r.vendidos_lojas || {})[mLoja] : r.vendidos) || {}) : null;
+    const vd = m => { const v = VEND && VEND[m]; return v ? `${num(v.vendas)} <small style="color:#64748b">· ${num(v.pneus)} pneus</small>` : "0"; };
     h += `<h4 style="font-size:13px;margin:16px 0 6px">🛞 As 10 medidas mais procuradas${mLoja ? " · " + E(mLoja) : " · todas as lojas"}</h4>
-      <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th></tr>` +
-      (top || []).map((x, i) => `<tr><td>${i + 1}</td><td><b>${E(x.medida)}</b></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td></tr>`).join("") + `</table></div>`;
+      <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th>${VEND ? `<th title="Todas as vendas do televendas desta medida no período, pelo dia da venda: também de quem entrou no Kommo antes do período e de quem não tem cartão no Kommo (operador do televendas na O.S.)">Vendidos no período</th>` : ""}</tr>` +
+      (top || []).map((x, i) => `<tr${x.medida === mMed ? ` style="background:var(--fx-acbg,#eef2ff)"` : ""}><td>${i + 1}</td><td><a href="#" data-mmed="${E(x.medida)}" style="color:inherit;font-weight:800" title="Ver os cartões do Kommo desta medida">${E(x.medida)} 🔎</a></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td>${VEND ? `<td>${vd(x.medida)}</td>` : ""}</tr>`).join("") + `</table></div>
+      <div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:4px">Clique na medida para ver cada cliente do Kommo que pediu (quem fechou, quem recebeu o preço e não fechou, e por quê). <b>Fechadas</b> = clientes que ENTRARAM no período e compraram; <b>Vendidos no período</b> = todas as vendas do televendas daquela medida feitas no período (pelo dia da venda), também de quem entrou antes ou não tem cartão no Kommo.</div>
+      <div class="ft-bar" style="margin:8px 0"><input id="ft-mmed-busca" placeholder="Outra medida, ex.: 175/70R14" value="${E(mMed)}" style="border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:7px 10px;font-size:12px;width:200px"><button type="button" id="ft-mmed-ver" class="ft-botao on">Ver cartões</button>${mMed ? `<button type="button" id="ft-mmed-fechar" class="ft-botao">Fechar a lista</button>` : ""}</div>
+      <div id="ft-cart">${mMed ? cartoesHtml() : ""}</div>`;
+    if (VEND && Object.keys(VEND).length) {
+      const mv = Object.entries(VEND).sort((a, b) => b[1].vendas - a[1].vendas).slice(0, 10);
+      h += `<div style="font-size:12px;margin-top:8px"><b>🏆 Medidas mais vendidas no período (televendas):</b> ${mv.map(([m, v]) => `<a href="#" data-mmed="${E(m)}" style="color:inherit">${E(m)}</a> (${num(v.vendas)})`).join(" · ")}</div>`;
+    }
     // Por loja
     if (!mLoja) {
       h += `<h4 style="font-size:13px;margin:16px 0 6px">🏬 Por loja</h4><div class="ft-tw"><table><tr><th style="text-align:left">Loja</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th><th>Medida mais procurada</th><th style="text-align:left">Maior perda</th>${SC ? "<th>Vendas sem cartão<br><small>(operador na O.S.)</small></th>" : ""}</tr>` +
@@ -325,6 +336,64 @@
       <p><b>📉 Perdas</b>: quem recebeu o preço e não fechou, um tipo por cliente nesta ordem: 1 comprou em outro lugar · 2 preço · 3 sem estoque / não trabalhamos · 4 sem interesse / adiou · 5 sumiu (recebeu o preço e não escreveu mais nada) · 6 outros. Vem das frases do cliente na conversa, da resposta da IA ("No momento não temos") e do motivo de perda do Kommo.</p>
       <p><b>Conversões</b>: <b>da cotação</b> = quem recebeu o preço e fechou ÷ quem recebeu o preço · <b>geral</b> = todos que fecharam ÷ todos que pediram uma medida (inclui quem comprou sem cotação registrada). As duas ficam diferentes porque nem todo mundo que pede a medida aparece como "recebeu o preço": veja o quadro 🔍 logo abaixo das perdas, com os cartões para conferir no Kommo.</p></div></details>`;
     return sec(titulo, "Quais medidas cada loja mais procura, quanto vira venda e por que o resto se perde. Atualiza todo dia à meia-noite.", h);
+  }
+
+  // ── Cartões do Kommo de uma medida (SQL 51) ──
+  function chaveCart() { const r = M[mPer] || {}; return [mMed, r.desde, r.ate, mLoja].join("|"); }
+  function situacao(c) { return c.fechou ? "fechou" : c.recebeu_preco ? "perdeu" : "sem_preco"; }
+  function cartoesHtml() {
+    const L0 = CART[chaveCart()];
+    let h = `<h4 style="font-size:13px;margin:14px 0 6px">🗂️ Clientes do Kommo que pediram <b>${E(mMed)}</b>${mLoja ? " · " + E(mLoja) : ""} · ${E(((M[mPer] || {}).desde || "").split("-").reverse().join("/"))} a ${E(((M[mPer] || {}).ate || "").split("-").reverse().join("/"))}</h4>`;
+    if (!L0) return h + `<div style="color:var(--fx-tx3,#7a8ba0)">Carregando…</div>`;
+    if (L0.erro) return h + `<div style="color:var(--fx-tx3,#7a8ba0)">${E(L0.erro)}</div>`;
+    const n = {fechou: 0, perdeu: 0, sem_preco: 0}; L0.forEach(c => n[situacao(c)]++);
+    const pc = {}; L0.filter(c => situacao(c) === "perdeu").forEach(c => { pc[c.perda || "outros"] = (pc[c.perda || "outros"] || 0) + 1; });
+    const chip = (k, t) => `<button type="button" data-csit="${k}" class="${cSit === k ? "on" : ""}" style="margin:0 6px 6px 0">${t}</button>`;
+    h += `<div class="ft-bar">${chip("", `Todos (${num(L0.length)})`)}${chip("fechou", `✅ Fecharam (${num(n.fechou)})`)}${chip("perdeu", `❌ Receberam o preço e não fecharam (${num(n.perdeu)})`)}${chip("sem_preco", `⚪ Não aparece que receberam o preço (${num(n.sem_preco)})`)}</div>`;
+    if (cSit === "perdeu") h += `<div class="ft-bar">${[["", "Todos os motivos"], ...Object.keys(TIPO_PERDA).map(k => [k, `${TIPO_PERDA[k]} (${num(pc[k] || 0)})`])].map(([k, t]) => `<button type="button" data-cperda="${k}" class="${cPerda === k ? "on" : ""}" style="margin:0 6px 6px 0;font-size:11px">${t}</button>`).join("")}</div>`;
+    const L = L0.filter(c => (!cSit || situacao(c) === cSit) && (!cPerda || cSit !== "perdeu" || (c.perda || "outros") === cPerda));
+    if (!L.length) return h + `<div style="color:var(--fx-tx3,#7a8ba0)">Nenhum cliente com esse filtro.</div>`;
+    const dh = t => t ? new Date(t).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+    h += `<div class="ft-tw"><table><tr><th style="text-align:left">Cartão do Kommo</th><th>Entrou</th><th style="text-align:left">Loja</th><th>Segmento</th><th>Recebeu o preço</th><th>Fechou</th><th style="text-align:left">Por que não fechou</th><th style="text-align:left">Última mensagem do cliente</th></tr>` +
+      L.slice(0, cMais).map(c => {
+        const sit = situacao(c), sg = ((c.segmentos || {})[mMed] || []).join(", ");
+        const porque = sit === "fechou" ? "" : sit === "sem_preco" ? `<small>não aparece que recebeu o preço</small>` :
+          `${TIPO_PERDA[c.perda] || E(c.perda || "")}${c.motivo_kommo ? `<br><small>Kommo: ${E(c.motivo_kommo)}</small>` : ""}${c.conversa ? "" : `<br><small>conversa ainda não lida</small>`}`;
+        return `<tr><td style="text-align:left"><a href="${KOMMO}${encodeURIComponent(c.lead_id)}" target="_blank" rel="noopener">#${E(c.lead_id)}</a></td><td>${fmtD(c.entrou)}</td><td style="text-align:left">${E(c.loja)}</td><td style="font-size:11px">${E(sg)}</td>
+          <td>${c.recebeu_preco ? `✅ ${E(dh(c.preco_em))}` : "⚪"}</td><td>${c.fechou ? `✅ ${fmtD(c.comprou_em)} · ${brl(c.valor)}${c.vendas > 1 ? ` <small>(${num(c.vendas)} vendas)</small>` : ""}` : "❌"}</td>
+          <td style="text-align:left;font-size:11.5px">${porque}</td><td style="text-align:left;font-size:11.5px">${c.frase ? `"${E(c.frase)}"<br><small style="color:#64748b">${E(dh(c.cliente_ult))}</small>` : ""}</td></tr>`; }).join("") + `</table></div>`;
+    if (L.length > cMais) h += `<button id="ft-cmais" type="button" class="ft-botao on" style="margin-top:8px">Mostrar mais (${num(L.length - cMais)} restantes)</button>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Clique no cartão para abrir a conversa no Kommo. "Fechou" = comprou no Movere (nota ou O.S.) depois de entrar no Kommo, pelas regras do quadro ℹ️. A última mensagem tem os números trocados por ••••. Nada de nome nem telefone.</div>`;
+    return h;
+  }
+  async function carregarCartoes(box) {
+    const k = chaveCart(); if (!mMed || CART[k]) return;
+    const r = M[mPer] || {};
+    try {
+      const out = [];
+      for (let ini = 0; ini < 50000; ini += 1000) {
+        const q = await lerTV(`${SB_URL}/rest/v1/mercado_cartoes?select=lead_id,entrou,loja,segmentos,recebeu_preco,preco_em,fechou,comprou_em,valor,vendas,perda,motivo_kommo,conversa,cliente_ult,frase`
+          + `&medidas=cs.${encodeURIComponent("{" + mMed + "}")}&entrou=gte.${r.desde}&entrou=lte.${r.ate}${mLoja ? `&loja=eq.${encodeURIComponent(mLoja)}` : ""}&order=entrou.desc,lead_id.desc&offset=${ini}&limit=1000`);
+        if (!q.ok) throw new Error(q.status === 404 ? "A lista ainda não existe: falta rodar o passo 51 no Supabase." : "erro " + q.status);
+        const p = await q.json(); out.push(...p);
+        if (p.length < 1000) break;
+      }
+      CART[k] = out.length ? out : (Object.keys(CART).some(x => (CART[x] || []).length) ? [] : {erro: "Nenhum cartão ainda (ou o seu login não é de admin). O robô preenche a lista à meia-noite."});
+    } catch (e) { CART[k] = {erro: "Não consegui carregar: " + e.message}; }
+    const c = box.querySelector("#ft-cart"); if (c && chaveCart() === k) { c.innerHTML = cartoesHtml(); ligarCartoes(box); }
+  }
+  function ligarCartoes(box) {
+    const abrir = m => { mMed = (m || "").trim().toUpperCase().replace(/\s+/g, ""); cSit = ""; cPerda = ""; cMais = 100; desenhar();
+      const c = document.getElementById("ft-cart"); c && c.scrollIntoView({behavior: "smooth", block: "start"}); };
+    box.querySelectorAll("[data-mmed]").forEach(a => a.onclick = ev => { ev.preventDefault(); abrir(a.dataset.mmed); });
+    const b = box.querySelector("#ft-mmed-ver"), i = box.querySelector("#ft-mmed-busca");
+    if (b && i) { b.onclick = () => abrir(i.value); i.onkeydown = e => { if (e.key === "Enter") abrir(i.value); }; }
+    const f = box.querySelector("#ft-mmed-fechar"); if (f) f.onclick = () => { mMed = ""; desenhar(); };
+    const corpo = () => { const c = box.querySelector("#ft-cart"); if (c) { c.innerHTML = cartoesHtml(); ligarCartoes(box); } };
+    box.querySelectorAll("#ft-cart [data-csit]").forEach(x => x.onclick = () => { cSit = x.dataset.csit; cPerda = ""; cMais = 100; corpo(); });
+    box.querySelectorAll("#ft-cart [data-cperda]").forEach(x => x.onclick = () => { cPerda = x.dataset.cperda; cMais = 100; corpo(); });
+    const m = box.querySelector("#ft-cmais"); if (m) m.onclick = () => { cMais += 200; corpo(); };
+    carregarCartoes(box);
   }
 
   // Uma linha por venda, no período e na loja escolhidos lá em cima (pela data em que o cliente entrou no Kommo, igual aos números)
@@ -527,6 +596,7 @@
     box.querySelectorAll("[data-mp]").forEach(b => b.onclick = () => { mPer = b.dataset.mp; desenhar(); });
     const ml = box.querySelector("#ft-mloja"); if (ml) ml.onchange = e => { mLoja = e.target.value; desenhar(); };
     ligarVendas(box);
+    ligarCartoes(box);
     box.querySelectorAll("[data-ml]").forEach(a => a.onclick = ev => { ev.preventDefault(); mLoja = a.dataset.ml; desenhar(); ml && ml.scrollIntoView({behavior: "smooth", block: "center"}); });
     box.querySelector(".ft-hora").textContent = r && R._em ? "Atualizado " + R._em : "";
     const so = box.querySelector("#ft-op");
