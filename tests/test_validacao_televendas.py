@@ -72,6 +72,14 @@ def t_codigo_cliente():
     assert vt.juntar([], pend)[0]["validacao"] == "codigo"
 
 
+def t_pendentes_antigas():
+    h = D(2026, 12, 8); ini = D(2026, 12, 2)
+    assert vt.inicio_com_pendentes(ini, [D(2026, 12, 1), D(2026, 12, 5)], h) == D(2026, 12, 1)
+    assert vt.inicio_com_pendentes(ini, [D(2026, 12, 5)], h) == ini
+    assert vt.inicio_com_pendentes(ini, [D(2026, 10, 1)], h) == ini          # mais de 30 dias: não volta
+    assert vt.inicio_com_pendentes(ini, [], h) == ini
+
+
 def t_proibido():
     """NUNCA operador em venda que não conta no Varejo do Jonathan (TI, 08/12/2026): RECAP-PVH, RECAP-VLH, FOX-GM, equipe do Atacado."""
     base = {"tipo": 1, "atacado": False, "sem_item_varejo": False}
