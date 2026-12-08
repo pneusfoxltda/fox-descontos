@@ -4,7 +4,8 @@ name: Varejo (horários extras)
 # (seg a sex 6h40, 7h45 … 17h45, 17h55 e 18h10 · sáb 6h40, 7h45 … 11h45, 11h55 e 12h10). Este robô faz SÓ o Varejo, a mais:
 #   seg a sex: 16h25, 17h25 e 18h25 (prontos 16h30, 17h30 e 18h30) · depois da das 18h25 o FECHAMENTO (mês inteiro até hoje)
 #   domingo:   6h40 rodada completa (mês até ontem, "ontem" = sábado, hoje e a conferência com o BI), pronta às 7h
-# Disparado de fora, em ponto (o serviço do TI chama este arquivo, como faz com o Sync). Estes crons são só a reserva (o GitHub atrasa).
+# Seg a sex: o Sync das 15h45, 16h45 e 17h45 chama este robô (job acordar-robos, entrada "esperar") e ele espera até as :25.
+# Domingo 6h40: só o cron (o Sync não roda no domingo). Os crons de seg a sex são só a reserva (o GitHub atrasa).
 on:
   schedule:
     - cron: '25 20-22 * * 1-5'   # 16h25, 17h25 e 18h25 de Porto Velho (UTC−4)
@@ -15,10 +16,15 @@ on:
         description: 'Deixe vazio (o robô decide pela hora). completo = mês inteiro + conferência · hoje = só as vendas de hoje'
         type: string
         default: ''
+      esperar:
+        description: 'Hora de Porto Velho para começar (ex.: 16:25). O Sync chama este robô e ele espera a hora. Vazio = agora'
+        type: string
+        default: ''
 
 jobs:
   hora:
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     outputs:
       modo: ${{ steps.h.outputs.modo }}
       fechar: ${{ steps.h.outputs.fechar }}
@@ -28,8 +34,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODO_MAO: ${{ inputs.modo }}
+          ESPERAR: ${{ inputs.esperar }}
         run: |
           INICIO=$(gh api "repos/${{ github.repository }}/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || date -u +%FT%TZ)
+          if [ -n "$ESPERAR" ]; then
+            # espera a hora pedida (hoje, em Porto Velho), no máximo 60 min; a hora da rodada passa a ser essa
+            ALVO=$(TZ=America/Porto_Velho date -d "$(TZ=America/Porto_Velho date +%F) $ESPERAR" +%s 2>/dev/null || echo 0)
+            FALTA=$(( ALVO - $(date +%s) ))
+            if [ "$FALTA" -gt 3600 ]; then echo "Hora pedida longe demais ($ESPERAR): começo agora"; FALTA=0; fi
+            if [ "$FALTA" -gt 0 ]; then echo "Esperando até $ESPERAR (${FALTA}s)"; sleep "$FALTA"; fi
+            INICIO=$(date -u +%FT%TZ)
+          fi
           H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); M=$(TZ=America/Porto_Velho date -d "$INICIO" +%-M)
           DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
           # domingo: rodada completa (fecha o sábado) · seg a sex 18h15 ou mais: a das 18h30 e depois o fechamento · o resto: só o hoje

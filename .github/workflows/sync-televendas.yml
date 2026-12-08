@@ -490,6 +490,12 @@ jobs:
           # Validação do televendas + robô da 348 (TI, 08/12/2026: o cron das 6h00 do GitHub não rodou): acordada pelo Sync das 6h40,
           # 11h45 e 17h45 (seg–sex; sáb 6h40 e 11h45). O 17h55 não acorda de novo. Os crons do validacao-televendas.yml ficam de reserva.
           if [ "$H" = "6" ] || [ "$H" = "11" ] || { [ "$H" = "17" ] && [ "$M" -lt 50 ]; }; then acordar validacao-televendas.yml; fi
+          # Varejo a mais (TI, 08/12/2026): prontos 16h30, 17h30 e 18h30 (seg a sex). O Sync das 15h45/16h45/17h45 chama o
+          # varejo-extra.yml, que espera até as :25 e roda só o Varejo (depois da das 18h25, o fechamento do mês). O 17h55 não chama.
+          if [ "$DOW" -le 5 ] && [ "$M" -lt 50 ] && { [ "$H" = "15" ] || [ "$H" = "16" ] || [ "$H" = "17" ]; }; then
+            echo "→ acordando varejo-extra.yml (começa às $H:25)"
+            gh workflow run varejo-extra.yml --repo "$REPO" --ref main -f esperar="$H:25" || echo "⚠️ não consegui acordar varejo-extra.yml"
+          fi
           case "$H" in
             6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;
             7)  acordar avisos-ligacoes.yml ;;
