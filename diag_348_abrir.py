@@ -32,9 +32,11 @@ def chave_da_nota():
             for x in l:
                 nf = x.get("NF") or x
                 if str(nf.get("idnotafiscal")) == NOTA:
-                    m = re.search(r'Id="NFe(\d{44})"', str((nf.get("NFe") or {}).get("XMLNFE") or ""))
-                    print("campos do bloco NFe:", sorted((nf.get("NFe") or {}).keys()))
-                    return m.group(1) if m else None
+                    ch = re.sub(r"\D", "", str((nf.get("NFe") or {}).get("chaveacessonfe") or ""))
+                    if len(ch) != 44:
+                        m = re.search(r'Id="NFe(\d{44})"', str((nf.get("NFe") or {}).get("XMLNFE") or ""))
+                        ch = m.group(1) if m else None
+                    return ch
             if len(l) < 100:
                 return None
 
@@ -67,7 +69,9 @@ async def main():
         await page.goto(URL, wait_until="domcontentloaded", timeout=30000)
         await page.wait_for_timeout(2500)
         await page.fill("#ctl00_ctl00_Corpo_Corpo_oPrinc_EdtFiltroValor", chave)
-        await page.click("#ctl00_ctl00_Corpo_Corpo_oPrinc_BtnFiltro", force=True)
+        # o botão "Ir" é escondido: a lupa da tela dispara ele por baixo (igual ao onclick da tela)
+        await page.evaluate("() => document.getElementById('ctl00_ctl00_Corpo_Corpo_oPrinc_BtnFiltro').click()")
+        await page.wait_for_load_state("domcontentloaded")
         await page.wait_for_timeout(4000)
         linhas = await page.evaluate("() => [...document.querySelectorAll('tr')].filter(t => t.innerText.includes('DET')).length")
         print("linhas na lista depois da busca pela chave:", linhas)
