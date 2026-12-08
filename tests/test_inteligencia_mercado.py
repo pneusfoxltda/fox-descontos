@@ -237,6 +237,14 @@ def t_quantidade_da_api():
                                  cancelada=ma_real.cancelada, _dia=ma_real._dia)
     r = im.notas_por_os(fake, None, None, D(2026, 12, 1), D(2026, 12, 7))
     assert dict(r[("201", "105616")]["meds"]) == {"185/65R15": 2.0}, r
+    # com o XML da NF-e (o que a API devolve em NF.NFe.XMLNFE): a medida e a quantidade vêm dele, sem precisar do BI
+    im.NF_MEDS.clear(); im.NF_VENDAS.clear()
+    nota["NF"]["NFe"] = {"XMLNFE": '<NFe><infNFe><dest><xNome>CLIENTE</xNome></dest><det nItem="1"><prod><cProd>66100</cProd>'
+                                   '<xProd>185/65R15 LISO ENZO G1 TL 88H - SUNSET70 SEM GTIN</xProd><qCom>2.0000</qCom></prod></det>'
+                                   '<det nItem="2"><prod><cProd>9</cProd><xProd>VALVULA</xProd><qCom>2.0000</qCom></prod></det></infNFe></NFe>'}
+    assert im.itens_do_xml(nota["NF"]) == [("185/65R15 LISO ENZO G1 TL 88H - SUNSET70 SEM GTIN", 2.0), ("VALVULA", 2.0)]
+    r = im.notas_por_os(fake, None, None, D(2026, 12, 1), D(2026, 12, 7))
+    assert dict(r[("201", "105616")]["meds"]) == {"185/65R15": 2.0}, r
     im.NF_MEDS.clear(); im.NF_VENDAS.clear()
 
 
