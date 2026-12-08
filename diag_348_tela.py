@@ -43,8 +43,9 @@ async def main():
                         print("  ", {k: v for k, v in c.items() if v not in (None, "", False) and k != "vis"})
             except Exception as e:
                 print("   erro", type(e).__name__)
-        txt = re.sub(r"\s+", " ", await page.inner_text("body"))[:1500]
-        print("\ntextos da tela:", txt)
+        # NUNCA imprimir o texto da tela: a lista da 348 mostra nomes de clientes (registro público). Só os títulos das colunas:
+        cab = await page.evaluate("() => [...document.querySelectorAll('th')].map(t => t.innerText.trim()).filter(Boolean)")
+        print("\ncolunas da tabela:", cab[:30])
         await b.close()
 
 asyncio.run(main())
