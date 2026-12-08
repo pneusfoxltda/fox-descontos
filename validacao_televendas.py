@@ -64,15 +64,7 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
         for t in c["tels"]:
             por_tel[t].append(c)
     cont = defaultdict(int)
-    vendas = {}
-    for n in notas:
-        if not (ini_v <= n["dia"] <= fim_v) or n.get("tipo") not in TIPOS_VAREJO or not n.get("os"):
-            continue
-        k = (n["loja"], n["os"])
-        v = vendas.setdefault(k, dict(n, valor=0.0))
-        v["valor"] += float(n["valor"] or 0)
-        v["tels"] = set(v["tels"]) | set(n["tels"])
-        v["dia"] = min(v["dia"], n["dia"])
+    vendas = _juntar_notas(notas, ini_v, fim_v)
     pend, resol = [], []
     for k, v in vendas.items():
         cands = sorted({c["cotacao"]: c for t in v["tels"] for c in por_tel.get(t, []) if c["data"] <= v["dia"]}.values(),
@@ -86,11 +78,8 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
         c = cands[0]                                    # a 1ª cotação no período: quem atendeu primeiro (TI, 08/12/2026)
-        cont["sem_operador"] += 1
-        pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"),
-                     "dia": v["dia"].isoformat(), "valor": round(v["valor"], 2), "operador_cod": c["op"]["codigo"],
-                     "operador_nome": c["op"]["nome"], "cotacao": c["cotacao"], "cotacao_dia": c["data"].isoformat(),
-                     "cotacao_os": str(info.get("cot") or "") or None})
+        cont["proibido" if v.get("motivo") else "sem_operador"] += 1
+        pend.append(_linha(k, v, info, c["op"], {"cotacao": c["cotacao"], "cotacao_dia": c["data"].isoformat()}))
     return pend, resol, dict(cont)
 
 
@@ -98,14 +87,7 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
     """ant = {código do cliente: [{dia, op, os, loja, loja_nome, nota}]} (vendas com operador do televendas desde o início da janela)
     → (pendentes, resolvidas, contagens) da validação pelo código do cliente. Uma linha por (loja, O.S.)."""
     cont = defaultdict(int)
-    vendas = {}
-    for n in notas:
-        if not (ini_v <= n["dia"] <= fim_v) or n.get("tipo") not in TIPOS_VAREJO or not n.get("os"):
-            continue
-        k = (n["loja"], n["os"])
-        v = vendas.setdefault(k, dict(n, valor=0.0))
-        v["valor"] += float(n["valor"] or 0)
-        v["dia"] = min(v["dia"], n["dia"])
+    vendas = _juntar_notas(notas, ini_v, fim_v)
     pend, resol = [], []
     for k, v in vendas.items():
         cod = str(v.get("cli") or "").strip()
@@ -120,11 +102,9 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
         a = min(refs, key=lambda a: (a["dia"], a["os"]))      # quem vendeu PRIMEIRO no período (TI, 08/12/2026)
-        cont["sem_operador"] += 1
-        pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"), "dia": v["dia"].isoformat(),
-                     "valor": round(v["valor"], 2), "operador_cod": a["op"]["codigo"], "operador_nome": a["op"]["nome"],
-                     "validacao": "codigo", "ref_os": a["os"], "ref_nota": a.get("nota") or None, "ref_dia": a["dia"].isoformat(),
-                     "ref_loja": a.get("loja_nome") or a["loja"], "cotacao_os": str((os_info.get(k) or {}).get("cot") or "") or None})
+        cont["proibido" if v.get("motivo") else "sem_operador"] += 1
+        pend.append(_linha(k, v, os_info.get(k), a["op"], {"validacao": "codigo", "ref_os": a["os"], "ref_nota": a.get("nota") or None,
+                                                           "ref_dia": a["dia"].isoformat(), "ref_loja": a.get("loja_nome") or a["loja"]}))
     return pend, resol, dict(cont)
 
 
@@ -139,6 +119,50 @@ def juntar(pend_tel: list, pend_cod: list) -> list:
         else:
             por[k] = p
     return list(por.values())
+
+
+def motivo_proibido(v: dict):
+    """Só pode receber operador a venda que CONTA no Varejo do Jonathan (TI, 08/12/2026: "nunca" em RECAP-PVH, RECAP-VLH, FOX-GM…):
+    loja do Varejo (8 lojas) · tipo de preço VAREJO (1/11) · não é da equipe do Atacado · tem item que conta no Varejo.
+    → None (pode) ou o motivo (vai para "🚫 Proibido incluir", o robô da 348 nunca mexe)."""
+    from varejo_filtros import LOJAS_VAREJO
+    if str(v.get("loja")) not in LOJAS_VAREJO:
+        return f"Loja fora do Varejo ({v.get('loja_nome') or v.get('loja')})"
+    if v.get("tipo") not in TIPOS_VAREJO:
+        return f"Tipo de preço não é Varejo ({v.get('tipo')})"
+    if v.get("atacado"):
+        return "Venda da equipe do Atacado"
+    if v.get("sem_item_varejo"):
+        return "Nenhum item conta no Varejo"
+    return None
+
+
+def _juntar_notas(notas: list, ini_v: date, fim_v: date) -> dict:
+    """Notas → uma venda por (loja, O.S.). Conta no Varejo se ALGUMA nota da O.S. conta (motivo da 1ª, senão)."""
+    vendas = {}
+    for n in notas:
+        if not (ini_v <= n["dia"] <= fim_v) or not n.get("os"):
+            continue
+        k = (n["loja"], n["os"])
+        v = vendas.get(k)
+        if v is None:
+            v = vendas[k] = dict(n, valor=0.0, tels=set(n["tels"]), motivo=motivo_proibido(n))
+        else:
+            v["tels"] = set(v["tels"]) | set(n["tels"])
+            v["dia"] = min(v["dia"], n["dia"])
+            if v["motivo"] and not motivo_proibido(n):
+                v["motivo"] = None
+        v["valor"] += float(n["valor"] or 0)
+    return vendas
+
+
+def _linha(k, v, info, op, extra) -> dict:
+    out = {"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"), "dia": v["dia"].isoformat(),
+           "valor": round(v["valor"], 2), "operador_cod": op["codigo"], "operador_nome": op["nome"],
+           "cotacao_os": str((info or {}).get("cot") or "") or None, **extra}
+    if v.get("motivo"):
+        out.update(situacao="proibido", motivo_proibido=v["motivo"])
+    return out
 
 
 # ── Leitura ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -159,6 +183,8 @@ def ler_cotacoes(cli, seg, ini: date, fim: date, operadores: list) -> list:
 
 
 def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
+    from varejo_filtros import fora_do_varejo, vendedor_do_atacado
+    from resultados_varejo import cadastro_carro
     import movere_api as ma
     import inteligencia_mercado as im
     convertidas, os_info, notas = set(), {}, []
@@ -168,6 +194,7 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
         tok = ma.login(c)
         lojas = ma.lojas(c, tok)
         nomes = im.nomes_lojas(ma, c, tok)
+        cad = cadastro_carro(c, tok)                      # pneus de carro: a mesma regra do Varejo do Jonathan
         for st in (2, 1):
             for x in ma.buscar_paralelo(c, tok, "/api/ConsultaOrcamentos", ini_os, fim_v, {"status": st}, lojas_=lojas):
                 o = x.get("orcamento") or x
@@ -197,7 +224,10 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
             notas.append({"loja": lj, "loja_nome": nomes.get(lj, lj), "os": str(cm.get("idorcamento") or ""),
                           "nota": str(nf.get("idnotafiscal") or ""), "dia": ma._dia(nf.get("dtaemissao")),
                           "valor": float(nf.get("valortotalnota") or 0), "tels": tels8(cl.get("fonecelular"), cl.get("fonecom")),
-                          "tipo": tipo, "cli": str(cl.get("idclifor") or "").strip()})
+                          "tipo": tipo, "cli": str(cl.get("idclifor") or "").strip(),
+                          "atacado": vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")),
+                          "sem_item_varejo": bool(nf.get("Produtos")) and all(fora_do_varejo(p.get("codigo"), p.get("descricao"), cad)
+                                                                             for p in nf.get("Produtos") or [])})
             if str(cl.get("idclifor") or "").strip():
                 tel_por_cod[str(cl.get("idclifor")).strip()] |= tels8(cl.get("fonecelular"), cl.get("fonecom"))
     notas = [n for n in notas if n["dia"]]
@@ -233,11 +263,13 @@ def main() -> int:
         p2, r2, c2 = cruzar_codigo(ant, genericos, os_info, notas, ini_v, ontem)
         for nome, p_, c_ in (("📞 8 dígitos (cotação)", p1, c1), ("🪪 código do cliente (venda anterior)", p2, c2)):
             print(f"📊 {nome}: batem {c_.get('batem', 0)} · já com operador {c_.get('ja_tem_operador', 0)} · SEM operador (para validar): "
-                  f"{c_.get('sem_operador', 0)} · R$ {sum(p['valor'] for p in p_):,.2f}")
+                  f"{c_.get('sem_operador', 0)} · R$ {sum(p['valor'] for p in p_ if p.get('situacao') != 'proibido'):,.2f} · "
+                  f"🚫 proibido incluir (não conta no Varejo): {c_.get('proibido', 0)}")
         pend = juntar(p1, p2)
         resol = [r for r in {(x["loja_cod"], x["os"]): x for x in r1 + r2}.values()]
-        print(f"📊 lista: {len(pend)} vendas para validar (nas duas: {sum(1 for p in pend if p['validacao'] == 'ambos')}) · "
-              f"R$ {sum(p['valor'] for p in pend):,.2f}")
+        ok = [p for p in pend if p.get("situacao") != "proibido"]
+        print(f"📊 lista: {len(ok)} vendas para validar (nas duas: {sum(1 for p in ok if p['validacao'] == 'ambos')}) · "
+              f"R$ {sum(p['valor'] for p in ok):,.2f} · 🚫 proibido incluir: {len(pend) - len(ok)}")
         if DRY:
             print("TESTE: nada foi gravado."); return 0
         gravar(cli, seg["SUPABASE_SERVICE_KEY"], pend, resol)

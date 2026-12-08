@@ -770,7 +770,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora que **vendeu PRIMEIRO** para ele no período (TI,
   08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
   "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
-  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar. A API do Movere
+  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar.
+  **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
+  que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
+  preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
+  `validacao_marcar` não mexe em `proibido` e o `lancar_348.py` só pega as 8 lojas (trava a mais).
+  **🤖 Robô da 348** (`lancar_348.py`, AINDA DESLIGADO, sem workflow): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
+  escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
+  (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
+  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
+  menos o Salvar (diag parte 47: 27 de 27 prontas para salvar em 08/12/2026). Ligar só depois do TI aprovar, com 1 venda primeiro (SO_UMA=1). A API do Movere
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere
   (rotina348 em `/foxpneus/rotinas/003/rotina348.aspx`, filtro `EdtFiltroValor` + `BtnFiltro`, botão "DET" por nota, "Alterar"), em preparação;
