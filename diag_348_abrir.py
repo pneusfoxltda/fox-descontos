@@ -68,23 +68,41 @@ async def main():
         await st.login(page)
         await page.goto(URL, wait_until="domcontentloaded", timeout=30000)
         await page.wait_for_timeout(2500)
-        await page.fill("#ctl00_ctl00_Corpo_Corpo_oPrinc_EdtFiltroValor", chave)
-        # o botão "Ir" é escondido: a lupa da tela dispara ele por baixo (igual ao onclick da tela)
+        AVISO = """() => [...document.querySelectorAll('.alertify .ajs-content, .ajs-dialog .ajs-content')].map(e => e.innerText.trim().slice(0, 150))"""
+        FECHA = """() => document.querySelectorAll('.alertify .ajs-close, .ajs-button.ajs-ok').forEach(b => b.click())"""
+        print("aviso ao abrir a 348:", await page.evaluate(AVISO))
+        await page.evaluate(FECHA)
+        for nome, valor in (("número da nota", NOTA), ("chave de acesso", chave)):
+            await page.goto(URL, wait_until="domcontentloaded", timeout=30000)
+            await page.wait_for_timeout(2500)
+            await page.evaluate(FECHA)
+            await page.fill("#ctl00_ctl00_Corpo_Corpo_oPrinc_EdtFiltroValor", valor)
+            await page.evaluate("() => document.getElementById('ctl00_ctl00_Corpo_Corpo_oPrinc_BtnFiltro').click()")
+            await page.wait_for_load_state("domcontentloaded")
+            await page.wait_for_timeout(4000)
+            avisos = await page.evaluate(AVISO)
+            await page.evaluate(FECHA)
+            linhas = await page.evaluate("""(n) => [...document.querySelectorAll('tr')].filter(t => t.innerText.includes('DET')).map(t => {
+                const td = [...t.querySelectorAll('td')].map(x => x.innerText.trim());
+                return {estab: td[0] || '', nota_bate: td.some(x => x === n)}; })""", NOTA)
+            print(f"\n🔎 busca pelo {nome}: {len(linhas)} linha(s) · avisos {avisos} · {linhas[:5]}")
+        # abrir a nota (busca pelo número): escolher a linha de PARINTINS e clicar em Alterar, pelo JavaScript da tela
+        await page.goto(URL, wait_until="domcontentloaded", timeout=30000)
+        await page.wait_for_timeout(2500)
+        await page.evaluate(FECHA)
+        await page.fill("#ctl00_ctl00_Corpo_Corpo_oPrinc_EdtFiltroValor", NOTA)
         await page.evaluate("() => document.getElementById('ctl00_ctl00_Corpo_Corpo_oPrinc_BtnFiltro').click()")
         await page.wait_for_load_state("domcontentloaded")
         await page.wait_for_timeout(4000)
-        linhas = await page.evaluate("() => [...document.querySelectorAll('tr')].filter(t => t.innerText.includes('DET')).length")
-        print("linhas na lista depois da busca pela chave:", linhas)
-        await listar(page, "LISTA depois da busca")
-        # abrir a nota: clicar na linha e depois em "Alterar" (o botão pede um registro escolhido)
-        tr = page.locator("tr", has_text="DET").first
-        if await tr.count():
-            await tr.click()
-            await page.wait_for_timeout(1000)
-        alterar = page.locator("button", has_text="Alterar").first
-        if await alterar.count():
-            await alterar.click()
-            await page.wait_for_timeout(5000)
+        await page.evaluate(FECHA)
+        ok = await page.evaluate("""(n) => { const t = [...document.querySelectorAll('tr')].find(t => t.innerText.includes('DET') && t.innerText.includes('PARINTINS') && t.innerText.includes(n));
+            if (!t) return 'linha não achada'; const td = t.querySelector('td'); (td || t).click(); return 'linha clicada: ' + (t.className || '') + ' ' + (t.getAttribute('onclick') || '').slice(0, 60); }""", NOTA)
+        print("\n", ok)
+        await page.wait_for_timeout(1500)
+        print("aviso depois de clicar na linha:", await page.evaluate(AVISO)); await page.evaluate(FECHA)
+        await page.evaluate("() => { const b = [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Alterar'); if (b) b.click(); }")
+        await page.wait_for_timeout(6000)
+        print("aviso depois de Alterar:", await page.evaluate(AVISO))
         await listar(page, "TELA DA NOTA depois de Alterar (nada preenchido, nada salvo)")
         await b.close()
 
