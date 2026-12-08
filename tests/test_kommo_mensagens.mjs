@@ -41,3 +41,7 @@ assert.equal(w.length, 1); assert.deepEqual([w[0].lead, w[0].cliente, w[0].em], 
 assert.equal(f.doWebhook(new URLSearchParams({"message[add][0][text]": "⦿ x", "message[add][0][entity_id]": "5", "message[add][0][type]": "outgoing"}))[0].cliente, false);
 fs.unlinkSync(tmp);
 console.log("✅ test_kommo_mensagens: tudo certo");
+// Outros jeitos de escrever (TI, 08/12/2026)
+for (const t of ["Pneu 185/65-R15", "185/65 15", "185x65 r15", "185/65r-15"]) assert.deepStrictEqual([...f.medidas(t)], ["185/65R15"], t);
+for (const t of ["185.65.15", "custa 185,65", "185/65 150"]) assert.deepStrictEqual([...f.medidas(t)], [], t);
+console.log("✅ formatos ok (função do webhook)");
