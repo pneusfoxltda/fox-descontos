@@ -25,6 +25,15 @@ with httpx.Client(timeout=240) as c:
         d = ma._dia(nf.get("dtaemissao"))
         print(f"   loja {x.get('_loja')} · emissão {d} · tipo {ma.tipo_nota(nf)} · cancelada {ma.cancelada(nf)} · valor {nf.get('valortotalnota')} · "
               f"descrição '{nf.get('descricaoentradaesaida')}' · O.S. {cm.get('idorcamento')} · tipopreco {cm.get('tipopreco')} · campos Comercial {sorted(cm.keys())}")
+        print(f"   chaves do registro: {sorted(x.keys())} · chaves NF: {sorted(k for k in nf.keys())}")
+        for nome in ("Produtos", "produtos", "Itens", "itens"):
+            for onde, d in (("NF", nf), ("raiz", x)):
+                v = d.get(nome)
+                if v is not None:
+                    it = (v[0] if isinstance(v, list) and v else v)
+                    print(f"   {onde}.{nome}: tipo {type(v).__name__} · {len(v) if hasattr(v, '__len__') else ''} · chaves do 1º: {sorted(it.keys()) if isinstance(it, dict) else it}")
+                    if isinstance(it, dict):
+                        print(f"      descrições: {[str(i.get('descricao') or i.get('descricaoproduto') or i.get('nome') or '')[:60] for i in (v if isinstance(v, list) else [v])][:5]}")
         os_num = str(cm.get("idorcamento") or "")
         for st in (2, 1, 3, 4, 0):
             try:
