@@ -7,20 +7,12 @@ venda não conta para a operadora. Este robô faz o "PROCV" do TI, todo dia de m
     que NÃO viraram venda (o nº da cotação não está em nenhuma O.S. da API, ConsultaOrcamentos status 2 e 1);
   · × vendas do VAREJO (tipo de preço 1 e 11) dos últimos 7 dias de todas as lojas (API, NotasFiscaisEmitidas, sem canceladas),
     pelos 8 últimos dígitos do telefone (celular ou comercial do cadastro da nota); a venda tem de ser no dia da cotação ou depois;
-<<<<<<< HEAD
-  · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da cotação mais recente.
-  · 🪪 Validação pelo CÓDIGO DO CLIENTE (TI, 08/12/2026): o cliente já comprou com o televendas (O.S. com operador, a cotação já virou venda e
-    não aparece no PROCV) e volta a comprar na loja sem operador: o mesmo código do cliente com venda do televendas desde o dia 1º de dois
-    meses atrás → a operadora da venda anterior mais recente. Código de "consumidor final" (usado por mais de 5 telefones) fica fora.
-    A mesma venda nas duas validações: vale a da cotação ("ambos").
-=======
   · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da 1ª cotação (quem atendeu primeiro).
   · 🪪 Validação pelo CÓDIGO DO CLIENTE (TI, 08/12/2026): o cliente já comprou com o televendas (O.S. com operador, a cotação já virou venda e
     não aparece no PROCV) e volta a comprar na loja sem operador: o mesmo código do cliente com venda do televendas desde o dia 1º de dois
     meses atrás → a operadora que vendeu PRIMEIRO para ele no período (TI, 08/12/2026: "já passou por ela"). Código de "consumidor final"
     (usado por mais de 5 telefones) fica fora. A mesma venda nas duas validações ("ambos"): vale a de quem vendeu primeiro (a cotação dele
     não foi usada; se tivesse sido, a O.S. já teria operador e a venda nem entraria).
->>>>>>> origin/main
 Grava em validacao_televendas (SQL 52). A API do Movere NÃO grava operador (conferido no Swagger em 08/12/2026); quem coloca é a rotina 348
 (pela tela, robô em preparação). Registro público: só contagens. Sem gravar: DRY_RUN=1.
 Segredos: ANALYTICS_LOGIN, ANALYTICS_SENHA, SUPABASE_SERVICE_KEY, MOVERE_API_*.
@@ -93,11 +85,7 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
             cont["ja_tem_operador"] += 1
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
-<<<<<<< HEAD
-        c = cands[-1]                                   # a cotação mais recente antes da venda
-=======
         c = cands[0]                                    # a 1ª cotação no período: quem atendeu primeiro (TI, 08/12/2026)
->>>>>>> origin/main
         cont["sem_operador"] += 1
         pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"),
                      "dia": v["dia"].isoformat(), "valor": round(v["valor"], 2), "operador_cod": c["op"]["codigo"],
@@ -131,11 +119,7 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
             cont["ja_tem_operador"] += 1
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
-<<<<<<< HEAD
-        a = max(refs, key=lambda a: (a["dia"], a["os"]))
-=======
         a = min(refs, key=lambda a: (a["dia"], a["os"]))      # quem vendeu PRIMEIRO no período (TI, 08/12/2026)
->>>>>>> origin/main
         cont["sem_operador"] += 1
         pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"), "dia": v["dia"].isoformat(),
                      "valor": round(v["valor"], 2), "operador_cod": a["op"]["codigo"], "operador_nome": a["op"]["nome"],
@@ -145,21 +129,13 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
 
 
 def juntar(pend_tel: list, pend_cod: list) -> list:
-<<<<<<< HEAD
-    """A mesma venda nas duas validações: fica a da cotação (prova mais forte), marcada "ambos", com a venda anterior junto."""
-=======
     """A mesma venda nas duas validações ("ambos"): vale a operadora que VENDEU primeiro para o cliente (TI, 08/12/2026), com a cotação junto."""
->>>>>>> origin/main
     por = {(p["loja_cod"], p["os"]): dict(p, validacao="telefone") for p in pend_tel}
     for p in pend_cod:
         k = (p["loja_cod"], p["os"])
         if k in por:
-<<<<<<< HEAD
-            por[k].update(validacao="ambos", ref_os=p["ref_os"], ref_nota=p["ref_nota"], ref_dia=p["ref_dia"], ref_loja=p["ref_loja"])
-=======
             por[k].update(validacao="ambos", operador_cod=p["operador_cod"], operador_nome=p["operador_nome"],
                           ref_os=p["ref_os"], ref_nota=p["ref_nota"], ref_dia=p["ref_dia"], ref_loja=p["ref_loja"])
->>>>>>> origin/main
         else:
             por[k] = p
     return list(por.values())

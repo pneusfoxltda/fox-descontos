@@ -9,13 +9,8 @@
   const SIT = {pendente: ["⏳ Para lançar na 348", "#b45309"], erro: ["🔴 Erro ao lançar", "#b91c1c"],
                lancado: ["✅ Lançado pelo robô", "#15803d"], resolvido: ["✅ Já tem operador", "#15803d"]};
   let L = null, filtro = "", aba = "telefone";
-<<<<<<< HEAD
-  const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da cotação mais recente."],
-                codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a da venda anterior mais recente. Código de consumidor final fica fora."]};
-=======
   const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da 1ª cotação no período (quem atendeu primeiro)."],
                 codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a que vendeu PRIMEIRO para ele no período (já passou por ela). Código de consumidor final fica fora."]};
->>>>>>> origin/main
   // o mesmo visual das Estatísticas (copiado do funil-televendas.js, só trocando o #funil-tv)
   const CSS = `
   #valid-tv{margin-top:28px}#valid-tv[hidden]{display:none}
@@ -61,11 +56,7 @@
     if (Object.keys(op).length) h += `<div style="font-size:12.5px;margin:4px 0 10px">${Object.entries(op).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<b>${E(k)}</b>: ${o.n} · ${brl(o.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
     if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro nos últimos 7 dias.</div>`;
     const ref = x => aba === "telefone"
-<<<<<<< HEAD
-      ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 também pelo código</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
-=======
       ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 já comprou com o televendas em ${dm(x.ref_dia)}: vale quem vendeu primeiro</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
->>>>>>> origin/main
       : `<td>${dm(x.ref_dia)} · ${E(x.ref_loja || "")}<br><small style="color:#64748b">O.S. ${E(x.ref_os || "")}${x.ref_nota ? " · nota " + E(x.ref_nota) : ""}</small>${x.validacao === "ambos" ? `<br><small>📞 também pela cotação ${E(x.cotacao || "")}</small>` : ""}</td>`;
     h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th>${aba === "telefone" ? "<th>Cotação do televendas</th><th>Cotação da loja</th>" : "<th>Venda anterior com o televendas</th>"}<th style="text-align:left">Situação</th></tr>` +
       S.sort((a, b) => (b.dia || "").localeCompare(a.dia || "") || Number(b.valor) - Number(a.valor)).map(x => {
