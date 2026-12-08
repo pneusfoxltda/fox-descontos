@@ -15,7 +15,7 @@ JS = """() => {
   const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   const rot = e => { const l = e.id && document.querySelector(`label[for="${e.id}"]`); if (l) return l.innerText.trim().slice(0, 40);
     const td = e.closest('td'); const p = td && td.previousElementSibling; const t = p ? p.innerText.trim() : '';
-    return /^[A-Za-zÀ-ú .\\/0-9?]{2,40}$/.test(t) ? t : ''; };
+    return /(origem|destino|vendedor|pr[ée].?venda|operador|op\\.|nota|s[ée]rie|chave|filtro|estab|item|alterar|todos)/i.test(t) && t.length <= 40 ? t : ''; };
   return [...document.querySelectorAll('input,select,textarea,button,a[onclick]')].filter(vis).map(e => ({
     tag: e.tagName, id: e.id, type: e.getAttribute('type'),
     botao: (e.tagName === 'BUTTON' || e.type === 'submit' || e.type === 'button') ? (e.innerText || e.value || '').trim().slice(0, 30) : '',
