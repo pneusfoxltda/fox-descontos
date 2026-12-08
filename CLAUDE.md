@@ -748,6 +748,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vendeu · data · valor · como achou (📞 telefone · 🧾 cotação virou O.S. · 🪪 cadastro; "operador do televendas na O.S."; "O.S. aberta, sem nota";
   ⚠️ não aparece que recebeu o preço). Segue o período e a loja escolhidos em cima (pela data de entrada no Kommo), busca por nº e filtro por
   caminho. `lista_vendas` no robô (só números, nada de nome nem telefone). Sem o SQL 50 o robô avisa e segue.
+  **🗂️ Clicar na medida + "Vendidos no período"** (TI, 08/12/2026; SQL **`51_mercado_cartoes.sql`**, tabela `mercado_cartoes`, só o admin lê;
+  o robô troca a lista inteira em partes de 2000 por `mercado_cartoes_trocar(p_linhas, p_limpar)`): `lista_cartoes` grava cada cartão com medida
+  (entrou, loja, medidas, segmentos, recebeu o preço e quando, fechou, 1ª compra e valor, tipo de perda, motivo do Kommo, se a conversa foi lida e a
+  última frase curta do cliente com números → ••••). Na tela, a medida da tabela "As 10 medidas mais procuradas" é um link (🔎) e há a caixa "Outra
+  medida": abre `#ft-cart` com os cartões daquela medida no período/loja (filtros ✅ Fecharam · ❌ Receberam o preço e não fecharam, com os 6 motivos
+  · ⚪ Não aparece que receberam o preço), link para o Kommo. **Vendidos no período** (`vendidos_por_medida`; `mercado_resumo.dados.vendidos` e
+  `vendidos_lojas`): todas as vendas do televendas no período PELO DIA DA VENDA, por medida dos itens da nota (`notas_por_os` guarda `meds`): as
+  contadas num cartão (mesmo de quem entrou antes) + as sem cartão; loja = a do cartão, sem cartão a que vendeu. Coluna na tabela das medidas e
+  linha "🏆 Medidas mais vendidas no período". "Fechadas" e a conversão continuam pela ENTRADA (quem chamou em 30/11 e comprou em 05/12 não aparece
+  em "Este mês" de dezembro, mas aparece nos Vendidos de dezembro). Sem o SQL 51 o robô avisa e segue.
   **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: conferido 07/12/2026 (nota 398459, Kessya): a 348 muda **na hora** o
   `comercial.idoperador` da O.S. na API. **📞 Vendas com operador do televendas sem cartão do Kommo** (TI, 07/12/2026; sem SQL novo):
   `vendas_sem_cartao` pega as O.S. com operador de `televendas_config.OPERADORES` (desde 01/09) que não ligaram a nenhum cartão com medida
