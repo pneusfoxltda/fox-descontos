@@ -57,7 +57,9 @@ LOJA_MOVERE_KOMMO = {"1": "Matriz (Porto Velho)", "5": "Ji-Paraná", "6": "Cacoa
 ORIGENS_SEM_CARTAO = ["cartao_sem_medida", "cotacao_outro_tel", "inserido_validacao", "antes_do_cartao"]
 DETALHES = {}
 COT_TV = set()
-NF_CANCELADAS, NF_VENDAS = set(), set()      # nº das notas canceladas / de venda válidas na API (conferência profunda, TI 07/12/2026)                                # todos os nºs de cotação do televendas (782403) lidos na rodada
+NF_CANCELADAS, NF_VENDAS = set(), set()
+NF_MEDS = defaultdict(Counter)                # nº da nota → medidas vendidas pelo "Item" do BI 742591 (a API às vezes traz "II E IPI EM GM")
+CLI_MEDS = defaultdict(Counter)               # (código do cliente, dia) → idem, quando o BI não traz o nº da nota      # nº das notas canceladas / de venda válidas na API (conferência profunda, TI 07/12/2026)                                # todos os nºs de cotação do televendas (782403) lidos na rodada
 
 
 # ── Regras (sem rede, testadas em tests/test_inteligencia_mercado.py) ─────────────────────────────────────────────────
@@ -307,7 +309,7 @@ def vendidos_por_medida(com: list, os_lista: list, contadas: set, sc_ids: set, d
         lj = loja_de.get(i) or LOJA_MOVERE_KOMMO.get(str(x.get("loja_cod") or "")) or (x.get("loja") or "Outra loja")
         for m, q in x["meds"].items():
             for alvo in (geral[m], lojas[lj][m]):
-                alvo["vendas"] += 1; alvo["pneus"] += int(round(q))
+                alvo["vendas"] += 1; alvo["pneus"] += int(round(q or 0))     # 0 = o BI não trouxe a quantidade
     return {"geral": dict(geral), "lojas": {k: dict(v) for k, v in lojas.items()}}
 
 
@@ -485,6 +487,8 @@ def vendas_analytics(linhas, v_tel, v_cod, tel_por_cod) -> int:
     i_val = next((i for i, c in enumerate(cab) if "fatur" in c or "valor" in c), None)
     i_nf = next((i for i, c in enumerate(cab) if "notafiscal" in c.replace(" ", "")), None)
     i_lj = next((i for i, c in enumerate(cab) if "estabelec" in c or c == "loja"), None)
+    i_it = next((i for i, c in enumerate(cab) if c == "item" or c.startswith("item ") or c.startswith("descri")), None)
+    i_q = next((i for i, c in enumerate(cab) if c.startswith("quant") or c.startswith("qtd") or c.startswith("qtde")), None)
     n = 0
     for r in linhas[1:]:
         d = cv.data_br(r[0]) if r else None
@@ -497,6 +501,12 @@ def vendas_analytics(linhas, v_tel, v_cod, tel_por_cod) -> int:
         cod = str(r[i_cod]).strip() if i_cod is not None and i_cod < len(r) else ""
         nf = str(r[i_nf]).strip() if i_nf is not None and i_nf < len(r) else ""
         lj = str(r[i_lj]).strip() if i_lj is not None and i_lj < len(r) else ""
+        if i_it is not None and i_it < len(r) and (nf or cod):            # medida vendida pelo nome do item no BI
+            q = cv.numero_br(r[i_q]) if i_q is not None and i_q < len(r) else 0.0
+            for m in medidas(r[i_it]):
+                for alvo in ([NF_MEDS[nf]] if nf else []) + ([CLI_MEDS[(cod, d)]] if cod else []):
+                    alvo[m] += q if q > 0 else 0.0
+                    alvo["_linhas"] += 1
         for k in tels:
             v_tel[k].append((d, val, False, nf, lj))
         if cod and cod not in ("0", "1"):
@@ -585,14 +595,22 @@ def notas_por_os(ma, c, tok, ini: date, fim: date):
             k = (str(x.get("_loja") or ""), str((nf.get("Comercial") or {}).get("idorcamento") or ""))
             if not k[1]:
                 continue
-            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter()})
+            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter(),
+                                   "cli": str((nf.get("Cliente") or {}).get("idclifor") or "")})
             r["valor"] += float(nf.get("valortotalnota") or 0)
             for p in nf.get("Produtos") or []:                 # medidas de pneu vendidas (coluna "Vendidos no período")
                 for m in medidas(str(p.get("descricao") or "")):
                     r["meds"][m] += float(p.get("quantidade") or 0) or 1
             d = ma._dia(nf.get("dtaemissao"))
             r["dia"] = min([y for y in (r["dia"], d) if y], default=None)
-        print(f"🧾 Notas de venda da API: {len(NF_VENDAS)} · canceladas {len(NF_CANCELADAS)} ({time.time() - t0:.0f}s)")
+        # Item com nome que não diz o produto ("II E IPI EM GM", "COD FAB ANTIGO…"): usa a medida do Item do BI 742591 pela nota
+        bi = 0
+        for r in out.values():
+            achou = NF_MEDS.get(r["nota"]) or CLI_MEDS.get((r["cli"], r["dia"]))
+            if not r["meds"] and achou:
+                r["meds"] = Counter({m: (q or 0.0) for m, q in achou.items() if m != "_linhas"})
+                bi += 1
+        print(f"🧾 Notas de venda da API: {len(NF_VENDAS)} · canceladas {len(NF_CANCELADAS)} · medida pelo BI em {bi} O.S. ({time.time() - t0:.0f}s)")
         return out
     except Exception as e:
         print(f"⚠️ Não li as notas da API ({type(e).__name__}): o valor fica o da O.S.")
