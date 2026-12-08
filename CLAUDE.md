@@ -775,7 +775,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
   `validacao_marcar` não mexe em `proibido` e o `lancar_348.py` só pega as 8 lojas (trava a mais).
-  **🤖 Robô da 348** (`lancar_348.py`, AINDA DESLIGADO, sem workflow): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
+  **🤖 Robô da 348** (`lancar_348.py`; LIGADO no job `lancar` do `validacao-televendas.yml`, logo depois de cada validação, TI 08/12/2026 depois de conferir a nota 398473 de PARINTINS → Graziele; só vendas conferidas nas últimas 4 h; entrada `lancar` desliga à mão): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
   escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
   (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
   "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo

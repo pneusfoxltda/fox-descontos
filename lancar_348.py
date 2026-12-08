@@ -29,8 +29,12 @@ AVISO = "() => [...document.querySelectorAll('.alertify .ajs-content')].map(e =>
 
 
 def pendentes(cli, chave) -> list:
+    # só as conferidas pela validação mais recente (últimas 4 h): venda que saiu da janela da validação não é conferida de novo
+    # pela regra do Varejo e nunca deve ser lançada (TI, 08/12/2026)
+    desde = (datetime.utcnow() - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
     r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,operador_cod,situacao,tentativas"
-                f"&situacao=in.(pendente,erro)&tentativas=lt.{MAX_TENTATIVAS}&order=dia", headers=cv._sb_headers(chave))
+                f"&situacao=in.(pendente,erro)&tentativas=lt.{MAX_TENTATIVAS}&atualizado_em=gte.{desde}&order=dia.desc",
+                headers=cv._sb_headers(chave))
     r.raise_for_status()
     from varejo_filtros import LOJAS_VAREJO
     # trava a mais (TI, 08/12/2026: NUNCA em RECAP-PVH, RECAP-VLH, FOX-GM…): só as 8 lojas do Varejo do Jonathan
