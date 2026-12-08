@@ -5,7 +5,7 @@ O cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação, que v
 venda não conta para a operadora. Este robô faz o "PROCV" do TI, todo dia de manhã:
   · cotações do TELEVENDAS (relatório 782403 + painel 782276) desde o dia 1º de dois meses atrás até ontem (em dez/2026: 01/10 a ontem),
     que NÃO viraram venda (o nº da cotação não está em nenhuma O.S. da API, ConsultaOrcamentos status 2 e 1);
-  · × vendas do VAREJO (tipo de preço 1 e 11) dos últimos 7 dias de todas as lojas (API, NotasFiscaisEmitidas, sem canceladas),
+  · × vendas do VAREJO (tipo de preço 1 e 11) dos últimos 7 dias (com hoje) de todas as lojas (API, NotasFiscaisEmitidas, sem canceladas),
     pelos 8 últimos dígitos do telefone (celular ou comercial do cadastro da nota); a venda tem de ser no dia da cotação ou depois;
   · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da 1ª cotação (quem atendeu primeiro).
   · 🪪 Validação pelo CÓDIGO DO CLIENTE (TI, 08/12/2026): o cliente já comprou com o televendas (O.S. com operador, a cotação já virou venda e
@@ -250,17 +250,19 @@ def main() -> int:
     import televendas_config as tc
     hoje = datetime.now(cv.TZ_LOJA).date()
     ontem = hoje - timedelta(days=1)
-    ini_cot, ini_v = inicio_janela(hoje), ontem - timedelta(days=DIAS_VENDAS - 1)
+    # 3 rodadas por dia (6h, 12h, 17h45; TI, 08/12/2026): as vendas vão até HOJE (a de manhã já aparece ao meio-dia). As cotações do
+    # televendas de hoje só chegam no Analytics de madrugada: a validação pela cotação de uma venda de hoje sai na rodada das 6h de amanhã.
+    ini_cot, ini_v, fim_v = inicio_janela(hoje), hoje - timedelta(days=DIAS_VENDAS - 1), hoje
     seg = {n: os.environ.get(n, "") for n in ("ANALYTICS_LOGIN", "ANALYTICS_SENHA", "SUPABASE_SERVICE_KEY")}
     if any(not v for v in seg.values()):
         print("❌ Faltam segredos"); return 1
-    print(f"🔎 Cotações do televendas de {ini_cot:%d/%m/%Y} a {ontem:%d/%m/%Y} × vendas do Varejo de {ini_v:%d/%m} a {ontem:%d/%m}")
+    print(f"🔎 Cotações do televendas de {ini_cot:%d/%m/%Y} a {hoje:%d/%m/%Y} × vendas do Varejo de {ini_v:%d/%m} a {fim_v:%d/%m}")
     with httpx.Client(timeout=180) as cli:
-        cots = ler_cotacoes(cli, seg, ini_cot, ontem, tc.OPERADORES)
+        cots = ler_cotacoes(cli, seg, ini_cot, hoje, tc.OPERADORES)
         print(f"📄 {len(cots)} cotações do televendas · {sum(1 for c in cots if c['op'])} com operadora reconhecida")
-        convertidas, os_info, notas, ant, genericos = ler_movere(ini_cot, ini_v, ontem, tc.OPERADORES)
-        p1, r1, c1 = cruzar_validacao(cots, convertidas, os_info, notas, ini_v, ontem)
-        p2, r2, c2 = cruzar_codigo(ant, genericos, os_info, notas, ini_v, ontem)
+        convertidas, os_info, notas, ant, genericos = ler_movere(ini_cot, ini_v, fim_v, tc.OPERADORES)
+        p1, r1, c1 = cruzar_validacao(cots, convertidas, os_info, notas, ini_v, fim_v)
+        p2, r2, c2 = cruzar_codigo(ant, genericos, os_info, notas, ini_v, fim_v)
         for nome, p_, c_ in (("📞 8 dígitos (cotação)", p1, c1), ("🪪 código do cliente (venda anterior)", p2, c2)):
             print(f"📊 {nome}: batem {c_.get('batem', 0)} · já com operador {c_.get('ja_tem_operador', 0)} · SEM operador (para validar): "
                   f"{c_.get('sem_operador', 0)} · R$ {sum(p['valor'] for p in p_ if p.get('situacao') != 'proibido'):,.2f} · "
