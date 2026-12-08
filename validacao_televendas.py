@@ -7,7 +7,7 @@ venda não conta para a operadora. Este robô faz o "PROCV" do TI, todo dia de m
     que NÃO viraram venda (o nº da cotação não está em nenhuma O.S. da API, ConsultaOrcamentos status 2 e 1);
   · × vendas do VAREJO (tipo de preço 1 e 11) dos últimos 7 dias de todas as lojas (API, NotasFiscaisEmitidas, sem canceladas),
     pelos 8 últimos dígitos do telefone (celular ou comercial do cadastro da nota); a venda tem de ser no dia da cotação ou depois;
-  · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da cotação mais recente.
+  · a O.S. da venda JÁ TEM operador (qualquer um) → fica como está; SEM operador → entra na lista com a operadora da 1ª cotação (quem atendeu primeiro).
   · 🪪 Validação pelo CÓDIGO DO CLIENTE (TI, 08/12/2026): o cliente já comprou com o televendas (O.S. com operador, a cotação já virou venda e
     não aparece no PROCV) e volta a comprar na loja sem operador: o mesmo código do cliente com venda do televendas desde o dia 1º de dois
     meses atrás → a operadora que vendeu PRIMEIRO para ele no período (TI, 08/12/2026: "já passou por ela"). Código de "consumidor final"
@@ -85,7 +85,7 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
             cont["ja_tem_operador"] += 1
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
-        c = cands[-1]                                   # a cotação mais recente antes da venda
+        c = cands[0]                                    # a 1ª cotação no período: quem atendeu primeiro (TI, 08/12/2026)
         cont["sem_operador"] += 1
         pend.append({"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"),
                      "dia": v["dia"].isoformat(), "valor": round(v["valor"], 2), "operador_cod": c["op"]["codigo"],

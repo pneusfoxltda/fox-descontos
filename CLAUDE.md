@@ -764,7 +764,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
   últimos 7 dias de todas as lojas, pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
-  "resolvido"); sem operador → linha "pendente" com a operadora da cotação MAIS RECENTE (`casar_nome`; a outra Sabrina não casa). **Duas validações**
+  "resolvido"); sem operador → linha "pendente" com a operadora da **1ª cotação** no período (TI, 08/12/2026: quem atendeu primeiro; `casar_nome`; a outra Sabrina não casa). **Duas validações**
   (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
   (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
   cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora que **vendeu PRIMEIRO** para ele no período (TI,

@@ -36,7 +36,8 @@ def t_cruzar():
              {"loja": "6", "os": "10", "nota": "5", "dia": D(2026, 12, 5), "valor": 500, "tels": {"92314455"}, "tipo": 11}]   # já tem operador
     os_info = {("201", "105656"): {"op": "", "cot": "964999"}, ("6", "10"): {"op": "298172", "cot": "1"}}
     pend, resol, cont = vt.cruzar_validacao(cots, {"950760"}, os_info, notas, D(2026, 12, 1), D(2026, 12, 7))
-    assert [(p["os"], p["operador_cod"], p["cotacao"], p["valor"]) for p in pend] == [("105656", "294862", "964685", 588.0)]
+    # duas cotações não usadas (Kessya 20/11 e Grazi 03/12): vale a 1ª, quem atendeu primeiro (TI, 08/12/2026)
+    assert [(p["os"], p["operador_cod"], p["cotacao"], p["valor"]) for p in pend] == [("105656", "299497", "960000", 588.0)]
     assert pend[0]["loja"] == "PARINTINS" and pend[0]["cotacao_os"] == "964999" and pend[0]["dia"] == "2026-12-04"
     assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 2, "ja_tem_operador": 1, "sem_operador": 1}
     # fora dos 7 dias: não entra
