@@ -30,3 +30,28 @@ assert mc.ja_lida({"fonte": "carga", "atualizado_em": "2026-12-07T12:00:00+00:00
 assert not mc.ja_lida({"fonte": "webhook", "atualizado_em": "2026-12-07T12:00:00+00:00"}, 1765000000)
 assert not mc.ja_lida({"fonte": "carga", "atualizado_em": "2025-01-01T00:00:00+00:00"}, 1765000000)
 print("✅ test_mercado_conversas: tudo certo")
+
+# Medida em partes (TI, 08/12/2026: print do Jean)
+ms = [{"cliente": False, "em": 100, "texto": "Qual é a medida do pneu que você precisa?"},
+      {"cliente": True, "em": 160, "texto": "185/65"}, {"cliente": True, "em": 200, "texto": "Quantas vezes sem juros"},
+      {"cliente": True, "em": 210, "texto": "15"}, {"cliente": False, "em": 220, "texto": "Qual o aro do pneu?"},
+      {"cliente": True, "em": 300, "texto": "2"}, {"cliente": True, "em": 310, "texto": "ARO 15"}]
+assert mc.medidas_em_partes(ms) == ["185/65R15"], mc.medidas_em_partes(ms)
+assert mc.agregar(1, ms)["medidas"] == ["185/65R15"]
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65 aro 15"}]) == ["185/65R15"]
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "175/70"}, {"cliente": True, "em": 9, "texto": "r14"}]) == ["175/70R14"]
+# não inventa: sem aro, aro fora da faixa, aro depois de 30 min, número que não é aro, preço "185,65"
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65"}, {"cliente": True, "em": 5, "texto": "2"}]) == []
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65"}, {"cliente": True, "em": 9999, "texto": "15"}]) == []
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65"}, {"cliente": True, "em": 5, "texto": "15 reais"}]) == []
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "custa 185,65"}, {"cliente": True, "em": 5, "texto": "15"}]) == []
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "dia 18/12"}, {"cliente": True, "em": 5, "texto": "15"}]) == []
+# mensagem com a medida inteira não é lida de novo em partes; outra medida no meio não mistura
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65R15"}, {"cliente": True, "em": 5, "texto": "16"}]) == []
+assert mc.medidas_em_partes([{"cliente": True, "em": 1, "texto": "185/65"}, {"cliente": True, "em": 5, "texto": "175/70"},
+                             {"cliente": True, "em": 9, "texto": "14"}]) == ["175/70R14"]
+# releitura: cartão com orçamento da IA e sem medida do cliente, lido antes da regra nova
+c = {"fonte": "carga", "atualizado_em": "2026-12-07T10:00:00+00:00", "medidas": [], "medidas_ia": ["185/65R15|Liso"]}
+assert not mc.ja_lida(c, 1) and mc.ja_lida(dict(c, medidas=["185/65R15"]), 1)
+assert mc.ja_lida(dict(c, atualizado_em="2026-12-09T10:00:00+00:00"), 1)
+print("✅ medida em partes ok")
