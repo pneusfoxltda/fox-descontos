@@ -44,10 +44,12 @@ def t_cruzar():
 
 
 def t_codigo_cliente():
-    """Comprou com a Grazi em 01/10 (cotação já virou O.S.), voltou em 05/12 e a loja vendeu sem operador → Grazi."""
+    """Comprou com a Kessya em 01/09 (fora do período), com a Grazi em 01/10 e a Kessya em 20/11; voltou em 05/12 e a loja vendeu
+    sem operador → Grazi, a 1ª que vendeu no período (o robô só guarda as vendas do período)."""
     G, K = OPS[0], OPS[1]
-    ant = {"279047": [{"dia": D(2026, 10, 1), "op": G, "os": "101000", "loja": "201", "loja_nome": "PARINTINS", "nota": "390000"},
-                      {"dia": D(2026, 9, 1), "op": K, "os": "90000", "loja": "201", "loja_nome": "PARINTINS", "nota": None}],
+    ant = {"279047": [{"dia": D(2026, 11, 20), "op": K, "os": "104000", "loja": "201", "loja_nome": "PARINTINS", "nota": None},
+                      {"dia": D(2026, 10, 1), "op": G, "os": "101000", "loja": "201", "loja_nome": "PARINTINS", "nota": "390000"}],
+           "_": [],
            "1": [{"dia": D(2026, 10, 2), "op": K, "os": "5", "loja": "1", "loja_nome": "MATRIZ", "nota": None}]}
     notas = [{"loja": "201", "loja_nome": "PARINTINS", "os": "105693", "nota": "398456", "dia": D(2026, 12, 5), "valor": 836, "tels": set(), "tipo": 1, "cli": "279047"},
              {"loja": "1", "os": "6", "nota": "7", "dia": D(2026, 12, 5), "valor": 100, "tels": set(), "tipo": 1, "cli": "1"},          # consumidor final
@@ -60,7 +62,8 @@ def t_codigo_cliente():
     # a mesma venda nas duas validações: fica a da cotação, marcada "ambos"
     tel = [{"loja_cod": "201", "os": "105693", "operador_cod": "299497", "cotacao": "964685"}]
     j = vt.juntar(tel, pend)
-    assert len(j) == 1 and j[0]["validacao"] == "ambos" and j[0]["operador_cod"] == "299497" and j[0]["ref_os"] == "101000"
+    assert len(j) == 1 and j[0]["validacao"] == "ambos" and j[0]["operador_cod"] == "294862" and j[0]["ref_os"] == "101000"   # quem vendeu primeiro
+    assert j[0]["cotacao"] == "964685"
     assert vt.juntar([], pend)[0]["validacao"] == "codigo"
 
 

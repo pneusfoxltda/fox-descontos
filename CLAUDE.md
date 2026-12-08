@@ -767,9 +767,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "resolvido"); sem operador → linha "pendente" com a operadora da cotação MAIS RECENTE (`casar_nome`; a outra Sabrina não casa). **Duas validações**
   (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
   (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
-  cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora da venda anterior mais recente (`cruzar_codigo`;
-  `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e "0"/"1" ficam fora. Nas duas → vale a da cotação,
-  marcada "ambos" (`juntar`). A API do Movere
+  cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora que **vendeu PRIMEIRO** para ele no período (TI,
+  08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
+  "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
+  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar. A API do Movere
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere
   (rotina348 em `/foxpneus/rotinas/003/rotina348.aspx`, filtro `EdtFiltroValor` + `BtnFiltro`, botão "DET" por nota, "Alterar"), em preparação;
