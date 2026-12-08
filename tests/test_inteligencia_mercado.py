@@ -184,6 +184,33 @@ def t_conferencia_profunda():
     assert not c["fechou"] and [v["origem"] for v in sc] == ["antes_do_cartao"]
 
 
+def t_vendidos_e_cartoes():
+    """Vendidos no período por medida (cartão de qualquer entrada + sem cartão) e a lista dos cartões por medida."""
+    from collections import defaultdict
+    from datetime import datetime, timezone
+    base = dict(segs={"185/65R15": ["Liso"]}, cotou=True, fechou=False, compras=[], medidas=["185/65R15"], motivo=None, categorias=[],
+                sem_estoque=False, preco_em=datetime(2026, 11, 30, 12, tzinfo=timezone.utc), cli_ult=datetime(2026, 11, 30, 11, tzinfo=timezone.utc),
+                frases=["quanto fica ••••"], conversa=True)
+    a = dict(base, id=1, loja="Manaus", entrou=D(2026, 11, 30), tels={"92314455"})     # entrou em novembro, comprou em dezembro
+    b = dict(base, id=2, loja="Manaus", entrou=D(2026, 12, 2), tels={"81112222"})      # recebeu o preço e sumiu
+    o = [{"cot": "", "dia": D(2026, 12, 5), "valor": 836.0, "cod": "", "op": True, "op_nome": "Graziele Garcia", "tels": {"92314455"},
+          "os": "1", "nota": "9", "loja": "PARINTINS", "loja_cod": "201", "aberta": False, "meds": {"185/65R15": 2}},
+         {"cot": "", "dia": D(2026, 12, 1), "valor": 438.0, "cod": "", "op": True, "op_nome": "Kessya Marques", "tels": {"70000001"},
+          "os": "2", "nota": "8", "loja": "PARINTINS", "loja_cod": "201", "aberta": False, "meds": {"185/65R15": 1}}]
+    lig = im.cruzar([a, b], {}, {}, {}, defaultdict(set), o)
+    cont = {i for l in (a, b) for c in l["compras"] for i in c.get("_ids") or ()}
+    sc = im.vendas_sem_cartao(o, lig, {"92314455", "81112222"}, set(), set(), cont)
+    v = im.vendidos_por_medida([a, b], o, cont, {x["_id"] for x in sc}, D(2026, 12, 1), D(2026, 12, 31))
+    assert v["geral"]["185/65R15"] == {"vendas": 2, "pneus": 3} and v["lojas"]["Manaus"]["185/65R15"]["vendas"] == 2
+    assert im.vendidos_por_medida([a, b], o, cont, set(), D(2026, 12, 1), D(2026, 12, 31))["geral"]["185/65R15"]["vendas"] == 1
+    r = im.montar([a, b], D(2026, 12, 1), D(2026, 12, 31))           # "Este mês": só o b entrou em dezembro
+    assert r["geral"]["procuras"] == 1 and r["geral"]["fechadas"] == 0
+    cs = {c["lead_id"]: c for c in im.lista_cartoes([a, b])}
+    assert cs[1]["fechou"] and cs[1]["comprou_em"] == "2026-12-05" and cs[1]["valor"] == 836 and cs[1]["perda"] is None
+    assert not cs[2]["fechou"] and cs[2]["perda"] == "sumiu" and cs[2]["frase"] == "quanto fica ••••" and cs[2]["recebeu_preco"]
+    import json; json.dumps(list(cs.values()))                        # vai para o banco: tudo serializável
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict
