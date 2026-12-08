@@ -763,7 +763,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "✅ Validação" ao lado de "📈 Estatísticas", só admin): o cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação → a O.S. sai sem
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
-  últimos 7 dias de todas as lojas, pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
+  últimos 7 dias de todas as lojas (volta até a venda mais antiga ainda "para lançar"/"erro", até 30 dias: `inicio_com_pendentes`; TI 08/12/2026, 2 vendas de 01/12 ficaram paradas), pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
   "resolvido"); sem operador → linha "pendente" com a operadora da **1ª cotação** no período (TI, 08/12/2026: quem atendeu primeiro; `casar_nome`; a outra Sabrina não casa). **Duas validações**
   (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
   (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
@@ -778,7 +778,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **🤖 Robô da 348** (`lancar_348.py`; LIGADO no job `lancar` do `validacao-televendas.yml`, logo depois de cada validação, TI 08/12/2026 depois de conferir a nota 398473 de PARINTINS → Graziele; só vendas conferidas nas últimas 4 h; entrada `lancar` desliga à mão): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
   escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
   (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
-  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
+  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; venda que falha → fecha a janela e abre outra com login novo (`janela_nova`; 08/12/2026 uma falha travou a janela e as 5 seguintes falharam); falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
   menos o Salvar (diag parte 47: 27 de 27 prontas para salvar em 08/12/2026). Ligar só depois do TI aprovar, com 1 venda primeiro (SO_UMA=1). A API do Movere
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere

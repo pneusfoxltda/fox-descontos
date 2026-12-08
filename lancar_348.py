@@ -115,14 +115,31 @@ async def rodada(itens: list) -> dict:
     res = {}
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        page = await b.new_page()
-        await st.login(page)
+
+        async def janela_nova():
+            # janela nova do zero, com login (TI, 08/12/2026: depois de uma falha a mesma janela ficou travada e as 5 seguintes falharam)
+            pg = await (await b.new_context()).new_page()
+            await st.login(pg)
+            return pg
+
+        page = await janela_nova()
         for x in itens:
             k = (x["loja_cod"], x["os"])
             try:
                 res[k] = (await lancar_um(page, st.MOVERE_BASE, x), None)
             except Exception as e:
                 res[k] = ("falhou", f"{type(e).__name__}: {str(e)[:140]}")
+                try:
+                    await page.context.close()
+                except Exception:
+                    pass
+                try:
+                    page = await janela_nova()
+                except Exception as e2:
+                    print(f"   ⚠️ não consegui abrir a tela de novo ({type(e2).__name__}): as próximas ficam para a 2ª volta")
+                    for y in itens:
+                        res.setdefault((y["loja_cod"], y["os"]), ("falhou", "a tela do Movere não abriu de novo"))
+                    break
             print(f"   nota {x['nota']} · loja {x['loja_cod']} · O.S. {x['os']} · operadora {x['operador_cod']} → {res[k][0]}"
                   + (f" ({res[k][1]})" if res[k][1] else ""))
         await b.close()
