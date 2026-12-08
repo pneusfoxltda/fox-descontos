@@ -37,9 +37,13 @@ def t_cruzar():
     os_info = {("201", "105656"): {"op": "", "cot": "964999"}, ("6", "10"): {"op": "298172", "cot": "1"}}
     pend, resol, cont = vt.cruzar_validacao(cots, {"950760"}, os_info, notas, D(2026, 12, 1), D(2026, 12, 7))
     # duas cotações não usadas (Kessya 20/11 e Grazi 03/12): vale a 1ª, quem atendeu primeiro (TI, 08/12/2026)
-    assert [(p["os"], p["operador_cod"], p["cotacao"], p["valor"]) for p in pend] == [("105656", "299497", "960000", 588.0)]
+    ok = [p for p in pend if p.get("situacao") != "proibido"]
+    assert [(p["os"], p["operador_cod"], p["cotacao"], p["valor"]) for p in ok] == [("105656", "299497", "960000", 588.0)]
+    # tipo de preço ATACADO (4): não conta no Varejo do Jonathan → "proibido incluir" (o robô da 348 nunca mexe)
+    pr = [p for p in pend if p.get("situacao") == "proibido"]
+    assert [(p["os"], p["motivo_proibido"]) for p in pr] == [("9", "Tipo de preço não é Varejo (4)")]
     assert pend[0]["loja"] == "PARINTINS" and pend[0]["cotacao_os"] == "964999" and pend[0]["dia"] == "2026-12-04"
-    assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 2, "ja_tem_operador": 1, "sem_operador": 1}
+    assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 3, "ja_tem_operador": 1, "sem_operador": 1, "proibido": 1}
     # fora dos 7 dias: não entra
     assert vt.cruzar_validacao(cots, set(), os_info, notas, D(2026, 12, 6), D(2026, 12, 7))[0] == []
 
@@ -66,6 +70,22 @@ def t_codigo_cliente():
     assert len(j) == 1 and j[0]["validacao"] == "ambos" and j[0]["operador_cod"] == "294862" and j[0]["ref_os"] == "101000"   # quem vendeu primeiro
     assert j[0]["cotacao"] == "964685"
     assert vt.juntar([], pend)[0]["validacao"] == "codigo"
+
+
+def t_proibido():
+    """NUNCA operador em venda que não conta no Varejo do Jonathan (TI, 08/12/2026): RECAP-PVH, RECAP-VLH, FOX-GM, equipe do Atacado."""
+    base = {"tipo": 1, "atacado": False, "sem_item_varejo": False}
+    assert vt.motivo_proibido(dict(base, loja="201")) is None                                         # PARINTINS
+    assert vt.motivo_proibido(dict(base, loja="7", loja_nome="RECAP-PVH")) == "Loja fora do Varejo (RECAP-PVH)"
+    assert vt.motivo_proibido(dict(base, loja="3", loja_nome="RECAP-VLH")).startswith("Loja fora do Varejo")
+    assert vt.motivo_proibido(dict(base, loja="10", loja_nome="FOX-GM")).startswith("Loja fora do Varejo")
+    assert vt.motivo_proibido(dict(base, loja="101", atacado=True)) == "Venda da equipe do Atacado"
+    assert vt.motivo_proibido(dict(base, loja="1", sem_item_varejo=True)) == "Nenhum item conta no Varejo"
+    G = OPS[0]
+    cots = [{"cotacao": "929462", "data": D(2026, 10, 28), "tels": {"92314455"}, "op": G}]
+    notas = [{"loja": "3", "loja_nome": "RECAP-VLH", "os": "153382", "nota": "36527", "dia": D(2026, 12, 4), "valor": 3730, "tels": {"92314455"}, **base}]
+    pend, _, cont = vt.cruzar_validacao(cots, set(), {}, notas, D(2026, 12, 1), D(2026, 12, 7))
+    assert pend[0]["situacao"] == "proibido" and cont == {"batem": 1, "proibido": 1}
 
 
 if __name__ == "__main__":
