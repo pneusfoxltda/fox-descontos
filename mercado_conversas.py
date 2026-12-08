@@ -16,8 +16,14 @@ import httpx
 
 KOMMO = "https://foxpneusltda.kommo.com/api/v4"
 SEGS = ("Liso", "Misto", "Lameiro")
-RX_MED = [re.compile(r"(\d{3})\s*[/\s-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)", re.I),
-          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
+RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
+          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)"),
+          re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d/,.])")]   # "185/65 15" (TI, 08/12/2026)
+# Medida em partes (TI, 08/12/2026: "185/65" numa mensagem e "15" / "ARO 15" nas seguintes)
+RX_PARCIAL = re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})(?![\d/,.])")
+RX_ARO_SO = re.compile(r"^\s*(?:aro|r)?\s*(\d{2}(?:[.,]5)?)\s*(?:aro)?\s*[.!]?\s*$", re.I)
+RX_ARO = re.compile(r"\b(?:aro|r)\s*(\d{2}(?:[.,]5)?)\b", re.I)
+JANELA_PARTES = 30 * 60          # o aro vale se vier em até 30 min, nas próximas 4 mensagens do cliente
 RX_EX = re.compile(r"ex(?:emplo)?\s*[:.]?\s*\d{3}\s*/\s*\d{2}\s*r?\s*\d{2}", re.I)
 
 
@@ -85,6 +91,45 @@ def resumir(msg: dict) -> dict:
             "sem_estoque": bool(re.search(r"no momento nao temos|^\s*infelizmente", t)), "categorias": [], "frase": None}
 
 
+def _aro(texto, sozinho_ok=True):
+    t = str(texto or "").strip()
+    m = (RX_ARO_SO.match(t) if sozinho_ok else None) or RX_ARO.search(t)
+    if not m:
+        return None
+    a = m.group(1).replace(",", ".")
+    return a if 12 <= float(a) <= 24 else None
+
+
+def medidas_em_partes(msgs: list) -> list:
+    """O cliente escreve a medida aos pedaços: "185/65" e depois "15" ou "ARO 15" (ou "185/65 aro 15" na mesma mensagem).
+    msgs = mensagens do cartão em ordem. Só do cliente; só quando a mensagem não tem a medida inteira."""
+    out = []
+    cli = [m for m in msgs if m.get("cliente")]
+    for i, m in enumerate(cli):
+        texto = RX_EX.sub(" ", str(m.get("texto") or ""))
+        if medidas(texto):
+            continue
+        for p in RX_PARCIAL.finditer(texto):
+            l, pf = int(p.group(1)), int(p.group(2))
+            if not (135 <= l <= 335 and 25 <= pf <= 85):
+                continue
+            a = _aro(texto[p.end():], sozinho_ok=False)          # "185/65 aro 15" na mesma mensagem
+            if not a:
+                for n in cli[i + 1:i + 5]:
+                    if int(n.get("em") or 0) - int(m.get("em") or 0) > JANELA_PARTES:
+                        break
+                    if medidas(n.get("texto")) or RX_PARCIAL.search(str(n.get("texto") or "")):
+                        break                                    # outra medida: não mistura
+                    a = _aro(n.get("texto"))
+                    if a:
+                        break
+            if a:
+                v = f"{l}/{pf}R{a}"
+                if v not in out:
+                    out.append(v)
+    return out
+
+
 def agregar(lead: int, msgs: list) -> dict:
     """Várias mensagens de um cartão → um registro para mercado_juntar_lote (o mesmo formato da função kommo-mensagens)."""
     r = {"lead": lead, "medidas": [], "medidas_ia": [], "segmentos": [], "categorias": [], "frases": [], "sem_estoque": False,
@@ -103,6 +148,7 @@ def agregar(lead: int, msgs: list) -> dict:
         if x["cliente"]:
             r["cli_prim"] = r["cli_prim"] or em
             r["cli_ult"] = em
+    add("medidas", medidas_em_partes(sorted(msgs, key=lambda m: int(m.get("em") or 0))))
     r["frases"] = list(dict.fromkeys(r["frases"]))[-3:]
     return r
 
@@ -174,10 +220,16 @@ class Chats:
             pg += 1
 
 
+REGRA_PARTES = datetime(2026, 12, 8, 12, tzinfo=timezone.utc).timestamp()
+
+
 def ja_lida(conv: dict, updated_at: int) -> bool:
-    """O cartão já foi lido pela API (fonte carga) depois da última mensagem desta conversa?"""
+    """O cartão já foi lido pela API (fonte carga) depois da última mensagem desta conversa?
+    Cartão sem medida do cliente, mas com orçamento da IA, lido antes da regra da medida em partes (08/12/2026): lê de novo."""
     if not conv or "carga" not in str(conv.get("fonte") or ""):
         return False
+    if not conv.get("medidas") and conv.get("medidas_ia"):
+        updated_at = max(updated_at, REGRA_PARTES)
     try:
         lido = datetime.fromisoformat(str(conv["atualizado_em"]).replace("Z", "+00:00")).timestamp()
     except (KeyError, ValueError):

@@ -61,8 +61,9 @@ NF_CANCELADAS, NF_VENDAS = set(), set()      # nº das notas canceladas / de ven
 
 
 # ── Regras (sem rede, testadas em tests/test_inteligencia_mercado.py) ─────────────────────────────────────────────────
-RX_MED = [re.compile(r"(\d{3})\s*[/\s-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)", re.I),
-          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
+RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
+          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)"),
+          re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d/,.])")]   # "185/65 15" (TI, 08/12/2026)
 
 
 def medidas(texto) -> list:
