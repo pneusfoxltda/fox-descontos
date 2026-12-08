@@ -211,6 +211,19 @@ def t_vendidos_e_cartoes():
     import json; json.dumps(list(cs.values()))                        # vai para o banco: tudo serializável
 
 
+def t_medida_pelo_bi():
+    """Nota cujo item vem "II E IPI EM GM" na API: a medida vem do Item do BI 742591, pela nota (TI, 08/12/2026)."""
+    from collections import defaultdict
+    im.NF_MEDS.clear()
+    linhas = [["Date", "Nome Cliente", "Telefone Celular", "Cód cliente", "idnotafiscal", "Nome Estabelecimento", "Item", "Faturamento"],
+              ["01/12/2026", "x", "(92) 99231-4455", "332601", "398381", "PARINTINS", "185/65R15 LISO ENZO G1 TL 88H", "438,00"],
+              ["01/12/2026", "x", "(92) 99231-4455", "332601", "398381", "PARINTINS", "SERVIÇO DE MONTAGEM", "0,01"]]
+    n = im.vendas_analytics(linhas, defaultdict(list), defaultdict(list), defaultdict(set))
+    assert n == 2 and dict(im.NF_MEDS["398381"]) == {"185/65R15": 0.0, "_linhas": 1}
+    assert dict(im.CLI_MEDS[("332601", D(2026, 12, 1))]) == {"185/65R15": 0.0, "_linhas": 1}
+    im.NF_MEDS.clear(); im.CLI_MEDS.clear()
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict

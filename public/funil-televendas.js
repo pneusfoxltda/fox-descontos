@@ -262,7 +262,7 @@
     }
     // Top 10 medidas (clicar na medida abre os cartões do Kommo; "Vendidos no período" = todas as vendas do televendas pelo dia da venda)
     const VEND = r.vendidos ? ((mLoja ? (r.vendidos_lojas || {})[mLoja] : r.vendidos) || {}) : null;
-    const vd = m => { const v = VEND && VEND[m]; return v ? `${num(v.vendas)} <small style="color:#64748b">· ${num(v.pneus)} pneus</small>` : "0"; };
+    const vd = m => { const v = VEND && VEND[m]; return v ? `${num(v.vendas)}${v.pneus ? ` <small style="color:#64748b">· ${num(v.pneus)} pneus</small>` : ""}` : "0"; };
     h += `<h4 style="font-size:13px;margin:16px 0 6px">🛞 As 10 medidas mais procuradas${mLoja ? " · " + E(mLoja) : " · todas as lojas"}</h4>
       <div class="ft-tw"><table><tr><th>#</th><th>Medida</th><th style="text-align:left">Segmento</th><th>Procuras</th><th>Cotações</th><th>Fechadas</th><th>Conv. da cotação</th><th>Conv. geral</th>${VEND ? `<th title="Todas as vendas do televendas desta medida no período, pelo dia da venda: também de quem entrou no Kommo antes do período e de quem não tem cartão no Kommo (operador do televendas na O.S.)">Vendidos no período</th>` : ""}</tr>` +
       (top || []).map((x, i) => `<tr${x.medida === mMed ? ` style="background:var(--fx-acbg,#eef2ff)"` : ""}><td>${i + 1}</td><td><a href="#" data-mmed="${E(x.medida)}" style="color:inherit;font-weight:800" title="Ver os cartões do Kommo desta medida">${E(x.medida)} 🔎</a></td><td style="text-align:left;font-size:11px">${segMix(x.segs)}</td><td>${num(x.procuras)}</td><td>${num(x.cotacoes)}</td><td>${num(x.fechadas)}</td><td>${pct(x.conv_cotacao, 1)}</td><td><b>${pct(x.conv_geral, 1)}</b></td>${VEND ? `<td>${vd(x.medida)}</td>` : ""}</tr>`).join("") + `</table></div>
