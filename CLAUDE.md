@@ -759,7 +759,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   linha "🏆 Medidas mais vendidas no período". "Fechadas" e a conversão continuam pela ENTRADA (quem chamou em 30/11 e comprou em 05/12 não aparece
   em "Este mês" de dezembro, mas aparece nos Vendidos de dezembro). Sem o SQL 51 o robô avisa e segue.
   **✅ Validação do televendas** (TI, 08/12/2026; SQL **`52_validacao_televendas.sql`**, tabela `validacao_televendas` chave (loja_cod, os), só o
-  admin lê; robô **`validacao_televendas.py`**, workflow `validacao-televendas.yml` **3 vezes por dia, seg–sáb: 6h00, 12h00 e 17h45 PVH** (TI, 08/12/2026; vendas até HOJE; a cotação de hoje só chega no Analytics de madrugada); tela com filtro por **dia da venda** e colunas **Achado em** (`achado_em`) e **Incluído em** (`atualizado_em` de lancado/resolvido); tela `public/validacao-televendas.js`, botão
+  admin lê; robô **`validacao_televendas.py`**, workflow `validacao-televendas.yml` **3 vezes por dia, seg–sáb**: acordada pelo Sync das **6h40, 11h45 e 17h45** (o cron das 6h00 do GitHub não rodou em 08/12/2026; os crons 6h00, 12h00 e 17h45 ficam de reserva; sáb à tarde só o cron) (TI, 08/12/2026; vendas até HOJE; a cotação de hoje só chega no Analytics de madrugada); tela com filtro por **dia da venda** e colunas **Achado em** (`achado_em`) e **Incluído em** (`atualizado_em` de lancado/resolvido); tela `public/validacao-televendas.js`, botão
   "✅ Validação" ao lado de "📈 Estatísticas", só admin): o cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação → a O.S. sai sem
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
@@ -775,7 +775,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
   `validacao_marcar` não mexe em `proibido` e o `lancar_348.py` só pega as 8 lojas (trava a mais).
-  **🤖 Robô da 348** (`lancar_348.py`, AINDA DESLIGADO, sem workflow): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
+  **🤖 Robô da 348** (`lancar_348.py`; LIGADO no job `lancar` do `validacao-televendas.yml`, logo depois de cada validação, TI 08/12/2026 depois de conferir a nota 398473 de PARINTINS → Graziele; só vendas conferidas nas últimas 4 h; entrada `lancar` desliga à mão): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
   escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
   (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
   "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
