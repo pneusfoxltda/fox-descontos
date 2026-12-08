@@ -224,6 +224,22 @@ def t_medida_pelo_bi():
     im.NF_MEDS.clear(); im.CLI_MEDS.clear()
 
 
+def t_quantidade_da_api():
+    """Nota 398381: a API traz o item como "II E IPI EM GM" (2 un.); a medida vem do BI e a quantidade da API."""
+    import types
+    import movere_api as ma_real
+    im.NF_MEDS.clear(); im.CLI_MEDS.clear(); im.NF_CANCELADAS.clear(); im.NF_VENDAS.clear()
+    im.NF_MEDS["398381"].update({"185/65R15": 0.0, "_linhas": 1})
+    nota = {"_loja": "201", "NF": {"idnotafiscal": "398381", "descricaoentradaesaida": "VENDA DE MERCADORIA", "dtaemissao": "2026-12-01T00:00:00",
+            "valortotalnota": 438, "Comercial": {"idorcamento": "105616"}, "Cliente": {"idclifor": "332601"},
+            "Produtos": [{"descricao": "II E IPI EM GM", "quantidade": 2, "valortotalitem": 486.66}]}}
+    fake = types.SimpleNamespace(buscar_paralelo=lambda *a, **k: [nota], lojas=lambda *a: ["201"], tipo_nota=ma_real.tipo_nota,
+                                 cancelada=ma_real.cancelada, _dia=ma_real._dia)
+    r = im.notas_por_os(fake, None, None, D(2026, 12, 1), D(2026, 12, 7))
+    assert dict(r[("201", "105616")]["meds"]) == {"185/65R15": 2.0}, r
+    im.NF_MEDS.clear(); im.NF_VENDAS.clear()
+
+
 def t_codigo_generico():
     """Código de 'consumidor final' (muita gente com o mesmo código) não serve para o caminho 3."""
     from collections import defaultdict
