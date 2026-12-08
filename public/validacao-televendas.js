@@ -1,0 +1,113 @@
+// Validação do televendas (TI Fox Pneus, 08/12/2026) · botão "✅ Validação" ao lado de "📈 Estatísticas", só para o admin.
+// Venda do Varejo (últimos 7 dias, todas as lojas) de cliente que cotou com o televendas e a loja fez outra cotação: a O.S. saiu sem
+// operador. A lista mostra a operadora a colocar na rotina 348 e a situação (pendente · lançado pelo robô · resolvido · erro).
+// Dados: tabela validacao_televendas (SQL 52), gravada pelo robô validacao_televendas.py. Nada de nome nem telefone.
+(function () {
+  const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const brl = v => Number(v || 0).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+  const dm = s => s ? String(s).slice(0, 10).split("-").reverse().slice(0, 2).join("/") : "";
+  const SIT = {pendente: ["⏳ Para lançar na 348", "#b45309"], erro: ["🔴 Erro ao lançar", "#b91c1c"],
+               lancado: ["✅ Lançado pelo robô", "#15803d"], resolvido: ["✅ Já tem operador", "#15803d"]};
+  let L = null, filtro = "", aba = "telefone";
+  const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da 1ª cotação no período (quem atendeu primeiro)."],
+                codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a que vendeu PRIMEIRO para ele no período (já passou por ela). Código de consumidor final fica fora."]};
+  // o mesmo visual das Estatísticas (copiado do funil-televendas.js, só trocando o #funil-tv)
+  const CSS = `
+  #valid-tv{margin-top:28px}#valid-tv[hidden]{display:none}
+  #valid-tv h2{font-size:20px;font-weight:800;color:var(--fx-tx0,#0f1f3d);margin:0 0 4px}
+  #valid-tv .sub{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin-bottom:14px}
+  #valid-tv .ft-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  #valid-tv .ft-bar button,#valid-tv .ft-bar select{border:1px solid var(--fx-bd,#e2e8f0);background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer}
+  #valid-tv .ft-bar button.on{background:var(--fx-hd,#0F1F3D);color:#fff;border-color:var(--fx-hd,#0F1F3D)}
+  #valid-tv .ft-sec{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+  #valid-tv .ft-sec h3{font-size:14px;font-weight:800;margin:0 0 4px;color:var(--fx-tx0,#0f1f3d)}
+  #valid-tv .ft-sec .ex{font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-bottom:10px}
+  #valid-tv .ft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  #valid-tv .ft-k{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px}
+  #valid-tv .ft-k b{display:block;font-size:20px;font-weight:800;color:var(--fx-tx0,#0f1f3d)}
+  #valid-tv .ft-k span{font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;color:var(--fx-tx3,#7a8ba0)}
+  #valid-tv .ft-k small{display:block;font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:2px}
+  #valid-tv table{font-size:12px}#valid-tv th{font-size:11px;padding:8px 6px;background:var(--fx-hd,#0F1F3D);color:#fff}
+  #valid-tv td{padding:7px 6px;border-top:1px solid var(--fx-bd,#eef2f7)}
+  #valid-tv .ft-tw{overflow-x:auto}
+  #valid-tv .ft-bad{background:var(--fx-erbg,#fde8e8)}#valid-tv .ft-bad td{color:var(--fx-ertx,#b91c1c)}
+  #valid-tv .ft-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;color:#fff}
+  #valid-tv .ft-alerta{background:var(--fx-avbg,#fff8e7);border:1px solid #fde68a;color:var(--fx-avtx,#92400e);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+  #valid-tv .ft-leitura p{font-size:13px;line-height:1.6;margin:0 0 10px;color:var(--fx-tx,#1a2332)}
+  #valid-tv .ft-leitura h4{font-size:13px;margin:14px 0 4px;color:var(--fx-tx0,#0f1f3d)}
+  #valid-tv .ft-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){#valid-tv .ft-2{grid-template-columns:1fr}}
+  #valid-tv svg text{font-family:inherit}`;
+
+  function html() {
+    let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo dos <b>últimos 7 dias</b> (todas as lojas) que saíram <b>sem operador</b>, de clientes
+      do televendas desde o dia 1º de dois meses atrás. Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza todo dia às 5h30.</div>`;
+    if (L === null) return h + `<div class="ft-sec">Carregando…</div>`;
+    if (L.erro) return h + `<div class="ft-sec">${E(L.erro)}</div>`;
+    const ini = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const R = L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === aba));
+    const qt = k => L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === k)).length;
+    h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
+      <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
+    const n = k => R.filter(x => x.situacao === k).length;
+    const btn = (k, t) => `<button type="button" data-vsit="${k}" class="ft-botao ${filtro === k ? "on" : ""}" style="margin:0 6px 6px 0">${t}</button>`;
+    h += `<div class="ft-bar">${btn("", `Todas (${R.length})`)}${btn("pendente", `⏳ Para lançar (${n("pendente")})`)}${btn("erro", `🔴 Com erro (${n("erro")})`)}${btn("lancado", `✅ Lançadas pelo robô (${n("lancado")})`)}${btn("resolvido", `✅ Já com operador (${n("resolvido")})`)}</div>`;
+    const S = R.filter(x => !filtro || x.situacao === filtro);
+    const op = {}; S.forEach(x => { const o = op[x.operador_nome || x.operador_cod] ||= {n: 0, v: 0}; o.n++; o.v += Number(x.valor || 0); });
+    if (Object.keys(op).length) h += `<div style="font-size:12.5px;margin:4px 0 10px">${Object.entries(op).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<b>${E(k)}</b>: ${o.n} · ${brl(o.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
+    if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro nos últimos 7 dias.</div>`;
+    const ref = x => aba === "telefone"
+      ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 já comprou com o televendas em ${dm(x.ref_dia)}: vale quem vendeu primeiro</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
+      : `<td>${dm(x.ref_dia)} · ${E(x.ref_loja || "")}<br><small style="color:#64748b">O.S. ${E(x.ref_os || "")}${x.ref_nota ? " · nota " + E(x.ref_nota) : ""}</small>${x.validacao === "ambos" ? `<br><small>📞 também pela cotação ${E(x.cotacao || "")}</small>` : ""}</td>`;
+    h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th>${aba === "telefone" ? "<th>Cotação do televendas</th><th>Cotação da loja</th>" : "<th>Venda anterior com o televendas</th>"}<th style="text-align:left">Situação</th></tr>` +
+      S.sort((a, b) => (b.dia || "").localeCompare(a.dia || "") || Number(b.valor) - Number(a.valor)).map(x => {
+        const [t, cor] = SIT[x.situacao] || [x.situacao, "#475569"];
+        return `<tr><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td>
+          <td style="text-align:left"><b>${E(x.operador_nome)}</b> <small style="color:#64748b">${E(x.operador_cod)}</small></td>
+          ${ref(x)}
+          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}</td></tr>`;
+      }).join("") + `</table></div>`;
+    h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Na rotina 348: Estabelecimento + nota → <b>Destino Op. Pré-Venda</b> = código da operadora → Adicionar → salvar. Depois disso a venda entra no painel do Televendas na próxima atualização e aqui aparece "Já com operador".</div>`;
+    return h;
+  }
+
+  async function carregar(box) {
+    const corpo = box.querySelector(".vt-corpo");
+    const pinta = () => { corpo.innerHTML = html(); corpo.querySelectorAll("[data-vsit]").forEach(b => b.onclick = () => { filtro = b.dataset.vsit; pinta(); });
+      corpo.querySelectorAll("[data-vaba]").forEach(b => b.onclick = () => { aba = b.dataset.vaba; filtro = ""; pinta(); }); };
+    L = null; pinta();
+    try {
+      const desde = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+      const r = await lerTV(`${SB_URL}/rest/v1/validacao_televendas?select=*&dia=gte.${desde}&order=dia.desc&limit=2000`);
+      if (!r.ok) throw new Error(r.status === 404 ? "A lista ainda não existe: falta rodar o passo 52 no Supabase." : "erro " + r.status);
+      L = await r.json();
+    } catch (e) { L = {erro: "Não consegui carregar: " + e.message}; }
+    pinta();
+  }
+
+  function montar() {
+    if (document.getElementById("valid-tv")) return;
+    const ref = document.getElementById("ft-abrir");
+    if (!ref) return setTimeout(montar, 500);                     // espera o botão "📈 Estatísticas"
+    const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+    const box = document.createElement("div"); box.id = "valid-tv"; box.hidden = true;
+    box.style.cssText = "margin:16px 0";
+    box.innerHTML = `<div class="vt-corpo"></div>`;
+    const funil = document.getElementById("funil-tv");
+    (funil || document.getElementById("tabela-wrap") || document.body).insertAdjacentElement(funil ? "beforebegin" : "afterend", box);
+    const bot = document.createElement("button");
+    bot.className = "ft-botao"; bot.id = "vt-abrir"; bot.type = "button"; bot.textContent = "✅ Validação"; bot.hidden = true;
+    bot.title = "Vendas de clientes do televendas que saíram sem operador (para colocar na rotina 348)";
+    const linha = document.createElement("div"); linha.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
+    ref.parentNode.insertBefore(linha, ref); linha.appendChild(ref); linha.appendChild(bot);
+    const adm = () => { const a = typeof isAdmin === "function" && isAdmin(); bot.hidden = !a; if (!a) box.hidden = true; return a; };
+    let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) clearInterval(iv); }, 1000); adm();
+    bot.onclick = () => {
+      if (!adm()) return;
+      const abrir = box.hidden;
+      const vai = () => { box.hidden = false; bot.classList.add("on"); bot.textContent = "✕ Fechar validação"; carregar(box); box.scrollIntoView({behavior: "smooth"}); };
+      if (abrir && typeof isAutenticado === "function" && !isAutenticado()) { exigirAcesso(vai); return; }
+      if (abrir) vai(); else { box.hidden = true; bot.classList.remove("on"); bot.textContent = "✅ Validação"; }
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", montar); else montar();
+})();
