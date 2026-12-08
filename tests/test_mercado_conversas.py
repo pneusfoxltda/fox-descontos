@@ -55,3 +55,11 @@ c = {"fonte": "carga", "atualizado_em": "2026-12-07T10:00:00+00:00", "medidas": 
 assert not mc.ja_lida(c, 1) and mc.ja_lida(dict(c, medidas=["185/65R15"]), 1)
 assert mc.ja_lida(dict(c, atualizado_em="2026-12-09T10:00:00+00:00"), 1)
 print("✅ medida em partes ok")
+
+# Outros jeitos de escrever (TI, 08/12/2026)
+for t in ("Pneu 185/65-R15", "185/65 15", "185x65 r15", "185/65r-15", "185 65 R15", "185/65/R15", "185-65-R15"):
+    assert mc.medidas(t) == ["185/65R15"], t
+for t in ("185.65.15", "custa 185,65", "dia 18/12 15h", "185/65 150"):
+    assert mc.medidas(t) == [], t
+assert mc.medidas("preciso de 2 pneus 175/70 r14 e um 185 65 15") == ["175/70R14"]
+print("✅ formatos ok")

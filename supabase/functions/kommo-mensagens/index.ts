@@ -11,8 +11,9 @@ const SEG = ["Liso", "Misto", "Lameiro"];
 
 // ── Leitura das mensagens (a mesma regra na carga e no webhook) ────────────────────────────────────────────────────
 const RX_MED = [
-  /(\d{3})\s*[\/\s-]\s*(\d{2})\s*(?:[\/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)/gi,
+  /(\d{3})\s*[\/\sxX-]\s*(\d{2})\s*(?:[\/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)/gi,
   /(\d{3})\s*\/\s*(\d{2})\s*[\/-]\s*(\d{2}(?:[.,]5)?)/g,
+  /(?<![\d\/])(\d{3})\s*\/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d\/,.])/g,   // "185/65 15" (TI, 08/12/2026)
 ];
 
 export function medidas(texto) {

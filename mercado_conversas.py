@@ -16,8 +16,9 @@ import httpx
 
 KOMMO = "https://foxpneusltda.kommo.com/api/v4"
 SEGS = ("Liso", "Misto", "Lameiro")
-RX_MED = [re.compile(r"(\d{3})\s*[/\s-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*(\d{2}(?:[.,]5)?)", re.I),
-          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
+RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
+          re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)"),
+          re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d/,.])")]   # "185/65 15" (TI, 08/12/2026)
 # Medida em partes (TI, 08/12/2026: "185/65" numa mensagem e "15" / "ARO 15" nas seguintes)
 RX_PARCIAL = re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})(?![\d/,.])")
 RX_ARO_SO = re.compile(r"^\s*(?:aro|r)?\s*(\d{2}(?:[.,]5)?)\s*(?:aro)?\s*[.!]?\s*$", re.I)
