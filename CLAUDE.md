@@ -764,12 +764,22 @@ vendas para o televendas; `apps-script/` tem o do painel).
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
   últimos 7 dias de todas as lojas, pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
+<<<<<<< HEAD
   "resolvido"); sem operador → linha "pendente" com a operadora da cotação MAIS RECENTE (`casar_nome`; a outra Sabrina não casa). **Duas validações**
   (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
   (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
   cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora da venda anterior mais recente (`cruzar_codigo`;
   `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e "0"/"1" ficam fora. Nas duas → vale a da cotação,
   marcada "ambos" (`juntar`). A API do Movere
+=======
+  "resolvido"); sem operador → linha "pendente" com a operadora da **1ª cotação** no período (TI, 08/12/2026: quem atendeu primeiro; `casar_nome`; a outra Sabrina não casa). **Duas validações**
+  (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
+  (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
+  cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora que **vendeu PRIMEIRO** para ele no período (TI,
+  08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
+  "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
+  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar. A API do Movere
+>>>>>>> origin/main
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere
   (rotina348 em `/foxpneus/rotinas/003/rotina348.aspx`, filtro `EdtFiltroValor` + `BtnFiltro`, botão "DET" por nota, "Alterar"), em preparação;
