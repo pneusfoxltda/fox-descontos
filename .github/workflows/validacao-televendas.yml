@@ -14,6 +14,10 @@ on:
         description: 'Só mostrar o que faria, sem gravar nada'
         type: boolean
         default: false
+      lancar:
+        description: 'Depois da validação, lançar na rotina 348 as vendas sem operador (robô pela tela do Movere)'
+        type: boolean
+        default: true
 
 concurrency:
   group: validacao-televendas
@@ -44,3 +48,37 @@ jobs:
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
         run: python validacao_televendas.py
+
+  # 🤖 Robô da 348 (TI, 08/12/2026: aprovado depois do teste com a nota 398473 de PARINTINS → Graziele): logo depois da validação, coloca o
+  # operador do televendas SÓ nas vendas "para lançar" conferidas agora (nunca nas "proibido incluir"; só as 8 lojas do Varejo). Se falhar,
+  # tenta de novo 15 min depois; de novo não → "erro" na tela. Mesmo login do robô da 553 (MOVERE_USER / MOVERE_PASS).
+  lancar:
+    needs: validar
+    if: ${{ success() && inputs.teste != true && (github.event_name == 'schedule' || inputs.lancar) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency:
+      group: movere-553
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: |
+          pip install httpx playwright beautifulsoup4 holidays
+          python -m playwright install --with-deps chromium
+
+      - name: Lançar o operador na rotina 348
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+        run: python lancar_348.py
