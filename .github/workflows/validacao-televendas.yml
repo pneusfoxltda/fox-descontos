@@ -1,0 +1,44 @@
+name: Validação do televendas
+
+# Botão "✅ Validação" no painel do televendas (TI, 08/12/2026): cotação do televendas que não virou venda (desde o dia 1º de dois meses
+# atrás) × vendas do Varejo dos últimos 7 dias de todas as lojas, pelos 8 últimos dígitos do telefone. Venda sem operador entra na lista com
+# a operadora da cotação. Todo dia às 5h30 de Porto Velho (UTC−4), seg–sáb, antes da 1ª atualização do painel (6h40).
+on:
+  schedule:
+    - cron: '30 9 * * 1-6'    # 5h30 de Porto Velho
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+
+concurrency:
+  group: validacao-televendas
+  cancel-in-progress: false
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx
+
+      - name: Cotações do televendas × vendas do Varejo → lista para validar
+        env:
+          PYTHONUNBUFFERED: '1'
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+        run: python validacao_televendas.py

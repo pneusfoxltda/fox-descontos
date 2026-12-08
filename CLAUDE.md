@@ -758,6 +758,18 @@ vendas para o televendas; `apps-script/` tem o do painel).
   contadas num cartão (mesmo de quem entrou antes) + as sem cartão; loja = a do cartão, sem cartão a que vendeu. Coluna na tabela das medidas e
   linha "🏆 Medidas mais vendidas no período". "Fechadas" e a conversão continuam pela ENTRADA (quem chamou em 30/11 e comprou em 05/12 não aparece
   em "Este mês" de dezembro, mas aparece nos Vendidos de dezembro). Sem o SQL 51 o robô avisa e segue.
+  **✅ Validação do televendas** (TI, 08/12/2026; SQL **`52_validacao_televendas.sql`**, tabela `validacao_televendas` chave (loja_cod, os), só o
+  admin lê; robô **`validacao_televendas.py`**, workflow `validacao-televendas.yml` seg–sáb 5h30 PVH; tela `public/validacao-televendas.js`, botão
+  "✅ Validação" ao lado de "📈 Estatísticas", só admin): o cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação → a O.S. sai sem
+  operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
+  que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
+  últimos 7 dias de todas as lojas, pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
+  "resolvido"); sem operador → linha "pendente" com a operadora da cotação MAIS RECENTE (`casar_nome`; a outra Sabrina não casa). A API do Movere
+  **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
+  novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere
+  (rotina348 em `/foxpneus/rotinas/003/rotina348.aspx`, filtro `EdtFiltroValor` + `BtnFiltro`, botão "DET" por nota, "Alterar"), em preparação;
+  `validacao_marcar(loja, os, situacao, erro)` conta as tentativas. ⚠️ Diagnóstico da tela NUNCA imprime o texto da página (a lista da 348 tem nomes
+  de clientes; em 08/12 isso saiu num registro e ele foi apagado).
   **Rotina 348 (troca do Op. Pré-Venda depois da venda)**: conferido 07/12/2026 (nota 398459, Kessya): a 348 muda **na hora** o
   `comercial.idoperador` da O.S. na API. **📞 Vendas com operador do televendas sem cartão do Kommo** (TI, 07/12/2026; sem SQL novo):
   `vendas_sem_cartao` pega as O.S. com operador de `televendas_config.OPERADORES` (desde 01/09) que não ligaram a nenhum cartão com medida
