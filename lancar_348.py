@@ -32,7 +32,9 @@ def pendentes(cli, chave) -> list:
     r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,operador_cod,situacao,tentativas"
                 f"&situacao=in.(pendente,erro)&tentativas=lt.{MAX_TENTATIVAS}&order=dia", headers=cv._sb_headers(chave))
     r.raise_for_status()
-    return [x for x in r.json() if x.get("nota") and x.get("operador_cod")]
+    from varejo_filtros import LOJAS_VAREJO
+    # trava a mais (TI, 08/12/2026: NUNCA em RECAP-PVH, RECAP-VLH, FOX-GM…): só as 8 lojas do Varejo do Jonathan
+    return [x for x in r.json() if x.get("nota") and x.get("operador_cod") and str(x.get("loja_cod")) in LOJAS_VAREJO]
 
 
 def marcar(cli, chave, x, situacao, erro=None):

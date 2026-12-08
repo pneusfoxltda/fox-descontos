@@ -759,7 +759,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   linha "🏆 Medidas mais vendidas no período". "Fechadas" e a conversão continuam pela ENTRADA (quem chamou em 30/11 e comprou em 05/12 não aparece
   em "Este mês" de dezembro, mas aparece nos Vendidos de dezembro). Sem o SQL 51 o robô avisa e segue.
   **✅ Validação do televendas** (TI, 08/12/2026; SQL **`52_validacao_televendas.sql`**, tabela `validacao_televendas` chave (loja_cod, os), só o
-  admin lê; robô **`validacao_televendas.py`**, workflow `validacao-televendas.yml` seg–sáb 5h30 PVH; tela `public/validacao-televendas.js`, botão
+  admin lê; robô **`validacao_televendas.py`**, workflow `validacao-televendas.yml` **3 vezes por dia, seg–sáb: 6h00, 12h00 e 17h45 PVH** (TI, 08/12/2026; vendas até HOJE; a cotação de hoje só chega no Analytics de madrugada); tela com filtro por **dia da venda** e colunas **Achado em** (`achado_em`) e **Incluído em** (`atualizado_em` de lancado/resolvido); tela `public/validacao-televendas.js`, botão
   "✅ Validação" ao lado de "📈 Estatísticas", só admin): o cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação → a O.S. sai sem
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
@@ -770,7 +770,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   cotação já virou venda e não aparece no PROCV) e voltou a comprar sem operador → a operadora que **vendeu PRIMEIRO** para ele no período (TI,
   08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
   "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
-  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar. A API do Movere
+  operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar.
+  **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
+  que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
+  preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
+  `validacao_marcar` não mexe em `proibido` e o `lancar_348.py` só pega as 8 lojas (trava a mais).
+  **🤖 Robô da 348** (`lancar_348.py`, AINDA DESLIGADO, sem workflow): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
+  escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
+  (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
+  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
+  menos o Salvar (diag parte 47: 27 de 27 prontas para salvar em 08/12/2026). Ligar só depois do TI aprovar, com 1 venda primeiro (SO_UMA=1). A API do Movere
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere
   (rotina348 em `/foxpneus/rotinas/003/rotina348.aspx`, filtro `EdtFiltroValor` + `BtnFiltro`, botão "DET" por nota, "Alterar"), em preparação;

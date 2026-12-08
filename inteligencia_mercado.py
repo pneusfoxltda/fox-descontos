@@ -576,6 +576,25 @@ def ler_os(ini: date, fim: date) -> list:
     return out
 
 
+RX_XML_ITEM = re.compile(r"<xProd>(.*?)</xProd>.*?<qCom>([\d.,]+)</qCom>", re.S)
+
+
+def itens_do_xml(nf: dict) -> list:
+    """Itens da NF-e pelo XML que a API devolve em NF.NFe.XMLNFE (TI, 08/12/2026: na nota 398381 o Produtos.descricao vem "II E IPI EM GM",
+    mas o XML traz "185/65R15 LISO ENZO G1 TL 88H", igual à nota impressa). → [(descrição, quantidade)]. Só o nome e a quantidade do
+    produto: o resto do XML (cliente, endereço) não é usado nem guardado."""
+    x = str(((nf.get("NFe") or nf.get("nfe") or {}) or {}).get("XMLNFE") or "")
+    out = []
+    for det in re.findall(r"<det\b.*?</det>", x, re.S):
+        m = RX_XML_ITEM.search(det)
+        if m:
+            try:
+                out.append((m.group(1), float(m.group(2).replace(",", "."))))
+            except ValueError:
+                out.append((m.group(1), 0.0))
+    return out
+
+
 def notas_por_os(ma, c, tok, ini: date, fim: date):
     """Notas da API no período → {(loja, nº da O.S.): {valor, dia, nota}} só das notas de VENDA válidas (sem canceladas,
     transferências, remessas). Mesma base do painel do Televendas. Também guarda os nºs das canceladas e das vendas (para tirar
@@ -595,12 +614,23 @@ def notas_por_os(ma, c, tok, ini: date, fim: date):
             k = (str(x.get("_loja") or ""), str((nf.get("Comercial") or {}).get("idorcamento") or ""))
             if not k[1]:
                 continue
-            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter(),
+            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter(), "q_sem_medida": 0.0,
                                    "cli": str((nf.get("Cliente") or {}).get("idclifor") or "")})
             r["valor"] += float(nf.get("valortotalnota") or 0)
-            for p in nf.get("Produtos") or []:                 # medidas de pneu vendidas (coluna "Vendidos no período")
-                for m in medidas(str(p.get("descricao") or "")):
-                    r["meds"][m] += float(p.get("quantidade") or 0) or 1
+            # medidas de pneu vendidas (coluna "Vendidos no período"): 1º o XML da NF-e (a descrição da nota impressa); sem XML, o
+            # Produtos.descricao da API (às vezes "II E IPI EM GM"); sem medida em nenhum dos dois, o Item do BI (mais abaixo)
+            xml = itens_do_xml(nf)
+            if xml:
+                for desc, q in xml:
+                    for m in medidas(desc):
+                        r["meds"][m] += q or 1
+            else:
+                for p in nf.get("Produtos") or []:
+                    ms = medidas(str(p.get("descricao") or ""))
+                    for m in ms:
+                        r["meds"][m] += float(p.get("quantidade") or 0) or 1
+                    if not ms and float(p.get("valortotalitem") or 0) > 0:   # item com nome que não diz o produto ("II E IPI EM GM")
+                        r["q_sem_medida"] += float(p.get("quantidade") or 0)
             d = ma._dia(nf.get("dtaemissao"))
             r["dia"] = min([y for y in (r["dia"], d) if y], default=None)
         # Item com nome que não diz o produto ("II E IPI EM GM", "COD FAB ANTIGO…"): usa a medida do Item do BI 742591 pela nota
@@ -609,6 +639,9 @@ def notas_por_os(ma, c, tok, ini: date, fim: date):
             achou = NF_MEDS.get(r["nota"]) or CLI_MEDS.get((r["cli"], r["dia"]))
             if not r["meds"] and achou:
                 r["meds"] = Counter({m: (q or 0.0) for m, q in achou.items() if m != "_linhas"})
+                # uma medida só no BI e sem quantidade: vale a quantidade da API (nota 398381: BI "185/65R15…", API "II E IPI EM GM" com 2)
+                if len(r["meds"]) == 1 and not any(r["meds"].values()) and r["q_sem_medida"]:
+                    r["meds"] = Counter({next(iter(r["meds"])): r["q_sem_medida"]})
                 bi += 1
         print(f"🧾 Notas de venda da API: {len(NF_VENDAS)} · canceladas {len(NF_CANCELADAS)} · medida pelo BI em {bi} O.S. ({time.time() - t0:.0f}s)")
         return out

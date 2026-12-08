@@ -2,10 +2,12 @@ name: Validação do televendas
 
 # Botão "✅ Validação" no painel do televendas (TI, 08/12/2026): cotação do televendas que não virou venda (desde o dia 1º de dois meses
 # atrás) × vendas do Varejo dos últimos 7 dias de todas as lojas, pelos 8 últimos dígitos do telefone. Venda sem operador entra na lista com
-# a operadora da cotação. Todo dia às 5h30 de Porto Velho (UTC−4), seg–sáb, antes da 1ª atualização do painel (6h40).
+# a operadora da cotação. 3 vezes por dia, seg–sáb (TI, 08/12/2026): 6h00, 12h00 e 17h45 de Porto Velho (UTC−4), com as vendas de hoje.
 on:
   schedule:
-    - cron: '30 9 * * 1-6'    # 5h30 de Porto Velho
+    - cron: '0 10 * * 1-6'    # 6h00 de Porto Velho
+    - cron: '0 16 * * 1-6'    # 12h00
+    - cron: '45 21 * * 1-6'   # 17h45 (sábado também: valida o dia todo)
   workflow_dispatch:
     inputs:
       teste:
