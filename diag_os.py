@@ -118,3 +118,25 @@ for x in CAP["nf"]:
     print(f"   nota no 742591 pelo telefone: {[ (str(v[0]), v[1]) for t in tels for v in v_tel.get(t, [])][:5]}")
 
 print("\n📏 Cartões de Manaus que pediram 185/65R15 desde 01/11:", [lead_txt(l) for l in com if l["loja"] == "Manaus" and "185/65R15" in l["medidas"] and l["entrou"] >= date(2026, 11, 1)][:40])
+
+# Campo Produtos vazio nos cartões desde 01/09 (TI, 08/12/2026: "muito cliente sem o produto")
+cont = Counter()
+for l in brutos:
+    prod, segc = im._campo(l, im.C_PRODUTOS), im._campo(l, im.C_SEGMENTO)
+    if prod:
+        cont["Produtos preenchido"] += 1; continue
+    c = conv.get(l["id"]) or {}
+    ia = {str(x).split("|")[0] for x in c.get("medidas_ia") or []}
+    if c.get("medidas"):
+        cont["vazio · cliente escreveu a medida · " + ("Segmento já preenchido (o robô não mexe)" if segc else "robô preenche")] += 1
+    elif len(ia) == 1:
+        cont["vazio · medida só no orçamento da IA (1 medida)"] += 1
+    elif len(ia) > 1:
+        cont["vazio · orçamento da IA com 2+ medidas"] += 1
+    elif c:
+        cont["vazio · conversa lida, sem medida (foto, áudio, peça, serviço, não falou)"] += 1
+    else:
+        cont["vazio · conversa ainda não lida"] += 1
+print(f"\n🗂️ Campo Produtos nos {len(brutos)} cartões desde 01/09:")
+for k, n in cont.most_common():
+    print(f"   {k}: {n}")
