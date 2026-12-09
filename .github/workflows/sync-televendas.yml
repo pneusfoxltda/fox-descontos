@@ -4,13 +4,13 @@ on:
   schedule:
     # ── Horário (TI, 04/12/2026) ─────────────────────────────────────────────
     # Porto Velho / Rondônia = UTC−4 (Horário do Amazonas, fixo). Disparo de fora (o de verdade):
-    # seg–sex: 6h40 (mês inteiro, pronto 7h), 7h45 … 17h45 (prontos 8h … 18h), 17h55 (18h) e 18h10 (18h15, a última)
-    # sábado:  6h40, 7h45 … 11h45, 11h55 e 12h10 (a última)
+    # seg–sex: 6h40 (mês inteiro, pronto 7h), 7h45 … 17h45 (prontos 8h … 18h), 18h25 (reforço, 18h30) e 18h55 (a última, 19h)
+    # sábado:  6h40, 7h45 … 11h45, 12h25 (reforço, 12h30) e 12h55 (a última, 13h) · TI, 09/12/2026
     # Estes crons são só a reserva (o GitHub atrasa ou pula).
     - cron: '40 10 * * 1-6'
     - cron: '45 11-21 * * 1-6'
-    - cron: '10 22 * * 1-5'
-    - cron: '10 16 * * 6'
+    - cron: '55 22 * * 1-5'
+    - cron: '55 16 * * 6'
 
   workflow_dispatch: # permite rodar manualmente no GitHub
     inputs:
@@ -59,6 +59,7 @@ jobs:
       rodada: ${{ steps.hora.outputs.rodada }}
       fechar: ${{ steps.hora.outputs.fechar }}
       dia: ${{ steps.hora.outputs.dia }}
+      fech_varejo: ${{ steps.hora.outputs.fech_varejo }}
 
     steps:
       # Horário (TI, 04/12/2026): Televendas, Varejo e Atacado + Venda GM começam 5 min antes e ficam PRONTOS em ponto:
@@ -75,8 +76,11 @@ jobs:
           H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); M=$(TZ=America/Porto_Velho date -d "$INICIO" +%-M)
           DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
           if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
-          FIM=18; if [ "$DOW" = "6" ]; then FIM=12; fi
-          ULTIMA=false; if [ "$DOW" -le 6 ] && [ "$M" -lt 30 ] && [ "$H" = "$FIM" ]; then ULTIMA=true; fi
+          # Horário (TI, 09/12/2026): seg a sex … 17h45 (pronta 18h), REFORÇO 18h25 (pronta 18h30) e a ÚLTIMA 18h55 (pronta 19h,
+          # depois o fechamento do mês) · sábado … 11h45 (12h), reforço 12h25 (12h30) e a última 12h55 (13h). Saíram 17h55/11h55 e 18h10/12h10.
+          FIM=19; if [ "$DOW" = "6" ]; then FIM=13; fi
+          ULTIMA=false; if [ "$DOW" -le 6 ] && [ "$P" = "$FIM" ]; then ULTIMA=true; fi
+          REFORCO=false; if [ "$DOW" -le 6 ] && [ "$M" -ge 20 ] && [ "$M" -lt 30 ] && [ "$H" = "$((FIM - 1))" ]; then REFORCO=true; fi
           R=false
           if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then R=true; fi
           if [ "$FORCAR" = "true" ]; then R=true; fi
@@ -91,8 +95,10 @@ jobs:
           if [ "${{ inputs.hoje }}" = "true" ]; then R=true; RD=hoje; FE=false; fi
           # Entrada "mes_televendas" (à mão): relê o mês inteiro do Televendas; Varejo e Atacado só o de hoje
           if [ -n "${{ inputs.mes_televendas }}" ]; then R=true; RD=hoje; FE=false; fi
+          FV=$FE
+          echo "fech_varejo=$FV" >> $GITHUB_OUTPUT
           echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT; echo "dia=$DOW" >> $GITHUB_OUTPUT
-          echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às ${P}h$([ "$ULTIMA" = true ] && echo 15) · rodada de resultados: $R · $RD · fechamento depois: $FE"
+          echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às $([ "$REFORCO" = true ] && echo "${H}h30" || echo "${P}h") · última: $ULTIMA · rodada de resultados: $R · $RD · fechamento depois: $FE · fechamento do Varejo: $FV"
 
       - name: Checkout do repositório
         if: steps.hora.outputs.resultados == 'true'
@@ -342,10 +348,10 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py televendas ${{ steps.fech_tv.outcome == 'success' && 'ok' || 'erro' }}
 
-  # Seg a sex o fechamento do Varejo é no varejo-extra.yml, depois da das 18h25 (TI, 08/12/2026); aqui só o de sábado (12h10)
+  # Fechamento do Varejo: depois da última do dia (seg a sex 18h55, sáb 12h55), junto com o do Televendas e do Atacado
   fech-varejo:
     needs: [sync, varejo, atacado]
-    if: always() && needs.sync.outputs.fechar == 'true' && needs.sync.outputs.dia == '6'
+    if: always() && needs.sync.outputs.fech_varejo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
@@ -481,7 +487,7 @@ jobs:
           DOW=$(TZ=America/Porto_Velho date +%u)
           # Descontos junto com os resultados (mesma conta do step "hora": pronto 7h … 18h, sáb 7h … 12h, + a última)
           if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
-          FIM=18; if [ "$DOW" = "6" ]; then FIM=12; fi
+          FIM=19; if [ "$DOW" = "6" ]; then FIM=13; fi
           RES=false
           if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then RES=true; fi
           if [ "$RES" = "true" ]; then acordar conferir-vendas-movere.yml; fi
@@ -490,16 +496,16 @@ jobs:
           # Validação do televendas + robô da 348 (TI, 08/12/2026: o cron das 6h00 do GitHub não rodou): acordada pelo Sync das 6h40,
           # 11h45 e 17h45 (seg–sex; sáb 6h40 e 11h45). O 17h55 não acorda de novo. Os crons do validacao-televendas.yml ficam de reserva.
           if [ "$H" = "6" ] || [ "$H" = "11" ] || { [ "$H" = "17" ] && [ "$M" -lt 50 ]; }; then acordar validacao-televendas.yml; fi
-          # Varejo a mais (TI, 08/12/2026): prontos 16h30, 17h30 e 18h30 (seg a sex). O Sync das 15h45/16h45/17h45 chama o
-          # varejo-extra.yml, que espera até as :25 e roda só o Varejo (depois da das 18h25, o fechamento do mês). O 17h55 não chama.
-          if [ "$DOW" -le 5 ] && [ "$M" -lt 50 ] && { [ "$H" = "15" ] || [ "$H" = "16" ] || [ "$H" = "17" ]; }; then
+          # Varejo a mais (TI, 08/12/2026): prontos 16h30 e 17h30 (seg a sex). O Sync das 15h45/16h45 chama o
+          # varejo-extra.yml, que espera até as :25 e roda só o Varejo. A das 18h25 é o próprio Sync (reforço, TI 09/12/2026).
+          if [ "$DOW" -le 5 ] && [ "$M" -lt 50 ] && { [ "$H" = "15" ] || [ "$H" = "16" ]; }; then
             echo "→ acordando varejo-extra.yml (começa às $((H + 1)):25)"
             gh workflow run varejo-extra.yml --repo "$REPO" --ref main -f esperar="$((H + 1)):25" || echo "⚠️ não consegui acordar varejo-extra.yml"
           fi
           # Seção 12 · Inteligência de mercado (TI, 09/12/2026): na rodada das 6h40 (pronta ≈ 8h) e, seg a sex, a última rodada
-          # (18h10) chama a das 23h (o robô espera a hora). Sáb e dom às 23h pelo cron do próprio robô.
+          # (18h55) chama a das 23h (o robô espera a hora). Sáb e dom às 23h pelo cron do próprio robô.
           if [ "$H" = "6" ]; then acordar inteligencia-mercado.yml; fi
-          if [ "$DOW" -le 5 ] && [ "$H" = "18" ] && [ "$M" -lt 30 ]; then
+          if [ "$DOW" -le 5 ] && [ "$H" = "18" ] && [ "$M" -ge 50 ]; then
             echo "→ acordando inteligencia-mercado.yml (começa às 23:00)"
             gh workflow run inteligencia-mercado.yml --repo "$REPO" --ref main -f esperar=23:00 || echo "⚠️ não consegui acordar inteligencia-mercado.yml"
           fi

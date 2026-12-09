@@ -183,13 +183,13 @@ const ROBOS = [
 // ⏰ Quadro de horários (TI, 27/11/2026: "se alguém perguntar que horas é atualizado, eu saiba responder").
 // Ordem: primeiro o Televendas, depois os outros. Rodada das 18h: o Televendas das 16h45 chama um extra (≈ 17h10) e,
 // quando ele termina (≈ 17h35), acorda Ligações, Descontos, Varejo, Atacado e Funil: tudo pronto antes das 18h.
-const HORARIOS = [   // horário (TI, 04/12/2026): começa 5 min antes, prontos em ponto (7h … 18h e a última 18h15)
+const HORARIOS = [   // horário (TI, 09/12/2026): começa 5 min antes, prontos em ponto (7h … 18h, 18h30 e a última 19h; sáb até 13h)
   {nome: "📊 Painel do Televendas", onde: "/televendas.html", arq: "sync-televendas.yml", o: "vendas e metas do televendas (API do Movere)",
-   rodadas: "seg a sex: 6h40, 7h45 … 17h45, 17h55 e 18h10 · sáb: 6h40, 7h45 … 11h45, 11h55 e 12h10 (disparado de fora) · mês inteiro às 6h40 e no fechamento, depois da última", pronto: "seg a sex: 7h, 8h … 18h e 18h15 · sáb: 7h … 12h e 12h15", dom: "não atualiza"},
+   rodadas: "seg a sex: 6h40, 7h45 … 17h45, 18h25 (reforço) e 18h55 (a última) · sáb: 6h40, 7h45 … 11h45, 12h25 e 12h55 (disparado de fora, cron-job.org) · mês inteiro às 6h40 e no fechamento, depois da última", pronto: "seg a sex: 7h, 8h … 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "não atualiza"},
   {nome: "🏪 Resultado Varejo", onde: "/resultados", arq: "sync-televendas.yml", o: "vendido hoje, mês, pneus, ranking das lojas e vendedores",
-   rodadas: "logo depois do Televendas, nas mesmas horas · a mais (varejo-extra.yml): seg a sex 16h25, 17h25 e 18h25 e domingo 6h40 · conferência com o BI na rodada das 6h40 · fechamento do mês depois da das 18h25 (sáb depois da das 12h10)", pronto: "seg a sex: 7h … 16h, 16h30, 17h, 17h30, 18h, 18h15 e 18h30 · sáb: 7h … 12h e 12h15", dom: "7h (rodada completa)"},
+   rodadas: "logo depois do Televendas, nas mesmas horas · a mais (varejo-extra.yml): seg a sex 16h25 e 17h25 e domingo 6h40 · conferência com o BI na rodada das 6h40 · fechamento do mês depois da última (19h, sáb 13h)", pronto: "seg a sex: 7h … 16h, 16h30, 17h, 17h30, 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "7h (rodada completa)"},
   {nome: "📦 Resultado Atacado + 🏭 Venda GM", onde: "/atacado", arq: "sync-televendas.yml", o: "equipe do Atacado, metas, últimos 5 dias e Guajará-Mirim",
-   rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 6h40 · fechamento do mês depois da última", pronto: "seg a sex: 7h … 18h e 18h15 · sáb: 7h … 12h e 12h15", dom: "não atualiza"},
+   rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 6h40 · fechamento do mês depois da última", pronto: "seg a sex: 7h … 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "não atualiza"},
   {nome: "🏷️ Descontos · venda concluída", onde: "App de descontos e /consulta.html", arq: "conferir-vendas-movere.yml", o: "descontos que viraram venda no Movere (BI 742591 + API)",
    rodadas: "junto com o Televendas, nas mesmas horas", pronto: "seg a sex: 7h … 18h e 18h15 · sáb: 7h … 12h e 12h15", dom: "não atualiza"},
   {nome: "📞 Ligações das lojas", onde: "/ligacoes.html", arq: "ligacoes-lojas.yml", o: "clientes novos (cotações de ontem), quem comprou, agendados do Kommo",
@@ -292,7 +292,7 @@ async function carregar() {
   const ultimaCerta = arq => { const i = ROBOS.findIndex(r => r.arq === arq); const r = i >= 0 ? ((gh[i] || {}).runs || []).find(x => x.status === "completed" && x.conclusion === "success") : null; return r ? quando(r.updated_at) : ""; };
   corpo = `<div style="overflow-x:auto"><table><tr><th>Sistema</th><th>O que atualiza</th><th>Quando roda (seg a sáb)</th><th>Fica pronto</th><th>Domingo</th><th>Última atualização</th></tr>` +
     HORARIOS.map(h => `<tr><td><b>${h.nome}</b><br><span style="color:var(--fx-tx3,#888);font-size:11px">${esc(h.onde)}</span></td><td>${esc(h.o)}</td><td>${esc(h.rodadas)}</td><td><b>${esc(h.pronto)}</b></td><td>${esc(h.dom)}</td><td>${h.arq ? ultimaCerta(h.arq) : ""}</td></tr>`).join("") +
-    `</table></div><p class="nota">Horário de Porto Velho. A ordem é sempre: primeiro o Televendas, depois Varejo e Atacado ao mesmo tempo. Seg a sex os números estão prontos em cada hora cheia, das 8h às 18h; sábado das 8h às 12h. O GitHub às vezes atrasa: se "Última atualização" estiver velha, veja o quadro dos robôs acima.</p>`;
+    `</table></div><p class="nota">Horário de Porto Velho. A ordem é sempre: primeiro o Televendas, depois Varejo e Atacado ao mesmo tempo. Seg a sex os números estão prontos em cada hora cheia das 7h às 18h, mais 18h30 e a última às 19h (com o fechamento do mês); sábado das 7h às 12h, 12h30 e 13h. O GitHub às vezes atrasa: se "Última atualização" estiver velha, veja o quadro dos robôs acima.</p>`;
   html.push(secao("⏰ Horários de atualização", "Para responder \"que horas isso atualiza?\": quando cada sistema roda e quando fica pronto.", corpo, true));
 
   // 2) Etapas da última rodada da lista (Analytics, Kommo, cruzamento)

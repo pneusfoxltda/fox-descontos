@@ -3,7 +3,7 @@ name: Inteligência de mercado
 # Seção "12. Inteligência de mercado" das Estatísticas do televendas (TI, 06/12/2026): medidas mais procuradas por loja,
 # cotações, vendas (3 caminhos no Movere, regra dos 60 dias) e motivos de perda. Também preenche Produtos e Segmento nos
 # cartões do Kommo que estão vazios. Horário (TI, 09/12/2026; o cron da meia-noite atrasou 11 h em 08/12):
-#   23h todo dia (lê o dia que acabou): seg a sex o Sync da última rodada (18h10) chama este robô com esperar=23:00;
+#   23h todo dia (lê o dia que acabou): seg a sex o Sync da última rodada (18h55) chama este robô com esperar=23:00;
 #     sáb e dom pelo cron das 23h. Reserva de seg a sex: cron 00h30 (pula se já rodou nas últimas 3 h).
 #   6h40 seg a sáb: o Sync da rodada completa chama de novo (pega o que mudou de madrugada; pronta ≈ 8h).
 on:

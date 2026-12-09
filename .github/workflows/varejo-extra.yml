@@ -8,7 +8,7 @@ name: Varejo (horários extras)
 # Domingo 6h40: só o cron (o Sync não roda no domingo). Os crons de seg a sex são só a reserva (o GitHub atrasa).
 on:
   schedule:
-    - cron: '25 20-22 * * 1-5'   # 16h25, 17h25 e 18h25 de Porto Velho (UTC−4)
+    - cron: '25 20-21 * * 1-5'   # 16h25 e 17h25 de Porto Velho (UTC−4)
     - cron: '40 10 * * 0'        # domingo 6h40
   workflow_dispatch:
     inputs:
