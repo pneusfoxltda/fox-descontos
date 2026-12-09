@@ -475,6 +475,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   ligações sem retorno > 1 h, agendados de hoje, atrasados, maiores valores sem contato, 3ª tentativa → WhatsApp; por vendedor: fila, parados
   +24 h, 1º contato, no prazo, conversão, registrou hoje; 7 dias de % trabalhado e % que virou venda; motivos de perda; vendas não registradas).
   **Prazo do 1º contato** (`PRAZO_H`): ligação não atendida 1 h, cotação 24 h, contado de `criado_em`. Cada visão tem "ℹ️ Como é calculado".
+  **Clicar para entender o ocorrido** (TI, 09/12/2026): nome do cliente (`a.cli`) → se ainda está nos 5 dias da lista (`naLista`) abre na Lista
+  (`FE_LIG.abrirCliente`); se já saiu, abre a **ficha** (`fichaCliente`: loja, responsável, origem, cotação, valor, entrou, situação, 1º contato no
+  prazo e o histórico inteiro lido na hora). Vendedor (`a.vnd`) → lista dos clientes dele no período; loja (`a.lj`) → a visão "minha loja" daquela
+  loja; alerta de ligações sem retorno → a lista delas. **Data início e data fim** no topo do Dashboard (`periodo = "faixa"`, `faixa.de/ate`,
+  `fimPeriodo()`; mínimo 01/12/2026): o Dashboard é o histórico geral (não só os 5 dias da lista); se a faixa começa antes do que foi carregado,
+  `DIAS` (agora `let`) cresce e a página busca de novo.
 - **Dashboard com todas as lojas e todos os vendedores** (TI, 09/12/2026): o quadro "Lojas" mostra as 8 lojas (`ENDERECO_LOJA`) mesmo sem
   cliente no período ("sem clientes no período", no fim) para quem vê todas; a "Divisão por vendedor" mostra todos os vendedores ativos de
   `vendedores_da_loja` (🏖️ de férias; "não recebeu cliente no período"), respeitando o filtro de loja.

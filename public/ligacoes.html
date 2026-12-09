@@ -150,6 +150,13 @@ a{color:inherit;}
 .vis-n .v{font-size:24px;font-weight:800;color:var(--tx);margin-top:4px;}
 .vis-n .s{font-size:11.5px;color:var(--tx2);margin-top:2px;}
 .vis-n.ok{border-color:#22C55E;} .vis-n.av{border-color:#F59E0B;} .vis-n.er{border-color:#EF4444;}
+.ficha-fundo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto;}
+.ficha{background:var(--s1);border:1px solid var(--bd);border-radius:12px;max-width:640px;width:100%;padding:18px;color:var(--tx);}
+.ficha h3{font-size:17px;margin:0 0 4px;} .ficha .fx{float:right;cursor:pointer;background:none;border:none;color:var(--tx2);font-size:20px;}
+.ficha .kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13px;margin:12px 0;} .ficha .kv span{color:var(--tx3);}
+.ficha .hist div{font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--bd);color:var(--tx2);} .ficha .hist b{color:var(--tx);}
+.ficha .bt{display:inline-block;margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--ac);color:#fff;border:none;font-weight:700;cursor:pointer;}
+a.cli,a.vnd,a.lj{color:inherit;text-decoration:underline dotted;cursor:pointer;} a.cli:hover,a.vnd:hover,a.lj:hover{color:var(--ac);}
 .vis-h{font-size:13px;font-weight:800;color:var(--tx);margin:16px 0 8px;}
 .vis-como{margin-top:12px;font-size:12px;color:var(--tx2);}
 .vis-como summary{cursor:pointer;font-weight:700;color:var(--tx);}
@@ -471,7 +478,7 @@ const ABAS = [
   ["tv",        "Venda televendas",   "#14B8A6", l => ehTv(l.status)],
   ["todas",     "Todas",              "#888",    l => true],
 ];
-const DIAS = 31;
+let DIAS = 31;      // dias carregados; a faixa de datas do Dashboard pode pedir mais (TI, 09/12/2026)
 const POR_PAGINA = 50;
 const ehRobo = quem => String(quem || "").startsWith("Robô");
 // Registro do histórico que NÃO é trabalho com o cliente: robôs (Movere/Analytics, Kommo), a divisão
@@ -535,6 +542,7 @@ function naAgenda(l, f) {
   return d === f;   // um dia escolhido no calendário
 }
 let limite = POR_PAGINA, modo = "lista", periodo = "7", atualizadoEm = Date.now();
+let faixa = {de: "", ate: ""};   // Dashboard: data início e data fim escolhidas (periodo = "faixa")
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1307,11 +1315,13 @@ const ultimoDiaLista = () => todas.filter(l => !filtro.loja || l.loja === filtro
 const DASH_DESDE = "2026-12-01";
 function inicioPeriodo() {
   const h = hojeISO();
+  if (periodo === "faixa" && faixa.de) return faixa.de;
   if (periodo === "1") return ultimoDiaLista() || h;
   if (periodo === "mes") return h.slice(0, 8) + "01";
   return new Date(new Date(h + "T12:00:00").getTime() - (Number(periodo) - 1) * 864e5).toISOString().slice(0, 10);
 }
 
+const fimPeriodo = () => periodo === "faixa" && faixa.ate ? faixa.ate : "9999-12-31";
 async function garantirHistorico() {
   if (historicoTodo) return;
   const desde = new Date(Date.now() - (DIAS + 2) * 864e5).toISOString();
@@ -1324,6 +1334,22 @@ async function renderDash() {
   const ud = ultimoDiaLista();
   $("periodos").innerHTML = PERIODOS.map(([v, n]) => `<button class="chip ${v === periodo ? "on" : ""}" data-p="${v}" ${v === "1" && ud ? `title="Cotações de ${fmtData(ud)} (a lista que entrou hoje)"` : ""}>${n}${v === "1" && ud ? ` <small style="opacity:.7">(${fmtData(ud)})</small>` : ""}</button>`).join("") +
     `<button class="chip" id="dash-atualizar" title="Buscar os dados mais novos">↻ Atualizar</button><span class="resumo" style="align-self:center;margin:0 0 0 4px">atualizado às ${new Date(atualizadoEm).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"})}</span>`;
+  // Data início e data fim (TI, 09/12/2026): ver um dia ou uma faixa de dias
+  const hj = hojeISO();
+  $("periodos").insertAdjacentHTML("beforeend", `<span class="chip ${periodo === "faixa" ? "on" : ""}" style="display:inline-flex;align-items:center;gap:6px">📅 de
+    <input type="date" id="f-de" min="${DASH_DESDE}" max="${hj}" value="${faixa.de || ""}" style="background:transparent;color:inherit;border:1px solid var(--bd);border-radius:6px;padding:2px 4px">
+    até <input type="date" id="f-ate" min="${DASH_DESDE}" max="${hj}" value="${faixa.ate || ""}" style="background:transparent;color:inherit;border:1px solid var(--bd);border-radius:6px;padding:2px 4px"></span>`);
+  const aplicarFaixa = () => {
+    let de = $("f-de").value, ate = $("f-ate").value;
+    if (!de && !ate) return;
+    if (!de) de = ate; if (!ate) ate = de;
+    if (de > ate) [de, ate] = [ate, de];
+    faixa = {de, ate}; periodo = "faixa";
+    const precisa = Math.ceil((Date.now() - new Date(de + "T12:00:00").getTime()) / 864e5) + 2;
+    if (precisa > DIAS) { DIAS = precisa; carregar(); return; }   // ainda não tinha esses dias: busca de novo
+    renderDash();
+  };
+  $("f-de").onchange = aplicarFaixa; $("f-ate").onchange = aplicarFaixa;
   document.querySelectorAll(".chip[data-p]").forEach(c => c.onclick = () => { periodo = c.dataset.p; renderDash(); });
   $("dash-atualizar").onclick = () => { $("dash-atualizar").disabled = true; carregar(); };
 
@@ -1334,7 +1360,8 @@ async function renderDash() {
     $("periodos").insertAdjacentHTML("beforeend", `<select id="dash-origem" class="chip" title="De onde veio a cotação">${opcoesOrigem()}</select>`);
     $("dash-origem").onchange = e => { filtro.origem = e.target.value; renderDash(); };
   }
-  const L0 = todas.filter(l => l.data_cotacao >= ini && (!filtro.loja || l.loja === filtro.loja));
+  const fim = fimPeriodo();
+  const L0 = todas.filter(l => l.data_cotacao >= ini && l.data_cotacao <= fim && (!filtro.loja || l.loja === filtro.loja));
   const L = L0.filter(daOrigem);
   const porId = new Map(L.map(l => [l.id, l]));
   const H = historicoTodo.filter(h => porId.has(h.ligacao_id) && !ehSistema(h));   // só o trabalho de pessoas com o cliente
@@ -1348,7 +1375,7 @@ async function renderDash() {
   const soma = arr => arr.reduce((s, l) => s + Number(l.valor || 0), 0);
   const kpi = (l, v, s) => `<div class="kpi"><div class="k-l">${l}</div><div class="k-v">${v}</div><div class="k-s">${s}</div></div>`;
   $("kpis").innerHTML = [
-    kpi("Clientes na lista", total, `cotações ${periodo === "1" ? "de" : "desde"} ${fmtData(ini)}${filtro.loja ? " · " + esc(filtro.loja) : ""}${filtro.origem ? " · " + NOME_ORIGEM_CURTO[filtro.origem] : ""}`),
+    kpi("Clientes na lista", total, `cotações ${periodo === "faixa" ? (faixa.de === faixa.ate ? "de " + fmtData(ini) : `de ${fmtData(ini)} a ${fmtData(fim)}`) : (periodo === "1" ? "de " : "desde ") + fmtData(ini)}${filtro.loja ? " · " + esc(filtro.loja) : ""}${filtro.origem ? " · " + NOME_ORIGEM_CURTO[filtro.origem] : ""}`),
     ...(temOrigemLoja() && !filtro.origem ? [(() => {
       const lj = L0.filter(l => origemDe(l) === "loja"), lg = L0.filter(l => origemDe(l) === "ligacao");
       const g = arr => arr.filter(l => l.status === "venda_ganha").length;
@@ -1382,7 +1409,7 @@ async function renderDash() {
   const corP = p => p >= 70 ? "#22C55E" : p >= 30 ? "#F59E0B" : "#EF4444";
   const fmtHoras = h => h == null ? "" : h < 24 ? Math.round(h) + " h" : (h / 24).toFixed(1).replace(".", ",") + " dias";
   $("t-lojas").innerHTML = `<tr><th>Loja</th><th class="r">Clientes</th><th style="min-width:150px">Trabalhados</th><th class="r">Sem contato</th><th class="r">Venda loja</th><th class="r">Venda televendas</th><th class="r">Perdidas</th><th class="r">Agend. atrasados</th><th class="r">Conversão</th><th class="r">Em aberto</th><th class="r">1º contato (média)</th><th>Último registro</th></tr>` +
-    (linhasLoja.length ? linhasLoja.map(r => `<tr class="${r.p < 30 && r.total >= 5 ? "alerta" : ""}"><td><b>${esc(r.loja)}</b></td><td class="r">${r.total}</td><td>${barra(r.p, corP(r.p))}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${r.tv}</td><td class="r">${r.perd}</td><td class="r" style="${r.atr ? "color:#F87171;font-weight:700" : ""}">${r.atr}</td><td class="r">${pct(r.ganha, r.total)}%</td><td class="r">${fmtR0(r.aberto)}</td><td class="r">${fmtHoras(r.tempo)}</td><td>${r.ult ? fmtQuando(r.ult) : r.total ? '<span style="color:#EF4444">nenhum</span>' : '<span style="color:#888">sem clientes no período</span>'}</td></tr>`).join("")
+    (linhasLoja.length ? linhasLoja.map(r => `<tr class="${r.p < 30 && r.total >= 5 ? "alerta" : ""}"><td>${veTodas && !filtro.loja ? `<a class="lj" data-loja="${esc(r.loja)}" title="Ver esta loja"><b>${esc(r.loja)}</b></a>` : `<b>${esc(r.loja)}</b>`}</td><td class="r">${r.total}</td><td>${barra(r.p, corP(r.p))}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${r.tv}</td><td class="r">${r.perd}</td><td class="r" style="${r.atr ? "color:#F87171;font-weight:700" : ""}">${r.atr}</td><td class="r">${pct(r.ganha, r.total)}%</td><td class="r">${fmtR0(r.aberto)}</td><td class="r">${fmtHoras(r.tempo)}</td><td>${r.ult ? fmtQuando(r.ult) : r.total ? '<span style="color:#EF4444">nenhum</span>' : '<span style="color:#888">sem clientes no período</span>'}</td></tr>`).join("")
       : `<tr><td colspan="12" class="nada" style="color:#777;padding:14px">Nenhuma cotação no período.</td></tr>`);
 
   // Divisão por responsável (quem recebeu os clientes e quanto já trabalhou)
@@ -1425,6 +1452,7 @@ async function renderDash() {
 
   // Visão (TI, 09/12/2026): Jonathan/admin com "Todas as lojas" = Visão da rede · gerente (ou uma loja escolhida) = Minha loja hoje
   const ctx = {L, H, tocados, primeiro, porId, linhasLoja, rank, fmtHoras, barra, corP, soma};
+  dashCtx = {L, tocados, primeiro};
   const rede = veTodas && !filtro.loja;
   $("visao-tit").textContent = rede ? "🌐 Visão da rede" : "🏪 " + (filtro.loja || (perfil && perfil.loja) || "Minha loja") + " · minha loja hoje";
   $("visao-sub").textContent = rede ? "Comparar as lojas e prever o resultado. Cada número tem o \"como é calculado\" no fim."
@@ -1511,6 +1539,7 @@ function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma})
   const terceira = abertos.filter(l => Number(l.tentativas || 0) >= 2).sort((a, b) => Number(b.tentativas) - Number(a.tentativas)).slice(0, 6);
   const ins = (t, linhas, vazio) => `<div class="ins"><h4>${t}</h4>${linhas.length ? linhas.join("") : `<div class="nada">${vazio}</div>`}</div>`;
   const linha = (a, b) => `<div class="linha"><span>${a}</span><b>${b}</b></div>`;
+  const nomeLink = l => `<a class="cli" data-cli="${l.id}" title="Ver o que aconteceu com este cliente">${esc(nomeCli(l))}</a>`;
   const resp = l => l.responsavel_nome ? ` <span style="color:#777">· ${esc(l.responsavel_nome)}</span>` : "";
   // Por vendedor (todos os ativos da loja)
   const vends = vendedoresLoja.filter(v => !loja || v.loja === loja);
@@ -1535,15 +1564,15 @@ function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma})
     </div>
     <div class="vis-h">⚡ Ação agora</div>
     <div class="insights">
-      ${ins("📞 Ligações não atendidas sem retorno (mais de 1 h)", ligAtras.slice(0, 8).map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, "há " + fmtHoras(horasDesde(l.criado_em)))), "Todas as ligações já tiveram retorno. 👏")}
-      ${ins("📅 Agendados para hoje", agHoje.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, fmtR0(l.valor))), "Nenhum agendamento para hoje.")}
-      ${ins("⏰ Agendamentos atrasados", atras.slice(0, 6).map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, "era " + fmtData(l.agendado_para))), "Nenhum atrasado. 👏")}
-      ${ins("💰 Maiores valores sem contato", maiores.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, fmtR0(l.valor))), "Nenhum cliente parado. 👏")}
-      ${ins("💬 3ª tentativa: passar para o WhatsApp", terceira.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, `${l.tentativas} tentativa(s)`)), "Ninguém com 2 ou mais tentativas sem atender.")}
+      ${ins("📞 Ligações não atendidas sem retorno (mais de 1 h)", ligAtras.slice(0, 8).map(l => linha(`${nomeLink(l)}${resp(l)}`, "há " + fmtHoras(horasDesde(l.criado_em)))), "Todas as ligações já tiveram retorno. 👏")}
+      ${ins("📅 Agendados para hoje", agHoje.map(l => linha(`${nomeLink(l)}${resp(l)}`, fmtR0(l.valor))), "Nenhum agendamento para hoje.")}
+      ${ins("⏰ Agendamentos atrasados", atras.slice(0, 6).map(l => linha(`${nomeLink(l)}${resp(l)}`, "era " + fmtData(l.agendado_para))), "Nenhum atrasado. 👏")}
+      ${ins("💰 Maiores valores sem contato", maiores.map(l => linha(`${nomeLink(l)}${resp(l)}`, fmtR0(l.valor))), "Nenhum cliente parado. 👏")}
+      ${ins("💬 3ª tentativa: passar para o WhatsApp", terceira.map(l => linha(`${nomeLink(l)}${resp(l)}`, `${l.tentativas} tentativa(s)`)), "Ninguém com 2 ou mais tentativas sem atender.")}
     </div>
     <div class="vis-h">👥 Por vendedor (período escolhido)</div>
     ${ftab(["Vendedor", {t: "Fila em aberto", r: 1}, {t: "Parados +24 h", r: 1}, {t: "1º contato (média)", r: 1}, {t: "No prazo", r: 1}, {t: "Conversão", r: 1}, "Hoje"],
-      linhasV.map(x => `<tr><td><b>${esc(x.v.apelido || x.v.nome)}</b>${x.v.ferias ? " 🏖️" : ""}</td><td class="r">${x.fila}</td><td class="r" style="${x.parados ? "color:#EF4444;font-weight:700" : ""}">${x.parados}</td><td class="r">${fmtHoras(x.tempo) || "·"}</td><td class="r">${x.cv.prazoN ? semaforo(pct(x.cv.prazoOk, x.cv.prazoN)) + pct(x.cv.prazoOk, x.cv.prazoN) + "%" : "·"}</td><td class="r">${pct(x.cv.ganhas, x.cv.n)}%</td><td>${x.v.ferias ? "de férias" : x.hojeReg ? "✅ registrou hoje" : '<span style="color:#EF4444">sem registro hoje</span>'}</td></tr>`),
+      linhasV.map(x => `<tr><td><a class="vnd" data-vend="${x.v.id}" title="Ver os clientes deste vendedor"><b>${esc(x.v.apelido || x.v.nome)}</b></a>${x.v.ferias ? " 🏖️" : ""}</td><td class="r">${x.fila}</td><td class="r" style="${x.parados ? "color:#EF4444;font-weight:700" : ""}">${x.parados}</td><td class="r">${fmtHoras(x.tempo) || "·"}</td><td class="r">${x.cv.prazoN ? semaforo(pct(x.cv.prazoOk, x.cv.prazoN)) + pct(x.cv.prazoOk, x.cv.prazoN) + "%" : "·"}</td><td class="r">${pct(x.cv.ganhas, x.cv.n)}%</td><td>${x.v.ferias ? "de férias" : x.hojeReg ? "✅ registrou hoje" : '<span style="color:#EF4444">sem registro hoje</span>'}</td></tr>`),
       "Nenhum vendedor cadastrado nesta loja.")}
     <div class="vis-h">📈 Últimos 7 dias (pelo dia da cotação)</div>
     <div class="insights">
@@ -1582,9 +1611,9 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
   const seta = (a, b) => b == null || a == null ? "" : a > b + 2 ? ' <span style="color:#22C55E">▲</span>' : a < b - 2 ? ' <span style="color:#EF4444">▼</span>' : ' <span style="color:#888">=</span>';
   const ligSemT = linhas.reduce((s, x) => s + x.ligSem, 0);
   const alertas = [
-    ...linhas.filter(x => x.c.n >= 5 && pct(x.c.trab, x.c.n) < 30).map(x => `🚨 <b>${esc(x.loja)}</b> trabalhou só ${pct(x.c.trab, x.c.n)}% da lista`),
-    ...linhas.filter(x => x.ligSem).map(x => `📞 <b>${esc(x.loja)}</b>: ${x.ligSem} ligação(ões) não atendida(s) sem retorno há mais de 1 h`),
-    ...linhas.flatMap(x => x.fila.map(([v, n]) => `📥 <b>${esc(v.apelido || v.nome)}</b> (${esc(x.loja)}) com ${n} clientes em aberto`)),
+    ...linhas.filter(x => x.c.n >= 5 && pct(x.c.trab, x.c.n) < 30).map(x => `🚨 <a class="lj" data-loja="${esc(x.loja)}"><b>${esc(x.loja)}</b> trabalhou só ${pct(x.c.trab, x.c.n)}% da lista</a>`),
+    ...linhas.filter(x => x.ligSem).map(x => `📞 <a class="lj" data-ligsem="${esc(x.loja)}"><b>${esc(x.loja)}</b>: ${x.ligSem} ligação(ões) não atendida(s) sem retorno há mais de 1 h</a>`),
+    ...linhas.flatMap(x => x.fila.map(([v, n]) => `📥 <a class="vnd" data-vend="${v.id}"><b>${esc(v.apelido || v.nome)}</b> (${esc(x.loja)}) com ${n} clientes em aberto</a>`)),
   ];
   return `<div class="vis-grade">
       ${visN("Nota da rede", notaRede ?? "·", "0 a 100 · disciplina na lista", notaRede == null ? "" : notaRede >= 70 ? "ok" : notaRede >= 40 ? "av" : "er")}
@@ -1594,7 +1623,7 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
     </div>
     <div class="vis-h">🏆 Ranking das lojas (nota de disciplina, período escolhido)</div>
     ${ftab(["#", "Loja", {t: "Nota", r: 1}, {t: "Trabalhou", r: 1}, {t: "No prazo", r: 1}, {t: "Lig. retornadas", r: 1}, {t: "Registrou a venda", r: 1}, {t: "Recebidos", r: 1}, {t: "Contatados", r: 1}, {t: "Agendou", r: 1}, {t: "Vendas", r: 1}],
-      linhas.map((x, i) => `<tr><td>${["🥇", "🥈", "🥉"][i] || i + 1}</td><td><b>${esc(x.loja)}</b></td><td class="r"><b>${x.nota ?? "·"}</b></td><td class="r">${x.c.n ? pct(x.c.trab, x.c.n) + "%" : "·"}</td><td class="r">${x.c.prazoN ? semaforo(pct(x.c.prazoOk, x.c.prazoN)) + pct(x.c.prazoOk, x.c.prazoN) + "%" : "·"}</td><td class="r">${x.c.lig ? pct(x.c.ligRet, x.c.lig) + "%" : "·"}</td><td class="r">${x.c.vendas ? pct(x.c.ganhas, x.c.vendas) + "%" : "·"}</td><td class="r">${x.c.n}</td><td class="r">${x.c.trab}</td><td class="r">${x.agendou}</td><td class="r">${x.c.vendas}</td></tr>`), "Sem lojas no período.")}
+      linhas.map((x, i) => `<tr><td>${["🥇", "🥈", "🥉"][i] || i + 1}</td><td><a class="lj" data-loja="${esc(x.loja)}" title="Ver esta loja"><b>${esc(x.loja)}</b></a></td><td class="r"><b>${x.nota ?? "·"}</b></td><td class="r">${x.c.n ? pct(x.c.trab, x.c.n) + "%" : "·"}</td><td class="r">${x.c.prazoN ? semaforo(pct(x.c.prazoOk, x.c.prazoN)) + pct(x.c.prazoOk, x.c.prazoN) + "%" : "·"}</td><td class="r">${x.c.lig ? pct(x.c.ligRet, x.c.lig) + "%" : "·"}</td><td class="r">${x.c.vendas ? pct(x.c.ganhas, x.c.vendas) + "%" : "·"}</td><td class="r">${x.c.n}</td><td class="r">${x.c.trab}</td><td class="r">${x.agendou}</td><td class="r">${x.c.vendas}</td></tr>`), "Sem lojas no período.")}
     <div class="vis-h">🔮 Previsão por loja (clientes dos últimos 7 dias ainda em aberto)</div>
     ${ftab(["Loja", {t: "Em aberto", r: 1}, {t: "Conversão (30 dias)", r: 1}, {t: "Vendas prováveis", r: 1}, {t: "Valor provável", r: 1}],
       linhas.map(x => `<tr><td><b>${esc(x.loja)}</b></td><td class="r">${x.prev.n}</td><td class="r">${x.prev.p == null ? "·" : Math.round(x.prev.p * 100) + "%"}</td><td class="r">${x.prev.p == null ? '<span style="color:#888">pouco histórico</span>' : `${Math.round(x.prev.esp)} (${x.prev.lo} a ${x.prev.hi})`}</td><td class="r">${x.prev.p == null ? "·" : fmtR0(x.prev.valor)}</td></tr>`), "")}
@@ -1612,6 +1641,57 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
       "<b>Esta semana × semana passada</b>: clientes com cotação nos últimos 7 dias × os 7 dias antes. ▲ melhorou · ▼ piorou (mais de 2 pontos).",
       "Escolha uma loja no seletor \"Todas as lojas\" para ver a visão \"minha loja hoje\" daquela loja."])}`;
 }
+
+// ── CLICAR NO CLIENTE (TI, 09/12/2026): ainda nos 5 dias da lista → abre na lista; já saiu → ficha com o histórico inteiro ──
+let dashCtx = {L: [], tocados: new Set(), primeiro: new Map()};
+function fecharFicha() { const f = $("ficha-fundo"); if (f) f.remove(); }
+function abrirJanela(html) {
+  fecharFicha();
+  document.body.insertAdjacentHTML("beforeend", `<div class="ficha-fundo" id="ficha-fundo"><div class="ficha"><button class="fx" onclick="fecharFicha()" title="Fechar">✕</button>${html}</div></div>`);
+  $("ficha-fundo").onclick = e => { if (e.target.id === "ficha-fundo") fecharFicha(); };
+}
+function verCliente(id) {
+  const l = porIdTodas.get(id); if (!l) return;
+  const dias = diasDaLista ? diasDaLista() : [];
+  if (naLista(l, dias)) { fecharFicha(); window.FE_LIG.abrirCliente(id); return; }
+  fichaCliente(id);
+}
+async function fichaCliente(id) {
+  const l = porIdTodas.get(id); if (!l) return;
+  const pz = prazoDe(l, dashCtx.primeiro.size ? dashCtx.primeiro : new Map());
+  abrirJanela(`<h3>${esc(nomeCli(l))}</h3><div style="font-size:12px;color:var(--tx3)">Este cliente já saiu da lista dos ${DIAS_NA_LISTA} dias. Aqui está tudo o que aconteceu com ele.</div>
+    <div class="kv">
+      <span>Loja</span><b>${esc(l.loja)}</b>
+      <span>Responsável</span><b>${esc(l.responsavel_nome || "sem responsável")}</b>
+      <span>Origem</span><b>${esc((NOME_ORIGEM_CURTO || {})[origemDe(l)] || origemDe(l))}</b>
+      <span>Cotação</span><b>${esc(l.cotacao)} · ${fmtDataLonga(l.data_cotacao)}</b>
+      <span>Medida · valor</span><b>${esc(l.medida || "")} · ${fmtR0(l.valor)}</b>
+      <span>Entrou na lista</span><b>${fmtQuando(l.criado_em)}</b>
+      <span>Situação agora</span><b>${esc((STATUS[l.status] || {}).nome || l.status)}${l.motivo_perda ? " · " + esc(l.motivo_perda) : ""}${l.agendado_para ? " · agendado " + fmtData(l.agendado_para) : ""}${l.os_venda ? " · O.S. " + esc(l.os_venda) : ""}</b>
+      <span>1º contato</span><b>${pz === "ok" ? "✅ dentro do prazo" : pz === "fora" ? "⚠️ fora do prazo" : pz === "aguarda" ? "⏳ ainda no prazo" : "·"} (${PRAZO_H(l)} h)</b>
+    </div>
+    <div style="font-weight:800;margin-top:6px">📜 Histórico</div><div class="hist" id="ficha-hist">Carregando…</div>`);
+  const { data, error } = await sb.from("ligacoes_historico").select("quando,quem,status,obs").eq("ligacao_id", id).order("quando");
+  const box = $("ficha-hist"); if (!box) return;
+  if (error) { box.textContent = "Não consegui carregar o histórico."; return; }
+  box.innerHTML = `<div>📥 ${fmtQuando(l.criado_em)} · <b>Entrou na lista</b></div>` +
+    (data.length ? data.map(h => `<div>${fmtQuando(h.quando)} · <b>${esc((STATUS[h.status] || {}).nome || h.status)}</b> · ${esc(h.quem)}${h.obs ? " · " + esc(h.obs) : ""}</div>`).join("") : "<div>Ninguém registrou nada.</div>");
+}
+// Lista de clientes (de um vendedor ou das ligações sem retorno de uma loja), cada um clicável
+function listaClientes(titulo, arr) {
+  const t = dashCtx.tocados;
+  const ord = [...arr].sort((a, b) => FECHADOS.includes(a.status) - FECHADOS.includes(b.status) || (t.has(a.id) - t.has(b.id)) || a.criado_em.localeCompare(b.criado_em));
+  abrirJanela(`<h3>${titulo}</h3><div style="font-size:12px;color:var(--tx3)">Período escolhido no Dashboard · ${arr.length} cliente(s). Clique no cliente para ver o que aconteceu.</div>
+    <div class="hist" style="margin-top:10px">${ord.length ? ord.map(l => `<div><a class="cli" data-cli="${l.id}"><b>${esc(nomeCli(l))}</b></a> · ${fmtData(l.data_cotacao)} · ${fmtR0(l.valor)} · ${esc((STATUS[l.status] || {}).nome || l.status)}${t.has(l.id) ? "" : ' · <span style="color:#EF4444">sem contato</span>'}</div>`).join("") : "<div>Nenhum cliente.</div>"}</div>`);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a.cli,a.vnd,a.lj"); if (!a) return;
+  e.preventDefault();
+  if (a.dataset.cli) return verCliente(Number(a.dataset.cli));
+  if (a.dataset.vend) { const v = vendedoresLoja.find(x => x.id === a.dataset.vend); return listaClientes(`👤 ${esc(v ? v.apelido || v.nome : "Vendedor")} · clientes`, dashCtx.L.filter(l => l.responsavel_id === a.dataset.vend)); }
+  if (a.dataset.ligsem) return listaClientes(`📞 ${esc(a.dataset.ligsem)} · ligações não atendidas sem retorno`, dashCtx.L.filter(l => l.loja === a.dataset.ligsem && origemDe(l) === "ligacao" && !FECHADOS.includes(l.status) && !dashCtx.tocados.has(l.id) && horasDesde(l.criado_em) > 1));
+  if (a.dataset.loja) { fecharFicha(); filtro.loja = a.dataset.loja; if ($("sel-loja")) $("sel-loja").value = a.dataset.loja; renderDash(); window.scrollTo({top: 0, behavior: "smooth"}); }
+});
 
 function trocarModo(m) {
   modo = m;
