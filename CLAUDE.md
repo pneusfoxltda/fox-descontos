@@ -466,6 +466,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Na lista só ficam os 5 dias de cotação mais recentes** (`DIAS_NA_LISTA`), menos os **agendados**.
   O **Dashboard usa tudo** (decisão do TI) e tem a "Divisão por vendedor". Períodos: **1 dia** (a lista que
   entrou hoje = último dia de cotação), 7, 15, 30 dias e Este mês; botão "↻ Atualizar" com a hora da última busca.
+- **Dashboard com todas as lojas e todos os vendedores** (TI, 09/12/2026): o quadro "Lojas" mostra as 8 lojas (`ENDERECO_LOJA`) mesmo sem
+  cliente no período ("sem clientes no período", no fim) para quem vê todas; a "Divisão por vendedor" mostra todos os vendedores ativos de
+  `vendedores_da_loja` (🏖️ de férias; "não recebeu cliente no período"), respeitando o filtro de loja.
 - **Ligações mais rápidas** (TI, 09/12/2026: lista e Dashboard ficavam em "Carregando…"; SQL **`54_ligacoes_rapidas.sql`**): a regra de quem vê
   chamava `eh_gerente_da_loja(loja)` linha por linha; agora `(select ve_todas_ligacoes()) or responsavel_id = (select auth.uid()) or loja =
   (select loja_que_gerencio())` (o banco pergunta 1 vez por consulta), histórico igual, + índices `ligacoes_data_cotacao_idx` e

@@ -1348,7 +1348,8 @@ async function renderDash() {
   ].join("");
 
   // Lojas
-  const lojas = [...new Set(L.map(l => l.loja))];
+  // Todas as 8 lojas aparecem, mesmo sem cliente no período (TI, 09/12/2026: no "1 dia" só apareciam as lojas com cliente)
+  const lojas = [...new Set([...(veTodas && !filtro.loja ? Object.keys(ENDERECO_LOJA) : []), ...L.map(l => l.loja)])];
   const linhasLoja = lojas.map(loja => {
     const ll = L.filter(l => l.loja === loja);
     const tc = ll.filter(l => tocados.has(l.id));
@@ -1360,16 +1361,21 @@ async function renderDash() {
              perd: ll.filter(l => l.status === "venda_perdida").length, atr: ll.filter(atrasado).length,
              aberto: soma(ll.filter(l => !FECHADOS.includes(l.status))),
              tempo: tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null, ult };
-  }).sort((a, b) => b.p - a.p || b.ganha - a.ganha);
+  }).sort((a, b) => (b.total > 0) - (a.total > 0) || b.p - a.p || b.ganha - a.ganha);
   const barra = (p, cor) => `<div class="pc"><div class="barra" style="flex:1"><i style="width:${p}%;background:${cor}"></i></div><span>${p}%</span></div>`;
   const corP = p => p >= 70 ? "#22C55E" : p >= 30 ? "#F59E0B" : "#EF4444";
   const fmtHoras = h => h == null ? "" : h < 24 ? Math.round(h) + " h" : (h / 24).toFixed(1).replace(".", ",") + " dias";
   $("t-lojas").innerHTML = `<tr><th>Loja</th><th class="r">Clientes</th><th style="min-width:150px">Trabalhados</th><th class="r">Sem contato</th><th class="r">Venda loja</th><th class="r">Venda televendas</th><th class="r">Perdidas</th><th class="r">Agend. atrasados</th><th class="r">Conversão</th><th class="r">Em aberto</th><th class="r">1º contato (média)</th><th>Último registro</th></tr>` +
-    (linhasLoja.length ? linhasLoja.map(r => `<tr class="${r.p < 30 && r.total >= 5 ? "alerta" : ""}"><td><b>${esc(r.loja)}</b></td><td class="r">${r.total}</td><td>${barra(r.p, corP(r.p))}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${r.tv}</td><td class="r">${r.perd}</td><td class="r" style="${r.atr ? "color:#F87171;font-weight:700" : ""}">${r.atr}</td><td class="r">${pct(r.ganha, r.total)}%</td><td class="r">${fmtR0(r.aberto)}</td><td class="r">${fmtHoras(r.tempo)}</td><td>${r.ult ? fmtQuando(r.ult) : '<span style="color:#EF4444">nenhum</span>'}</td></tr>`).join("")
+    (linhasLoja.length ? linhasLoja.map(r => `<tr class="${r.p < 30 && r.total >= 5 ? "alerta" : ""}"><td><b>${esc(r.loja)}</b></td><td class="r">${r.total}</td><td>${barra(r.p, corP(r.p))}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${r.tv}</td><td class="r">${r.perd}</td><td class="r" style="${r.atr ? "color:#F87171;font-weight:700" : ""}">${r.atr}</td><td class="r">${pct(r.ganha, r.total)}%</td><td class="r">${fmtR0(r.aberto)}</td><td class="r">${fmtHoras(r.tempo)}</td><td>${r.ult ? fmtQuando(r.ult) : r.total ? '<span style="color:#EF4444">nenhum</span>' : '<span style="color:#888">sem clientes no período</span>'}</td></tr>`).join("")
       : `<tr><td colspan="12" class="nada" style="color:#777;padding:14px">Nenhuma cotação no período.</td></tr>`);
 
   // Divisão por responsável (quem recebeu os clientes e quanto já trabalhou)
   const porResp = {};
+  // Todos os vendedores ativos aparecem, mesmo sem cliente no período (TI, 09/12/2026); de férias com a marca 🏖️
+  vendedoresLoja.filter(v => !filtro.loja || v.loja === filtro.loja).forEach(v => {
+    const k = v.apelido || v.nome;
+    if (!porResp[k]) porResp[k] = {nome: k, loja: v.loja, ferias: !!v.ferias, rec: 0, trab: 0, sem: 0, ganha: 0, perd: 0, valor: 0, sis: 0};
+  });
   L.forEach(l => {
     const k = l.responsavel_nome || "(sem responsável)";
     const r = porResp[k] || (porResp[k] = {nome: k, loja: l.loja, rec: 0, trab: 0, sem: 0, ganha: 0, perd: 0, valor: 0, sis: 0});
@@ -1379,9 +1385,9 @@ async function renderDash() {
     if (l.status === "venda_perdida") r.perd++;
     if (ehTv(l.status)) r.sis++;   // venda que o robô achou no Movere: não é ponto do vendedor
   });
-  const respRank = Object.values(porResp).sort((a, b) => (b.trab / b.rec) - (a.trab / a.rec) || b.ganha - a.ganha);
+  const respRank = Object.values(porResp).sort((a, b) => (b.rec > 0) - (a.rec > 0) || (b.trab / (b.rec || 1)) - (a.trab / (a.rec || 1)) || b.ganha - a.ganha || a.loja.localeCompare(b.loja));
   $("t-resp").innerHTML = `<tr><th>Responsável</th><th>Loja</th><th class="r">Recebeu</th><th style="min-width:150px">Trabalhados</th><th class="r">Sem contato</th><th class="r">Vendas ganhas</th><th class="r">Valor vendido</th><th class="r">Perdidas</th><th class="r" title="O robô achou a venda no Movere (não conta para o vendedor)">🤖 Venda pelo sistema</th></tr>` +
-    (respRank.length ? respRank.map(r => { const p = pct(r.trab, r.rec); return `<tr class="${p < 30 && r.rec >= 5 ? "alerta" : ""}"><td><b>${esc(r.nome)}</b></td><td>${esc(r.loja)}</td><td class="r">${r.rec}</td><td>${barra(p, corP(p))}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${fmtR0(r.valor)}</td><td class="r">${r.perd}</td><td class="r">${r.sis}</td></tr>`; }).join("")
+    (respRank.length ? respRank.map(r => { const p = pct(r.trab, r.rec); return `<tr class="${p < 30 && r.rec >= 5 ? "alerta" : ""}"><td><b>${esc(r.nome)}</b>${r.ferias ? ' <span title="De férias">🏖️</span>' : ""}</td><td>${esc(r.loja)}</td><td class="r">${r.rec}</td><td>${r.rec ? barra(p, corP(p)) : '<span style="color:#888">não recebeu cliente no período</span>'}</td><td class="r">${r.sem}</td><td class="r">${r.ganha}</td><td class="r">${fmtR0(r.valor)}</td><td class="r">${r.perd}</td><td class="r">${r.sis}</td></tr>`; }).join("")
       : `<tr><td colspan="9" style="color:#777;padding:14px">Nenhum cliente no período.</td></tr>`);
 
   // Vendedores (quem registrou)
