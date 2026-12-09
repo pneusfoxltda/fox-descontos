@@ -595,44 +595,112 @@ def itens_do_xml(nf: dict) -> list:
     return out
 
 
+NOTAS_CACHE = os.environ.get("NOTAS_CACHE", ".cache/mercado_notas.json")
+
+
+def notas_so_novas(agora: datetime = None) -> bool:
+    """TI, 09/12/2026: a rodada da MANHÃ (6h40) não relê as notas do período inteiro (~1 h na API do Movere, junto com o Sync):
+    usa as da rodada das 23h (guardadas em .cache, actions/cache) e lê só os últimos dias. A das 23h relê tudo (pega cancelamentos)."""
+    if os.environ.get("NOTAS_COMPLETAS") == "1":
+        return False
+    if os.environ.get("NOTAS_SO_NOVAS") == "1":
+        return True
+    h = (agora or datetime.now(timezone(timedelta(hours=-4)))).hour
+    return 4 <= h < 14
+
+
+def _registro_nota(x):
+    """Nota da API → registro pequeno (sem nome nem telefone) ou None se não interessa."""
+    nf = x.get("NF") or x
+    n = str(nf.get("idnotafiscal") or "").strip()
+    d = ma_dia(nf.get("dtaemissao"))
+    d = d.isoformat() if d else None
+    loja = str(x.get("_loja") or "")
+    if MA.cancelada(nf):
+        return {"l": loja, "n": n, "d": d, "c": 1}
+    if MA.tipo_nota(nf) != "venda":
+        return None
+    meds, q_sem = Counter(), 0.0
+    xml = itens_do_xml(nf)
+    if xml:
+        for desc, q in xml:
+            for m in medidas(desc):
+                meds[m] += q or 1
+    else:
+        for p in nf.get("Produtos") or []:
+            ms = medidas(str(p.get("descricao") or ""))
+            for m in ms:
+                meds[m] += float(p.get("quantidade") or 0) or 1
+            if not ms and float(p.get("valortotalitem") or 0) > 0:   # item com nome que não diz o produto ("II E IPI EM GM")
+                q_sem += float(p.get("quantidade") or 0)
+    return {"l": loja, "n": n, "d": d, "os": str((nf.get("Comercial") or {}).get("idorcamento") or ""),
+            "v": float(nf.get("valortotalnota") or 0), "m": dict(meds), "q": q_sem,
+            "cli": str((nf.get("Cliente") or {}).get("idclifor") or "")}
+
+
+MA = None
+
+
+def ma_dia(v):
+    return MA._dia(v)
+
+
+def _ler_cache(ini: date):
+    import json
+    try:
+        j = json.load(open(NOTAS_CACHE))
+        if j.get("ini") and j["ini"] <= ini.isoformat() and j.get("ate"):
+            return j
+    except Exception:
+        pass
+    return None
+
+
+def _gravar_cache(ini: date, fim: date, regs: list):
+    import json
+    try:
+        os.makedirs(os.path.dirname(NOTAS_CACHE) or ".", exist_ok=True)
+        json.dump({"ini": ini.isoformat(), "ate": fim.isoformat(), "regs": regs}, open(NOTAS_CACHE, "w"))
+    except Exception as e:
+        print(f"ℹ️ Não guardei as notas para a próxima rodada ({type(e).__name__})")
+
+
 def notas_por_os(ma, c, tok, ini: date, fim: date):
     """Notas da API no período → {(loja, nº da O.S.): {valor, dia, nota}} só das notas de VENDA válidas (sem canceladas,
     transferências, remessas). Mesma base do painel do Televendas. Também guarda os nºs das canceladas e das vendas (para tirar
-    do relatório 742591 as notas canceladas que ainda aparecem no BI). Falhou → None (segue com o valor da O.S.)."""
+    do relatório 742591 as notas canceladas que ainda aparecem no BI). Falhou → None (segue com o valor da O.S.).
+    Rodada da manhã: as notas guardadas pela rodada das 23h + só os últimos dias pela API (notas_so_novas)."""
+    global MA
+    MA = ma
     try:
         t0 = time.time()
+        regs, de = [], ini
+        cache = _ler_cache(ini) if notas_so_novas() else None
+        if cache:
+            de = max(ini, date.fromisoformat(cache["ate"]) - timedelta(days=1))
+            regs = [r for r in cache["regs"] if r.get("d") and ini.isoformat() <= r["d"] < de.isoformat()]
+            print(f"🧾 Notas guardadas da rodada anterior (até {cache['ate']}): {len(regs)} · pela API só de {de:%d/%m} a {fim:%d/%m}")
+        elif notas_so_novas():
+            print("ℹ️ Sem as notas guardadas da rodada anterior: leio o período inteiro")
+        novos = [r for r in (_registro_nota(x) for x in ma.buscar_paralelo(c, tok, "/api/NotasFiscaisEmitidas", de, fim,
+                                                                          lojas_=ma.lojas(c, tok))) if r]
+        vistos = {(r["l"], r["n"]) for r in novos}
+        regs = [r for r in regs if (r["l"], r["n"]) not in vistos] + novos
+        _gravar_cache(ini, fim, regs)
         out = {}
-        for x in ma.buscar_paralelo(c, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=ma.lojas(c, tok)):
-            nf = x.get("NF") or x
-            n = str(nf.get("idnotafiscal") or "").strip()
-            t = ma.tipo_nota(nf)
-            if ma.cancelada(nf):
-                NF_CANCELADAS.add(n); continue
-            if t != "venda":
-                continue
-            NF_VENDAS.add(n)
-            k = (str(x.get("_loja") or ""), str((nf.get("Comercial") or {}).get("idorcamento") or ""))
+        for r in regs:
+            if r.get("c"):
+                NF_CANCELADAS.add(r["n"]); continue
+            NF_VENDAS.add(r["n"])
+            k = (r["l"], r["os"])
             if not k[1]:
                 continue
-            r = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": n, "meds": Counter(), "q_sem_medida": 0.0,
-                                   "cli": str((nf.get("Cliente") or {}).get("idclifor") or "")})
-            r["valor"] += float(nf.get("valortotalnota") or 0)
-            # medidas de pneu vendidas (coluna "Vendidos no período"): 1º o XML da NF-e (a descrição da nota impressa); sem XML, o
-            # Produtos.descricao da API (às vezes "II E IPI EM GM"); sem medida em nenhum dos dois, o Item do BI (mais abaixo)
-            xml = itens_do_xml(nf)
-            if xml:
-                for desc, q in xml:
-                    for m in medidas(desc):
-                        r["meds"][m] += q or 1
-            else:
-                for p in nf.get("Produtos") or []:
-                    ms = medidas(str(p.get("descricao") or ""))
-                    for m in ms:
-                        r["meds"][m] += float(p.get("quantidade") or 0) or 1
-                    if not ms and float(p.get("valortotalitem") or 0) > 0:   # item com nome que não diz o produto ("II E IPI EM GM")
-                        r["q_sem_medida"] += float(p.get("quantidade") or 0)
-            d = ma._dia(nf.get("dtaemissao"))
-            r["dia"] = min([y for y in (r["dia"], d) if y], default=None)
+            o = out.setdefault(k, {"valor": 0.0, "dia": None, "nota": r["n"], "meds": Counter(), "q_sem_medida": 0.0, "cli": r["cli"]})
+            o["valor"] += r["v"]
+            o["meds"].update(r["m"])
+            o["q_sem_medida"] += r["q"]
+            d = date.fromisoformat(r["d"]) if r.get("d") else None
+            o["dia"] = min([y for y in (o["dia"], d) if y], default=None)
         # Item com nome que não diz o produto ("II E IPI EM GM", "COD FAB ANTIGO…"): usa a medida do Item do BI 742591 pela nota
         bi = 0
         for r in out.values():
