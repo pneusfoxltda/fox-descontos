@@ -477,30 +477,22 @@ jobs:
           # O Sync extra (marcado pela entrada "extra") faz a rodada das 18h e nunca chama outro Sync
           if [ "$EXTRA" = "true" ]; then H=EXTRA; fi
           acordar() { echo "→ acordando $1 $2"; gh workflow run "$1" --repo "$REPO" --ref main ${2:+-f modo=$2} || echo "⚠️ não consegui acordar $1"; }
-          # Ordem (TI, 27/11/2026): primeiro o Televendas (este Sync), DEPOIS os outros. Varejo "hoje" = vendido + pneus de hoje.
-          # Tudo pronto às 18h: o Sync das 16h45 chama um Sync extra assim que termina (≈ 17h10); ao terminar (≈ 17h35) esse
-          # acorda Ligações, Descontos, Varejo, Atacado e Funil (prontos ≈ 17h45–17h58). O Sync das 17h45 (o de sempre) fecha o
-          # dia com o Varejo completo (mês + pneus + conferência com o Analytics). Os crons de cada robô ficam de reserva.
-          # Horário (TI, 04/12/2026). Televendas, Varejo, Atacado + Venda GM: jobs acima, toda hora (seg–sex 6h55–17h55 + 18h10,
-          # sáb 6h55–11h55 + 12h10). Os outros robôs pela hora do começo (6h55 = 6, 9h55 = 9 …). Descontos (venda no Movere) junto, nas mesmas horas. Estatísticas (Funil, ~10 min): prontas 7h, 12h, 17h.
-          # Ligações: 6h55, 9h55, 14h55 e 17h55 (pronta às 18h). Avisos: 8h (acordado 7h55 e espera), 9h55, 13h55, 16h55.
+          # Ordem: primeiro o Televendas (este Sync), DEPOIS os outros. Horário (TI, 09/12/2026), disparado pelo cron-job.org:
+          # seg a sex 6h40, 7h45 … 15h45, 16h25, 16h45, 17h25, 17h45, 18h25 e 18h55 (a última) · sáb 6h40, 7h45 … 11h45, 12h25 e 12h55.
           DOW=$(TZ=America/Porto_Velho date +%u)
           # Descontos junto com os resultados (mesma conta do step "hora": pronto 7h … 18h, sáb 7h … 12h, + a última)
           if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
           FIM=19; if [ "$DOW" = "6" ]; then FIM=13; fi
           RES=false
           if [ "$DOW" -le 6 ] && [ "$P" -ge 7 ] && [ "$P" -le "$FIM" ]; then RES=true; fi
-          if [ "$RES" = "true" ]; then acordar conferir-vendas-movere.yml; fi
-          # Avisos (TI, 06/12/2026): 6 por dia, acordado uns minutos antes e esperando a hora: 7h45 → 8h · 9h45 → 10h · 11h45 → 12h
-          # (sábado: o resumo do dia às 11h55) · 13h45 → 14h · 15h45 → 16h · 17h45 → 17h55 (como foi o dia).
-          # Validação do televendas + robô da 348 (TI, 08/12/2026: o cron das 6h00 do GitHub não rodou): acordada pelo Sync das 6h40,
-          # 11h45 e 17h45 (seg–sex; sáb 6h40 e 11h45). O 17h55 não acorda de novo. Os crons do validacao-televendas.yml ficam de reserva.
-          if [ "$H" = "6" ] || [ "$H" = "11" ] || { [ "$H" = "17" ] && [ "$M" -lt 50 ]; }; then acordar validacao-televendas.yml; fi
-          # Varejo a mais (TI, 08/12/2026): prontos 16h30 e 17h30 (seg a sex). O Sync das 15h45/16h45 chama o
-          # varejo-extra.yml, que espera até as :25 e roda só o Varejo. A das 18h25 é o próprio Sync (reforço, TI 09/12/2026).
-          if [ "$DOW" -le 5 ] && [ "$M" -lt 50 ] && { [ "$H" = "15" ] || [ "$H" = "16" ]; }; then
-            echo "→ acordando varejo-extra.yml (começa às $((H + 1)):25)"
-            gh workflow run varejo-extra.yml --repo "$REPO" --ref main -f esperar="$((H + 1)):25" || echo "⚠️ não consegui acordar varejo-extra.yml"
+          # TUDO JUNTO (TI, 09/12/2026): em toda rodada de resultados, depois do Televendas, acordam Descontos, Validação (+ 348),
+          # Ligações das lojas e Estatísticas (funil); Varejo, Atacado e as ligações não atendidas já rodam nos jobs acima.
+          # Fora disso: Avisos (mensagens com hora marcada) e a Seção 12 (pesada: 6h40 e 23h).
+          if [ "$RES" = "true" ]; then
+            acordar conferir-vendas-movere.yml
+            acordar validacao-televendas.yml
+            acordar ligacoes-lojas.yml
+            acordar funil-televendas.yml
           fi
           # Seção 12 · Inteligência de mercado (TI, 09/12/2026): na rodada das 6h40 (pronta ≈ 8h) e, seg a sex, a última rodada
           # (18h55) chama a das 23h (o robô espera a hora). Sáb e dom às 23h pelo cron do próprio robô.
@@ -509,16 +501,8 @@ jobs:
             echo "→ acordando inteligencia-mercado.yml (começa às 23:00)"
             gh workflow run inteligencia-mercado.yml --repo "$REPO" --ref main -f esperar=23:00 || echo "⚠️ não consegui acordar inteligencia-mercado.yml"
           fi
-          case "$H" in
-            6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;
-            7)  acordar avisos-ligacoes.yml ;;
-            9)  acordar ligacoes-lojas.yml; acordar avisos-ligacoes.yml ;;
-            11) acordar funil-televendas.yml; acordar avisos-ligacoes.yml ;;
-            13) acordar avisos-ligacoes.yml ;;
-            14) acordar ligacoes-lojas.yml ;;
-            15) acordar avisos-ligacoes.yml ;;
-            16) if [ "$DOW" -le 5 ]; then acordar funil-televendas.yml; fi ;;
-            17) acordar ligacoes-lojas.yml; acordar avisos-ligacoes.yml ;;
-            EXTRA) echo "Sync extra antigo: não é mais usado (as rodadas agora são de hora em hora)." ;;
-            *)  echo "Nenhum robô extra para acordar nesta hora." ;;
-          esac
+          # Avisos (TI, 06/12/2026): 6 por dia, acordado uns minutos antes e esperando a hora: 7h45 → 8h · 9h45 → 10h · 11h45 → 12h
+          # (sábado: o resumo do dia às 11h55) · 13h45 → 14h · 15h45 → 16h · 17h45 → 17h55 (como foi o dia). Só pelas rodadas das :45.
+          if [ "$M" -ge 40 ] && [ "$M" -lt 50 ]; then
+            case "$H" in 7|9|11|13|15|17) acordar avisos-ligacoes.yml ;; esac
+          fi

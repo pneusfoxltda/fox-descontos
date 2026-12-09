@@ -24,12 +24,15 @@ tokens), dados bancários nem a lista de IPs das lojas.
 
 Hospedagem: **Vercel** (projeto `fox-descontos`, plano Hobby, publica a branch `main`).
 Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
-**Horário ATUAL (TI, 09/12/2026; vale sobre os textos de horário mais abaixo):** disparo de fora pelo **cron-job.org** (chave clássica
-`cron-televendas` da conta pneusfoxltda, escopos repo + workflow; o TI entra no cron-job.org), só o Sync: **seg–sex 6h40, 7h45 … 17h45,
-18h25 (reforço, pronta 18h30) e 18h55 (a ÚLTIMA, pronta 19h, depois o fechamento do mês de Televendas, Varejo e Atacado)** · **sáb 6h40,
-7h45 … 11h45, 12h25 (12h30) e 12h55 (a última, 13h)**. Saíram 17h55/11h55 e 18h10/12h10. Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da
-última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`. Varejo a mais 16h25/17h25 (Sync 15h45/16h45 → varejo-extra);
-seção 12 às 23h chamada pela última (18h55). `status-rodada.js` `prontas`: 7h … 18h, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; Varejo +16h30/17h30, dom 7h).
+**Horário ATUAL (TI, 09/12/2026, "tudo junto"; vale sobre os textos de horário mais abaixo):** o **cron-job.org** (chave clássica
+`cron-televendas` da conta pneusfoxltda, escopos repo + workflow; o TI entra no cron-job.org) dispara SÓ o Sync: **seg–sex 6h40 (completa),
+7h45 … 15h45, 16h25, 16h45, 17h25, 17h45, 18h25 (reforço, pronta 18h30) e 18h55 (a ÚLTIMA, pronta 19h, depois o fechamento do mês de
+Televendas, Varejo e Atacado)** · **sáb 6h40, 7h45 … 11h45, 12h25 (12h30) e 12h55 (a última, 13h)**. Em TODA rodada atualizam juntos:
+Televendas, Varejo, Atacado/GM, ligações não atendidas (jobs do Sync) e, acordados pelo `acordar-robos`: Descontos, Validação (+ 348),
+Ligações das lojas e Funil. Com hora própria: Avisos (acordados pelas :45 de 7/9/11/13/15/17h) e Seção 12 (6h40 e 23h chamada pela última).
+Domingo pelo cron-job.org: Varejo completo 6h40 (`varejo-extra.yml`, só domingo agora), Seção 12 23h (sáb e dom), e Validação sáb 17h45.
+Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`.
+`status-rodada.js` `prontas`: 7h … 18h, 16h30, 17h30, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; domingo só o Varejo às 7h).
 **Horário dos robôs**: o horário agendado do GitHub atrasa horas ou pula (23/11: a rodada das 7h não
 aconteceu). O `sync-televendas.yml` é disparado de fora, em ponto (seg–sáb, :45), e no fim acorda os
 outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, não a de quando terminou; em 24/11 ele passou das 7h e pulou as Ligações).

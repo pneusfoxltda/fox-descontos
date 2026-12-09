@@ -172,7 +172,7 @@ sb.auth.getSession().then(({data}) => entrar(data.session));
 // ── ROBÔS NO GITHUB (público: não precisa de senha) ──
 // maxH = quantas horas sem rodar ainda é normal (conta a noite e o domingo)
 const ROBOS = [
-  {arq: "ligacoes-lojas.yml", nome: "Lista das ligações", robo: "ligacoes_lojas", quando: "seg a sáb depois do Televendas das 6h55, 9h55, 14h55 e 17h55 · domingo 7h, 10h, 15h e 18h", maxH: 15},
+  {arq: "ligacoes-lojas.yml", nome: "Lista das ligações", robo: "ligacoes_lojas", quando: "seg a sáb em toda rodada do Televendas (7h … 19h; sáb até 13h) · domingo 7h, 10h, 15h e 18h", maxH: 15},
   {arq: "avisos-ligacoes.yml", nome: "Avisos no celular", robo: "avisos_ligacoes", quando: "seg a sex 8h, 10h, 12h, 14h, 16h e 17h55 · sáb 8h, 10h e 11h55 · ligação não atendida: na hora", maxH: 42},
   {arq: "conferir-vendas-movere.yml", nome: "Vendas do Movere nos descontos", robo: "conferir_vendas_movere", quando: "seg a sáb junto com cada rodada de resultados (prontas 7h … 18h, 18h30 e 19h)", maxH: 42},
   {arq: "sync-televendas.yml", nome: "Painel do televendas (Movere)", robo: null, quando: "seg a sex 6h40, 7h45 … 17h45, 18h25 e 18h55 · sáb 6h40, 7h45 … 11h45, 12h25 e 12h55", maxH: 40},
@@ -187,13 +187,13 @@ const HORARIOS = [   // horário (TI, 09/12/2026): começa 5 min antes, prontos 
   {nome: "📊 Painel do Televendas", onde: "/televendas.html", arq: "sync-televendas.yml", o: "vendas e metas do televendas (API do Movere)",
    rodadas: "seg a sex: 6h40, 7h45 … 17h45, 18h25 (reforço) e 18h55 (a última) · sáb: 6h40, 7h45 … 11h45, 12h25 e 12h55 (disparado de fora, cron-job.org) · mês inteiro às 6h40 e no fechamento, depois da última", pronto: "seg a sex: 7h, 8h … 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "não atualiza"},
   {nome: "🏪 Resultado Varejo", onde: "/resultados", arq: "sync-televendas.yml", o: "vendido hoje, mês, pneus, ranking das lojas e vendedores",
-   rodadas: "logo depois do Televendas, nas mesmas horas · a mais (varejo-extra.yml): seg a sex 16h25 e 17h25 e domingo 6h40 · conferência com o BI na rodada das 6h40 · fechamento do mês depois da última (19h, sáb 13h)", pronto: "seg a sex: 7h … 16h, 16h30, 17h, 17h30, 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "7h (rodada completa)"},
+   rodadas: "logo depois do Televendas, nas mesmas horas · domingo 6h40 (varejo-extra.yml) · conferência com o BI na rodada das 6h40 · fechamento do mês depois da última (19h, sáb 13h)", pronto: "seg a sex: 7h … 16h, 16h30, 17h, 17h30, 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "7h (rodada completa)"},
   {nome: "📦 Resultado Atacado + 🏭 Venda GM", onde: "/atacado", arq: "sync-televendas.yml", o: "equipe do Atacado, metas, últimos 5 dias e Guajará-Mirim",
    rodadas: "junto com o Varejo, nas mesmas horas · conferência com o BI do Kleber na rodada das 6h40 · fechamento do mês depois da última", pronto: "seg a sex: 7h … 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "não atualiza"},
   {nome: "🏷️ Descontos · venda concluída", onde: "App de descontos e /consulta.html", arq: "conferir-vendas-movere.yml", o: "descontos que viraram venda no Movere (BI 742591 + API)",
    rodadas: "junto com o Televendas, nas mesmas horas", pronto: "seg a sex: 7h … 18h, 18h30 e 19h · sáb: 7h … 12h, 12h30 e 13h", dom: "não atualiza"},
   {nome: "📞 Ligações das lojas", onde: "/ligacoes.html", arq: "ligacoes-lojas.yml", o: "clientes novos (cotações de ontem), quem comprou, agendados do Kommo",
-   rodadas: "seg a sáb: 6h55, 9h55, 14h55 e 17h55", pronto: "≈ 7h, 10h, 15h e 18h", dom: "7h, 10h, 15h e 18h (o GitHub pode atrasar)"},
+   rodadas: "seg a sáb: em toda rodada do Televendas", pronto: "junto com os outros (7h … 19h; sáb até 13h)", dom: "7h, 10h, 15h e 18h (o GitHub pode atrasar)"},
   {nome: "📈 Estatísticas do Televendas (funil)", onde: "/televendas.html → 📈 Estatísticas", arq: "funil-televendas.yml", o: "funil Kommo → cotação → agendamento → compra",
    rodadas: "seg a sex: 6h55, 11h55 e 16h55 · sáb: 6h55 e 11h55 (reserva 7h30, 12h30, 17h30)", pronto: "≈ 7h05, 12h05 e 17h05", dom: "não atualiza"},
   {nome: "🔔 Avisos no celular (Fernanda)", onde: "celular e computador", arq: "avisos-ligacoes.yml", o: "6 avisos por dia para cada pessoa das Ligações + o aviso na hora da ligação não atendida",
@@ -323,7 +323,7 @@ async function carregar() {
   // 1a) API oficial do Movere: vendas na hora (robôs dos descontos e das Ligações)
   corpo = "";
   [["conferir_vendas_movere", "🏷️ Descontos (venda concluída)", "seg a sáb, junto com cada rodada de resultados (prontas 7h … 18h, 18h30 e 19h; sáb até 13h)"],
-   ["ligacoes_lojas", "📞 Ligações (quem comprou vira venda televendas)", "seg a sáb depois do Televendas das 6h55, 9h55, 14h55 e 17h55 (domingo 7h, 10h, 15h e 18h)"]].forEach(([robo, nome, hor]) => {
+   ["ligacoes_lojas", "📞 Ligações (quem comprou vira venda televendas)", "seg a sáb em toda rodada do Televendas (domingo 7h, 10h, 15h e 18h)"]].forEach(([robo, nome, hor]) => {
     const u = ((R.robos || {})[robo] || []).find(x => !x.teste), d = (u && u.detalhes) || {};
     let st, det;
     if (!u || d.api_ok === undefined) { st = "cz"; det = "aparece depois da próxima rodada do robô"; }

@@ -19,7 +19,7 @@
 
   // Horas em que os números ficam prontos (Porto Velho): seg–sex 7h … 18h + 18h15 · sáb 7h … 12h + 12h15 · domingo nada
   // Horário (TI, 09/12/2026): seg a sex 7h … 18h, 18h30 (reforço) e 19h (a última) · sáb 7h … 12h, 12h30 e 13h ·
-  // Varejo a mais: 16h30 e 17h30 (seg a sex) e domingo 7h (rodada completa)
+  // + 16h30 e 17h30 (seg a sex) · domingo só o Varejo às 7h (rodada completa)
   function prontas(dow, sistema) {
     const vj = sistema === "varejo";
     if (dow === 0) return vj ? [[7, 0]] : [];
@@ -28,7 +28,7 @@
     const r = [];
     for (let h = 7; h <= fim; h++) r.push([h, 0]);
     r.push([fim, 30], [fim + 1, 0]);
-    if (vj && fim === 18) r.push([16, 30], [17, 30]);
+    if (fim === 18) r.push([16, 30], [17, 30]);       // seg a sex: 16h30 e 17h30 para todos (TI, 09/12/2026: tudo junto)
     return r.sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
   }
   // Próxima rodada ainda não feita: a hora pronta S depois de agora cuja rodada ainda não terminou. Uma rodada conta para S se
