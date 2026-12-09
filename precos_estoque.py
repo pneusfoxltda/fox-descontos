@@ -22,8 +22,9 @@ from varejo_filtros import LOJAS_VAREJO
 
 SUPABASE_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co"
 TABELA_VAREJO = 1
-TERMOS = [t.strip() for t in (os.environ.get("TERMOS") or ",".join(f"R{a}" for a in range(12, 25))).split(",") if t.strip()]
-LIMITE = 1000
+TERMOS = [t.strip() for t in (os.environ.get("TERMOS") or ",".join(f"R{a}" for a in range(13, 23))).split(",") if t.strip()]
+LIMITE = 3000
+AO_MESMO_TEMPO = int(os.environ.get("AO_MESMO_TEMPO") or 4)   # cada pedido leva ~1 min na API, qualquer tamanho (09/12/2026)
 RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
           re.compile(r"(\d{2,3}[xX]\d{1,2}[.,]\d{2})\s*(?:z?r)\s*(\d{2})", re.I),       # 31X10.50R15
           re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)")]
@@ -75,21 +76,20 @@ def linha(x: dict, loja_cod: str, agora: str):
             "preco_varejo": preco_varejo(x), "atualizado_em": agora}
 
 
-def ler_loja(cli, tok, loja: str) -> dict:
+def ler_termo(cli, tok, loja: str, termo: str) -> dict:
     itens = {}
-    for termo in TERMOS:
-        for pag in range(1, 30):
-            r = cli.get(f"{ma.BASE}/api/ProdutosConsultaAvancada", headers={"Authorization": f"Bearer {tok}"}, timeout=300,
-                        params={"parametro.codigoLoja": loja, "parametro.descricaoItem": termo,
-                                "parametro.codigoTabelaPreco": TABELA_VAREJO, "parametro.limiteDeDados": LIMITE,
-                                "parametro.pagina": pag})
-            r.raise_for_status()
-            lote = ma._lista(r.json())
-            for x in lote:
-                if x.get("codigoItem") is not None:
-                    itens[str(x["codigoItem"])] = x
-            if len(lote) < LIMITE:
-                break
+    for pag in range(1, 30):
+        r = cli.get(f"{ma.BASE}/api/ProdutosConsultaAvancada", headers={"Authorization": f"Bearer {tok}"}, timeout=400,
+                    params={"parametro.codigoLoja": loja, "parametro.descricaoItem": termo,
+                            "parametro.codigoTabelaPreco": TABELA_VAREJO, "parametro.limiteDeDados": LIMITE,
+                            "parametro.pagina": pag})
+        r.raise_for_status()
+        lote = ma._lista(r.json())
+        for x in lote:
+            if x.get("codigoItem") is not None:
+                itens[str(x["codigoItem"])] = x
+        if len(lote) < LIMITE:
+            break
     return itens
 
 
@@ -108,25 +108,38 @@ def main() -> int:
     with httpx.Client(timeout=300) as cli:
         tok = ma.login(cli)
 
-        def uma(loja):
-            t0 = time.time()
-            try:
-                return loja, ler_loja(cli, tok, loja), time.time() - t0, None
-            except Exception as e:
-                return loja, {}, time.time() - t0, f"{type(e).__name__}"
+        def um(par):
+            loja, termo = par
+            for tentativa in range(2):
+                try:
+                    return loja, ler_termo(cli, tok, loja, termo), None
+                except Exception as e:
+                    erro = type(e).__name__
+                    time.sleep(20)
+            return loja, {}, erro
 
-        with ThreadPoolExecutor(4) as ex:
-            res = list(ex.map(uma, lojas))
+        t0 = time.time()
+        pares = [(l, t) for l in lojas for t in TERMOS]
+        por_loja = {l: {} for l in lojas}
+        falhou = {}
+        with ThreadPoolExecutor(AO_MESMO_TEMPO) as ex:
+            for loja, itens, erro in ex.map(um, pares):
+                if erro:
+                    falhou[loja] = erro
+                por_loja[loja].update(itens)
+        seg = time.time() - t0
+        print(f"⏱️ {len(pares)} pedidos à API em {seg / 60:.0f} min")
+        res = [(l, por_loja[l], seg, falhou.get(l)) for l in lojas]
         total = 0
         for loja, itens, seg, erro in res:
             nome = LOJAS_VAREJO.get(loja, loja)
             if erro:
                 erros.append(f"{nome}: {erro}")
-                print(f"❌ {nome}: {erro} em {seg:.0f}s (fica a cópia anterior)"); continue
+                print(f"❌ {nome}: {erro} num dos pedidos (fica a cópia anterior)"); continue
             linhas = [l for l in (linha(x, loja, agora) for x in itens.values()) if l]
             com_est = sum(1 for l in linhas if l["estoque"] > 0)
             sem_preco = sum(1 for l in linhas if l["preco_varejo"] is None)
-            print(f"🛞 {nome}: {len(itens)} itens lidos · {len(linhas)} pneus · {com_est} com estoque · {sem_preco} sem preço de Varejo ({seg:.0f}s)")
+            print(f"🛞 {nome}: {len(itens)} itens lidos · {len(linhas)} pneus · {com_est} com estoque · {sem_preco} sem preço de Varejo")
             total += len(linhas)
             if dry or not linhas:
                 continue
