@@ -466,7 +466,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Na lista só ficam os 5 dias de cotação mais recentes** (`DIAS_NA_LISTA`), menos os **agendados**.
   O **Dashboard usa tudo** (decisão do TI) e tem a "Divisão por vendedor". Períodos: **1 dia** (a lista que
   entrou hoje = último dia de cotação), 7, 15, 30 dias e Este mês; botão "↻ Atualizar" com a hora da última busca.
-- **Visão no Dashboard das Ligações** (TI, 09/12/2026; no lugar das "Análises", logo depois dos números do topo; `visaoLoja`/`visaoRede` no
+- **Visão no Dashboard das Ligações** (TI, 09/12/2026; **embaixo de tudo**, no lugar das "Análises": regra do TI = melhoria nova do Dashboard vai lá embaixo, o que já existia fica em cima; `visaoLoja`/`visaoRede` no
   ligacoes.html): **Jonathan/admin com "Todas as lojas" = 🌐 Visão da rede** (nota de disciplina 0–100 por loja = trabalhou 35 + 1º contato no
   prazo 30 + ligações não atendidas retornadas 20 + registrou a venda 15, sem dado a parte sai e os pesos se ajustam; ranking com 🟢🟡🔴 do prazo;
   previsão = clientes dos últimos 7 dias em aberto × conversão real da loja em 30 dias (10+ fechados), faixa de 95% e valor pelo valor médio;
