@@ -1519,16 +1519,24 @@ function tendencia7(base) {
   return dias;
 }
 const miniBarras = (dias, campo, cor) => `<div class="tend7">${dias.map(x => `<div title="${fmtData(x.d)} · ${x.n} cliente(s)"><b>${x.n ? x[campo] + "%" : ""}</b><i style="height:${x.n ? Math.max(4, x[campo] * 0.5) : 0}px;background:${cor}"></i>${fmtData(x.d).slice(0, 5)}</div>`).join("")}</div>`;
-// Previsão: em aberto × conversão real da loja nos últimos 30 dias (faixa de 95%)
+// Previsão (TI, 09/12/2026): ORÇAMENTOS em aberto (cotação da loja ainda sem venda/O.S. e não perdida) e LIGAÇÕES não atendidas em aberto,
+// cada grupo com a SUA conversão real dos últimos 30 dias (10+ clientes já fechados ou com mais de 7 dias). Valor provável = soma do
+// valor de cada orçamento em aberto × a conversão (as ligações não têm valor). Faixa de 95% no número de vendas.
 function previsao(baseLoja, abertos) {
-  const desde = new Date(Date.now() - 4 * 36e5 - 30 * 864e5).toISOString().slice(0, 10);
-  const hist = baseLoja.filter(l => l.data_cotacao >= desde && (FECHADOS.includes(l.status) || l.data_cotacao <= new Date(Date.now() - 4 * 36e5 - 7 * 864e5).toISOString().slice(0, 10)));
-  const p = hist.length >= 10 ? hist.filter(ehVenda).length / hist.length : null;
-  if (p == null) return { p: null, n: abertos.length };
-  const n = abertos.length, valor = abertos.reduce((s, l) => s + Number(l.valor || 0), 0), media = n ? valor / n : 0;
-  const esp = n * p, dp = Math.sqrt(n * p * (1 - p));
-  const lo = Math.max(0, Math.floor(esp - 1.96 * dp)), hi = Math.min(n, Math.ceil(esp + 1.96 * dp));
-  return { p, n, esp, lo, hi, valor: esp * media, vlo: lo * media, vhi: hi * media, base: hist.length };
+  const desde = new Date(Date.now() - 4 * 36e5 - 30 * 864e5).toISOString().slice(0, 10), corte = new Date(Date.now() - 4 * 36e5 - 7 * 864e5).toISOString().slice(0, 10);
+  const grupo = filtroG => {
+    const hist = baseLoja.filter(l => filtroG(l) && l.data_cotacao >= desde && (FECHADOS.includes(l.status) || l.data_cotacao <= corte));
+    const ab = abertos.filter(filtroG), n = ab.length, valor = ab.reduce((s, l) => s + Number(l.valor || 0), 0);
+    const p = hist.length >= 10 ? hist.filter(ehVenda).length / hist.length : null;
+    if (p == null) return { n, valor, p: null, esp: 0, lo: 0, hi: 0, vEsp: 0, base: hist.length };
+    const esp = n * p, dp = Math.sqrt(n * p * (1 - p));
+    return { n, valor, p, esp, lo: Math.max(0, Math.floor(esp - 1.96 * dp)), hi: Math.min(n, Math.ceil(esp + 1.96 * dp)), vEsp: valor * p, base: hist.length };
+  };
+  const orc = grupo(l => origemDe(l) !== "ligacao"), lig = grupo(l => origemDe(l) === "ligacao");
+  const media = orc.n ? orc.valor / orc.n : 0;
+  const algum = orc.p != null || lig.p != null;
+  return { orc, lig, n: abertos.length, p: algum ? (orc.p ?? lig.p) : null, esp: orc.esp + lig.esp, lo: orc.lo + lig.lo, hi: orc.hi + lig.hi,
+           valor: orc.vEsp, vlo: orc.lo * media, vhi: orc.hi * media };
 }
 
 function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma}) {
@@ -1572,7 +1580,7 @@ function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma})
       ${visN("Ritmo de hoje", cHoje.n ? pHoje + "%" : "·", `esperado agora: ${esperado}% (100% até as 17h)`, cHoje.n ? (pHoje >= esperado ? "ok" : pHoje >= esperado - 20 ? "av" : "er") : "")}
       ${visN("1º contato no prazo", c.prazoN ? pz + "%" : "·", `${c.prazoOk} de ${c.prazoN} · ligação 1 h, cotação 24 h`, c.prazoN ? (pz >= 70 ? "ok" : pz >= 40 ? "av" : "er") : "")}
       ${visN("Vendas no período", c.vendas, `${c.ganhas} registradas pela loja · ${c.tv} achadas pelo sistema`)}
-      ${visN("Previsão (em aberto)", prev.p == null ? "·" : `${Math.round(prev.esp)} venda(s)`, prev.p == null ? "precisa de 10+ clientes fechados nos últimos 30 dias" : `entre ${prev.lo} e ${prev.hi} · ≈ ${fmtR0(prev.valor)} (conversão da loja ${Math.round(prev.p * 100)}%)`)}
+      ${visN("Previsão (em aberto)", prev.p == null ? "·" : `${Math.round(prev.esp)} venda(s)`, prev.p == null ? "precisa de 10+ clientes fechados nos últimos 30 dias" : `entre ${prev.lo} e ${prev.hi} · ≈ ${fmtR0(prev.valor)} · ${prev.orc.n} orçamento(s) e ${prev.lig.n} ligação(ões) em aberto`)}
     </div>
     <div class="vis-h">⚡ Ação agora</div>
     <div class="insights">
@@ -1597,7 +1605,7 @@ function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma})
       "<b>Entraram hoje</b>: clientes que caíram na lista hoje (cotação da loja ou ligação não atendida). <b>Contatado</b> = alguém da loja registrou algo (status ou anotação); robôs não contam.",
       "<b>Ritmo de hoje</b>: % dos que entraram hoje já contatados. O <b>esperado</b> sobe de 0% às 8h até 100% às 17h. Verde no ritmo, amarelo até 20 pontos abaixo, vermelho mais que isso.",
       "<b>1º contato no prazo</b>: ligação não atendida até <b>1 hora</b> depois de entrar na lista, cotação até <b>24 horas</b>. Conta quem já teve contato e quem ainda não teve com o prazo vencido.",
-      "<b>Previsão</b>: clientes em aberto × a conversão real da loja nos últimos 30 dias (clientes já fechados ou com mais de 7 dias). A faixa é o mínimo e o máximo prováveis (95%); o valor usa o valor médio em aberto.",
+      "<b>Previsão</b>: orçamentos em aberto (sem venda/O.S. e não perdidos) e ligações não atendidas em aberto do período, cada um com a sua conversão real dos últimos 30 dias. Valor provável = soma do valor dos orçamentos em aberto × a conversão; a faixa é o mínimo e o máximo prováveis (95%).",
       "<b>Parados +24 h</b>: pendentes, sem nenhum contato, há mais de 24 horas na lista. <b>Hoje</b>: se algum cliente do vendedor teve registro hoje."])}`;
 }
 
@@ -1636,9 +1644,11 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
     <div class="vis-h">🏆 Ranking das lojas (nota de disciplina, período escolhido)</div>
     ${ftab(["#", "Loja", {t: "Nota", r: 1}, {t: "Trabalhou", r: 1}, {t: "No prazo", r: 1}, {t: "Lig. retornadas", r: 1}, {t: "Registrou a venda", r: 1}, {t: "Recebidos", r: 1}, {t: "Contatados", r: 1}, {t: "Agendou", r: 1}, {t: "Vendas", r: 1}],
       linhas.map((x, i) => `<tr><td>${["🥇", "🥈", "🥉"][i] || i + 1}</td><td><a class="lj" data-loja="${esc(x.loja)}" title="Ver esta loja"><b>${esc(x.loja)}</b></a></td><td class="r"><b>${x.nota ?? "·"}</b></td><td class="r">${x.c.n ? pct(x.c.trab, x.c.n) + "%" : "·"}</td><td class="r">${x.c.prazoN ? semaforo(pct(x.c.prazoOk, x.c.prazoN)) + pct(x.c.prazoOk, x.c.prazoN) + "%" : "·"}</td><td class="r">${x.c.lig ? pct(x.c.ligRet, x.c.lig) + "%" : "·"}</td><td class="r">${x.c.vendas ? pct(x.c.ganhas, x.c.vendas) + "%" : "·"}</td><td class="r">${x.c.n}</td><td class="r">${x.c.trab}</td><td class="r">${x.agendou}</td><td class="r">${x.c.vendas}</td></tr>`), "Sem lojas no período.")}
-    <div class="vis-h">🔮 Previsão por loja (clientes dos últimos 7 dias ainda em aberto)</div>
-    ${ftab(["Loja", {t: "Em aberto", r: 1}, {t: "Conversão (30 dias)", r: 1}, {t: "Vendas prováveis", r: 1}, {t: "Valor provável", r: 1}],
-      linhas.map(x => `<tr><td><b>${esc(x.loja)}</b></td><td class="r">${x.prev.n}</td><td class="r">${x.prev.p == null ? "·" : Math.round(x.prev.p * 100) + "%"}</td><td class="r">${x.prev.p == null ? '<span style="color:#888">pouco histórico</span>' : `${Math.round(x.prev.esp)} (${x.prev.lo} a ${x.prev.hi})`}</td><td class="r">${x.prev.p == null ? "·" : fmtR0(x.prev.valor)}</td></tr>`), "")}
+    <div class="vis-h">🔮 Previsão por loja (entraram nos últimos 7 dias e ainda estão em aberto)</div>
+    <div class="sub" style="margin:-4px 0 8px">Orçamento em aberto = cotação da loja que ainda não virou venda/O.S. e não foi marcada como perdida. Clique no número para ver os clientes.</div>
+    ${ftab(["Loja", {t: "Orçamentos em aberto", r: 1}, {t: "Valor dos orçamentos", r: 1}, {t: "Conversão orçamentos (30 dias)", r: 1}, {t: "Ligações em aberto", r: 1}, {t: "Conversão ligações (30 dias)", r: 1}, {t: "Vendas prováveis", r: 1}, {t: "Valor provável", r: 1}],
+      linhas.map(x => { const o = x.prev.orc, g = x.prev.lig, pc = v => v == null ? '<span style="color:#888">pouco histórico</span>' : Math.round(v * 100) + "%";
+        return `<tr><td><b>${esc(x.loja)}</b></td><td class="r">${o.n ? `<a class="lj" data-abertos="${esc(x.loja)}|orc">${o.n}</a>` : 0}</td><td class="r">${fmtR0(o.valor)}</td><td class="r">${pc(o.p)}</td><td class="r">${g.n ? `<a class="lj" data-abertos="${esc(x.loja)}|lig">${g.n}</a>` : 0}</td><td class="r">${pc(g.p)}</td><td class="r">${x.prev.p == null ? "·" : `${Math.round(x.prev.esp)} (${x.prev.lo} a ${x.prev.hi})`}</td><td class="r">${o.p == null ? "·" : fmtR0(x.prev.valor)}</td></tr>`; }), "")}
     <div class="vis-h">📆 Esta semana × semana passada (pelo dia da cotação)</div>
     ${ftab(["Loja", {t: "Trabalhou (7 dias)", r: 1}, {t: "Antes", r: 1}, {t: "No prazo (7 dias)", r: 1}, {t: "Antes", r: 1}, {t: "Conversão (7 dias)", r: 1}, {t: "Antes", r: 1}],
       linhas.map(x => { const a = pct(x.sem.trab, x.sem.n), b = x.ant.n ? pct(x.ant.trab, x.ant.n) : null, pa = x.sem.prazoN ? pct(x.sem.prazoOk, x.sem.prazoN) : null, pb = x.ant.prazoN ? pct(x.ant.prazoOk, x.ant.prazoN) : null, ca = pct(x.sem.vendas, x.sem.n), cb = x.ant.n ? pct(x.ant.vendas, x.ant.n) : null;
@@ -1649,7 +1659,7 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
       "<b>Nota de disciplina (0 a 100)</b>: % da lista trabalhada (peso 35) + % do 1º contato no prazo (30) + % das ligações não atendidas retornadas (20) + % das vendas que a própria loja registrou (15). Parte sem dados fica fora e os pesos se ajustam.",
       "<b>No prazo</b>: ligação não atendida até 1 hora depois de entrar na lista, cotação até 24 horas. 🟢 70% ou mais · 🟡 40% a 69% · 🔴 abaixo de 40%.",
       "<b>Contatados</b> = alguém da loja registrou algo; robôs (Movere, Kommo, divisão) não contam. <b>Agendou</b> = agendou alguma vez ou já virou venda.",
-      "<b>Previsão</b>: clientes dos últimos 7 dias ainda em aberto × a conversão real de cada loja nos últimos 30 dias (só lojas com 10+ clientes fechados). A faixa é o mínimo e o máximo prováveis (95%). Valor = vendas prováveis × valor médio em aberto.",
+      "<b>Previsão</b>: separada em <b>orçamentos</b> (cotação da loja que ainda não virou venda/O.S. e não foi perdida) e <b>ligações não atendidas</b>, dos últimos 7 dias. Cada grupo usa a SUA conversão real dos últimos 30 dias (precisa de 10+ clientes já fechados ou com mais de 7 dias). <b>Vendas prováveis</b> = em aberto × conversão, com a faixa mínimo–máximo (95%). <b>Valor provável</b> = soma do valor de cada orçamento em aberto × a conversão dos orçamentos (ligação não tem valor). Sai do \"em aberto\" quando vira venda (a loja marca com a O.S. ou o robô acha no Movere) ou é marcado como perdido.",
       "<b>Esta semana × semana passada</b>: clientes com cotação nos últimos 7 dias × os 7 dias antes. ▲ melhorou · ▼ piorou (mais de 2 pontos).",
       "Escolha uma loja no seletor \"Todas as lojas\" para ver a visão \"minha loja hoje\" daquela loja."])}`;
 }
@@ -1701,6 +1711,9 @@ document.addEventListener("click", e => {
   e.preventDefault();
   if (a.dataset.cli) return verCliente(Number(a.dataset.cli));
   if (a.dataset.vend) { const v = vendedoresLoja.find(x => x.id === a.dataset.vend); return listaClientes(`👤 ${esc(v ? v.apelido || v.nome : "Vendedor")} · clientes`, dashCtx.L.filter(l => l.responsavel_id === a.dataset.vend)); }
+  if (a.dataset.abertos) { const [lj, tipo] = a.dataset.abertos.split("|"), de7 = new Date(Date.now() - 4 * 36e5 - 6 * 864e5).toISOString().slice(0, 10);
+    return listaClientes(`🔮 ${esc(lj)} · ${tipo === "lig" ? "ligações não atendidas" : "orçamentos"} em aberto (últimos 7 dias)`,
+      todas.filter(l => l.loja === lj && !l.fora_controle && l.data_cotacao >= de7 && !FECHADOS.includes(l.status) && (tipo === "lig" ? origemDe(l) === "ligacao" : origemDe(l) !== "ligacao"))); }
   if (a.dataset.ligsem) return listaClientes(`📞 ${esc(a.dataset.ligsem)} · ligações não atendidas sem retorno`, dashCtx.L.filter(l => l.loja === a.dataset.ligsem && origemDe(l) === "ligacao" && !FECHADOS.includes(l.status) && !dashCtx.tocados.has(l.id) && horasDesde(l.criado_em) > 1));
   if (a.dataset.loja) { fecharFicha(); filtro.loja = a.dataset.loja; if ($("sel-loja")) $("sel-loja").value = a.dataset.loja; renderDash(); window.scrollTo({top: 0, behavior: "smooth"}); }
 });

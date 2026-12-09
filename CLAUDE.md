@@ -474,6 +474,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   escolhida = 🏪 minha loja hoje** (entraram hoje, ritmo × esperado 0% às 8h → 100% às 17h, 1º contato no prazo, vendas, previsão; ação agora:
   ligações sem retorno > 1 h, agendados de hoje, atrasados, maiores valores sem contato, 3ª tentativa → WhatsApp; por vendedor: fila, parados
   +24 h, 1º contato, no prazo, conversão, registrou hoje; 7 dias de % trabalhado e % que virou venda; motivos de perda; vendas não registradas).
+  **Previsão separada** (TI, 09/12/2026; `previsao`): **orçamentos em aberto** (cotação da loja sem venda/O.S. e não perdida) e **ligações não
+  atendidas em aberto**, cada grupo com a SUA conversão de 30 dias (10+ fechados); valor provável = Σ valor dos orçamentos em aberto × conversão;
+  na rede: colunas Orçamentos em aberto · Valor · Conversão · Ligações em aberto · Conversão · Vendas prováveis · Valor provável, números clicáveis.
   **Prazo do 1º contato** (`PRAZO_H`): ligação não atendida 1 h, cotação 24 h, contado de `criado_em`. Cada visão tem "ℹ️ Como é calculado".
   **Clicar para entender o ocorrido** (TI, 09/12/2026): nome do cliente (`a.cli`) → se ainda está nos 5 dias da lista (`naLista`) abre na Lista
   (`FE_LIG.abrirCliente`); se já saiu, abre a **ficha** (`fichaCliente`: loja, responsável, origem, cotação, valor, entrou, situação, 1º contato no
