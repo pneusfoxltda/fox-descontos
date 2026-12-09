@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Preços e estoque · Fox Pneus</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Inter',sans-serif;min-height:100vh}
+.header{background:var(--fx-hd,#0f1f3d);padding:14px 24px;display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--fx-s1,#fff)}
+.brand{color:#fff;font-weight:800;font-size:15px}.brand small{display:block;font-weight:400;font-size:11px;color:#8fb3ff}
+.header-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--fx-hd2,#1e3a6e);border:none;color:#8fb3ff;font-size:12px;border-radius:6px;padding:7px 12px;cursor:pointer}
+.container{max-width:1100px;margin:0 auto;padding:22px 16px}
+.page-title{font-size:22px;font-weight:800;color:var(--fx-tx,#0f1f3d)}.page-title span{color:var(--fx-ac,#CC1F1F)}
+.page-meta{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin:4px 0 16px}
+.busca{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:14px}
+.busca input[type=text]{flex:1;min-width:220px;font-size:20px;font-weight:700;padding:10px 14px;border:2px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.busca select{font-size:14px;padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.busca label{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.dica{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin-top:8px}
+.medida{margin-top:18px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;overflow:hidden}
+.medida h3{font-size:16px;padding:12px 14px;background:var(--fx-s2,#f8fafc);border-bottom:1px solid var(--fx-bd,#e2e8f0);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.medida h3 small{font-weight:400;font-size:12px;color:var(--fx-tx3,#7a8ba0)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--fx-tx3,#7a8ba0);padding:8px 14px;border-bottom:1px solid var(--fx-bd,#e2e8f0)}
+td{padding:9px 14px;border-bottom:1px solid var(--fx-bd,#eef2f7)}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.preco{font-weight:800;font-size:15px}
+tr.zero td{color:var(--fx-tx3,#9aa7b8)}
+.loja{font-weight:700;white-space:nowrap}
+.est{display:inline-block;min-width:34px;text-align:center;border-radius:12px;padding:2px 8px;font-weight:700;background:var(--fx-okbg,#dcfce7);color:var(--fx-oktx,#166534)}
+.est.z{background:var(--fx-s2,#f1f5f9);color:var(--fx-tx3,#94a3b8)}
+.vazio{padding:30px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
+.aviso{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#854d0e);font-size:13px;display:none}
+.login-box{max-width:340px;margin:60px auto;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.login-input{padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:14px}
+.btn-login{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:700;cursor:pointer}
+.login-erro{color:#b91c1c;font-size:12px;display:none}
+@media(max-width:640px){td,th{padding:8px}.header{padding:12px}.desc{font-size:12px}}
+</style>
+<script src="/tema-comum.js"></script>
+<script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
+</head>
+<body>
+<header class="header">
+  <div class="logo"><img src="/logo-fox.png" alt="Fox Pneus" style="width:34px;height:34px;object-fit:contain"></div>
+  <div class="brand">Fox Pneus <small>Preços e estoque</small></div>
+  <div class="header-right">
+    <button class="btn" id="bt-sair" style="display:none" onclick="sb.auth.signOut().then(() => location.reload())">Sair</button>
+  </div>
+</header>
+<div class="container">
+  <div id="tela-login" style="display:none">
+    <div class="login-box">
+      <img src="/logo-fox.png" alt="" style="width:52px;margin:0 auto">
+      <div class="page-title" style="font-size:18px">Preços e <span>estoque</span></div>
+      <p style="font-size:12px;color:var(--fx-tx3,#7a8ba0)">Entre com o mesmo login das Ligações e do App.</p>
+      <input class="login-input" id="l-email" type="email" placeholder="E-mail" autocomplete="username">
+      <input class="login-input" id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+      <p class="login-erro" id="l-erro"></p>
+      <button class="btn-login" id="l-entrar">Entrar</button>
+    </div>
+  </div>
+  <div id="app" style="display:none">
+    <div class="page-title">Preços e <span>estoque</span></div>
+    <div class="page-meta" id="meta">Carregando…</div>
+    <div class="busca">
+      <input type="text" id="q" placeholder="Digite a medida: 185/65R15" autocomplete="off" inputmode="text">
+      <select id="f-loja"><option value="">Todas as lojas</option></select>
+      <label><input type="checkbox" id="f-est" checked> Só com estoque</label>
+    </div>
+    <div class="dica">Pode digitar 185/65R15, 185 65 15 ou 1856515. Também busca pela marca ou pelo nome (ex.: Pirelli 185/65). Preço = tabela <b>VAREJO</b>.</div>
+    <div class="aviso" id="aviso"></div>
+    <div id="res"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPA_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxnet-auth", persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const brl2 = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const num = v => Number(v || 0).toLocaleString("pt-BR", {maximumFractionDigits: 0});
+const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
+const nomeLoja = l => ({"C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
+let ITENS = [];
+
+// Medida digitada → "185/65R15" (aceita 185/65R15, 185 65 15, 185/65 r15, 1856515, 175/70-14)
+function medidaDe(t) {
+  const s = String(t || "").toUpperCase();
+  let m = s.match(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:[.,]5)?)(?!\d)/);
+  if (m) return m[1] + "/" + m[2] + "R" + m[3].replace(",", ".");
+  m = s.match(/(\d{2,3}X\d{1,2}[.,]\d{2})\s*R\s*(\d{2})/);
+  if (m) return m[1].replace(",", ".") + "R" + m[2];
+  return "";
+}
+const semAcento = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+
+async function entrar(sessao) {
+  if (!sessao) { $("tela-login").style.display = ""; return; }
+  const { data: p } = await sb.from("perfis").select("id,ativo,funcoes,loja").eq("id", sessao.user.id).maybeSingle();
+  if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
+  if ((p.funcoes || []).includes("admin") && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
+  if (p.loja && ORDEM.includes(p.loja)) $("f-loja").dataset.minha = p.loja;
+  carregar();
+}
+$("l-entrar").onclick = async () => {
+  $("l-erro").style.display = "none";
+  const cred = {email: $("l-email").value.trim().toLowerCase(), password: $("l-senha").value};
+  const { data, error } = await (window.FoxLogin ? FoxLogin.entrar(sb, cred) : sb.auth.signInWithPassword(cred));
+  if (error) { $("l-erro").style.display = "block"; $("l-erro").textContent = error.mensagem || "E-mail ou senha incorretos."; return; }
+  entrar(data.session);
+};
+$("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entrar").click(); });
+sb.auth.getSession().then(({data}) => entrar(data.session));
+
+async function carregar() {
+  const todos = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await sb.from("precos_estoque").select("loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em").range(de, de + 999);
+    if (error) { $("meta").textContent = "Não consegui carregar (" + (error.message || "erro") + "). O SQL 55 já foi rodado?"; return; }
+    todos.push(...data);
+    if (data.length < 1000) break;
+  }
+  ITENS = todos;
+  const lojas = [...new Set(todos.map(x => x.loja))].sort((a, b) => (ORDEM.indexOf(a) + 99 * (ORDEM.indexOf(a) < 0)) - (ORDEM.indexOf(b) + 99 * (ORDEM.indexOf(b) < 0)));
+  $("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + lojas.map(l => '<option value="' + esc(l) + '">' + esc(nomeLoja(l)) + '</option>').join("");
+  if ($("f-loja").dataset.minha && lojas.includes($("f-loja").dataset.minha)) $("f-loja").value = $("f-loja").dataset.minha;
+  // hora da cópia de cada loja: a mais antiga é a que vale para o aviso
+  const porLoja = {};
+  todos.forEach(x => { if (!porLoja[x.loja] || x.atualizado_em > porLoja[x.loja]) porLoja[x.loja] = x.atualizado_em; });
+  const horas = Object.values(porLoja).sort();
+  if (!horas.length) { $("meta").textContent = "Ainda sem dados: a primeira cópia sai na próxima atualização."; return; }
+  const ult = horas[horas.length - 1], ant = horas[0];
+  $("meta").textContent = todos.length.toLocaleString("pt-BR") + " pneus nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
+  const velhas = Object.entries(porLoja).filter(([, h]) => new Date(ult) - new Date(h) > 3 * 3600e3).map(([l]) => nomeLoja(l));
+  const horasDesde = (Date.now() - new Date(ult)) / 3600e3;
+  const av = [];
+  if (horasDesde > 3) av.push("⚠️ A cópia é de " + horaPVH(ult) + ": o Movere pode estar fora. Os preços e o estoque podem ter mudado depois disso.");
+  if (velhas.length) av.push("⚠️ Cópia mais antiga em: " + velhas.join(", ") + " (desde " + horaPVH(ant) + ").");
+  $("aviso").style.display = av.length ? "block" : "none"; $("aviso").innerHTML = av.map(esc).join("<br>");
+  buscar();
+}
+
+function buscar() {
+  const q = $("q").value.trim(), loja = $("f-loja").value, soEst = $("f-est").checked;
+  if (q.length < 3) { $("res").innerHTML = '<div class="vazio">Digite a medida para ver os pneus de cada loja.</div>'; return; }
+  const med = medidaDe(q);
+  // palavras que sobram (marca, nome) depois de tirar a medida
+  const resto = semAcento(med ? q.toUpperCase().replace(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:[.,]5)?)/, " ") : q).split(/\s+/).filter(w => w.length >= 2);
+  let l = ITENS.filter(x => (!med || x.medida === med) && (!loja || x.loja === loja) && (!soEst || Number(x.estoque) > 0)
+    && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
+  if (!l.length) {
+    const tem = ITENS.some(x => (!med || x.medida === med) && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
+    $("res").innerHTML = '<div class="vazio">' + (tem && soEst ? "Nenhuma loja" + (loja ? " escolhida" : "") + " com estoque dessa medida. Desmarque \"Só com estoque\" para ver os preços." : "Nenhum pneu encontrado" + (med ? " na medida <b>" + esc(med) + "</b>" : "") + ".") + "</div>";
+    return;
+  }
+  const grupos = {};
+  l.forEach(x => (grupos[x.medida] = grupos[x.medida] || []).push(x));
+  $("res").innerHTML = Object.keys(grupos).sort().slice(0, 30).map(m => {
+    const g = grupos[m].sort((a, b) => (ORDEM.indexOf(a.loja) - ORDEM.indexOf(b.loja)) || ((a.preco_varejo ?? 1e9) - (b.preco_varejo ?? 1e9)));
+    const est = g.reduce((s, x) => s + Math.max(0, Number(x.estoque)), 0);
+    return '<div class="medida"><h3>' + esc(m) + '<small>' + num(est) + ' em estoque' + (loja ? "" : ' na rede') + ' · ' + g.length + ' item(ns)</small></h3><table><thead><tr><th>Loja</th><th>Pneu</th><th class="n">Estoque</th><th class="n">Preço Varejo</th></tr></thead><tbody>'
+      + g.map(x => '<tr class="' + (Number(x.estoque) > 0 ? "" : "zero") + '"><td class="loja">' + esc(nomeLoja(x.loja)) + '</td><td class="desc">' + esc(x.descricao) + '<br><small style="color:var(--fx-tx3,#94a3b8)">cód. ' + esc(x.codigo_item) + '</small></td><td class="n"><span class="est' + (Number(x.estoque) > 0 ? "" : " z") + '">' + num(x.estoque) + '</span></td><td class="n preco">' + (x.preco_varejo != null ? brl2(x.preco_varejo) : '<span style="font-weight:400;color:var(--fx-tx3,#94a3b8)">sem preço</span>') + '</td></tr>').join("")
+      + '</tbody></table></div>';
+  }).join("");
+}
+let tq; $("q").addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(buscar, 150); });
+$("f-loja").onchange = buscar; $("f-est").onchange = buscar;
+</script>
+<script src="/fernanda.js" defer></script>
+</body>
+</html>

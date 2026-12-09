@@ -116,5 +116,6 @@ function encaminhar(url, request) {
   if (caminho === '/resultados') return rewrite(new URL('/resultados.html', request.url));
   // 📦 Resultado Atacado (no modelo do painel do Televendas). Pede o login.
   if (caminho === '/atacado') return rewrite(new URL('/atacado.html', request.url));
+  if (caminho === '/precos') return rewrite(new URL('/precos.html', request.url));
   return next();
 }
