@@ -5,7 +5,7 @@ name: Inteligência de mercado
 # cartões do Kommo que estão vazios. Horário (TI, 09/12/2026; o cron da meia-noite atrasou 11 h em 08/12):
 #   23h todo dia (lê o dia que acabou): seg a sex o Sync da última rodada (18h55) chama este robô com esperar=23:00;
 #     sáb e dom pelo cron das 23h. Reserva de seg a sex: cron 00h30 (pula se já rodou nas últimas 3 h).
-#   6h40 seg a sáb: o Sync da rodada completa chama de novo (pega o que mudou de madrugada; pronta ≈ 8h).
+#   6h40 seg a sáb: o Sync da rodada completa chama de novo (pega o que mudou de madrugada; pronta ≈ 7h10: lê só as notas dos últimos dias, as outras vêm da rodada das 23h).
 on:
   schedule:
     - cron: '0 3 * * 0,1'    # 23h de Porto Velho (UTC−4) de sábado e domingo (no UTC é domingo e segunda)
@@ -74,6 +74,14 @@ jobs:
 
       - name: Instalar dependências
         run: pip install httpx
+
+      # Notas da API guardadas entre rodadas (TI, 09/12/2026): a das 23h lê tudo e guarda; a das 6h40 lê só os últimos dias
+      - name: Notas guardadas da rodada anterior
+        uses: actions/cache@v4
+        with:
+          path: .cache/mercado_notas.json
+          key: mercado-notas-${{ github.run_id }}
+          restore-keys: mercado-notas-
 
       - name: Kommo + conversas + Movere → inteligência de mercado
         env:
