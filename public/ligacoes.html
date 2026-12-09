@@ -618,12 +618,28 @@ async function salvarSenha() {
 
 // ── DADOS ──
 async function buscarTudo(tabela, colunas, montar) {
-  const linhas = [];
-  for (let de = 0; ; de += 1000) {               // o banco entrega no máximo 1000 por vez
-    const { data, error } = await montar(sb.from(tabela).select(colunas)).range(de, de + 999);
-    if (error) throw error;
-    linhas.push(...data);
-    if (data.length < 1000) break;
+  // O banco entrega no máximo 1000 por vez. A 1ª parte já diz quantas linhas são; as outras partes vêm AO MESMO TEMPO
+  // (de 4 em 4), em vez de uma depois da outra (TI, 09/12/2026: "muito lento as Ligações").
+  const pedir = de => montar(sb.from(tabela).select(colunas, de === 0 ? { count: "exact" } : undefined)).range(de, de + 999);
+  const primeira = await pedir(0);
+  if (primeira.error) throw primeira.error;
+  const linhas = [...primeira.data];
+  const total = primeira.count;
+  if (primeira.data.length < 1000) return linhas;
+  if (!(total > 1000)) {                         // sem o total: do jeito antigo, uma parte de cada vez
+    for (let de = 1000; ; de += 1000) {
+      const { data, error } = await pedir(de);
+      if (error) throw error;
+      linhas.push(...data);
+      if (data.length < 1000) break;
+    }
+    return linhas;
+  }
+  const inicios = [];
+  for (let de = 1000; de < total; de += 1000) inicios.push(de);
+  for (let i = 0; i < inicios.length; i += 4) {
+    const partes = await Promise.all(inicios.slice(i, i + 4).map(pedir));
+    for (const r of partes) { if (r.error) throw r.error; linhas.push(...r.data); }
   }
   return linhas;
 }
