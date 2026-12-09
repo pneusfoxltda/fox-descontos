@@ -8,8 +8,8 @@ função com a chave de serviço e recebe as ligações RECEBIDAS do dia (relat�
 Regras (TI, 02/12/2026):
   · Entra toda ligação "Não atendida" (NO ANSWER) ou "Retida na URA" (IVR) dos troncos das 6 lojas (TRONCO_LOJA).
     RECAPAGEM PVH/VLH ficam de fora; Parintins/Manaus depois.
-  · **Rio Branco (XAPURI)** (TI, 05/12/2026) é da Directcall, não da Brasil Digital. A API (/extrato/list tipoFiltro=3) não entrega as
-    não atendidas sem contratar, mas o relatório pronto do painel (HELPER documentado: painel.directcallsoft.com/consumivel/relatorio/
+  · **Rio Branco (XAPURI)** (TI, 05/12/2026) é da Directcall, não da Brasil Digital. Desde 09/12/2026 (a Directcall liberou o recurso)
+    vem pela API oficial: /extrato/list tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc`. Se a API falhar, o relatório pronto do painel (HELPER documentado: painel.directcallsoft.com/consumivel/relatorio/
     ligacoes-recebidas-nao-atendidas/access_token/...) entrega, com a chave da API (usuário do robô, DIRECTCALL_USUARIO/SENHA,
     administrador). "Destino não atendeu" e "Destino indisponível" = não atendida. As atendidas (relatório ligacoes-recebidas) servem
     para a regra "atendida depois". Sem os segredos, Rio Branco fica de fora (sem erro).
@@ -151,12 +151,68 @@ def directcall_token(cli: httpx.Client):
     return tok
 
 
+def _linhas_extrato(j: dict) -> list:
+    for v in (j.get("chamadas"), j.get("msg")):
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            return v
+        if isinstance(v, dict):
+            for w in (v.get("chamadas"), v.get("registros")):
+                if isinstance(w, list):
+                    return w
+    return []
+
+
+def ler_extrato_dc(linhas: list, disposicao: str) -> list:
+    """Linhas do /extrato/list → formato do painel newave (hora de Brasília da API → hora de Rio Branco)."""
+    out = []
+    for x in linhas:
+        try:
+            quando = datetime.strptime(str(x.get("data_inicio"))[:19], "%Y-%m-%d %H:%M:%S") + DC_FUSO
+        except ValueError:
+            continue
+        out.append({"source": str(x.get("origem_numero") or ""), "disposition": disposicao, "cdrTrunk": {"name": DC_TRONCO},
+                    "callDate": quando.strftime("%Y-%m-%dT%H:%M:%S")})
+    return out
+
+
+def buscar_extrato_dc(cli: httpx.Client, tok: str, a: datetime, b: datetime) -> list:
+    """API oficial (liberada pela Directcall em 09/12/2026): tipoFiltro 3 = recebidas não atendidas, 2 = recebidas atendidas."""
+    out = []
+    for tipo, disp in ((3, "NO ANSWER"), (2, "ANSWERED")):
+        pag, paginas = 1, 1
+        while pag <= paginas and pag <= 50:
+            r = cli.post(f"{DC_API}/extrato/list", data={"access_token": tok, "dataInicial": f"{a:%Y%m%d%H%M%S}",
+                         "dataFinal": f"{b:%Y%m%d%H%M%S}", "tipoFiltro": tipo, "getAllPins": "true", "formato": "json",
+                         "pagina": pag}, timeout=120)
+            j = r.json() if r.status_code == 200 else {}
+            if str(j.get("status")) != "ok":
+                raise RuntimeError(f"extrato tipo {tipo} da Directcall não veio ({r.status_code})")
+            linhas = _linhas_extrato(j)
+            if not linhas and isinstance(j.get("msg"), str) and "habilitar" in j["msg"].lower():
+                raise RuntimeError(f"extrato tipo {tipo} da Directcall bloqueado")
+            out += ler_extrato_dc(linhas, disp)
+            paginas = int(j.get("paginas") or 1)
+            pag += 1
+    return out
+
+
+ESTADO_DC = Counter()
+
+
 def buscar_dia_dc(cli: httpx.Client, tok: str, dia: date) -> list:
     """Recebidas do dia (de Rio Branco) em Rio Branco: as NÃO atendidas e as atendidas (para a regra "atendida depois").
     O painel pede a hora de Brasília: o dia de Rio Branco vai das 02:00 do dia às 01:59 do dia seguinte em Brasília."""
     out = []
     a = datetime.combine(dia, datetime.min.time()) - DC_FUSO
     b = a + timedelta(days=1, seconds=-1)
+    try:
+        out = buscar_extrato_dc(cli, tok, a, b)
+        ESTADO_DC["api"] += 1
+        return out
+    except Exception as e:
+        print(f"ℹ️ Rio Branco {dia:%d/%m}: API oficial falhou ({str(e)[:120]}), uso o relatório do painel")
+        ESTADO_DC["painel"] += 1
+        out = []
     for rel, disp in (("ligacoes-recebidas-nao-atendidas", "NO ANSWER"), ("ligacoes-recebidas", "ANSWERED")):
         r = cli.get(f"{DC_PAINEL}/{rel}/access_token/{tok}/dataInicio/{a:%Y-%m-%d_%H-%M-%S}/dataFim/{b:%Y-%m-%d_%H-%M-%S}"
                     f"/qtd_por_pagina/1000", headers={"user-agent": "Mozilla/5.0"}, follow_redirects=True, timeout=120)
@@ -294,6 +350,9 @@ def main() -> int:
                 print(f"🔔 Avisos de ligação enviados: {a.get('enviados', 0)} (para {a.get('pessoas', 0)} pessoa(s))")
             except Exception as e:
                 print(f"⚠️ Não consegui mandar o aviso das ligações: {type(e).__name__}")
+        if ESTADO_DC:
+            det["rio_branco_api"], det["rio_branco_painel"] = ESTADO_DC["api"], ESTADO_DC["painel"]
+            print(f"☎️ Rio Branco: {ESTADO_DC['api']} dia(s) pela API oficial, {ESTADO_DC['painel']} pelo relatório do painel")
         msg = (f"novos {det['novos']} · saíram {det['sairam']} · recebidas {det['recebidas']}"
                + (" · ERRO " + " | ".join(erros) if erros else ""))
         print(("❌ " if erros else "✅ ") + msg + (" (teste, nada gravado)" if dry else ""))
