@@ -90,7 +90,8 @@ const num = v => Number(v || 0).toLocaleString("pt-BR", {maximumFractionDigits: 
 const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
 const nomeLoja = l => ({"C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
-let ITENS = [];
+let ITENS = [], SEM_EST = {};
+const CAMPOS = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 
 // Medida digitada → "185/65R15" (aceita 185/65R15, 185 65 15, 185/65 r15, 1856515, 175/70-14)
 function medidaDe(t) {
@@ -125,7 +126,8 @@ sb.auth.getSession().then(({data}) => entrar(data.session));
 async function carregar() {
   const todos = [];
   for (let de = 0; ; de += 1000) {
-    const { data, error } = await sb.from("precos_estoque").select("loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em").range(de, de + 999);
+    // só os com estoque (~2 mil de ~29 mil): a página abre rápido; sem estoque, busca a medida no banco (buscarMedida)
+    const { data, error } = await sb.from("precos_estoque").select(CAMPOS).gt("estoque", 0).order("loja").order("codigo_item").range(de, de + 999);
     if (error) { $("meta").textContent = "Não consegui carregar (" + (error.message || "erro") + "). O SQL 55 já foi rodado?"; return; }
     todos.push(...data);
     if (data.length < 1000) break;
@@ -140,7 +142,7 @@ async function carregar() {
   const horas = Object.values(porLoja).sort();
   if (!horas.length) { $("meta").textContent = "Ainda sem dados: a primeira cópia sai na próxima atualização."; return; }
   const ult = horas[horas.length - 1], ant = horas[0];
-  $("meta").textContent = todos.length.toLocaleString("pt-BR") + " pneus nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
+  $("meta").textContent = todos.length.toLocaleString("pt-BR") + " pneus com estoque nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
   const velhas = Object.entries(porLoja).filter(([, h]) => new Date(ult) - new Date(h) > 3 * 3600e3).map(([l]) => nomeLoja(l));
   const horasDesde = (Date.now() - new Date(ult)) / 3600e3;
   const av = [];
@@ -150,16 +152,29 @@ async function carregar() {
   buscar();
 }
 
-function buscar() {
+async function buscarMedida(med) {
+  if (SEM_EST[med]) return SEM_EST[med];
+  const { data } = await sb.from("precos_estoque").select(CAMPOS).eq("medida", med).limit(1000);
+  return (SEM_EST[med] = data || []);
+}
+
+async function buscar() {
   const q = $("q").value.trim(), loja = $("f-loja").value, soEst = $("f-est").checked;
   if (q.length < 3) { $("res").innerHTML = '<div class="vazio">Digite a medida para ver os pneus de cada loja.</div>'; return; }
   const med = medidaDe(q);
   // palavras que sobram (marca, nome) depois de tirar a medida
   const resto = semAcento(med ? q.toUpperCase().replace(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:[.,]5)?)/, " ") : q).split(/\s+/).filter(w => w.length >= 2);
-  let l = ITENS.filter(x => (!med || x.medida === med) && (!loja || x.loja === loja) && (!soEst || Number(x.estoque) > 0)
+  let base = ITENS;
+  if (!soEst) {
+    if (!med) { $("res").innerHTML = '<div class="vazio">Para ver também os sem estoque, digite a medida completa (ex.: 185/65R15).</div>'; return; }
+    $("res").innerHTML = '<div class="vazio">Buscando…</div>';
+    base = await buscarMedida(med);
+    if (medidaDe($("q").value) !== med || $("f-est").checked) return;   // mudou enquanto buscava
+  }
+  let l = base.filter(x => (!med || x.medida === med) && (!loja || x.loja === loja) && (!soEst || Number(x.estoque) > 0)
     && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
   if (!l.length) {
-    const tem = ITENS.some(x => (!med || x.medida === med) && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
+    const tem = base.some(x => (!med || x.medida === med) && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
     $("res").innerHTML = '<div class="vazio">' + (tem && soEst ? "Nenhuma loja" + (loja ? " escolhida" : "") + " com estoque dessa medida. Desmarque \"Só com estoque\" para ver os preços." : "Nenhum pneu encontrado" + (med ? " na medida <b>" + esc(med) + "</b>" : "") + ".") + "</div>";
     return;
   }
