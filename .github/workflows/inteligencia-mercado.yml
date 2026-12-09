@@ -2,11 +2,14 @@ name: Inteligência de mercado
 
 # Seção "12. Inteligência de mercado" das Estatísticas do televendas (TI, 06/12/2026): medidas mais procuradas por loja,
 # cotações, vendas (3 caminhos no Movere, regra dos 60 dias) e motivos de perda. Também preenche Produtos e Segmento nos
-# cartões do Kommo que estão vazios. Todo dia à meia-noite de Porto Velho (UTC−4), decisão do TI (07/12/2026): a essa hora quase
-# não há conversas (não atrapalha a IA do Kommo) e cada noite lê só as conversas do dia. O horário do GitHub pode atrasar um pouco.
+# cartões do Kommo que estão vazios. Horário (TI, 09/12/2026; o cron da meia-noite atrasou 11 h em 08/12):
+#   23h todo dia (lê o dia que acabou): seg a sex o Sync da última rodada (18h10) chama este robô com esperar=23:00;
+#     sáb e dom pelo cron das 23h. Reserva de seg a sex: cron 00h30 (pula se já rodou nas últimas 3 h).
+#   6h40 seg a sáb: o Sync da rodada completa chama de novo (pega o que mudou de madrugada; pronta ≈ 8h).
 on:
   schedule:
-    - cron: '0 4 * * *'     # 00h00 de Porto Velho, todo dia
+    - cron: '0 3 * * 0,1'    # 23h de Porto Velho (UTC−4) de sábado e domingo (no UTC é domingo e segunda)
+    - cron: '30 4 * * 2-6'   # 00h30 de seg a sex: reserva da das 23h (pula se ela já rodou)
   workflow_dispatch:
     inputs:
       teste:
@@ -20,13 +23,46 @@ on:
       minutos_conversas:
         description: 'Minutos lendo as conversas do Kommo pela API (a 1ª carga leva várias rodadas; o resto continua na próxima)'
         default: '90'
+      esperar:
+        description: 'Hora de Porto Velho para começar (ex.: 23:00). O Sync chama este robô e ele espera a hora. Vazio = agora'
+        type: string
+        default: ''
 
 concurrency:
   group: inteligencia-mercado
   cancel-in-progress: false
 
 jobs:
+  esperar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    outputs:
+      pular: ${{ steps.e.outputs.pular }}
+    steps:
+      - name: Esperar a hora / reserva já feita?
+        id: e
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESPERAR: ${{ inputs.esperar }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          PULAR=false
+          if [ -n "$ESPERAR" ]; then
+            ALVO=$(TZ=America/Porto_Velho date -d "$(TZ=America/Porto_Velho date +%F) $ESPERAR" +%s 2>/dev/null || echo 0)
+            FALTA=$(( ALVO - $(date +%s) ))
+            if [ "$FALTA" -gt 19800 ]; then echo "Hora pedida longe demais ($ESPERAR): começo agora"; FALTA=0; fi
+            if [ "$FALTA" -gt 0 ]; then echo "Esperando até $ESPERAR (${FALTA}s)"; sleep "$FALTA"; fi
+          fi
+          # cron de reserva (00h30): se uma rodada terminou nas últimas 3 h, não roda de novo
+          if [ "$EVENTO" = "schedule" ] && [ "$(TZ=America/Porto_Velho date +%-H)" -lt 3 ]; then
+            ULT=$(gh api "repos/${{ github.repository }}/actions/workflows/inteligencia-mercado.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].updated_at // empty' 2>/dev/null || true)
+            if [ -n "$ULT" ] && [ $(( $(date +%s) - $(date -d "$ULT" +%s) )) -lt 10800 ]; then echo "Já rodou às $ULT: esta reserva não precisa."; PULAR=true; fi
+          fi
+          echo "pular=$PULAR" >> $GITHUB_OUTPUT
+
   mercado:
+    needs: esperar
+    if: needs.esperar.outputs.pular != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -52,5 +88,5 @@ jobs:
           MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
-          PREENCHER_KOMMO: ${{ (github.event_name == 'schedule' || inputs.preencher_kommo) && '1' || '0' }}
+          PREENCHER_KOMMO: ${{ (github.event_name == 'schedule' || inputs.preencher_kommo != false) && '1' || '0' }}
         run: python inteligencia_mercado.py

@@ -496,6 +496,13 @@ jobs:
             echo "→ acordando varejo-extra.yml (começa às $((H + 1)):25)"
             gh workflow run varejo-extra.yml --repo "$REPO" --ref main -f esperar="$((H + 1)):25" || echo "⚠️ não consegui acordar varejo-extra.yml"
           fi
+          # Seção 12 · Inteligência de mercado (TI, 09/12/2026): na rodada das 6h40 (pronta ≈ 8h) e, seg a sex, a última rodada
+          # (18h10) chama a das 23h (o robô espera a hora). Sáb e dom às 23h pelo cron do próprio robô.
+          if [ "$H" = "6" ]; then acordar inteligencia-mercado.yml; fi
+          if [ "$DOW" -le 5 ] && [ "$H" = "18" ] && [ "$M" -lt 30 ]; then
+            echo "→ acordando inteligencia-mercado.yml (começa às 23:00)"
+            gh workflow run inteligencia-mercado.yml --repo "$REPO" --ref main -f esperar=23:00 || echo "⚠️ não consegui acordar inteligencia-mercado.yml"
+          fi
           case "$H" in
             6)  acordar ligacoes-lojas.yml; acordar funil-televendas.yml ;;
             7)  acordar avisos-ligacoes.yml ;;
