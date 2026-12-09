@@ -572,7 +572,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   dataFim/…/qtd_por_pagina/1000`, documentado em "Histórico de Telefonia na sua aplicação - HELPER") entrega a tabela; `ler_relatorio_dc`
   lê as colunas Origem Número e Data Inicio. "Destino não atendeu" e "Destino indisponível" = não atendida; as atendidas (`ligacoes-recebidas`)
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
-  Sem os segredos, Rio Branco fica de fora sem erro. Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
+  Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
