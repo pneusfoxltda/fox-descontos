@@ -1334,22 +1334,34 @@ async function renderDash() {
   const ud = ultimoDiaLista();
   $("periodos").innerHTML = PERIODOS.map(([v, n]) => `<button class="chip ${v === periodo ? "on" : ""}" data-p="${v}" ${v === "1" && ud ? `title="Cotações de ${fmtData(ud)} (a lista que entrou hoje)"` : ""}>${n}${v === "1" && ud ? ` <small style="opacity:.7">(${fmtData(ud)})</small>` : ""}</button>`).join("") +
     `<button class="chip" id="dash-atualizar" title="Buscar os dados mais novos">↻ Atualizar</button><span class="resumo" style="align-self:center;margin:0 0 0 4px">atualizado às ${new Date(atualizadoEm).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"})}</span>`;
-  // Data início e data fim (TI, 09/12/2026): ver um dia ou uma faixa de dias
-  const hj = hojeISO();
-  $("periodos").insertAdjacentHTML("beforeend", `<span class="chip ${periodo === "faixa" ? "on" : ""}" style="display:inline-flex;align-items:center;gap:6px">📅 de
-    <input type="date" id="f-de" min="${DASH_DESDE}" max="${hj}" value="${faixa.de || ""}" style="background:transparent;color:inherit;border:1px solid var(--bd);border-radius:6px;padding:2px 4px">
-    até <input type="date" id="f-ate" min="${DASH_DESDE}" max="${hj}" value="${faixa.ate || ""}" style="background:transparent;color:inherit;border:1px solid var(--bd);border-radius:6px;padding:2px 4px"></span>`);
-  const aplicarFaixa = () => {
-    let de = $("f-de").value, ate = $("f-ate").value;
-    if (!de && !ate) return;
+  // Data início e data fim (TI, 09/12/2026). Digitar a data não aplica sozinho (antes, no meio da digitação o ano "0020" já buscava):
+  // escolhe as datas e clica em "Ver"; ou usa os atalhos Ontem / Esta semana / Semana passada.
+  const hj = hojeISO(), dmenos = n => new Date(new Date(hj + "T12:00:00").getTime() - n * 864e5).toISOString().slice(0, 10);
+  const seg = (() => { const d = new Date(hj + "T12:00:00"), w = (d.getDay() + 6) % 7; return dmenos(w); })();
+  const ATALHOS = [["Ontem", dmenos(1), dmenos(1)], ["Esta semana", seg, hj],
+                   ["Semana passada", new Date(new Date(seg + "T12:00:00").getTime() - 7 * 864e5).toISOString().slice(0, 10), new Date(new Date(seg + "T12:00:00").getTime() - 864e5).toISOString().slice(0, 10)]]
+    .map(([n, de, ate]) => [n, de < DASH_DESDE ? DASH_DESDE : de, ate]).filter(([, de, ate]) => ate >= DASH_DESDE);
+  const estilo = "background:var(--s1);color:inherit;border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inherit";
+  $("periodos").insertAdjacentHTML("beforeend", `<div style="flex-basis:100%;height:0"></div>
+    <span class="chip ${periodo === "faixa" ? "on" : ""}" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">📅 de
+      <input type="date" id="f-de" min="${DASH_DESDE}" max="${hj}" value="${faixa.de || ""}" style="${estilo}">
+      até <input type="date" id="f-ate" min="${DASH_DESDE}" max="${hj}" value="${faixa.ate || ""}" style="${estilo}">
+      <button type="button" id="f-ver" style="${estilo};background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700;cursor:pointer">Ver</button></span>
+    ${ATALHOS.map(([n, de, ate]) => `<button class="chip ${periodo === "faixa" && faixa.de === de && faixa.ate === ate ? "on" : ""}" data-fde="${de}" data-fate="${ate}">${n}</button>`).join("")}`);
+  const usarFaixa = (de, ate) => {
+    const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= DASH_DESDE && d <= hj;
+    if (!de && !ate) return toast("Escolha pelo menos uma data.", false);
     if (!de) de = ate; if (!ate) ate = de;
+    if (!ok(de) || !ok(ate)) return toast(`Escolha datas entre ${fmtData(DASH_DESDE)} e hoje.`, false);
     if (de > ate) [de, ate] = [ate, de];
     faixa = {de, ate}; periodo = "faixa";
     const precisa = Math.ceil((Date.now() - new Date(de + "T12:00:00").getTime()) / 864e5) + 2;
     if (precisa > DIAS) { DIAS = precisa; carregar(); return; }   // ainda não tinha esses dias: busca de novo
     renderDash();
   };
-  $("f-de").onchange = aplicarFaixa; $("f-ate").onchange = aplicarFaixa;
+  $("f-ver").onclick = () => usarFaixa($("f-de").value, $("f-ate").value);
+  ["f-de", "f-ate"].forEach(k => $(k).onkeydown = e => { if (e.key === "Enter") $("f-ver").click(); });
+  document.querySelectorAll(".chip[data-fde]").forEach(c => c.onclick = () => usarFaixa(c.dataset.fde, c.dataset.fate));
   document.querySelectorAll(".chip[data-p]").forEach(c => c.onclick = () => { periodo = c.dataset.p; renderDash(); });
   $("dash-atualizar").onclick = () => { $("dash-atualizar").disabled = true; carregar(); };
 

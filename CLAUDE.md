@@ -480,7 +480,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   prazo e o histórico inteiro lido na hora). Vendedor (`a.vnd`) → lista dos clientes dele no período; loja (`a.lj`) → a visão "minha loja" daquela
   loja; alerta de ligações sem retorno → a lista delas. **Data início e data fim** no topo do Dashboard (`periodo = "faixa"`, `faixa.de/ate`,
   `fimPeriodo()`; mínimo 01/12/2026): o Dashboard é o histórico geral (não só os 5 dias da lista); se a faixa começa antes do que foi carregado,
-  `DIAS` (agora `let`) cresce e a página busca de novo.
+  `DIAS` (agora `let`) cresce e a página busca de novo. **Datas só aplicam no botão "Ver"** (TI, 09/12/2026: digitar o ano aplicava no meio, "0020") e são conferidas (entre 01/12/2026 e hoje); atalhos **Ontem · Esta semana · Semana passada**.
 - **Dashboard com todas as lojas e todos os vendedores** (TI, 09/12/2026): o quadro "Lojas" mostra as 8 lojas (`ENDERECO_LOJA`) mesmo sem
   cliente no período ("sem clientes no período", no fim) para quem vê todas; a "Divisão por vendedor" mostra todos os vendedores ativos de
   `vendedores_da_loja` (🏖️ de férias; "não recebeu cliente no período"), respeitando o filtro de loja.
