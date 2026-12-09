@@ -1,14 +1,10 @@
 name: Varejo (horários extras)
 
-# Horários do Resultado Varejo que não são do Sync (TI, 08/12/2026). O Sync do Televendas continua atualizando o Varejo nas horas dele
-# (seg a sex 6h40, 7h45 … 17h45, 17h55 e 18h10 · sáb 6h40, 7h45 … 11h45, 11h55 e 12h10). Este robô faz SÓ o Varejo, a mais:
-#   seg a sex: 16h25, 17h25 e 18h25 (prontos 16h30, 17h30 e 18h30) · depois da das 18h25 o FECHAMENTO (mês inteiro até hoje)
-#   domingo:   6h40 rodada completa (mês até ontem, "ontem" = sábado, hoje e a conferência com o BI), pronta às 7h
-# Seg a sex: o Sync das 15h45, 16h45 e 17h45 chama este robô (job acordar-robos, entrada "esperar") e ele espera até as :25.
-# Domingo 6h40: só o cron (o Sync não roda no domingo). Os crons de seg a sex são só a reserva (o GitHub atrasa).
+# Varejo sozinho (TI, 09/12/2026). Seg a sáb o Varejo roda junto com o Sync (16h30 e 17h30 também são do Sync agora).
+# Este robô fica só para o DOMINGO 6h40: rodada completa (mês até ontem, "ontem" = sábado, hoje e a conferência com o BI), pronta às 7h,
+# disparado pelo cron-job.org (o cron abaixo é a reserva). À mão: entrada "modo" (e "esperar" para começar numa hora).
 on:
   schedule:
-    - cron: '25 20-22 * * 1-5'   # 16h25, 17h25 e 18h25 de Porto Velho (UTC−4)
     - cron: '40 10 * * 0'        # domingo 6h40
   workflow_dispatch:
     inputs:

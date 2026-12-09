@@ -18,7 +18,8 @@
   const mesmoDia = (a, b) => { const x = pvh(a), y = pvh(b); return x.toISOString().slice(0, 10) === y.toISOString().slice(0, 10); };
 
   // Horas em que os números ficam prontos (Porto Velho): seg–sex 7h … 18h + 18h15 · sáb 7h … 12h + 12h15 · domingo nada
-  // Varejo (TI, 08/12/2026): a mais 16h30, 17h30 e 18h30 (seg a sex) e domingo 7h (rodada completa)
+  // Horário (TI, 09/12/2026): seg a sex 7h … 18h, 18h30 (reforço) e 19h (a última) · sáb 7h … 12h, 12h30 e 13h ·
+  // + 16h30 e 17h30 (seg a sex) · domingo só o Varejo às 7h (rodada completa)
   function prontas(dow, sistema) {
     const vj = sistema === "varejo";
     if (dow === 0) return vj ? [[7, 0]] : [];
@@ -26,8 +27,8 @@
     if (fim < 0) return [];
     const r = [];
     for (let h = 7; h <= fim; h++) r.push([h, 0]);
-    r.push([fim, 15]);
-    if (vj && fim === 18) r.push([16, 30], [17, 30], [18, 30]);
+    r.push([fim, 30], [fim + 1, 0]);
+    if (fim === 18) r.push([16, 30], [17, 30]);       // seg a sex: 16h30 e 17h30 para todos (TI, 09/12/2026: tudo junto)
     return r.sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
   }
   // Próxima rodada ainda não feita: a hora pronta S depois de agora cuja rodada ainda não terminou. Uma rodada conta para S se
@@ -43,11 +44,11 @@
     }
     return null;
   }
-  // A rodada que começou em "iso" fica pronta: aos :30 ou depois → a hora seguinte (17h55 → 18h); antes → a das :15 (18h10 → 18h15)
+  // A rodada que começou em "iso" fica pronta: aos :30 ou depois → a hora seguinte (18h55 → 19h); :20 a :29 → a das :30
   const rotulo = iso => {
     const d = pvh(new Date(iso)), h = d.getUTCHours(), m = d.getUTCMinutes();
     // aos :30 ou depois → a hora seguinte · :20 a :29 → a das :30 (16h25 → 16h30, só o Varejo) · antes → a das :15 (18h10 → 18h15)
-    return m >= 30 ? (h + 1) + "h" : m >= 20 ? h + "h30" : h + "h15";
+    return m >= 30 ? (h + 1) + "h" : m >= 20 ? h + "h30" : h + "h";     // 18h55 → 19h · 18h25 → 18h30 · fechamento 19h02 → 19h
   };
   const hora = iso => { const t = hhmm(iso); return t.endsWith("h00") ? t.slice(0, -2) : t; };
   // "ok": a rodada que acabou de ficar pronta já conta (atualizado 17h57 → aguarda a das 18h15, não a das 18h)
