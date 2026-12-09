@@ -466,6 +466,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Na lista só ficam os 5 dias de cotação mais recentes** (`DIAS_NA_LISTA`), menos os **agendados**.
   O **Dashboard usa tudo** (decisão do TI) e tem a "Divisão por vendedor". Períodos: **1 dia** (a lista que
   entrou hoje = último dia de cotação), 7, 15, 30 dias e Este mês; botão "↻ Atualizar" com a hora da última busca.
+- **Visão no Dashboard das Ligações** (TI, 09/12/2026; no lugar das "Análises", logo depois dos números do topo; `visaoLoja`/`visaoRede` no
+  ligacoes.html): **Jonathan/admin com "Todas as lojas" = 🌐 Visão da rede** (nota de disciplina 0–100 por loja = trabalhou 35 + 1º contato no
+  prazo 30 + ligações não atendidas retornadas 20 + registrou a venda 15, sem dado a parte sai e os pesos se ajustam; ranking com 🟢🟡🔴 do prazo;
+  previsão = clientes dos últimos 7 dias em aberto × conversão real da loja em 30 dias (10+ fechados), faixa de 95% e valor pelo valor médio;
+  semana × semana passada com ▲▼; alertas: loja < 30%, ligação sem retorno > 1 h, vendedor com 10+ em aberto) · **gerente da loja, ou uma loja
+  escolhida = 🏪 minha loja hoje** (entraram hoje, ritmo × esperado 0% às 8h → 100% às 17h, 1º contato no prazo, vendas, previsão; ação agora:
+  ligações sem retorno > 1 h, agendados de hoje, atrasados, maiores valores sem contato, 3ª tentativa → WhatsApp; por vendedor: fila, parados
+  +24 h, 1º contato, no prazo, conversão, registrou hoje; 7 dias de % trabalhado e % que virou venda; motivos de perda; vendas não registradas).
+  **Prazo do 1º contato** (`PRAZO_H`): ligação não atendida 1 h, cotação 24 h, contado de `criado_em`. Cada visão tem "ℹ️ Como é calculado".
 - **Dashboard com todas as lojas e todos os vendedores** (TI, 09/12/2026): o quadro "Lojas" mostra as 8 lojas (`ENDERECO_LOJA`) mesmo sem
   cliente no período ("sem clientes no período", no fim) para quem vê todas; a "Divisão por vendedor" mostra todos os vendedores ativos de
   `vendedores_da_loja` (🏖️ de férias; "não recebeu cliente no período"), respeitando o filtro de loja.

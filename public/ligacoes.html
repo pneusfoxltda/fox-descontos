@@ -143,6 +143,22 @@ a{color:inherit;}
 .ins .linha b{color:var(--tx);font-weight:600;}
 .ins .nada{font-size:12px;color:var(--tx3);}
 .medalha{display:inline-block;width:20px;}
+/* Visão do Dashboard (TI, 09/12/2026): "Minha loja hoje" (gerente) e "Visão da rede" (Jonathan/admin) */
+.vis-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;}
+.vis-n{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:12px;}
+.vis-n .t{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--tx3);}
+.vis-n .v{font-size:24px;font-weight:800;color:var(--tx);margin-top:4px;}
+.vis-n .s{font-size:11.5px;color:var(--tx2);margin-top:2px;}
+.vis-n.ok{border-color:#22C55E;} .vis-n.av{border-color:#F59E0B;} .vis-n.er{border-color:#EF4444;}
+.vis-h{font-size:13px;font-weight:800;color:var(--tx);margin:16px 0 8px;}
+.vis-como{margin-top:12px;font-size:12px;color:var(--tx2);}
+.vis-como summary{cursor:pointer;font-weight:700;color:var(--tx);}
+.vis-como li{margin:4px 0 0 18px;}
+.sem{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:6px;}
+.tend7{display:flex;align-items:flex-end;gap:6px;height:70px;}
+.tend7 div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:10.5px;color:var(--tx3);height:100%;}
+.tend7 i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:#3B82F6;}
+.tend7 b{font-size:10.5px;color:var(--tx);}
 
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1A2E1A;border:1px solid #27AE60;color:#E8F5E9;border-radius:9px;padding:12px 18px;font-size:13px;font-weight:600;display:none;z-index:200;max-width:92vw;}
 .toast.err{background:#2E1A1A;border-color:var(--ac);color:#FFCDD2;}
@@ -390,6 +406,11 @@ body.claro .tabwrap{box-shadow:0 1px 3px rgba(0,0,0,.06);} body.claro .tema-pop{
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="sec">
+      <h3 id="visao-tit">Análises</h3>
+      <div class="sub" id="visao-sub">O que merece atenção agora.</div>
+      <div id="visao"></div>
+    </div>
+    <div class="sec">
       <h3>Lojas</h3>
       <div class="sub">Quem está ligando: % dos clientes que a loja já trabalhou (registrou algo). Em vermelho, lojas abaixo de 30%.</div>
       <div class="scroll"><table class="tbl" id="t-lojas"></table></div>
@@ -403,11 +424,6 @@ body.claro .tabwrap{box-shadow:0 1px 3px rgba(0,0,0,.06);} body.claro .tema-pop{
       <h3>Vendedores</h3>
       <div class="sub">Quem mais registrou, mais ligou e mais converteu em venda (registros feitos na lista).</div>
       <div class="scroll"><table class="tbl" id="t-vend"></table></div>
-    </div>
-    <div class="sec">
-      <h3>Análises</h3>
-      <div class="sub">O que merece atenção agora.</div>
-      <div class="insights" id="insights"></div>
     </div>
   </div>
 </div>
@@ -1407,35 +1423,194 @@ async function renderDash() {
     (rank.length ? rank.map((v, i) => `<tr><td><span class="medalha">${med(i)}</span><b>${esc(v.nome)}</b></td><td>${esc([...v.lojas].join(", "))}</td><td class="r">${v.clientes.size}</td><td class="r">${v.reg}</td><td class="r">${v.naoAtende}</td><td class="r">${v.ganhas}</td><td class="r">${fmtR0(v.valor)}</td><td class="r">${pct(v.ganhas, v.clientes.size)}%</td><td>${fmtQuando(v.ult)}</td></tr>`).join("")
       : `<tr><td colspan="9" style="color:#777;padding:14px">Ninguém registrou nada no período.</td></tr>`);
 
-  // Análises
+  // Visão (TI, 09/12/2026): Jonathan/admin com "Todas as lojas" = Visão da rede · gerente (ou uma loja escolhida) = Minha loja hoje
+  const ctx = {L, H, tocados, primeiro, porId, linhasLoja, rank, fmtHoras, barra, corP, soma};
+  const rede = veTodas && !filtro.loja;
+  $("visao-tit").textContent = rede ? "🌐 Visão da rede" : "🏪 " + (filtro.loja || (perfil && perfil.loja) || "Minha loja") + " · minha loja hoje";
+  $("visao-sub").textContent = rede ? "Comparar as lojas e prever o resultado. Cada número tem o \"como é calculado\" no fim."
+                                    : "O que fazer agora na loja. Cada número tem o \"como é calculado\" no fim.";
+  $("visao").innerHTML = rede ? visaoRede(ctx) : visaoLoja(ctx);
+}
+
+// ── VISÃO DO DASHBOARD ──────────────────────────────────────────────────────────────────────────────────────
+const PRAZO_H = l => origemDe(l) === "ligacao" ? 1 : 24;          // 1º contato: ligação não atendida 1 h · cotação 24 h (TI, 09/12/2026)
+const horasDesde = iso => (Date.now() - new Date(iso).getTime()) / 36e5;
+const horaPVH = () => { const d = new Date(new Date().toLocaleString("en-US", {timeZone: "America/Porto_Velho"})); return d.getHours() + d.getMinutes() / 60; };
+const diaPVH = iso => new Date(iso).toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"});
+const ehVenda = l => l.status === "venda_ganha" || ehTv(l.status);
+// Prazo do 1º contato: cumpriu (contato dentro do prazo) · estourou (contato depois, ou sem contato e o prazo já passou) · aguardando
+function prazoDe(l, primeiro) {
+  const lim = PRAZO_H(l), p = primeiro.get(l.id);
+  if (p) return (new Date(p) - new Date(l.criado_em)) / 36e5 <= lim ? "ok" : "fora";
+  if (FECHADOS.includes(l.status)) return null;
+  return horasDesde(l.criado_em) > lim ? "fora" : "aguarda";
+}
+const visN = (t, v, sub, cls) => `<div class="vis-n ${cls || ""}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${sub || ""}</div></div>`;
+const visComo = itens => `<details class="vis-como"><summary>ℹ️ Como é calculado</summary><ul>${itens.map(t => `<li>${t}</li>`).join("")}</ul></details>`;
+const semaforo = p => `<span class="sem" style="background:${p >= 70 ? "#22C55E" : p >= 40 ? "#F59E0B" : "#EF4444"}"></span>`;
+const ftab = (cab, linhas, vazio) => `<div class="scroll"><table class="tbl"><tr>${cab.map(c => `<th${c.r ? ' class="r"' : ""}>${c.t || c}</th>`).join("")}</tr>${linhas.length ? linhas.join("") : `<tr><td colspan="${cab.length}" style="color:#777;padding:12px">${vazio}</td></tr>`}</table></div>`;
+
+// Conta de um grupo de clientes (uma loja, um vendedor, um dia)
+function contas(arr, tocados, primeiro) {
+  const pz = arr.map(l => prazoDe(l, primeiro)).filter(x => x === "ok" || x === "fora");
+  const lig = arr.filter(l => origemDe(l) === "ligacao");
+  const ganhas = arr.filter(l => l.status === "venda_ganha"), tv = arr.filter(l => ehTv(l.status));
+  return { n: arr.length, trab: arr.filter(l => tocados.has(l.id)).length, prazoOk: pz.filter(x => x === "ok").length, prazoN: pz.length,
+           lig: lig.length, ligRet: lig.filter(l => tocados.has(l.id)).length, ganhas: ganhas.length, tv: tv.length,
+           vendas: ganhas.length + tv.length, valorGanho: ganhas.reduce((s, l) => s + Number(l.valor || 0), 0) };
+}
+// Nota de disciplina (0 a 100): trabalhou a lista 35 · prazo do 1º contato 30 · retorno das ligações não atendidas 20 · registrou as vendas 15
+function notaDe(c) {
+  const partes = [[pct(c.trab, c.n), 35, c.n], [pct(c.prazoOk, c.prazoN), 30, c.prazoN], [pct(c.ligRet, c.lig), 20, c.lig], [pct(c.ganhas, c.vendas), 15, c.vendas]]
+    .filter(([, , base]) => base > 0);
+  const peso = partes.reduce((s, [, w]) => s + w, 0);
+  return peso ? Math.round(partes.reduce((s, [v, w]) => s + v * w, 0) / peso) : null;
+}
+// Histórico de 7 dias (pelo dia da cotação) de um grupo, com todo o histórico carregado
+function tendencia7(base) {
+  const Hall = (historicoTodo || []).filter(h => !ehSistema(h));
+  const toc = new Set(Hall.map(h => h.ligacao_id));
+  const dias = [];
+  for (let k = 6; k >= 0; k--) {
+    const d = new Date(Date.now() - 4 * 36e5 - k * 864e5).toISOString().slice(0, 10);
+    const arr = base.filter(l => l.data_cotacao === d);
+    dias.push({ d, n: arr.length, trab: pct(arr.filter(l => toc.has(l.id)).length, arr.length), conv: pct(arr.filter(ehVenda).length, arr.length) });
+  }
+  return dias;
+}
+const miniBarras = (dias, campo, cor) => `<div class="tend7">${dias.map(x => `<div title="${fmtData(x.d)} · ${x.n} cliente(s)"><b>${x.n ? x[campo] + "%" : ""}</b><i style="height:${x.n ? Math.max(4, x[campo] * 0.5) : 0}px;background:${cor}"></i>${fmtData(x.d).slice(0, 5)}</div>`).join("")}</div>`;
+// Previsão: em aberto × conversão real da loja nos últimos 30 dias (faixa de 95%)
+function previsao(baseLoja, abertos) {
+  const desde = new Date(Date.now() - 4 * 36e5 - 30 * 864e5).toISOString().slice(0, 10);
+  const hist = baseLoja.filter(l => l.data_cotacao >= desde && (FECHADOS.includes(l.status) || l.data_cotacao <= new Date(Date.now() - 4 * 36e5 - 7 * 864e5).toISOString().slice(0, 10)));
+  const p = hist.length >= 10 ? hist.filter(ehVenda).length / hist.length : null;
+  if (p == null) return { p: null, n: abertos.length };
+  const n = abertos.length, valor = abertos.reduce((s, l) => s + Number(l.valor || 0), 0), media = n ? valor / n : 0;
+  const esp = n * p, dp = Math.sqrt(n * p * (1 - p));
+  const lo = Math.max(0, Math.floor(esp - 1.96 * dp)), hi = Math.min(n, Math.ceil(esp + 1.96 * dp));
+  return { p, n, esp, lo, hi, valor: esp * media, vlo: lo * media, vhi: hi * media, base: hist.length };
+}
+
+function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma}) {
+  const loja = filtro.loja || (perfil && perfil.loja) || "";
+  const hoje = hojeISO(), agora = horaPVH();
+  const baseLoja = todas.filter(l => (!loja || l.loja === loja) && !l.fora_controle && daOrigem(l));
+  // Placar do dia: clientes que ENTRARAM hoje na lista
+  const doDia = baseLoja.filter(l => diaPVH(l.criado_em) === hoje);
+  const cHoje = contas(doDia, new Set((historicoTodo || []).filter(h => !ehSistema(h)).map(h => h.ligacao_id)), primeiro);
+  const esperado = Math.max(0, Math.min(100, Math.round((agora - 8) / (17 - 8) * 100)));
+  const pHoje = pct(cHoje.trab, cHoje.n);
+  const c = contas(L, tocados, primeiro);
+  const pz = pct(c.prazoOk, c.prazoN);
+  // Ação agora
+  const abertos = L.filter(l => !FECHADOS.includes(l.status));
+  const ligAtras = abertos.filter(l => origemDe(l) === "ligacao" && !tocados.has(l.id) && horasDesde(l.criado_em) > 1).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const agHoje = baseLoja.filter(l => l.status === "agendou" && l.agendado_para === hoje);
+  const atras = baseLoja.filter(atrasado);
+  const maiores = abertos.filter(l => l.status === "pendente" && !tocados.has(l.id)).sort((a, b) => Number(b.valor || 0) - Number(a.valor || 0)).slice(0, 5);
+  const terceira = abertos.filter(l => Number(l.tentativas || 0) >= 2).sort((a, b) => Number(b.tentativas) - Number(a.tentativas)).slice(0, 6);
   const ins = (t, linhas, vazio) => `<div class="ins"><h4>${t}</h4>${linhas.length ? linhas.join("") : `<div class="nada">${vazio}</div>`}</div>`;
   const linha = (a, b) => `<div class="linha"><span>${a}</span><b>${b}</b></div>`;
-  const hoje = hojeISO();
-  const diasParado = l => Math.max(0, Math.round((new Date(hoje + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5));
-  const naoLigam = linhasLoja.filter(r => r.total >= 5 && r.p < 30);
-  const maiores = [...pendSemContato].sort((a, b) => Number(b.valor || 0) - Number(a.valor || 0)).slice(0, 6);
-  const contNA = {}; H.filter(h => h.status === "nao_atende").forEach(h => contNA[h.ligacao_id] = (contNA[h.ligacao_id] || 0) + 1);
-  const naoAtendem = Object.entries(contNA).filter(([, n]) => n >= 2).map(([id, n]) => [porId.get(Number(id)), n])
-    .filter(([l]) => l && !FECHADOS.includes(l.status)).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const tvComContato = tv.filter(l => tocados.has(l.id));
-  const tvSemContato = tv.filter(l => !tocados.has(l.id));
-  const lentas = linhasLoja.filter(r => r.tempo != null).sort((a, b) => b.tempo - a.tempo).slice(0, 3);
-  const top = rank.filter(v => v.ganhas > 0).slice(0, 3);
-  $("insights").innerHTML = [
-    ins("🚨 Lojas que não estão ligando", naoLigam.map(r => linha(esc(r.loja), `${r.p}% trabalhados · ${r.sem} sem contato`)), "Todas as lojas estão trabalhando a lista. 👏"),
-    ins("💰 Maiores valores sem nenhum contato", maiores.map(l => linha(`${esc(nomeCli(l))} <span style="color:#777">· ${esc(l.loja)} · há ${diasParado(l)} dia(s)</span>`, fmtR0(l.valor))), "Nenhum cliente parado. 👏"),
-    ins("📵 Não atendem (2+ tentativas): tente WhatsApp", naoAtendem.map(([l, n]) => linha(`${esc(nomeCli(l))} <span style="color:#777">· ${esc(l.loja)}</span>`, `${n} tentativas`)), "Ninguém com várias tentativas sem atender."),
-    ins("📞 Vendas que a loja não registrou", [
-      linha("Comprou e a loja <b>ligou</b>, mas não marcou venda ganha", tvComContato.length + " · " + fmtR0(soma(tvComContato))),
-      linha("Comprou sem nenhum contato da loja", tvSemContato.length + " · " + fmtR0(soma(tvSemContato))),
-    ], ""),
-    ins("⏱ Lojas mais lentas no 1º contato", lentas.map(r => linha(esc(r.loja), "média " + fmtHoras(r.tempo))), "Ainda não há contatos no período."),
-    ins("❌ Motivos de venda perdida", Object.entries(perdidas.reduce((a, l) => (a[l.motivo_perda || ""] = (a[l.motivo_perda || ""] || 0) + 1, a), {}))
-      .sort((a, b) => b[1] - a[1]).map(([m, n]) => linha(esc(m), `${n} · ${pct(n, perdidas.length)}%`)), "Nenhuma venda perdida registrada no período."),
-    ins("📅 Agendamentos atrasados (sem resultado)", L.filter(atrasado).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para)).slice(0, 6)
-      .map(l => linha(`${esc(nomeCli(l))} <span style="color:#777">· ${esc(l.loja)}</span>`, "era " + fmtData(l.agendado_para))), "Nenhum agendamento atrasado. 👏"),
-    ins("🏆 Quem mais converteu", top.map((v, i) => linha(`${med(i)} ${esc(v.nome)}`, `${v.ganhas} venda(s) · ${fmtR0(v.valor)}`)), "Nenhuma venda ganha registrada no período ainda."),
-  ].join("");
+  const resp = l => l.responsavel_nome ? ` <span style="color:#777">· ${esc(l.responsavel_nome)}</span>` : "";
+  // Por vendedor (todos os ativos da loja)
+  const vends = vendedoresLoja.filter(v => !loja || v.loja === loja);
+  const linhasV = vends.map(v => {
+    const meus = L.filter(l => l.responsavel_id === v.id), cv = contas(meus, tocados, primeiro);
+    const fila = meus.filter(l => !FECHADOS.includes(l.status)).length;
+    const parados = meus.filter(l => l.status === "pendente" && !tocados.has(l.id) && horasDesde(l.criado_em) > 24).length;
+    const tempos = meus.filter(l => primeiro.has(l.id)).map(l => (new Date(primeiro.get(l.id)) - new Date(l.criado_em)) / 36e5).filter(x => x >= 0);
+    const hojeReg = (historicoTodo || []).some(h => !ehSistema(h) && diaPVH(h.quando) === hoje && porIdTodas.get(h.ligacao_id) && porIdTodas.get(h.ligacao_id).responsavel_id === v.id);
+    return { v, cv, fila, parados, tempo: tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null, hojeReg };
+  }).sort((a, b) => b.fila - a.fila);
+  const tend = tendencia7(baseLoja);
+  const prev = previsao(baseLoja, abertos);
+  const perdidas = L.filter(l => l.status === "venda_perdida");
+  const tvSem = L.filter(l => ehTv(l.status));
+  return `<div class="vis-grade">
+      ${visN("Entraram hoje", cHoje.n, `${cHoje.trab} já contatados · ${cHoje.n - cHoje.trab} sem contato`)}
+      ${visN("Ritmo de hoje", cHoje.n ? pHoje + "%" : "·", `esperado agora: ${esperado}% (100% até as 17h)`, cHoje.n ? (pHoje >= esperado ? "ok" : pHoje >= esperado - 20 ? "av" : "er") : "")}
+      ${visN("1º contato no prazo", c.prazoN ? pz + "%" : "·", `${c.prazoOk} de ${c.prazoN} · ligação 1 h, cotação 24 h`, c.prazoN ? (pz >= 70 ? "ok" : pz >= 40 ? "av" : "er") : "")}
+      ${visN("Vendas no período", c.vendas, `${c.ganhas} registradas pela loja · ${c.tv} achadas pelo sistema`)}
+      ${visN("Previsão (em aberto)", prev.p == null ? "·" : `${Math.round(prev.esp)} venda(s)`, prev.p == null ? "precisa de 10+ clientes fechados nos últimos 30 dias" : `entre ${prev.lo} e ${prev.hi} · ≈ ${fmtR0(prev.valor)} (conversão da loja ${Math.round(prev.p * 100)}%)`)}
+    </div>
+    <div class="vis-h">⚡ Ação agora</div>
+    <div class="insights">
+      ${ins("📞 Ligações não atendidas sem retorno (mais de 1 h)", ligAtras.slice(0, 8).map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, "há " + fmtHoras(horasDesde(l.criado_em)))), "Todas as ligações já tiveram retorno. 👏")}
+      ${ins("📅 Agendados para hoje", agHoje.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, fmtR0(l.valor))), "Nenhum agendamento para hoje.")}
+      ${ins("⏰ Agendamentos atrasados", atras.slice(0, 6).map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, "era " + fmtData(l.agendado_para))), "Nenhum atrasado. 👏")}
+      ${ins("💰 Maiores valores sem contato", maiores.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, fmtR0(l.valor))), "Nenhum cliente parado. 👏")}
+      ${ins("💬 3ª tentativa: passar para o WhatsApp", terceira.map(l => linha(`${esc(nomeCli(l))}${resp(l)}`, `${l.tentativas} tentativa(s)`)), "Ninguém com 2 ou mais tentativas sem atender.")}
+    </div>
+    <div class="vis-h">👥 Por vendedor (período escolhido)</div>
+    ${ftab(["Vendedor", {t: "Fila em aberto", r: 1}, {t: "Parados +24 h", r: 1}, {t: "1º contato (média)", r: 1}, {t: "No prazo", r: 1}, {t: "Conversão", r: 1}, "Hoje"],
+      linhasV.map(x => `<tr><td><b>${esc(x.v.apelido || x.v.nome)}</b>${x.v.ferias ? " 🏖️" : ""}</td><td class="r">${x.fila}</td><td class="r" style="${x.parados ? "color:#EF4444;font-weight:700" : ""}">${x.parados}</td><td class="r">${fmtHoras(x.tempo) || "·"}</td><td class="r">${x.cv.prazoN ? semaforo(pct(x.cv.prazoOk, x.cv.prazoN)) + pct(x.cv.prazoOk, x.cv.prazoN) + "%" : "·"}</td><td class="r">${pct(x.cv.ganhas, x.cv.n)}%</td><td>${x.v.ferias ? "de férias" : x.hojeReg ? "✅ registrou hoje" : '<span style="color:#EF4444">sem registro hoje</span>'}</td></tr>`),
+      "Nenhum vendedor cadastrado nesta loja.")}
+    <div class="vis-h">📈 Últimos 7 dias (pelo dia da cotação)</div>
+    <div class="insights">
+      <div class="ins"><h4>% trabalhado</h4>${miniBarras(tend, "trab", "#3B82F6")}</div>
+      <div class="ins"><h4>% que virou venda</h4>${miniBarras(tend, "conv", "#22C55E")}</div>
+      ${ins("❌ Por que perdemos (período)", Object.entries(perdidas.reduce((a, l) => (a[l.motivo_perda || "Sem motivo"] = (a[l.motivo_perda || "Sem motivo"] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).map(([m, n]) => linha(esc(m), `${n} · ${pct(n, perdidas.length)}%`)), "Nenhuma venda perdida no período.")}
+      ${ins("📝 Vendas que a loja não registrou", [linha("Compraram e a loja não marcou venda ganha", `${tvSem.length} · ${fmtR0(soma(tvSem))}`), linha("Peça ao vendedor para marcar com o nº da O.S.", "")], "")}
+    </div>
+    ${visComo([
+      "<b>Entraram hoje</b>: clientes que caíram na lista hoje (cotação da loja ou ligação não atendida). <b>Contatado</b> = alguém da loja registrou algo (status ou anotação); robôs não contam.",
+      "<b>Ritmo de hoje</b>: % dos que entraram hoje já contatados. O <b>esperado</b> sobe de 0% às 8h até 100% às 17h. Verde no ritmo, amarelo até 20 pontos abaixo, vermelho mais que isso.",
+      "<b>1º contato no prazo</b>: ligação não atendida até <b>1 hora</b> depois de entrar na lista, cotação até <b>24 horas</b>. Conta quem já teve contato e quem ainda não teve com o prazo vencido.",
+      "<b>Previsão</b>: clientes em aberto × a conversão real da loja nos últimos 30 dias (clientes já fechados ou com mais de 7 dias). A faixa é o mínimo e o máximo prováveis (95%); o valor usa o valor médio em aberto.",
+      "<b>Parados +24 h</b>: pendentes, sem nenhum contato, há mais de 24 horas na lista. <b>Hoje</b>: se algum cliente do vendedor teve registro hoje."])}`;
+}
+
+function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
+  const lojas = linhasLoja.map(r => r.loja);
+  const de7 = new Date(Date.now() - 4 * 36e5 - 6 * 864e5).toISOString().slice(0, 10), de14 = new Date(Date.now() - 4 * 36e5 - 13 * 864e5).toISOString().slice(0, 10);
+  const Hall = (historicoTodo || []).filter(h => !ehSistema(h)), tocAll = new Set(Hall.map(h => h.ligacao_id));
+  const prim = new Map(); Hall.forEach(h => { if (!prim.has(h.ligacao_id)) prim.set(h.ligacao_id, h.quando); });
+  const base = todas.filter(l => !l.fora_controle && daOrigem(l) && l.data_cotacao >= DASH_DESDE);
+  const linhas = lojas.map(loja => {
+    const arr = L.filter(l => l.loja === loja), c = contas(arr, tocados, primeiro), nota = notaDe(c);
+    const bl = base.filter(l => l.loja === loja);
+    const abertos = bl.filter(l => !FECHADOS.includes(l.status) && l.data_cotacao >= de7);
+    const prev = previsao(bl, abertos);
+    const sem = contas(bl.filter(l => l.data_cotacao >= de7), tocAll, prim), ant = contas(bl.filter(l => l.data_cotacao >= de14 && l.data_cotacao < de7), tocAll, prim);
+    const agendou = arr.filter(l => l.status === "agendou" || ehVenda(l) || H.some(h => h.ligacao_id === l.id && h.status === "agendou")).length;
+    const ligSem = arr.filter(l => origemDe(l) === "ligacao" && !FECHADOS.includes(l.status) && !tocados.has(l.id) && horasDesde(l.criado_em) > 1).length;
+    const fila = vendedoresLoja.filter(v => v.loja === loja).map(v => [v, L.filter(l => l.responsavel_id === v.id && !FECHADOS.includes(l.status)).length]).filter(([, n]) => n >= 10);
+    return { loja, c, nota, prev, sem, ant, agendou, ligSem, fila };
+  }).sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1));
+  const rede = contas(L, tocados, primeiro), notaRede = notaDe(rede);
+  const prevT = linhas.reduce((a, x) => x.prev.p == null ? a : {esp: a.esp + x.prev.esp, lo: a.lo + x.prev.lo, hi: a.hi + x.prev.hi, v: a.v + x.prev.valor, vlo: a.vlo + x.prev.vlo, vhi: a.vhi + x.prev.vhi}, {esp: 0, lo: 0, hi: 0, v: 0, vlo: 0, vhi: 0});
+  const seta = (a, b) => b == null || a == null ? "" : a > b + 2 ? ' <span style="color:#22C55E">▲</span>' : a < b - 2 ? ' <span style="color:#EF4444">▼</span>' : ' <span style="color:#888">=</span>';
+  const ligSemT = linhas.reduce((s, x) => s + x.ligSem, 0);
+  const alertas = [
+    ...linhas.filter(x => x.c.n >= 5 && pct(x.c.trab, x.c.n) < 30).map(x => `🚨 <b>${esc(x.loja)}</b> trabalhou só ${pct(x.c.trab, x.c.n)}% da lista`),
+    ...linhas.filter(x => x.ligSem).map(x => `📞 <b>${esc(x.loja)}</b>: ${x.ligSem} ligação(ões) não atendida(s) sem retorno há mais de 1 h`),
+    ...linhas.flatMap(x => x.fila.map(([v, n]) => `📥 <b>${esc(v.apelido || v.nome)}</b> (${esc(x.loja)}) com ${n} clientes em aberto`)),
+  ];
+  return `<div class="vis-grade">
+      ${visN("Nota da rede", notaRede ?? "·", "0 a 100 · disciplina na lista", notaRede == null ? "" : notaRede >= 70 ? "ok" : notaRede >= 40 ? "av" : "er")}
+      ${visN("1º contato no prazo", rede.prazoN ? pct(rede.prazoOk, rede.prazoN) + "%" : "·", `${rede.prazoOk} de ${rede.prazoN} · ligação 1 h, cotação 24 h`)}
+      ${visN("Ligações não atendidas", rede.lig ? pct(rede.ligRet, rede.lig) + "%" : "·", `retornadas · ${ligSemT} esperando há mais de 1 h`, ligSemT ? "er" : "ok")}
+      ${visN("Previsão (últimos 7 dias em aberto)", prevT.esp ? Math.round(prevT.esp) + " venda(s)" : "·", prevT.esp ? `entre ${prevT.lo} e ${prevT.hi} · ≈ ${fmtR0(prevT.v)} (de ${fmtR0(prevT.vlo)} a ${fmtR0(prevT.vhi)})` : "ainda sem histórico suficiente")}
+    </div>
+    <div class="vis-h">🏆 Ranking das lojas (nota de disciplina, período escolhido)</div>
+    ${ftab(["#", "Loja", {t: "Nota", r: 1}, {t: "Trabalhou", r: 1}, {t: "No prazo", r: 1}, {t: "Lig. retornadas", r: 1}, {t: "Registrou a venda", r: 1}, {t: "Recebidos", r: 1}, {t: "Contatados", r: 1}, {t: "Agendou", r: 1}, {t: "Vendas", r: 1}],
+      linhas.map((x, i) => `<tr><td>${["🥇", "🥈", "🥉"][i] || i + 1}</td><td><b>${esc(x.loja)}</b></td><td class="r"><b>${x.nota ?? "·"}</b></td><td class="r">${x.c.n ? pct(x.c.trab, x.c.n) + "%" : "·"}</td><td class="r">${x.c.prazoN ? semaforo(pct(x.c.prazoOk, x.c.prazoN)) + pct(x.c.prazoOk, x.c.prazoN) + "%" : "·"}</td><td class="r">${x.c.lig ? pct(x.c.ligRet, x.c.lig) + "%" : "·"}</td><td class="r">${x.c.vendas ? pct(x.c.ganhas, x.c.vendas) + "%" : "·"}</td><td class="r">${x.c.n}</td><td class="r">${x.c.trab}</td><td class="r">${x.agendou}</td><td class="r">${x.c.vendas}</td></tr>`), "Sem lojas no período.")}
+    <div class="vis-h">🔮 Previsão por loja (clientes dos últimos 7 dias ainda em aberto)</div>
+    ${ftab(["Loja", {t: "Em aberto", r: 1}, {t: "Conversão (30 dias)", r: 1}, {t: "Vendas prováveis", r: 1}, {t: "Valor provável", r: 1}],
+      linhas.map(x => `<tr><td><b>${esc(x.loja)}</b></td><td class="r">${x.prev.n}</td><td class="r">${x.prev.p == null ? "·" : Math.round(x.prev.p * 100) + "%"}</td><td class="r">${x.prev.p == null ? '<span style="color:#888">pouco histórico</span>' : `${Math.round(x.prev.esp)} (${x.prev.lo} a ${x.prev.hi})`}</td><td class="r">${x.prev.p == null ? "·" : fmtR0(x.prev.valor)}</td></tr>`), "")}
+    <div class="vis-h">📆 Esta semana × semana passada (pelo dia da cotação)</div>
+    ${ftab(["Loja", {t: "Trabalhou (7 dias)", r: 1}, {t: "Antes", r: 1}, {t: "No prazo (7 dias)", r: 1}, {t: "Antes", r: 1}, {t: "Conversão (7 dias)", r: 1}, {t: "Antes", r: 1}],
+      linhas.map(x => { const a = pct(x.sem.trab, x.sem.n), b = x.ant.n ? pct(x.ant.trab, x.ant.n) : null, pa = x.sem.prazoN ? pct(x.sem.prazoOk, x.sem.prazoN) : null, pb = x.ant.prazoN ? pct(x.ant.prazoOk, x.ant.prazoN) : null, ca = pct(x.sem.vendas, x.sem.n), cb = x.ant.n ? pct(x.ant.vendas, x.ant.n) : null;
+        return `<tr><td><b>${esc(x.loja)}</b></td><td class="r">${x.sem.n ? a + "%" + seta(a, b) : "·"}</td><td class="r">${b ?? "·"}${b == null ? "" : "%"}</td><td class="r">${pa == null ? "·" : pa + "%" + seta(pa, pb)}</td><td class="r">${pb ?? "·"}${pb == null ? "" : "%"}</td><td class="r">${x.sem.n ? ca + "%" + seta(ca, cb) : "·"}</td><td class="r">${cb ?? "·"}${cb == null ? "" : "%"}</td></tr>`; }), "")}
+    <div class="vis-h">🚨 Alertas da rede</div>
+    <div class="ins">${alertas.length ? alertas.map(a => `<div class="linha"><span>${a}</span></div>`).join("") : '<div class="nada">Nenhum alerta agora. 👏</div>'}</div>
+    ${visComo([
+      "<b>Nota de disciplina (0 a 100)</b>: % da lista trabalhada (peso 35) + % do 1º contato no prazo (30) + % das ligações não atendidas retornadas (20) + % das vendas que a própria loja registrou (15). Parte sem dados fica fora e os pesos se ajustam.",
+      "<b>No prazo</b>: ligação não atendida até 1 hora depois de entrar na lista, cotação até 24 horas. 🟢 70% ou mais · 🟡 40% a 69% · 🔴 abaixo de 40%.",
+      "<b>Contatados</b> = alguém da loja registrou algo; robôs (Movere, Kommo, divisão) não contam. <b>Agendou</b> = agendou alguma vez ou já virou venda.",
+      "<b>Previsão</b>: clientes dos últimos 7 dias ainda em aberto × a conversão real de cada loja nos últimos 30 dias (só lojas com 10+ clientes fechados). A faixa é o mínimo e o máximo prováveis (95%). Valor = vendas prováveis × valor médio em aberto.",
+      "<b>Esta semana × semana passada</b>: clientes com cotação nos últimos 7 dias × os 7 dias antes. ▲ melhorou · ▼ piorou (mais de 2 pontos).",
+      "Escolha uma loja no seletor \"Todas as lojas\" para ver a visão \"minha loja hoje\" daquela loja."])}`;
 }
 
 function trocarModo(m) {
