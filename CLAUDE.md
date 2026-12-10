@@ -666,6 +666,23 @@ vendas para o televendas; `apps-script/` tem o do painel).
   7h45…11h45 (`proxima()`; mudou horário dos robôs: mudar lá também). Sem o SQL 41 não aparece nada.
   **Varejo · coluna "Pneus mês"** de volta, só o número (TI, 02/12/2026), ao lado do "Mês" (loja, vendedor e total).
 
+## 🏷️ Preços e estoque — branch `precos-estoque`
+
+- Pedido do TI (09/12/2026, Movere fora do ar): página **`/precos`** (`public/precos.html`, rewrite no `middleware.js`, bloco "Preços e estoque"
+  no FOXNET; pede login ATIVO): digita a medida (185/65R15, 185 65 15, 1856515, "pirelli 185/65") e aparecem os pneus de cada loja com o
+  **estoque** e o **preço da tabela VAREJO** (a da equipe do Jonathan e do televendas). Filtro por loja (abre na loja da pessoa) e "Só com
+  estoque" (padrão; a página carrega só os ~2 mil com estoque; sem estoque busca a medida no banco). Mostra a hora da cópia; mais de 3 h = aviso
+  amarelo "o Movere pode estar fora".
+- Robô **`precos_estoque.py`** (workflow `precos-estoque.yml`, acordado pelo Sync às 6h40 e nas :45 de 9/11/13/15/17h; ~12 min): API Movere
+  Inteligente **`/api/ProdutosConsultaAvancada`** (codigoLoja + descricaoItem obrigatórios; ~1 min por pedido, qualquer tamanho; a busca "PNEU"
+  NÃO serve, só 34 de 425 itens tinham medida) por aro **R13 … R22** × 8 lojas (`LOJAS_VAREJO`), 4 pedidos ao mesmo tempo; fica com os itens com
+  medida no nome. Campos: codigoItem, descricao, estoque ("4,000"), precosVendaPorTabela (tabela 1 = VAREJO). **O preço de custo (`precoCusto`)
+  vem na API e NUNCA é guardado nem impresso.** Loja com pedido que falhou fica com a cópia anterior. 1º teste (09/12): ~3.570 pneus por loja,
+  186 a 313 com estoque, ~300 sem preço de Varejo. Com o Movere fora (09/12 à tarde) a API respondia só login e listas simples: as consultas de
+  produto/estoque/preço ficavam sem resposta. SQL **`55_precos_estoque.sql`** (tabela `precos_estoque`, chave loja_cod + codigo_item, lê quem tem
+  `perfil_ativo()`). Testes: `python tests/test_precos_estoque.py`. A API tem também `/api/EstoquesDeItens` e `/api/PrecosDeItensPorEstabelecimentos`
+  (paginadas; não responderam em 4 min) e `/api/TabelasDePrecos` agora traz as 16 tabelas.
+
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
 - Página **`/atacado`** (`public/atacado.html`; aba e cartão "Resultado Atacado" em /resultados). **Visual copiado do painel
