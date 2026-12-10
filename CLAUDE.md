@@ -699,6 +699,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `ativo`; 100 por página, ~9 s; `catalogo()` lê 1x por dia, 8 páginas ao mesmo tempo, guardado em `.cache/catalogo_itens.json` no actions/cache
   do precos-estoque.yml). SQL **`57_precos_marca.sql`** (colunas `marca`, `cod_fabricacao`); sem ele o robô grava sem as 2 colunas e a página usa
   `CAMPOS_BASE`.
+- **🧾 Orçamento na tela** (TI, 10/12/2026: "somar os produtos certinho", NÃO cria orçamento no Movere): botão **"+ Orçamento"** em cada linha soma o
+  produto (com a Qtd. e o %Desc. da linha) no quadro `#orc` acima do resultado: Loja · Cód · Descrição · Marca · Qtd. · Preço Unit. · %Desc. · Total, ✕
+  para tirar, total bruto, descontos, total à vista e **parcelamento no cartão** (`ACRESC`: 1x a 4x sem acréscimo; 5x 5,5% e +1,5% a cada parcela até
+  21x 29,5%, tabela do TI; aplicado em cada produto, arredondado por produto) + "Ver todas as parcelas" e 📋 Copiar (texto para o WhatsApp). Guardado
+  no navegador (`localStorage precos_orc`); aviso "⚠️ de N lojas diferentes". Lojas com nome curto: **Cauto Pvh** e **Cauto Vlh** (`nomeLoja`).
+  **Serviços** (ex.: 9885/8193 TROCA JUNTA HOMOCINETICA, marca DIVERSOS): vêm na API com estoque 0 e preço de Varejo e ficam no banco; a busca por
+  nome/CBA vai sempre ao banco (`buscarServidor`) e o que não tem estoque em NENHUMA loja aparece mesmo com "Só com estoque".
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
