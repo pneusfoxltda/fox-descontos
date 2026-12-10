@@ -689,6 +689,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   busca pela medida, pelo nome (palavras, sem acento) ou pelo CBA (só números); carrega na hora só os com estoque (~12 mil, 4 partes ao mesmo
   tempo) e, com "Só com estoque" desmarcado, busca no banco (`buscarServidor`: medida, codigo_item ou ilike na descrição). Pneus agrupados pela
   medida; outros produtos um quadro por produto (nome + CBA). SQL 55 ganhou os índices `precos_estoque_codigo_idx` e `precos_estoque_com_estoque_idx`.
+- **Em teste: só o admin** (TI, 10/12/2026; SQL 55 rodado; SQL **`56_precos_so_admin.sql`**: regra `eh_admin()`; na página `SO_ADMIN = true`
+  mostra "Esta página ainda está em teste" para os outros). Para liberar a todos com login ativo: `SO_ADMIN = false` e a regra do SQL 55 de novo.
+  Decisão do TI: **login de cada pessoa** (não login por loja nem página aberta: a trava de IP protege a página, mas não o banco).
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
