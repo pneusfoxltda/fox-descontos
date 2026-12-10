@@ -1,5 +1,5 @@
 """
-precos_estoque.py · Preços de VAREJO e estoque dos pneus por loja → tabela precos_estoque (TI, 09/12/2026; SQL 55)
+precos_estoque.py · Preços de VAREJO e estoque dos produtos por loja (pneus e todo o resto, TI 10/12/2026) → tabela precos_estoque (TI, 09/12/2026; SQL 55)
 ====================================================================================================================
 Pedido do TI (Movere fora do ar em 09/12/2026): uma tela em que se digita a medida e aparecem os pneus de cada loja com o
 estoque e o preço da tabela VAREJO (a que a equipe do Jonathan e o televendas usam). O robô guarda uma CÓPIA de hora em
@@ -22,8 +22,9 @@ from varejo_filtros import LOJAS_VAREJO
 
 SUPABASE_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co"
 TABELA_VAREJO = 1
-TERMOS = [t.strip() for t in (os.environ.get("TERMOS") or ",".join(f"R{a}" for a in range(13, 23))).split(",") if t.strip()]
-LIMITE = 3000
+# TI, 10/12/2026: TODOS os produtos (não só pneus). "%" devolve o cadastro inteiro da loja (20 mil por página, ~30 s por página).
+TERMOS = [t.strip() for t in (os.environ.get("TERMOS") or "%").split(",") if t.strip()]
+LIMITE = int(os.environ.get("LIMITE") or 20000)
 AO_MESMO_TEMPO = int(os.environ.get("AO_MESMO_TEMPO") or 4)   # cada pedido leva ~1 min na API, qualquer tamanho (09/12/2026)
 RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
           re.compile(r"(\d{2,3}[xX]\d{1,2}[.,]\d{2})\s*(?:z?r)\s*(\d{2})", re.I),       # 31X10.50R15
@@ -67,13 +68,15 @@ def preco_varejo(x: dict):
 
 
 def linha(x: dict, loja_cod: str, agora: str):
-    """Item da API → linha da tabela (sem preço de custo) ou None se não é pneu."""
+    """Item da API → linha da tabela (sem preço de custo) ou None se não interessa (sem estoque e sem preço de Varejo).
+    Pneu ganha a medida normalizada; os outros produtos ficam com medida vazia."""
     med = medida(x.get("descricao"))
-    if not med:
+    est, pv = numero(x.get("estoque")), preco_varejo(x)
+    if est <= 0 and pv is None:
         return None
     return {"loja_cod": loja_cod, "loja": LOJAS_VAREJO.get(loja_cod, loja_cod), "codigo_item": str(x.get("codigoItem")),
-            "descricao": str(x.get("descricao") or "").strip()[:200], "medida": med, "estoque": numero(x.get("estoque")),
-            "preco_varejo": preco_varejo(x), "atualizado_em": agora}
+            "descricao": str(x.get("descricao") or "").strip()[:200], "medida": med, "estoque": est,
+            "preco_varejo": pv, "atualizado_em": agora}
 
 
 def ler_termo(cli, tok, loja: str, termo: str) -> dict:
@@ -139,7 +142,8 @@ def main() -> int:
             linhas = [l for l in (linha(x, loja, agora) for x in itens.values()) if l]
             com_est = sum(1 for l in linhas if l["estoque"] > 0)
             sem_preco = sum(1 for l in linhas if l["preco_varejo"] is None)
-            print(f"🛞 {nome}: {len(itens)} itens lidos · {len(linhas)} pneus · {com_est} com estoque · {sem_preco} sem preço de Varejo")
+            pneus = sum(1 for l in linhas if l["medida"])
+            print(f"🛞 {nome}: {len(itens)} itens lidos · {len(linhas)} guardados (com estoque ou preço de Varejo; {pneus} pneus) · {com_est} com estoque · {sem_preco} sem preço de Varejo")
             total += len(linhas)
             if dry or not linhas:
                 continue
@@ -151,7 +155,7 @@ def main() -> int:
                     print(f"❌ {nome}: não gravei ({r.status_code}; rodou o SQL 55?)"); break
             else:   # o que não veio nesta rodada (item que saiu do cadastro) sai da cópia desta loja
                 cli.delete(f"{SUPABASE_URL}/rest/v1/precos_estoque?loja_cod=eq.{loja}&atualizado_em=lt.{agora}", headers=_h(chave))
-    print(("❌ " if erros else "✅ ") + f"{total} pneus" + (" · ERRO " + " | ".join(erros) if erros else "") + (" (teste, nada gravado)" if dry else ""))
+    print(("❌ " if erros else "✅ ") + f"{total} produtos" + (" · ERRO " + " | ".join(erros) if erros else "") + (" (teste, nada gravado)" if dry else ""))
     return 1 if erros and len(erros) == len(lojas) else 0
 
 
