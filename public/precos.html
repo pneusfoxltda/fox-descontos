@@ -34,6 +34,20 @@ tr.zero td{color:var(--fx-tx3,#9aa7b8)}
 .loja{font-weight:700;white-space:nowrap}
 .est{display:inline-block;min-width:34px;text-align:center;border-radius:12px;padding:2px 8px;font-weight:700;background:var(--fx-okbg,#dcfce7);color:var(--fx-oktx,#166534)}
 .est.z{background:var(--fx-s2,#f1f5f9);color:var(--fx-tx3,#94a3b8)}
+.resumo{margin-top:16px;font-size:13px;color:var(--fx-tx3,#64748b)}
+.tab-wrap{margin-top:8px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;overflow-x:auto}
+table.mov{font-size:13px;min-width:980px}
+table.mov th{background:var(--fx-s2,#f1f5f9);color:var(--fx-tx,#1a2332);font-size:12px;text-transform:none;font-weight:700;border-bottom:2px solid var(--fx-bd,#cbd5e1);white-space:nowrap}
+table.mov td{padding:7px 10px;vertical-align:middle}
+table.mov td.desc{min-width:280px}
+th.c,td.c{text-align:center}
+.qtd{white-space:nowrap}
+.bq{width:20px;height:20px;border:none;border-radius:4px;color:#fff;font-weight:800;line-height:18px;cursor:pointer;vertical-align:middle}
+.bq.m{background:#dc2626}.bq.p{background:#16a34a}
+.iq{width:46px;margin:0 4px;text-align:center;padding:3px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
+.id{width:70px;text-align:right;padding:3px 6px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
+td.tot{font-weight:800;white-space:nowrap}
+.sp{color:var(--fx-tx3,#94a3b8)}
 .vazio{padding:30px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
 .aviso{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#854d0e);font-size:13px;display:none}
 .login-box{max-width:340px;margin:60px auto;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:10px;text-align:center}
@@ -92,7 +106,8 @@ const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AU
 const nomeLoja = l => ({"C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
 const SO_ADMIN = true;
 let ITENS = [], SEM_EST = {};
-const CAMPOS = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
+const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
+let CAMPOS = CAMPOS_BASE + ",marca,cod_fabricacao";
 
 // Medida digitada → "185/65R15" (aceita 185/65R15, 185 65 15, 185/65 r15, 1856515, 175/70-14)
 function medidaDe(t) {
@@ -131,7 +146,8 @@ async function carregar() {
   // só os com estoque (~12 mil): a página abre rápido; sem estoque, busca no banco pela medida, CBA ou nome (buscarServidor).
   // 1ª parte com o total; as outras partes de 1000 vêm de 4 em 4 ao mesmo tempo.
   const parte = de => sb.from("precos_estoque").select(CAMPOS, de === 0 ? {count: "exact"} : undefined).gt("estoque", 0).order("loja").order("codigo_item").range(de, de + 999);
-  const r0 = await parte(0);
+  let r0 = await parte(0);
+  if (r0.error && /marca|cod_fabricacao|column/i.test(r0.error.message || "")) { CAMPOS = CAMPOS_BASE; r0 = await parte(0); }   // sem o SQL 57
   if (r0.error) { $("meta").textContent = "Não consegui carregar (" + (r0.error.message || "erro") + "). O SQL 55 já foi rodado?"; return; }
   const todos = [...r0.data], total = r0.count || r0.data.length;
   $("meta").textContent = "Carregando " + total.toLocaleString("pt-BR") + " produtos com estoque…";
@@ -194,20 +210,40 @@ async function buscar() {
       : (tem ? "Nada nessa loja." : "Nenhum produto encontrado" + (med ? " na medida <b>" + esc(med) + "</b>" : "") + ".")) + "</div>";
     return;
   }
-  // pneus agrupados pela medida; os outros produtos, cada um no seu quadro (nome + CBA)
-  const grupos = {};
-  l.forEach(x => { const k = x.medida ? "1|" + x.medida : "2|" + x.descricao + "|" + x.codigo_item; (grupos[k] = grupos[k] || []).push(x); });
-  const chaves = Object.keys(grupos).sort();
-  $("res").innerHTML = (chaves.length > 40 ? '<div class="vazio" style="padding:10px">Mostrando 40 de ' + chaves.length + ' produtos: escreva mais para filtrar.</div>' : "") + chaves.slice(0, 40).map(k => {
-    const g = grupos[k].sort((a, b) => (ORDEM.indexOf(a.loja) - ORDEM.indexOf(b.loja)) || ((a.preco_varejo ?? 1e9) - (b.preco_varejo ?? 1e9)));
-    const est = g.reduce((s, x) => s + Math.max(0, Number(x.estoque)), 0);
-    const pneu = k[0] === "1";
-    const titulo = pneu ? esc(g[0].medida) : esc(g[0].descricao) + ' <span style="font-weight:400;font-size:12px;color:var(--fx-tx3,#7a8ba0)">CBA ' + esc(g[0].codigo_item) + '</span>';
-    return '<div class="medida"><h3><span>' + titulo + '</span><small>' + num(est) + ' em estoque' + (loja ? "" : ' na rede') + ' · ' + g.length + (pneu ? ' item(ns)' : ' loja(s)') + '</small></h3><table><thead><tr><th>Loja</th><th>Produto</th><th class="n">Estoque</th><th class="n">Preço Varejo</th></tr></thead><tbody>'
-      + g.map(x => '<tr class="' + (Number(x.estoque) > 0 ? "" : "zero") + '"><td class="loja">' + esc(nomeLoja(x.loja)) + '</td><td class="desc">' + esc(x.descricao) + '<br><small style="color:var(--fx-tx3,#94a3b8)">CBA ' + esc(x.codigo_item) + '</small></td><td class="n"><span class="est' + (Number(x.estoque) > 0 ? "" : " z") + '">' + num(x.estoque) + '</span></td><td class="n preco">' + (x.preco_varejo != null ? brl2(x.preco_varejo) : '<span style="font-weight:400;color:var(--fx-tx3,#94a3b8)">sem preço</span>') + '</td></tr>').join("")
-      + '</tbody></table></div>';
-  }).join("");
+  // Tabela igual à da cotação do Movere (TI, 10/12/2026): Cód · Descrição · Marca · Cód. Fabricação · Estoque · Qtd · Preço Unit. · %Desc. · Preço Total
+  l.sort((a, b) => (loja ? 0 : (ORDEM.indexOf(a.loja) - ORDEM.indexOf(b.loja))) || String(a.medida).localeCompare(String(b.medida))
+    || String(a.descricao).localeCompare(String(b.descricao)));
+  const MAX = 300, todas = !loja;
+  const est = l.reduce((s, x) => s + Math.max(0, Number(x.estoque)), 0);
+  $("res").innerHTML = '<div class="resumo">' + l.length.toLocaleString("pt-BR") + ' item(ns) · ' + num(est) + ' em estoque' + (todas ? ' na rede' : ' em ' + esc(nomeLoja(loja)))
+    + (l.length > MAX ? ' · mostrando os primeiros ' + MAX + ': escreva mais para filtrar ou escolha a loja' : '') + '</div>'
+    + '<div class="tab-wrap"><table class="mov"><thead><tr>' + (todas ? '<th>Loja</th>' : '') + '<th>Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Estoque</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.</th><th class="n">Preço Total</th></tr></thead><tbody>'
+    + l.slice(0, MAX).map(x => {
+      const pv = x.preco_varejo != null ? Number(x.preco_varejo) : null, tem = Number(x.estoque) > 0;
+      return '<tr class="' + (tem ? "" : "zero") + '" data-p="' + (pv ?? "") + '">' + (todas ? '<td class="loja">' + esc(nomeLoja(x.loja)) + '</td>' : '')
+        + '<td>' + esc(x.codigo_item) + '</td><td class="desc">' + esc(x.descricao) + '</td><td>' + esc(x.marca || "") + '</td><td>' + esc(x.cod_fabricacao || "") + '</td>'
+        + '<td class="c"><span class="est' + (tem ? "" : " z") + '">' + num(x.estoque) + '</span></td>'
+        + '<td class="c qtd"><button class="bq m" data-q="-1" title="Menos">−</button><input class="iq" type="number" min="0" value="1"><button class="bq p" data-q="1" title="Mais">+</button></td>'
+        + '<td class="n">' + (pv != null ? pv.toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '<span class="sp">sem preço</span>') + '</td>'
+        + '<td class="c"><input class="id" type="number" min="0" max="100" step="0.01" value="0,00" placeholder="0,00"></td>'
+        + '<td class="n tot">' + (pv != null ? brl2(pv) : "") + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
+  $("res").querySelectorAll("input.id").forEach(i => i.value = "0");
 }
+
+// Qtd. e %Desc. recalculam o Preço Total da linha (só na tela, nada é gravado)
+function recalcular(tr) {
+  const p = parseFloat(tr.dataset.p); if (isNaN(p)) return;
+  const q = Math.max(0, parseFloat(tr.querySelector("input.iq").value) || 0);
+  const d = Math.min(100, Math.max(0, parseFloat(String(tr.querySelector("input.id").value).replace(",", ".")) || 0));
+  tr.querySelector("td.tot").textContent = brl2(p * q * (1 - d / 100));
+}
+$("res").addEventListener("click", e => {
+  const b = e.target.closest("button.bq"); if (!b) return;
+  const i = b.parentElement.querySelector("input.iq"); i.value = Math.max(0, (parseInt(i.value) || 0) + Number(b.dataset.q));
+  recalcular(b.closest("tr"));
+});
+$("res").addEventListener("input", e => { if (e.target.matches("input.iq, input.id")) recalcular(e.target.closest("tr")); });
 let tq; $("q").addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(buscar, 150); });
 $("f-loja").onchange = buscar; $("f-est").onchange = buscar;
 </script>

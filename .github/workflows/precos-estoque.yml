@@ -29,6 +29,14 @@ jobs:
       - name: Instalar dependências
         run: pip install httpx
 
+      # Marcas e códigos de fabricação (/api/Itens, ~10 min): lidos 1x por dia e guardados aqui (TI, 10/12/2026)
+      - name: Catálogo guardado
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: catalogo-itens-${{ github.run_id }}
+          restore-keys: catalogo-itens-
+
       - name: API do Movere → preços e estoque dos pneus
         env:
           PYTHONUNBUFFERED: '1'

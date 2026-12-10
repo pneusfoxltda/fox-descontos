@@ -17,3 +17,8 @@ b = pe.linha({"codigoItem": 9, "descricao": "BICO VALVULA", "estoque": "10,000",
 assert b["medida"] == "" and b["preco_varejo"] == 12.5 and b["estoque"] == 10 and b["loja"] == "JI-PARANA"
 assert pe.preco_varejo({"precosVendaPorTabela": [{"codigoTabelaPreco": 2, "precoVenda": 1}]}) is None
 print("✅ test_precos_estoque: tudo certo")
+c = pe.linha({"codigoItem": 62953, "descricao": "225/55R18 LISO MISTO H/T DUELER 684II 98H", "estoque": "4,000",
+              "precosVendaPorTabela": [{"codigoTabelaPreco": 1, "precoVenda": 1207.78}]}, "1", "x", {"62953": ["BRIDGESTONE", "10016084"]})
+assert c["marca"] == "BRIDGESTONE" and c["cod_fabricacao"] == "10016084" and c["medida"] == "225/55R18"
+assert pe.linha({"codigoItem": 1, "descricao": "X", "estoque": "1,000"}, "1", "x")["marca"] == ""
+print("✅ marca e código de fabricação")

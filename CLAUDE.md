@@ -692,6 +692,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Em teste: só o admin** (TI, 10/12/2026; SQL 55 rodado; SQL **`56_precos_so_admin.sql`**: regra `eh_admin()`; na página `SO_ADMIN = true`
   mostra "Esta página ainda está em teste" para os outros). Para liberar a todos com login ativo: `SO_ADMIN = false` e a regra do SQL 55 de novo.
   Decisão do TI: **login de cada pessoa** (não login por loja nem página aberta: a trava de IP protege a página, mas não o banco).
+  1ª cópia (10/12/2026, 18 min): 206.086 produtos nas 8 lojas (~25 mil por loja, 1.000 a 2.400 com estoque).
+- **Tabela igual à da cotação do Movere** (TI, 10/12/2026, print da tela de cotação): **Cód · Descrição · Marca · Cód. Fabricação · Estoque ·
+  Qtd. (− +) · Preço Unit. · %Desc. · Preço Total** (+ coluna Loja com "Todas as lojas"); Qtd. e %Desc. recalculam o total só na tela (`recalcular`),
+  nada é gravado; até 300 linhas. Marca e código de fabricação vêm de **`/api/Itens`** (campos `marca` e `codigoDeFabricacao`; também `medidaPneu`,
+  `ativo`; 100 por página, ~9 s; `catalogo()` lê 1x por dia, 8 páginas ao mesmo tempo, guardado em `.cache/catalogo_itens.json` no actions/cache
+  do precos-estoque.yml). SQL **`57_precos_marca.sql`** (colunas `marca`, `cod_fabricacao`); sem ele o robô grava sem as 2 colunas e a página usa
+  `CAMPOS_BASE`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 

@@ -67,7 +67,56 @@ def preco_varejo(x: dict):
     return None
 
 
-def linha(x: dict, loja_cod: str, agora: str):
+CACHE_CAT = os.path.join(".cache", "catalogo_itens.json")
+
+
+def catalogo(cli, tok) -> dict:
+    """Marca e código de fabricação de cada produto (TI, 10/12/2026: a tabela igual à do Movere). Vem de /api/Itens (100 por página,
+    ~9 s cada, ~500 páginas): lido 1x por dia, 8 páginas ao mesmo tempo, e guardado em .cache (actions/cache). Falhou → o guardado (ou vazio)."""
+    import json
+    hoje = datetime.now(timezone.utc).date().isoformat()
+    guardado = {}
+    try:
+        c = json.load(open(CACHE_CAT))
+        guardado = c.get("itens") or {}
+        if c.get("dia") == hoje and guardado:
+            print(f"🏷️ Marcas e códigos de fabricação: {len(guardado)} itens (guardados hoje)")
+            return guardado
+    except Exception:
+        pass
+
+    def pagina(p):
+        for t in range(3):
+            try:
+                return ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": p, "somenteModificados": "false"}))
+            except Exception:
+                time.sleep(10)
+        raise RuntimeError(f"página {p}")
+    t0, out, p = time.time(), {}, 1
+    try:
+        with ThreadPoolExecutor(8) as ex:
+            while p < 3000:
+                lotes = list(ex.map(pagina, range(p, p + 8)))
+                for l in lotes:
+                    for x in l:
+                        if x.get("codigoItem") is not None:
+                            out[str(x["codigoItem"])] = [str(x.get("marca") or "").strip()[:60], str(x.get("codigoDeFabricacao") or "").strip()[:60]]
+                if any(not l for l in lotes):
+                    break
+                p += 8
+    except Exception as e:
+        print(f"⚠️ Não li as marcas na API ({type(e).__name__}): {'uso as guardadas' if guardado else 'sem marca nesta rodada'}")
+        return guardado
+    print(f"🏷️ Marcas e códigos de fabricação: {len(out)} itens lidos em {(time.time() - t0) / 60:.0f} min")
+    try:
+        os.makedirs(".cache", exist_ok=True)
+        json.dump({"dia": hoje, "itens": out}, open(CACHE_CAT, "w"))
+    except Exception:
+        pass
+    return out
+
+
+def linha(x: dict, loja_cod: str, agora: str, cat: dict = None):
     """Item da API → linha da tabela (sem preço de custo) ou None se não interessa (sem estoque e sem preço de Varejo).
     Pneu ganha a medida normalizada; os outros produtos ficam com medida vazia."""
     med = medida(x.get("descricao"))
@@ -76,7 +125,9 @@ def linha(x: dict, loja_cod: str, agora: str):
         return None
     return {"loja_cod": loja_cod, "loja": LOJAS_VAREJO.get(loja_cod, loja_cod), "codigo_item": str(x.get("codigoItem")),
             "descricao": str(x.get("descricao") or "").strip()[:200], "medida": med, "estoque": est,
-            "preco_varejo": pv, "atualizado_em": agora}
+            "preco_varejo": pv, "atualizado_em": agora,
+            "marca": ((cat or {}).get(str(x.get("codigoItem"))) or ["", ""])[0],
+            "cod_fabricacao": ((cat or {}).get(str(x.get("codigoItem"))) or ["", ""])[1]}
 
 
 def ler_termo(cli, tok, loja: str, termo: str) -> dict:
@@ -110,6 +161,7 @@ def main() -> int:
     erros = []
     with httpx.Client(timeout=600) as cli:
         tok = ma.login(cli)
+        cat = catalogo(cli, tok)
 
         def um(par):
             loja, termo = par
@@ -139,7 +191,7 @@ def main() -> int:
             if erro:
                 erros.append(f"{nome}: {erro}")
                 print(f"❌ {nome}: {erro} num dos pedidos (fica a cópia anterior)"); continue
-            linhas = [l for l in (linha(x, loja, agora) for x in itens.values()) if l]
+            linhas = [l for l in (linha(x, loja, agora, cat) for x in itens.values()) if l]
             com_est = sum(1 for l in linhas if l["estoque"] > 0)
             sem_preco = sum(1 for l in linhas if l["preco_varejo"] is None)
             pneus = sum(1 for l in linhas if l["medida"])
@@ -150,6 +202,12 @@ def main() -> int:
             for i in range(0, len(linhas), 500):
                 r = cli.post(f"{SUPABASE_URL}/rest/v1/precos_estoque?on_conflict=loja_cod,codigo_item", json=linhas[i:i + 500],
                              headers={**_h(chave), "Prefer": "resolution=merge-duplicates,return=minimal"})
+                if r.status_code == 400 and ("marca" in r.text or "cod_fabricacao" in r.text):   # sem o SQL 57: grava sem as 2 colunas
+                    print("ℹ️ Sem as colunas de marca (rodou o SQL 57?): gravo sem a marca e o código de fabricação")
+                    for l in linhas:
+                        l.pop("marca", None); l.pop("cod_fabricacao", None)
+                    r = cli.post(f"{SUPABASE_URL}/rest/v1/precos_estoque?on_conflict=loja_cod,codigo_item", json=linhas[i:i + 500],
+                                 headers={**_h(chave), "Prefer": "resolution=merge-duplicates,return=minimal"})
                 if r.status_code >= 300:
                     erros.append(f"{nome}: gravar {r.status_code}")
                     print(f"❌ {nome}: não gravei ({r.status_code}; rodou o SQL 55?)"); break
