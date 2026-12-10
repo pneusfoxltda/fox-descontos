@@ -90,6 +90,7 @@ const num = v => Number(v || 0).toLocaleString("pt-BR", {maximumFractionDigits: 
 const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
 const nomeLoja = l => ({"C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
+const SO_ADMIN = true;
 let ITENS = [], SEM_EST = {};
 const CAMPOS = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 
@@ -108,7 +109,10 @@ async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
   const { data: p } = await sb.from("perfis").select("id,ativo,funcoes,loja").eq("id", sessao.user.id).maybeSingle();
   if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
-  if ((p.funcoes || []).includes("admin") && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  const ehAdmin = (p.funcoes || []).includes("admin");
+  if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  // TI, 10/12/2026: em teste, só o admin (o banco também só responde ao admin: SQL 56). Para liberar: SO_ADMIN = false + regra do SQL 55.
+  if (SO_ADMIN && !ehAdmin) { $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Esta página ainda está em teste. Em breve ela será liberada."; return; }
   $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
   if (p.loja && ORDEM.includes(p.loja)) $("f-loja").dataset.minha = p.loja;
   carregar();
