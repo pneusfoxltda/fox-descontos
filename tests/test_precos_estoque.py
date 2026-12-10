@@ -12,6 +12,8 @@ x = {"codigoItem": 7, "descricao": "PNEU 185/65R15 TESTE", "estoque": "3,0000", 
 l = pe.linha(x, "1", "2026-12-09T15:00:00+00:00")
 assert l["preco_varejo"] == 459.9 and l["estoque"] == 3 and l["loja"] == "MATRIZ" and l["medida"] == "185/65R15"
 assert "precoCusto" not in l and 99.9 not in l.values()        # o custo NUNCA é guardado
-assert pe.linha({"codigoItem": 8, "descricao": "BICO VALVULA"}, "1", "x") is None
+assert pe.linha({"codigoItem": 8, "descricao": "BICO VALVULA"}, "1", "x") is None      # sem estoque e sem preço
+b = pe.linha({"codigoItem": 9, "descricao": "BICO VALVULA", "estoque": "10,000", "precosVendaPorTabela": [{"codigoTabelaPreco": 1, "precoVenda": 12.5}]}, "5", "x")
+assert b["medida"] == "" and b["preco_varejo"] == 12.5 and b["estoque"] == 10 and b["loja"] == "JI-PARANA"
 assert pe.preco_varejo({"precosVendaPorTabela": [{"codigoTabelaPreco": 2, "precoVenda": 1}]}) is None
 print("✅ test_precos_estoque: tudo certo")
