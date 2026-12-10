@@ -37,6 +37,16 @@ jobs:
       - name: Instalar dependências
         run: pip install httpx
 
+      # Cadastro de pneus de carro guardado (o mesmo do Varejo): se a API falhar nessa leitura, segue com o guardado (TI, 09/12/2026)
+      - name: Cadastro de pneus guardado
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-validacao-${{ github.run_id }}
+          restore-keys: |
+            cadastro-carro-validacao-
+            cadastro-carro-
+
       - name: Cotações do televendas × vendas do Varejo → lista para validar
         env:
           PYTHONUNBUFFERED: '1'
