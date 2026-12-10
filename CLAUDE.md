@@ -682,6 +682,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   produto/estoque/preço ficavam sem resposta. SQL **`55_precos_estoque.sql`** (tabela `precos_estoque`, chave loja_cod + codigo_item, lê quem tem
   `perfil_ativo()`). Testes: `python tests/test_precos_estoque.py`. A API tem também `/api/EstoquesDeItens` e `/api/PrecosDeItensPorEstabelecimentos`
   (paginadas; não responderam em 4 min) e `/api/TabelasDePrecos` agora traz as 16 tabelas.
+- **Todos os produtos** (TI, 10/12/2026: "todos os produtos que a API consegue", com descrição, CBA, estoque e o **valor bruto** = preço de venda
+  da tabela VAREJO, o cadastrado na rotina 427, sem desconto; o custo NÃO): `descricaoItem="%"` devolve o cadastro inteiro da loja (~47 mil itens,
+  20 mil por página, ~30 s a 4 min por página); o robô guarda só o que tem estoque OU preço de Varejo (~25 mil por loja, ~200 mil linhas, ~15 min a
+  rodada; 3 tentativas de 600 s por pedido, C.AUTO PVH passou de 400 s no teste). Pneu ganha `medida`; os outros ficam com medida vazia. Página:
+  busca pela medida, pelo nome (palavras, sem acento) ou pelo CBA (só números); carrega na hora só os com estoque (~12 mil, 4 partes ao mesmo
+  tempo) e, com "Só com estoque" desmarcado, busca no banco (`buscarServidor`: medida, codigo_item ou ilike na descrição). Pneus agrupados pela
+  medida; outros produtos um quadro por produto (nome + CBA). SQL 55 ganhou os índices `precos_estoque_codigo_idx` e `precos_estoque_com_estoque_idx`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 

@@ -69,11 +69,11 @@ tr.zero td{color:var(--fx-tx3,#9aa7b8)}
     <div class="page-title">Preços e <span>estoque</span></div>
     <div class="page-meta" id="meta">Carregando…</div>
     <div class="busca">
-      <input type="text" id="q" placeholder="Digite a medida: 185/65R15" autocomplete="off" inputmode="text">
+      <input type="text" id="q" placeholder="Medida, nome do produto ou CBA" autocomplete="off" inputmode="text">
       <select id="f-loja"><option value="">Todas as lojas</option></select>
       <label><input type="checkbox" id="f-est" checked> Só com estoque</label>
     </div>
-    <div class="dica">Pode digitar 185/65R15, 185 65 15 ou 1856515. Também busca pela marca ou pelo nome (ex.: Pirelli 185/65). Preço = tabela <b>VAREJO</b>.</div>
+    <div class="dica">Pneus: 185/65R15, 185 65 15 ou 1856515 (pode juntar a marca: Pirelli 185/65). Outros produtos: pelo nome (ex.: óleo 5w30, pastilha) ou pelo CBA (só o número). Preço = valor bruto da tabela <b>VAREJO</b> (sem desconto).</div>
     <div class="aviso" id="aviso"></div>
     <div id="res"></div>
   </div>
@@ -124,13 +124,17 @@ $("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entr
 sb.auth.getSession().then(({data}) => entrar(data.session));
 
 async function carregar() {
-  const todos = [];
-  for (let de = 0; ; de += 1000) {
-    // só os com estoque (~2 mil de ~29 mil): a página abre rápido; sem estoque, busca a medida no banco (buscarMedida)
-    const { data, error } = await sb.from("precos_estoque").select(CAMPOS).gt("estoque", 0).order("loja").order("codigo_item").range(de, de + 999);
-    if (error) { $("meta").textContent = "Não consegui carregar (" + (error.message || "erro") + "). O SQL 55 já foi rodado?"; return; }
-    todos.push(...data);
-    if (data.length < 1000) break;
+  // só os com estoque (~12 mil): a página abre rápido; sem estoque, busca no banco pela medida, CBA ou nome (buscarServidor).
+  // 1ª parte com o total; as outras partes de 1000 vêm de 4 em 4 ao mesmo tempo.
+  const parte = de => sb.from("precos_estoque").select(CAMPOS, de === 0 ? {count: "exact"} : undefined).gt("estoque", 0).order("loja").order("codigo_item").range(de, de + 999);
+  const r0 = await parte(0);
+  if (r0.error) { $("meta").textContent = "Não consegui carregar (" + (r0.error.message || "erro") + "). O SQL 55 já foi rodado?"; return; }
+  const todos = [...r0.data], total = r0.count || r0.data.length;
+  $("meta").textContent = "Carregando " + total.toLocaleString("pt-BR") + " produtos com estoque…";
+  const resto = []; for (let de = 1000; de < total; de += 1000) resto.push(de);
+  for (let i = 0; i < resto.length; i += 4) {
+    const rs = await Promise.all(resto.slice(i, i + 4).map(parte));
+    rs.forEach(r => { if (!r.error) todos.push(...r.data); });
   }
   ITENS = todos;
   const lojas = [...new Set(todos.map(x => x.loja))].sort((a, b) => (ORDEM.indexOf(a) + 99 * (ORDEM.indexOf(a) < 0)) - (ORDEM.indexOf(b) + 99 * (ORDEM.indexOf(b) < 0)));
@@ -142,7 +146,7 @@ async function carregar() {
   const horas = Object.values(porLoja).sort();
   if (!horas.length) { $("meta").textContent = "Ainda sem dados: a primeira cópia sai na próxima atualização."; return; }
   const ult = horas[horas.length - 1], ant = horas[0];
-  $("meta").textContent = todos.length.toLocaleString("pt-BR") + " pneus com estoque nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
+  $("meta").textContent = todos.length.toLocaleString("pt-BR") + " produtos com estoque nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
   const velhas = Object.entries(porLoja).filter(([, h]) => new Date(ult) - new Date(h) > 3 * 3600e3).map(([l]) => nomeLoja(l));
   const horasDesde = (Date.now() - new Date(ult)) / 3600e3;
   const av = [];
@@ -152,39 +156,51 @@ async function carregar() {
   buscar();
 }
 
-async function buscarMedida(med) {
-  if (SEM_EST[med]) return SEM_EST[med];
-  const { data } = await sb.from("precos_estoque").select(CAMPOS).eq("medida", med).limit(1000);
-  return (SEM_EST[med] = data || []);
+async function buscarServidor(med, cba, palavras) {
+  const chave = med + "|" + cba + "|" + palavras.join(" ");
+  if (SEM_EST[chave]) return SEM_EST[chave];
+  let qq = sb.from("precos_estoque").select(CAMPOS);
+  if (med) qq = qq.eq("medida", med);
+  else if (cba) qq = qq.eq("codigo_item", cba);
+  palavras.forEach(w => { qq = qq.ilike("descricao", "%" + w.replace(/[%_,()]/g, "") + "%"); });
+  const { data } = await qq.limit(1000);
+  return (SEM_EST[chave] = data || []);
 }
 
 async function buscar() {
   const q = $("q").value.trim(), loja = $("f-loja").value, soEst = $("f-est").checked;
-  if (q.length < 3) { $("res").innerHTML = '<div class="vazio">Digite a medida para ver os pneus de cada loja.</div>'; return; }
+  if (q.length < 2) { $("res").innerHTML = '<div class="vazio">Digite a medida, o nome do produto ou o CBA para ver o estoque e o preço de cada loja.</div>'; return; }
   const med = medidaDe(q);
+  const cba = !med && /^\d{1,9}$/.test(q) ? q : "";           // só números = código do produto (CBA)
   // palavras que sobram (marca, nome) depois de tirar a medida
-  const resto = semAcento(med ? q.toUpperCase().replace(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:[.,]5)?)/, " ") : q).split(/\s+/).filter(w => w.length >= 2);
+  const resto = cba ? [] : semAcento(med ? q.toUpperCase().replace(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:[.,]5)?)/, " ") : q).split(/\s+/).filter(w => w.length >= 2);
+  if (!med && !cba && !resto.length) { $("res").innerHTML = '<div class="vazio">Digite um pouco mais.</div>'; return; }
   let base = ITENS;
   if (!soEst) {
-    if (!med) { $("res").innerHTML = '<div class="vazio">Para ver também os sem estoque, digite a medida completa (ex.: 185/65R15).</div>'; return; }
     $("res").innerHTML = '<div class="vazio">Buscando…</div>';
-    base = await buscarMedida(med);
-    if (medidaDe($("q").value) !== med || $("f-est").checked) return;   // mudou enquanto buscava
+    base = await buscarServidor(med, cba, med ? [] : resto);
+    if ($("q").value.trim() !== q || $("f-est").checked) return;   // mudou enquanto buscava
   }
-  let l = base.filter(x => (!med || x.medida === med) && (!loja || x.loja === loja) && (!soEst || Number(x.estoque) > 0)
-    && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
+  const bate = x => (!med || x.medida === med) && (!cba || String(x.codigo_item) === cba)
+    && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w));
+  let l = base.filter(x => bate(x) && (!loja || x.loja === loja) && (!soEst || Number(x.estoque) > 0));
   if (!l.length) {
-    const tem = base.some(x => (!med || x.medida === med) && resto.every(w => semAcento(x.descricao + " " + x.medida).includes(w)));
-    $("res").innerHTML = '<div class="vazio">' + (tem && soEst ? "Nenhuma loja" + (loja ? " escolhida" : "") + " com estoque dessa medida. Desmarque \"Só com estoque\" para ver os preços." : "Nenhum pneu encontrado" + (med ? " na medida <b>" + esc(med) + "</b>" : "") + ".") + "</div>";
+    const tem = soEst ? false : base.some(bate);
+    $("res").innerHTML = '<div class="vazio">' + (soEst ? "Nenhuma loja" + (loja ? " escolhida" : "") + " com estoque" + (med ? " na medida <b>" + esc(med) + "</b>" : " desse produto") + ". Desmarque \"Só com estoque\" para ver os preços mesmo sem estoque."
+      : (tem ? "Nada nessa loja." : "Nenhum produto encontrado" + (med ? " na medida <b>" + esc(med) + "</b>" : "") + ".")) + "</div>";
     return;
   }
+  // pneus agrupados pela medida; os outros produtos, cada um no seu quadro (nome + CBA)
   const grupos = {};
-  l.forEach(x => (grupos[x.medida] = grupos[x.medida] || []).push(x));
-  $("res").innerHTML = Object.keys(grupos).sort().slice(0, 30).map(m => {
-    const g = grupos[m].sort((a, b) => (ORDEM.indexOf(a.loja) - ORDEM.indexOf(b.loja)) || ((a.preco_varejo ?? 1e9) - (b.preco_varejo ?? 1e9)));
+  l.forEach(x => { const k = x.medida ? "1|" + x.medida : "2|" + x.descricao + "|" + x.codigo_item; (grupos[k] = grupos[k] || []).push(x); });
+  const chaves = Object.keys(grupos).sort();
+  $("res").innerHTML = (chaves.length > 40 ? '<div class="vazio" style="padding:10px">Mostrando 40 de ' + chaves.length + ' produtos: escreva mais para filtrar.</div>' : "") + chaves.slice(0, 40).map(k => {
+    const g = grupos[k].sort((a, b) => (ORDEM.indexOf(a.loja) - ORDEM.indexOf(b.loja)) || ((a.preco_varejo ?? 1e9) - (b.preco_varejo ?? 1e9)));
     const est = g.reduce((s, x) => s + Math.max(0, Number(x.estoque)), 0);
-    return '<div class="medida"><h3>' + esc(m) + '<small>' + num(est) + ' em estoque' + (loja ? "" : ' na rede') + ' · ' + g.length + ' item(ns)</small></h3><table><thead><tr><th>Loja</th><th>Pneu</th><th class="n">Estoque</th><th class="n">Preço Varejo</th></tr></thead><tbody>'
-      + g.map(x => '<tr class="' + (Number(x.estoque) > 0 ? "" : "zero") + '"><td class="loja">' + esc(nomeLoja(x.loja)) + '</td><td class="desc">' + esc(x.descricao) + '<br><small style="color:var(--fx-tx3,#94a3b8)">cód. ' + esc(x.codigo_item) + '</small></td><td class="n"><span class="est' + (Number(x.estoque) > 0 ? "" : " z") + '">' + num(x.estoque) + '</span></td><td class="n preco">' + (x.preco_varejo != null ? brl2(x.preco_varejo) : '<span style="font-weight:400;color:var(--fx-tx3,#94a3b8)">sem preço</span>') + '</td></tr>').join("")
+    const pneu = k[0] === "1";
+    const titulo = pneu ? esc(g[0].medida) : esc(g[0].descricao) + ' <span style="font-weight:400;font-size:12px;color:var(--fx-tx3,#7a8ba0)">CBA ' + esc(g[0].codigo_item) + '</span>';
+    return '<div class="medida"><h3><span>' + titulo + '</span><small>' + num(est) + ' em estoque' + (loja ? "" : ' na rede') + ' · ' + g.length + (pneu ? ' item(ns)' : ' loja(s)') + '</small></h3><table><thead><tr><th>Loja</th><th>Produto</th><th class="n">Estoque</th><th class="n">Preço Varejo</th></tr></thead><tbody>'
+      + g.map(x => '<tr class="' + (Number(x.estoque) > 0 ? "" : "zero") + '"><td class="loja">' + esc(nomeLoja(x.loja)) + '</td><td class="desc">' + esc(x.descricao) + '<br><small style="color:var(--fx-tx3,#94a3b8)">CBA ' + esc(x.codigo_item) + '</small></td><td class="n"><span class="est' + (Number(x.estoque) > 0 ? "" : " z") + '">' + num(x.estoque) + '</span></td><td class="n preco">' + (x.preco_varejo != null ? brl2(x.preco_varejo) : '<span style="font-weight:400;color:var(--fx-tx3,#94a3b8)">sem preço</span>') + '</td></tr>').join("")
       + '</tbody></table></div>';
   }).join("");
 }
