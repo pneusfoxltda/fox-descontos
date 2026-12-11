@@ -14,7 +14,7 @@
   const dh = t => t ? new Date(t).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}).replace(",", "") : "";
   const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da 1ª cotação no período (quem atendeu primeiro)."],
                 codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a que vendeu PRIMEIRO para ele no período (já passou por ela). Código de consumidor final fica fora."],
-                kommo: ["💬 Validação via sistema Kommo (atendimento → venda concluída na loja)", "Cliente que entrou no Kommo (Funil Principal) e comprou na loja em até 60 dias depois: liga pelos 8 últimos dígitos do telefone do cartão. Operadora = a responsável pelo cartão (quem atendeu); com mais de um cartão, o que entrou por último antes da venda. Só entra aqui a venda que as outras duas validações não acharam; se acharam, a linha delas ganha o link do Kommo. Clique em 🔗 para ver o atendimento."]};
+                kommo: ["💬 Validação via sistema Kommo (atendimento → venda concluída na loja)", "Cliente que entrou no Kommo (Funil Principal) e comprou na loja em até 60 dias depois: liga pelos 8 últimos dígitos do telefone do cartão. Operadora = a responsável pelo cartão (quem atendeu). Duas operadoras: vale a que fez o orçamento para o cliente; sem orçamento, a que recebeu o cliente primeiro (o cartão que entrou primeiro). Só entra aqui a venda que as outras duas validações não acharam; se acharam, a linha delas ganha o link do Kommo. Clique em 🔗 para ver o atendimento."]};
   // 💬 link do cartão no Kommo (TI, 11/12/2026: "clica e vai para o kommo para ver o atendimento")
   const KOMMO = "https://foxpneusltda.kommo.com/leads/detail/";
   const lk = x => x.lead_id ? `<a href="${KOMMO}${encodeURIComponent(x.lead_id)}" target="_blank" rel="noopener" title="Abrir o atendimento no Kommo">🔗 cartão ${E(x.lead_id)}</a>` : "";
@@ -45,12 +45,19 @@
   #valid-tv .ft-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){#valid-tv .ft-2{grid-template-columns:1fr}}
   #valid-tv svg text{font-family:inherit}`;
 
+  // Desde o dia 1º do mês (TI, 11/12/2026: conferência do mês todo) ou os últimos 7 dias, o que vier antes
+  function inicioLista() {
+    const sete = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const mes = new Date().toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"}).slice(0, 8) + "01";
+    return mes < sete ? mes : sete;
+  }
+
   function html() {
-    let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo dos <b>últimos 7 dias</b> (todas as lojas) que saíram <b>sem operador</b>, de clientes
+    let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo <b>do mês</b> (ou dos últimos 7 dias, no começo do mês; todas as lojas) que saíram <b>sem operador</b>, de clientes
       do televendas desde o dia 1º de dois meses atrás (ou que entraram no Kommo até 60 dias antes da compra). Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
     if (L === null) return h + `<div class="ft-sec">Carregando…</div>`;
     if (L.erro) return h + `<div class="ft-sec">${E(L.erro)}</div>`;
-    const ini = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const ini = inicioLista();
     const naAba = (x, k) => (x.validacao === "ambos" && k !== "kommo") || (x.validacao || "telefone") === k;
     const R = L.filter(x => (x.dia || "") >= ini && naAba(x, aba));
     const qt = k => L.filter(x => (x.dia || "") >= ini && naAba(x, k)).length;
@@ -67,7 +74,7 @@
     const S = R.filter(x => (!filtro || x.situacao === filtro) && (!diaF || x.dia === diaF));
     const op = {}; S.filter(x => x.situacao !== "proibido").forEach(x => { const o = op[x.operador_nome || x.operador_cod] ||= {n: 0, v: 0}; o.n++; o.v += Number(x.valor || 0); });
     if (Object.keys(op).length) h += `<div style="font-size:12.5px;margin:4px 0 10px">${Object.entries(op).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<b>${E(k)}</b>: ${o.n} · ${brl(o.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
-    if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro nos últimos 7 dias.</div>`;
+    if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro no período.</div>`;
     const ref = x => aba === "kommo"
       ? `<td>${dm(x.lead_dia)}</td><td>${lk(x)}</td>`
       : aba === "telefone"
@@ -94,7 +101,7 @@
       corpo.querySelectorAll("[data-vdia]").forEach(b => b.onclick = () => { diaF = b.dataset.vdia; pinta(); }); };
     L = null; pinta();
     try {
-      const desde = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+      const desde = inicioLista();
       const r = await lerTV(`${SB_URL}/rest/v1/validacao_televendas?select=*&dia=gte.${desde}&order=dia.desc&limit=2000`);
       if (!r.ok) throw new Error(r.status === 404 ? "A lista ainda não existe: falta rodar o passo 52 no Supabase." : "erro " + r.status);
       L = await r.json();
