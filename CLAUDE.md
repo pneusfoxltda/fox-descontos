@@ -727,7 +727,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   janela do cliente, `?buscar=texto` abre a busca (usados pela página de Preços).
   **Na página /precos** (mesmo dia): faixa **"🧾 Cotação · Nova cotação · Buscar cotação já feita"** antes da busca de produtos, e o seletor de
   loja com "Todas as lojas" **só para o admin e o gerente de todas (Jonathan, `ve_todas_ligacoes()`)**; os outros veem só a própria loja
-  (seletor travado). Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
+  (seletor travado). **Última cotação no /precos** (TI, 11/12/2026): o quadro "🧾 Orçamento" (e a faixa da Cotação, quando o orçamento está vazio) mostra nome, telefone e nº da cotação aberta neste navegador (`cotacao_rapida_<id>`; sem ela, a última que a pessoa criou/mexeu no banco) com o botão "Abrir cotação ➜" (`/cotacao?abrir=N`). Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
   (a cotação rápida mostra o estoque das outras lojas de Rondônia, então o banco precisa liberar essas lojas para quem é de Rondônia).
 - **+ Itens**: busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
   bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
