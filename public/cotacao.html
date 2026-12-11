@@ -54,6 +54,7 @@ td.tot{font-weight:800;white-space:nowrap}
 .vazio{padding:28px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
 .rodape{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin-top:14px}
 .pag{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pag-valor{margin-left:14px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fx-tx3,#64748b);background:var(--fx-s2,#f8fafc)}.pag-valor b{font-size:18px;color:var(--fx-tx,#1a2332)}
 .pag .cif{font-size:28px;color:var(--fx-tx3,#94a3b8);font-weight:800;margin-right:4px}
 .pag select{font-size:13px;padding:7px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
 .total{font-size:15px;text-align:right}.total b{display:block;font-size:26px;font-weight:800}
@@ -152,7 +153,8 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
     <div class="rodape">
       <div class="pag">
         <span class="cif">$</span>
-        <select id="p-forma"></select> - <select id="p-tipo"></select> - <select id="p-parc"></select>
+        <select id="p-forma"></select> - <select id="p-parc"></select>
+        <span class="pag-valor">$ <b id="p-valor">0,00</b></span>
       </div>
       <div class="total"><small id="t-desc" style="display:block"></small>Valor Total<b id="t-total">R$ 0,00</b><small id="t-pago" style="display:block;color:var(--fx-ac,#CC1F1F);font-weight:700"></small></div>
     </div>
@@ -216,7 +218,7 @@ const colunasDe = loja => ["XAPURI", "PARINTINS"].includes(loja) ? [] : COLUNAS_
 const MAX_ITENS = 50;
 
 let PERFIL = null, LOJA = "", ADMIN = false;
-let COT = null;            // {cliente, telefone, criado_em, loja, itens:[{cod,desc,marca,fab,preco,qtd,desc_pct}], forma, tipo, parc}
+let COT = null;            // {cliente, telefone, criado_em, loja, itens:[{cod,desc,marca,fab,preco,qtd,desc_pct}], forma, parc}
 let MODO_EST = true, RES = {}, CAMPOS = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em,marca,cod_fabricacao";
 const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 
@@ -279,7 +281,7 @@ $("bt-cli-ok").onclick = () => {
   const erro = !nome || nome.length < 2 ? "Escreva o nome do cliente." : (tel.length < 10 || tel.length > 13) ? "Escreva o telefone com o DDD (10 ou 11 números)." : "";
   if (erro) { $("f-erro").textContent = erro; $("f-erro").style.display = "block"; return; }
   if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
-  else COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", tipo: "DINHEIRO", parc: 1};
+  else COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
   salvarCot(); $("j-cli").style.display = "none"; abrirCot();
   if (!editando) abrirItens();
 };
@@ -325,6 +327,7 @@ function desenharGrade() {
 }
 function mostrarTotalPago() {
   const n = COT.parc || 1, ac = ACRESC(n);
+  $("p-valor").textContent = dec(totalPago(n));
   $("t-pago").textContent = ac && COT.itens.length ? "No cartão em " + n + "x (+" + String(ac).replace(".", ",") + "%): " + brl(totalPago(n)) : "";
 }
 $("grade").addEventListener("click", e => {
@@ -346,21 +349,19 @@ $("grade").addEventListener("change", e => {
 // ── Pagamento: Dinheiro (Dinheiro ou Pix, 1x) · Cartão de débito (1x) · Cartão de crédito (1x a 21x) · Boleto (1x) ──
 // Cartão de crédito: 1x a 4x sem acréscimo; 5x 5,5% e +1,5% a cada parcela até 21x 29,5% (a mesma tabela da página de Preços; confere com o Movere:
 // R$ 532,92 → 5x de 112,45, 6x de 95,04). Acréscimo aplicado em cada produto, arredondado por produto.
-const FORMAS = {"DINHEIRO": ["DINHEIRO", "PIX"], "CARTAO DEBITO": ["CARTAO DEBITO"], "CARTAO CREDITO": ["CARTAO CREDITO"], "BOLETO": ["BOLETO"]};
+// TI, 11/12/2026: só a forma (sem a 2ª lista de bandeira/tipo) e o valor final ao lado, que muda com as parcelas.
+const FORMAS = ["DINHEIRO", "PIX", "CARTAO CREDITO", "CARTAO DEBITO", "BOLETO"];
 const MAX_PARC = forma => forma === "CARTAO CREDITO" ? 21 : 1;
 const ACRESC = n => n <= 4 ? 0 : 5.5 + 1.5 * (n - 5);
 const totalPago = n => COT.itens.reduce((s, i) => s + r2(r2(i.preco * i.qtd * (1 - i.desc_pct / 100)) * (1 + ACRESC(n) / 100)), 0);
 function desenharPag() {
   if (!COT) return;
-  if (!FORMAS[COT.forma]) COT.forma = "DINHEIRO";
-  if (!FORMAS[COT.forma].includes(COT.tipo)) COT.tipo = FORMAS[COT.forma][0];
+  if (!FORMAS.includes(COT.forma)) COT.forma = COT.tipo === "PIX" ? "PIX" : "DINHEIRO";
   COT.parc = Math.min(Math.max(1, COT.parc || 1), MAX_PARC(COT.forma));
-  $("p-forma").innerHTML = Object.keys(FORMAS).map(f => '<option' + (f === COT.forma ? " selected" : "") + '>' + f + '</option>').join("");
-  $("p-tipo").innerHTML = FORMAS[COT.forma].map(f => '<option' + (f === COT.tipo ? " selected" : "") + '>' + f + '</option>').join("");
+  $("p-forma").innerHTML = FORMAS.map(f => '<option' + (f === COT.forma ? " selected" : "") + '>' + f + '</option>').join("");
   $("p-parc").innerHTML = Array.from({length: MAX_PARC(COT.forma)}, (_, k) => k + 1).map(n => '<option value="' + n + '"' + (n === COT.parc ? " selected" : "") + '>' + n + 'X de R$ ' + dec(totalPago(n) / n) + (ACRESC(n) ? ' (+' + String(ACRESC(n)).replace(".", ",") + '%)' : '') + '</option>').join("");
 }
-$("p-forma").onchange = e => { COT.forma = e.target.value; COT.tipo = FORMAS[COT.forma][0]; COT.parc = 1; salvarCot(); desenharPag(); mostrarTotalPago(); };
-$("p-tipo").onchange = e => { COT.tipo = e.target.value; salvarCot(); };
+$("p-forma").onchange = e => { COT.forma = e.target.value; COT.parc = 1; salvarCot(); desenharPag(); mostrarTotalPago(); };
 $("p-parc").onchange = e => { COT.parc = +e.target.value; salvarCot(); mostrarTotalPago(); };
 
 // ── + Itens: busca ──
@@ -541,7 +542,7 @@ async function gerarPDF() {
   y += 5; doc.setFont("helvetica", "normal");
   const pago = totalPago(COT.parc), ac = ACRESC(COT.parc);
   doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc) + (ac ? "  (acréscimo " + String(ac).replace(".", ",") + "%)" : ""), X + 75, y + 4);
-  doc.text(COT.tipo, X + 125, y + 4); doc.text(dec(pago), D - 1.5, y + 4, {align: "right"});
+  doc.text(COT.parc + " - " + COT.forma, X + 125, y + 4); doc.text(dec(pago), D - 1.5, y + 4, {align: "right"});
   y += 6; doc.line(X, y, D, y);
   doc.setFont("helvetica", "bold"); doc.text("Valor Total:", D - 30, y + 4, {align: "right"}); doc.text(brl(pago), D - 1.5, y + 4, {align: "right"});
   y += 9;

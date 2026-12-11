@@ -723,7 +723,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   C.A. VLH, CAC, JIPA, MAT, ATAC; sem Recapagens). **Rio Branco e Manaus veem só o próprio estoque** (estoques diferentes). A coluna ATAC só
   aparece quando o robô copiar o estoque do Atacado (hoje copia só as 8 lojas do varejo). Sem a coluna cartão 12x (TI).
 - Grade: Cód · Descrição · Marca · Cód. Fabricação · Qtd. · Preço Unit. · %Desc.Unit · Preço Total, produtos e serviços juntos, Valor Total.
-  **Pagamento**: DINHEIRO (DINHEIRO ou PIX, 1x) · CARTAO DEBITO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
+  **Pagamento** (uma lista só, sem bandeira; valor final ao lado muda com as parcelas): DINHEIRO · PIX · CARTAO DEBITO · BOLETO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
   até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
