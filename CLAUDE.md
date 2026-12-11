@@ -672,7 +672,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   no FOXNET; pede login ATIVO): digita a medida (185/65R15, 185 65 15, 1856515, "pirelli 185/65") e aparecem os pneus de cada loja com o
   **estoque** e o **preço da tabela VAREJO** (a da equipe do Jonathan e do televendas). Filtro por loja (abre na loja da pessoa) e "Só com
   estoque" (padrão; a página carrega só os ~2 mil com estoque; sem estoque busca a medida no banco). Mostra a hora da cópia; mais de 3 h = aviso
-  amarelo "o Movere pode estar fora".
+  amarelo "o Movere pode estar fora" (**só o admin geral vê**, TI 11/12/2026: as lojas não veem esse aviso nem o "Cópia mais antiga em").
 - Robô **`precos_estoque.py`** (workflow `precos-estoque.yml`, acordado pelo Sync às 6h40 e nas :45 de 9/11/13/15/17h; ~12 min): API Movere
   Inteligente **`/api/ProdutosConsultaAvancada`** (codigoLoja + descricaoItem obrigatórios; ~1 min por pedido, qualquer tamanho; a busca "PNEU"
   NÃO serve, só 34 de 425 itens tinham medida) por aro **R13 … R22** × 8 lojas (`LOJAS_VAREJO`), 4 pedidos ao mesmo tempo; fica com os itens com

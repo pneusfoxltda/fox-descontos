@@ -126,7 +126,7 @@ const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America
 const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
 const nomeLoja = l => ({"C.AUTO PVH": "Cauto Pvh", "C.AUTO VLH": "Cauto Vlh", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
 const SO_ADMIN = true;
-let ITENS = [], SEM_EST = {}, ITEM = {};
+let ITENS = [], SEM_EST = {}, ITEM = {}, EH_ADMIN = false;
 const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 let CAMPOS = CAMPOS_BASE + ",marca,cod_fabricacao";
 
@@ -145,7 +145,7 @@ async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
   const { data: p } = await sb.from("perfis").select("id,ativo,funcoes,loja").eq("id", sessao.user.id).maybeSingle();
   if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
-  const ehAdmin = (p.funcoes || []).includes("admin");
+  const ehAdmin = (p.funcoes || []).includes("admin"); EH_ADMIN = ehAdmin;
   if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
   // TI, 10/12/2026: em teste, só o admin (o banco também só responde ao admin: SQL 56). Para liberar: SO_ADMIN = false + regra do SQL 55.
   if (SO_ADMIN && !ehAdmin) { $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Esta página ainda está em teste. Em breve ela será liberada."; return; }
@@ -198,9 +198,10 @@ async function carregar() {
   $("meta").textContent = todos.length.toLocaleString("pt-BR") + " produtos com estoque nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
   const velhas = Object.entries(porLoja).filter(([, h]) => new Date(ult) - new Date(h) > 3 * 3600e3).map(([l]) => nomeLoja(l));
   const horasDesde = (Date.now() - new Date(ult)) / 3600e3;
+  // Aviso da cópia antiga: só o admin geral vê (TI, 11/12/2026); as lojas não
   const av = [];
-  if (horasDesde > 3) av.push("⚠️ A cópia é de " + horaPVH(ult) + ": o Movere pode estar fora. Os preços e o estoque podem ter mudado depois disso.");
-  if (velhas.length) av.push("⚠️ Cópia mais antiga em: " + velhas.join(", ") + " (desde " + horaPVH(ant) + ").");
+  if (EH_ADMIN && horasDesde > 3) av.push("⚠️ A cópia é de " + horaPVH(ult) + ": o Movere pode estar fora. Os preços e o estoque podem ter mudado depois disso.");
+  if (EH_ADMIN && velhas.length) av.push("⚠️ Cópia mais antiga em: " + velhas.join(", ") + " (desde " + horaPVH(ant) + ").");
   $("aviso").style.display = av.length ? "block" : "none"; $("aviso").innerHTML = av.map(esc).join("<br>");
   buscar();
 }
