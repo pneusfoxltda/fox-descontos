@@ -13,6 +13,10 @@ venda não conta para a operadora. Este robô faz o "PROCV" do TI, todo dia de m
     meses atrás → a operadora que vendeu PRIMEIRO para ele no período (TI, 08/12/2026: "já passou por ela"). Código de "consumidor final"
     (usado por mais de 5 telefones) fica fora. A mesma venda nas duas validações ("ambos"): vale a de quem vendeu primeiro (a cotação dele
     não foi usada; se tivesse sido, a O.S. já teria operador e a venda nem entraria).
+  · 💬 Validação VIA KOMMO (TI, 11/12/2026): o cliente entrou no Kommo (Funil Principal, data de criação do cartão) e comprou em até
+    60 dias (DIAS_KOMMO) → a operadora responsável pelo cartão (quem atendeu). Vários cartões: o que entrou por último antes da venda.
+    Só quando as outras duas não acharam a venda (se acharam, a linha ganha o link do cartão). As mesmas regras (já com operador fica,
+    proibido incluir). Na tela, link para o atendimento no Kommo (lead_id, SQL 60).
 Grava em validacao_televendas (SQL 52). A API do Movere NÃO grava operador (conferido no Swagger em 08/12/2026); quem coloca é a rotina 348
 (pela tela, robô em preparação). Registro público: só contagens. Sem gravar: DRY_RUN=1.
 Segredos: ANALYTICS_LOGIN, ANALYTICS_SENHA, SUPABASE_SERVICE_KEY, MOVERE_API_*.
@@ -31,6 +35,7 @@ DRY = os.environ.get("DRY_RUN") == "1"
 DIAS_VENDAS = 7                       # vendas dos últimos 7 dias (TI, 08/12/2026)
 TIPOS_VAREJO = {1, 11}                # tipo de preço VAREJO (rotina 440)
 REL_COT, DASH_COT = 782403, 782276    # cotações do televendas (as mesmas das Ligações e da seção 12)
+DIAS_KOMMO = 60                       # 💬 compra até 60 dias depois de entrar no Kommo conta para a operadora do cartão (TI, 11/12/2026)
 
 
 def inicio_janela(hoje: date) -> date:
@@ -108,14 +113,47 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
     return pend, resol, dict(cont)
 
 
-def juntar(pend_tel: list, pend_cod: list) -> list:
-    """A mesma venda nas duas validações ("ambos"): vale a operadora que VENDEU primeiro para o cliente (TI, 08/12/2026), com a cotação junto."""
+def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: date):
+    """leads = [{lead_id, entrou, op, tels}] (cartões do Kommo com operadora reconhecida) → (pendentes, resolvidas, contagens) da validação
+    via Kommo: venda de 0 a DIAS_KOMMO dias depois de o cliente entrar no Kommo; vale o cartão que entrou por último antes da venda."""
+    por_tel = defaultdict(list)
+    for l in leads:
+        if l.get("op") and l.get("entrou"):
+            for t in l["tels"]:
+                por_tel[t].append(l)
+    cont = defaultdict(int)
+    vendas = _juntar_notas(notas, ini_v, fim_v)
+    pend, resol = [], []
+    for k, v in vendas.items():
+        cands = [l for t in v["tels"] for l in por_tel.get(t, []) if l["entrou"] <= v["dia"] <= l["entrou"] + timedelta(days=DIAS_KOMMO)]
+        if not cands:
+            continue
+        cont["batem"] += 1
+        if str((os_info.get(k) or {}).get("op") or "").strip() not in ("", "0", "None"):
+            cont["ja_tem_operador"] += 1
+            resol.append({"loja_cod": k[0], "os": k[1]})
+            continue
+        l = max(cands, key=lambda l: (l["entrou"], l["lead_id"]))     # o atendimento mais recente antes da venda
+        cont["proibido" if v.get("motivo") else "sem_operador"] += 1
+        pend.append(_linha(k, v, os_info.get(k), l["op"], {"validacao": "kommo", "lead_id": l["lead_id"], "lead_dia": l["entrou"].isoformat()}))
+    return pend, resol, dict(cont)
+
+
+def juntar(pend_tel: list, pend_cod: list, pend_kommo: list = ()) -> list:
+    """A mesma venda nas duas validações ("ambos"): vale a operadora que VENDEU primeiro para o cliente (TI, 08/12/2026), com a cotação junto.
+    💬 Kommo: só entra a venda que as outras duas não acharam; se acharam, a linha ganha o link do cartão do Kommo (TI, 11/12/2026)."""
     por = {(p["loja_cod"], p["os"]): dict(p, validacao="telefone") for p in pend_tel}
     for p in pend_cod:
         k = (p["loja_cod"], p["os"])
         if k in por:
             por[k].update(validacao="ambos", operador_cod=p["operador_cod"], operador_nome=p["operador_nome"],
                           ref_os=p["ref_os"], ref_nota=p["ref_nota"], ref_dia=p["ref_dia"], ref_loja=p["ref_loja"])
+        else:
+            por[k] = p
+    for p in pend_kommo:
+        k = (p["loja_cod"], p["os"])
+        if k in por:
+            por[k].update(lead_id=p["lead_id"], lead_dia=p["lead_dia"])
         else:
             por[k] = p
     return list(por.values())
@@ -237,6 +275,32 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
     return convertidas, os_info, notas, ant, genericos
 
 
+def ler_kommo(cli, token: str, desde: date, operadores: list) -> list:
+    """Cartões do Funil Principal do Kommo criados desde `desde` (fora os que estão nas etapas de disparo) com a operadora responsável
+    reconhecida e os 8 últimos dígitos dos telefones. Nada de nome nem telefone vai para o banco ou para o registro."""
+    import funil_televendas as ft
+    import inteligencia_mercado as im
+    import ligacoes_lojas as ll
+    k = im.Kommo(cli, token)
+    users = {u["id"]: u.get("name") or "" for u in k.todas("/users", "users")}
+    brutos = [l for l in k.todas(f"/leads?filter%5Bcreated_at%5D%5Bfrom%5D={im._ts(desde)}&filter%5Bpipeline_id%5D={ll.FUNIL}&with=contacts", "leads")
+              if l.get("pipeline_id") == ll.FUNIL and l.get("status_id") not in ft.DISPARO]
+    ops = {uid: operador_da_cotacao(n, operadores) for uid, n in users.items()}
+    leads, sem_op = [], 0
+    for l in brutos:
+        op = ops.get(l.get("responsible_user_id"))
+        if not op:
+            sem_op += 1
+            continue
+        leads.append({"lead_id": l["id"], "entrou": im._dia(l.get("created_at")), "op": op,
+                      "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
+    tel = im.telefones(k, {c for l in leads for c in l["_cids"]})
+    for l in leads:
+        l["tels"] = set().union(*[tel.get(c, set()) for c in l.pop("_cids")] or [set()])
+    print(f"💬 Kommo: {len(brutos)} cartões desde {desde:%d/%m} · {len(leads)} com operadora do televendas responsável · {sem_op} com outra pessoa")
+    return leads
+
+
 def inicio_com_pendentes(ini_v: date, dias_pendentes: list, hoje: date) -> date:
     """A janela das vendas volta até a venda mais antiga ainda "para lançar"/"erro" (até 30 dias): assim a venda que saiu dos 7 dias
     antes de ser lançada é conferida de novo pela regra e o robô da 348 lança (TI, 08/12/2026: 2 vendas de 01/12 ficaram paradas)."""
@@ -285,14 +349,24 @@ def main() -> int:
         convertidas, os_info, notas, ant, genericos = ler_movere(ini_cot, ini_v, fim_v, tc.OPERADORES)
         p1, r1, c1 = cruzar_validacao(cots, convertidas, os_info, notas, ini_v, fim_v)
         p2, r2, c2 = cruzar_codigo(ant, genericos, os_info, notas, ini_v, fim_v)
-        for nome, p_, c_ in (("📞 8 dígitos (cotação)", p1, c1), ("🪪 código do cliente (venda anterior)", p2, c2)):
+        p3, r3, c3 = [], [], {}
+        tok_k = os.environ.get("KOMMO_TOKEN", "").strip()
+        if tok_k:
+            try:
+                p3, r3, c3 = cruzar_kommo(ler_kommo(cli, tok_k, ini_v - timedelta(days=DIAS_KOMMO), tc.OPERADORES), os_info, notas, ini_v, fim_v)
+            except Exception as e:
+                print(f"⚠️ Validação via Kommo: {type(e).__name__}: {str(e)[:120]} (segue com as outras duas)")
+        else:
+            print("ℹ️ Sem o segredo KOMMO_TOKEN: a validação via Kommo fica de fora")
+        for nome, p_, c_ in (("📞 8 dígitos (cotação)", p1, c1), ("🪪 código do cliente (venda anterior)", p2, c2), ("💬 via Kommo (60 dias)", p3, c3)):
             print(f"📊 {nome}: batem {c_.get('batem', 0)} · já com operador {c_.get('ja_tem_operador', 0)} · SEM operador (para validar): "
                   f"{c_.get('sem_operador', 0)} · R$ {sum(p['valor'] for p in p_ if p.get('situacao') != 'proibido'):,.2f} · "
                   f"🚫 proibido incluir (não conta no Varejo): {c_.get('proibido', 0)}")
-        pend = juntar(p1, p2)
-        resol = [r for r in {(x["loja_cod"], x["os"]): x for x in r1 + r2}.values()]
+        pend = juntar(p1, p2, p3)
+        resol = [r for r in {(x["loja_cod"], x["os"]): x for x in r1 + r2 + r3}.values()]
         ok = [p for p in pend if p.get("situacao") != "proibido"]
-        print(f"📊 lista: {len(ok)} vendas para validar (nas duas: {sum(1 for p in ok if p['validacao'] == 'ambos')}) · "
+        print(f"📊 lista: {len(ok)} vendas para validar (nas duas: {sum(1 for p in ok if p['validacao'] == 'ambos')} · só via Kommo: "
+              f"{sum(1 for p in ok if p['validacao'] == 'kommo')} · com cartão do Kommo: {sum(1 for p in ok if p.get('lead_id'))}) · "
               f"R$ {sum(p['valor'] for p in ok):,.2f} · 🚫 proibido incluir: {len(pend) - len(ok)}")
         if DRY:
             print("TESTE: nada foi gravado."); return 0
