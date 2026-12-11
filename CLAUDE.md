@@ -934,8 +934,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar.
   **💬 Validação via sistema Kommo** (TI, 11/12/2026; SQL **`60_validacao_kommo.sql`**: `lead_id`, `lead_dia`, `validacao` = 'kommo'; rodado): o
   cliente entrou no Kommo (Funil Principal, data de criação do cartão; fora as etapas de disparo) e comprou na loja em até **60 dias** (`DIAS_KOMMO`)
-  → a operadora **responsável pelo cartão** (`responsible_user_id` → `/users` → `OPERADORES` por `casar_nome`); vários cartões: o que entrou por
-  último antes da venda (`cruzar_kommo`, `ler_kommo`). Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
+  → a operadora **responsável pelo cartão** (`responsible_user_id` → `/users` → `OPERADORES` por `casar_nome`); **duas operadoras** (TI, 11/12/2026): vale a
+  que FEZ O ORÇAMENTO (cotação do televendas pelo telefone até o dia da venda), senão a que recebeu o cliente PRIMEIRO (cartão mais antigo)
+  (`cruzar_kommo`, `ler_kommo`). Conferência de outro período à mão: entrada `vendas_desde` (dd/mm/aaaa) do workflow; a tela mostra o mês todo
+  (`inicioLista`: dia 1º ou 7 dias atrás, o que vier antes). Conferência de 01 a 11/12/2026 (teste): 371 vendas batem, 318 já com operador,
+  36 para validar (R$ 43.716,27), 17 proibidas, nenhum caso de duas operadoras. Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
   `lead_id` (operadora continua a delas). Mesmas regras (já com operador, proibido incluir) e o robô da 348 lança igual. Tela: 3ª aba "💬 Validação
   via sistema Kommo (atendimento → venda concluída na loja)" com "Entrou no Kommo" e **🔗 cartão Nº** (abre o atendimento); nas outras abas o link
   aparece embaixo da referência. Segredo `KOMMO_TOKEN` no validacao-televendas.yml. 1º teste (11/12/2026): 28.722 cartões desde 06/10 (28.701 com
