@@ -25,22 +25,20 @@ async def main():
         respostas.clear()
         abas = await pg.evaluate("() => [...document.querySelectorAll('a,li,span,div')].filter(e=>e.offsetParent && /^(Relatório|Gestão de Serviços|Acompanhamento de Call Center)$/.test(e.innerText.trim())).map(e=>e.tagName+':'+e.innerText.trim())")
         print("abas visíveis:", abas[:10])
-        menu = await pg.evaluate("() => [...document.querySelectorAll('a,li,span,div,input')].filter(e=>e.offsetParent && e.children.length<3 && (e.innerText||e.value||'').trim().length<40 && (e.innerText||e.value||'').trim()).map(e=>e.tagName+':'+(e.innerText||e.value).trim())")
-        print("textos visíveis:", sorted(set(menu))[:60])
-        for t in ("Relatórios", "Relatório"):
-            try:
-                await pg.locator(f"text='{t}' >> visible=true").first.click(timeout=10000); await pg.wait_for_timeout(3000)
-            except Exception as e:
-                print("não cliquei em", t, type(e).__name__)
-        vis = await pg.evaluate("() => [...document.querySelectorAll('input,select')].filter(e=>e.offsetParent).map(e=>e.tagName+'#'+e.id+':'+e.type)")
-        print("campos visíveis:", vis[:30])
-        ini = pg.locator("input[id^='txtDataInicial']:visible").first; fim = pg.locator("input[id^='txtDataFinal']:visible").first
-        print("datas visíveis:", await pg.locator("input[id^='txtDataInicial']:visible").count())
-        await ini.fill("09/12/2026"); await fim.fill("10/12/2026")
-        sel = pg.locator("select:visible").first
-        print("selects visíveis:", await pg.locator("select:visible").count())
-        await sel.select_option(label="Cotação")
-        await pg.locator("text=Executar").first.click()
+        for t in ("Relatórios",):
+            await pg.locator(f"text='{t}' >> visible=true").first.click(timeout=15000); await pg.wait_for_timeout(4000)
+        respostas.clear()
+        for id_, v in (("dpDataInicial", "09/12/2026"), ("dpDataFinal", "10/12/2026")):
+            el = pg.locator(f"#{id_}"); await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
+        # select escondido (select2) com a opção Cotação
+        ok = await pg.evaluate("""() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text.trim()==='Cotação'));
+            if (!s) return 'sem select'; const o = [...s.options].find(o => o.text.trim()==='Cotação'); s.value = o.value;
+            s.dispatchEvent(new Event('change', {bubbles:true})); if (window.jQuery) jQuery(s).trigger('change'); return 'ok ' + o.value; }""")
+        print("Cotação escolhida:", ok)
+        await pg.wait_for_timeout(1000)
+        bt = pg.locator("input[type=button][value='Executar']:visible, button:has-text('Executar'):visible, a:has-text('Executar'):visible").first
+        print("botão Executar:", await bt.count())
+        await bt.click()
         await pg.wait_for_timeout(20000)
         for r in respostas: print("XHR", r[0], r[1], "| corpo:", (r[2] or "")[:300].replace("\n", " "), "|", str(r[3])[:900])
         heads = await pg.evaluate("() => [...document.querySelectorAll('table')].filter(t=>t.offsetParent).map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tbody tr').length}))")
