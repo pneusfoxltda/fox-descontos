@@ -232,9 +232,27 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
                 tel_por_cod[str(cl.get("idclifor")).strip()] |= tels8(cl.get("fonecelular"), cl.get("fonecom"))
     notas = [n for n in notas if n["dia"]]
     genericos = {c for c, ts in tel_por_cod.items() if len(ts) > 5} | {"0", "1"}   # "consumidor final" e afins
-    print(f"🧾 API do Movere: {len(convertidas)} cotações viraram O.S. · {len(os_info)} O.S. · {len(notas)} notas de venda em {DIAS_VENDAS} dias"
+    print(f"🧾 API do Movere: {len(convertidas)} cotações viraram O.S. · {len(os_info)} O.S. · {len(notas)} notas de venda desde {ini_v:%d/%m}"
           f" · {len(ant)} clientes com venda do televendas · {len(genericos)} códigos genéricos fora")
     return convertidas, os_info, notas, ant, genericos
+
+
+def inicio_com_pendentes(ini_v: date, dias_pendentes: list, hoje: date) -> date:
+    """A janela das vendas volta até a venda mais antiga ainda "para lançar"/"erro" (até 30 dias): assim a venda que saiu dos 7 dias
+    antes de ser lançada é conferida de novo pela regra e o robô da 348 lança (TI, 08/12/2026: 2 vendas de 01/12 ficaram paradas)."""
+    limite = hoje - timedelta(days=30)
+    ds = [d for d in dias_pendentes if d and limite <= d < ini_v]
+    return min(ds) if ds else ini_v
+
+
+def dias_pendentes(cli, chave) -> list:
+    try:
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=dia&situacao=in.(pendente,erro)",
+                    headers=cv._sb_headers(chave))
+        r.raise_for_status()
+        return [date.fromisoformat(x["dia"]) for x in r.json() if x.get("dia")]
+    except Exception as e:
+        print(f"ℹ️ Não li as vendas ainda para lançar ({type(e).__name__}): sigo com os {DIAS_VENDAS} dias"); return []
 
 
 def gravar(cli, chave, pend, resol):
@@ -258,6 +276,10 @@ def main() -> int:
         print("❌ Faltam segredos"); return 1
     print(f"🔎 Cotações do televendas de {ini_cot:%d/%m/%Y} a {hoje:%d/%m/%Y} × vendas do Varejo de {ini_v:%d/%m} a {fim_v:%d/%m}")
     with httpx.Client(timeout=180) as cli:
+        ini_p = inicio_com_pendentes(ini_v, dias_pendentes(cli, seg["SUPABASE_SERVICE_KEY"]), hoje)
+        if ini_p < ini_v:
+            print(f"⏪ Ainda há venda para lançar desde {ini_p:%d/%m}: as vendas são lidas desde esse dia")
+            ini_v = ini_p
         cots = ler_cotacoes(cli, seg, ini_cot, hoje, tc.OPERADORES)
         print(f"📄 {len(cots)} cotações do televendas · {sum(1 for c in cots if c['op'])} com operadora reconhecida")
         convertidas, os_info, notas, ant, genericos = ler_movere(ini_cot, ini_v, fim_v, tc.OPERADORES)

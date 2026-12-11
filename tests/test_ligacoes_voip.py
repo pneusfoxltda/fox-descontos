@@ -54,3 +54,13 @@ assert lv.ler_relatorio_dc("<html>Faça o login</html>", "NO ANSWER") == []
 os.environ.pop("DIRECTCALL_USUARIO", None)
 assert lv.directcall_token(None) is None                               # sem os segredos: Rio Branco fica de fora
 print("✅ test_ligacoes_voip: tudo certo")
+
+# ── API oficial da Directcall (/extrato/list, liberada em 09/12/2026) ──
+ext = {"status": "ok", "paginas": 1, "chamadas": [
+    {"origem_numero": "5568999990001", "data_inicio": "2026-12-08 12:53:27", "motivo_desligamento": "Destino não atendeu"},
+    {"origem_numero": "5568999990002", "data_inicio": "data ruim"}]}
+x = lv.ler_extrato_dc(lv._linhas_extrato(ext), "NO ANSWER")
+assert len(x) == 1 and x[0]["callDate"] == "2026-12-08T10:53:27" and lv.telefone(x[0]["source"]) == "68999990001"
+assert lv.loja_do_tronco(x[0]["cdrTrunk"]["name"]) == "XAPURI"
+assert lv._linhas_extrato({"status": "ok", "msg": "Para habilitar este recurso entre em contato"}) == []
+print("ok extrato oficial Directcall")

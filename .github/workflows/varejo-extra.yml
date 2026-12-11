@@ -1,0 +1,155 @@
+name: Varejo (horários extras)
+
+# Varejo sozinho (TI, 09/12/2026). Seg a sáb o Varejo roda junto com o Sync (16h30 e 17h30 também são do Sync agora).
+# Este robô fica só para o DOMINGO 6h40: rodada completa (mês até ontem, "ontem" = sábado, hoje e a conferência com o BI), pronta às 7h,
+# disparado pelo cron-job.org (o cron abaixo é a reserva). À mão: entrada "modo" (e "esperar" para começar numa hora).
+on:
+  schedule:
+    - cron: '40 10 * * 0'        # domingo 6h40
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Deixe vazio (o robô decide pela hora). completo = mês inteiro + conferência · hoje = só as vendas de hoje'
+        type: string
+        default: ''
+      esperar:
+        description: 'Hora de Porto Velho para começar (ex.: 16:25). O Sync chama este robô e ele espera a hora. Vazio = agora'
+        type: string
+        default: ''
+
+jobs:
+  hora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    outputs:
+      modo: ${{ steps.h.outputs.modo }}
+      fechar: ${{ steps.h.outputs.fechar }}
+    steps:
+      - name: Horário desta rodada (Porto Velho)
+        id: h
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODO_MAO: ${{ inputs.modo }}
+          ESPERAR: ${{ inputs.esperar }}
+        run: |
+          INICIO=$(gh api "repos/${{ github.repository }}/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || date -u +%FT%TZ)
+          if [ -n "$ESPERAR" ]; then
+            # espera a hora pedida (hoje, em Porto Velho), no máximo 60 min; a hora da rodada passa a ser essa
+            ALVO=$(TZ=America/Porto_Velho date -d "$(TZ=America/Porto_Velho date +%F) $ESPERAR" +%s 2>/dev/null || echo 0)
+            FALTA=$(( ALVO - $(date +%s) ))
+            if [ "$FALTA" -gt 3600 ]; then echo "Hora pedida longe demais ($ESPERAR): começo agora"; FALTA=0; fi
+            if [ "$FALTA" -gt 0 ]; then echo "Esperando até $ESPERAR (${FALTA}s)"; sleep "$FALTA"; fi
+            INICIO=$(date -u +%FT%TZ)
+          fi
+          H=$(TZ=America/Porto_Velho date -d "$INICIO" +%-H); M=$(TZ=America/Porto_Velho date -d "$INICIO" +%-M)
+          DOW=$(TZ=America/Porto_Velho date -d "$INICIO" +%u)
+          # domingo: rodada completa (fecha o sábado) · seg a sex 18h15 ou mais: a das 18h30 e depois o fechamento · o resto: só o hoje
+          MODO=hoje; FE=false
+          if [ "$DOW" = "7" ]; then MODO=completo; fi
+          if [ "$DOW" -le 5 ] && { [ "$H" -gt 18 ] || { [ "$H" = "18" ] && [ "$M" -ge 15 ]; }; }; then FE=true; fi
+          if [ -n "$MODO_MAO" ]; then MODO="$MODO_MAO"; FE=false; fi
+          echo "modo=$MODO" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
+          echo "Porto Velho: dia $DOW, ${H}h${M} · Varejo: $MODO · fechamento depois: $FE"
+
+  varejo:
+    needs: hora
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: "Situação: Varejo atualizando"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo rodando
+      - name: Cadastro de pneus de carro (guardado entre rodadas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}
+          restore-keys: cadastro-carro-
+      - name: Varejo pela API
+        id: api
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+          # 1ª do dia (6h55, pronta às 7h): completo (mês + conferência com o BI, até ontem); nas outras horas só o hoje
+          MODO: ${{ needs.hora.outputs.modo }}
+        run: python resultados_varejo.py
+      - name: Reserva pela rotina 553 (só se a API falhou)
+        id: res
+        if: steps.api.outcome != 'success'
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MODO: ${{ needs.hora.outputs.modo }}
+        run: |
+          playwright install --with-deps chromium
+          python resultados_varejo.py
+      - name: "Situação: Varejo terminou"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo ${{ (steps.api.outcome == 'success' || steps.res.outcome == 'success') && 'ok' || 'erro' }}
+
+  fech-varejo:
+    needs: [hora, varejo]
+    if: always() && needs.hora.outputs.fechar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency: { group: resultados-varejo-rodada, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install playwright beautifulsoup4 httpx holidays cryptography
+      - name: Cadastro de pneus de carro (guardado entre rodadas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-f
+          restore-keys: cadastro-carro-
+      - name: "Situação: varejo atualizando (fechamento)"
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo rodando
+      - name: Fechamento do Varejo (mês inteiro)
+        id: fech_vj
+        env:
+          PYTHONUNBUFFERED: '1'
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SO_API: '1'
+          MODO: completo
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+        run: python resultados_varejo.py
+      - name: "Situação: varejo terminou (fechamento)"
+        if: always()
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python status_rodada.py varejo ${{ steps.fech_vj.outcome == 'success' && 'ok' || 'erro' }}
+

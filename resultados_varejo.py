@@ -301,15 +301,28 @@ def cadastro_carro(cli, tok) -> set:
     """Códigos dos itens que a API mostra no cadastro = pneus de carro (os "Itens Participantes" da R1210).
     Guardado em .cache (actions/cache) e relido da API 1x por dia: são ~32 páginas a cada leitura (TI, 30/11/2026)."""
     import json
+    guardada = set()
     try:
         with open(CACHE_CAD) as f:
             c = json.load(f)
-        if c.get("dia") == datetime.now(TZ).date().isoformat() and c.get("itens"):
-            return set(c["itens"])
+        if c.get("itens"):
+            guardada = set(c["itens"])
+            if c.get("dia") == datetime.now(TZ).date().isoformat():
+                return guardada
     except Exception:
         pass
-    cods = _cadastro_api(cli, tok)
     reserva = cadastro_reserva()
+    try:
+        cods = _cadastro_api(cli, tok)
+    except Exception as e:
+        # 09/12/2026: o Movere caiu e a API respondeu 400/503 no meio do cadastro (página 41, 109, 201…); a Validação parou inteira.
+        # O cadastro muda pouco: segue com a última lista guardada (cache de outro dia) ou a do repositório, sem gravar por cima.
+        uso = guardada or reserva
+        print(f"⚠️ Não li o cadastro de pneus de carro na API ({type(e).__name__}): sigo com a lista "
+              f"{'guardada da última rodada' if guardada else 'do repositório'} ({len(uso)} itens)")
+        if not uso:
+            raise
+        return uso
     # 01/12/2026: a API passou a devolver 49.912 itens (eram ~3.100): com isso tudo virava "pneu de carro". Se vier muito
     # maior que a lista guardada, usa a guardada (varejo_cadastro_carro.json) e avisa.
     if reserva and len(cods) > 2 * len(reserva):

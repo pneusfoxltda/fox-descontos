@@ -24,6 +24,15 @@ tokens), dados bancários nem a lista de IPs das lojas.
 
 Hospedagem: **Vercel** (projeto `fox-descontos`, plano Hobby, publica a branch `main`).
 Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
+**Horário ATUAL (TI, 09/12/2026, "tudo junto"; vale sobre os textos de horário mais abaixo):** o **cron-job.org** (chave clássica
+`cron-televendas` da conta pneusfoxltda, escopos repo + workflow; o TI entra no cron-job.org) dispara SÓ o Sync: **seg–sex 6h40 (completa),
+7h45 … 15h45, 16h25, 16h45, 17h25, 17h45, 18h25 (reforço, pronta 18h30) e 18h55 (a ÚLTIMA, pronta 19h, depois o fechamento do mês de
+Televendas, Varejo e Atacado)** · **sáb 6h40, 7h45 … 11h45, 12h25 (12h30) e 12h55 (a última, 13h)**. Em TODA rodada atualizam juntos:
+Televendas, Varejo, Atacado/GM, ligações não atendidas (jobs do Sync) e, acordados pelo `acordar-robos`: Descontos, Validação (+ 348),
+Ligações das lojas e Funil. Com hora própria: Avisos (acordados pelas :45 de 7/9/11/13/15/17h) e Seção 12 (6h40 e 23h chamada pela última).
+Domingo pelo cron-job.org: Varejo completo 6h40 (`varejo-extra.yml`, só domingo agora), Seção 12 23h (sáb e dom), e Validação sáb 17h45.
+Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`.
+`status-rodada.js` `prontas`: 7h … 18h, 16h30, 17h30, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; domingo só o Varejo às 7h).
 **Horário dos robôs**: o horário agendado do GitHub atrasa horas ou pula (23/11: a rodada das 7h não
 aconteceu). O `sync-televendas.yml` é disparado de fora, em ponto (seg–sáb, :45), e no fim acorda os
 outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, não a de quando terminou; em 24/11 ele passou das 7h e pulou as Ligações).
@@ -457,6 +466,32 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Na lista só ficam os 5 dias de cotação mais recentes** (`DIAS_NA_LISTA`), menos os **agendados**.
   O **Dashboard usa tudo** (decisão do TI) e tem a "Divisão por vendedor". Períodos: **1 dia** (a lista que
   entrou hoje = último dia de cotação), 7, 15, 30 dias e Este mês; botão "↻ Atualizar" com a hora da última busca.
+- **Visão no Dashboard das Ligações** (TI, 09/12/2026; **embaixo de tudo**, no lugar das "Análises": regra do TI = melhoria nova do Dashboard vai lá embaixo, o que já existia fica em cima; `visaoLoja`/`visaoRede` no
+  ligacoes.html): **Jonathan/admin com "Todas as lojas" = 🌐 Visão da rede** (nota de disciplina 0–100 por loja = trabalhou 35 + 1º contato no
+  prazo 30 + ligações não atendidas retornadas 20 + registrou a venda 15, sem dado a parte sai e os pesos se ajustam; ranking com 🟢🟡🔴 do prazo;
+  previsão = clientes dos últimos 7 dias em aberto × conversão real da loja em 30 dias (10+ fechados), faixa de 95% e valor pelo valor médio;
+  semana × semana passada com ▲▼; alertas: loja < 30%, ligação sem retorno > 1 h, vendedor com 10+ em aberto) · **gerente da loja, ou uma loja
+  escolhida = 🏪 minha loja hoje** (entraram hoje, ritmo × esperado 0% às 8h → 100% às 17h, 1º contato no prazo, vendas, previsão; ação agora:
+  ligações sem retorno > 1 h, agendados de hoje, atrasados, maiores valores sem contato, 3ª tentativa → WhatsApp; por vendedor: fila, parados
+  +24 h, 1º contato, no prazo, conversão, registrou hoje; 7 dias de % trabalhado e % que virou venda; motivos de perda; vendas não registradas).
+  **Previsão separada** (TI, 09/12/2026; `previsao`): **orçamentos em aberto** (cotação da loja sem venda/O.S. e não perdida) e **ligações não
+  atendidas em aberto**, cada grupo com a SUA conversão de 30 dias (10+ fechados); valor provável = Σ valor dos orçamentos em aberto × conversão;
+  na rede: colunas Orçamentos em aberto · Valor · Conversão · Ligações em aberto · Conversão · Vendas prováveis · Valor provável, números clicáveis.
+  **Prazo do 1º contato** (`PRAZO_H`): ligação não atendida 1 h, cotação 24 h, contado de `criado_em`. Cada visão tem "ℹ️ Como é calculado".
+  **Clicar para entender o ocorrido** (TI, 09/12/2026): nome do cliente (`a.cli`) → se ainda está nos 5 dias da lista (`naLista`) abre na Lista
+  (`FE_LIG.abrirCliente`); se já saiu, abre a **ficha** (`fichaCliente`: loja, responsável, origem, cotação, valor, entrou, situação, 1º contato no
+  prazo e o histórico inteiro lido na hora). Vendedor (`a.vnd`) → lista dos clientes dele no período; loja (`a.lj`) → a visão "minha loja" daquela
+  loja; alerta de ligações sem retorno → a lista delas. **Data início e data fim** no topo do Dashboard (`periodo = "faixa"`, `faixa.de/ate`,
+  `fimPeriodo()`; mínimo 01/12/2026): o Dashboard é o histórico geral (não só os 5 dias da lista); se a faixa começa antes do que foi carregado,
+  `DIAS` (agora `let`) cresce e a página busca de novo. **Datas só aplicam no botão "Ver"** (TI, 09/12/2026: digitar o ano aplicava no meio, "0020") e são conferidas (entre 01/12/2026 e hoje); atalhos **Ontem · Esta semana · Semana passada**.
+- **Dashboard com todas as lojas e todos os vendedores** (TI, 09/12/2026): o quadro "Lojas" mostra as 8 lojas (`ENDERECO_LOJA`) mesmo sem
+  cliente no período ("sem clientes no período", no fim) para quem vê todas; a "Divisão por vendedor" mostra todos os vendedores ativos de
+  `vendedores_da_loja` (🏖️ de férias; "não recebeu cliente no período"), respeitando o filtro de loja.
+- **Ligações mais rápidas** (TI, 09/12/2026: lista e Dashboard ficavam em "Carregando…"; SQL **`54_ligacoes_rapidas.sql`**): a regra de quem vê
+  chamava `eh_gerente_da_loja(loja)` linha por linha; agora `(select ve_todas_ligacoes()) or responsavel_id = (select auth.uid()) or loja =
+  (select loja_que_gerencio())` (o banco pergunta 1 vez por consulta), histórico igual, + índices `ligacoes_data_cotacao_idx` e
+  `ligacoes_responsavel_idx`. Quem vê o quê não mudou (testado no Postgres local). Na página, `buscarTudo` pede o total na 1ª parte e as outras
+  partes de 1000 vêm de 4 em 4 ao mesmo tempo.
 - **`/admin`** (`public/admin.html`, só admin): cadastrar pessoa com função (vendedor / gerente da
   loja / gerente de todas), primeiro nome e loja; lote "Nome; e-mail; LOJA; função" com botão que
   preenche a equipe da Matriz + Jonathan; tabela para mudar função, primeiro nome, loja, férias e
@@ -537,7 +572,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   dataFim/…/qtd_por_pagina/1000`, documentado em "Histórico de Telefonia na sua aplicação - HELPER") entrega a tabela; `ler_relatorio_dc`
   lê as colunas Origem Número e Data Inicio. "Destino não atendeu" e "Destino indisponível" = não atendida; as atendidas (`ligacoes-recebidas`)
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
-  Sem os segredos, Rio Branco fica de fora sem erro. Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
+  Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
@@ -617,6 +652,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - Conferido em 24/11/2026 (01 a 21/11): 6 lojas batem no centavo com o Analytics; a diferença das outras é REVENDA
   (devoluções/vendas de clientes com segmento REVENDA). Segmento REVENDA não existe como filtro na 553 (procurado nas 21 listas).
 
+- **Horários a mais só do Varejo** (TI, 08/12/2026; workflow **`varejo-extra.yml`**: seg–sex chamado pelo `acordar-robos` do Sync das 15h45/16h45/17h45 com a entrada `esperar=HH:25` (espera a hora; o TI não precisa mexer no serviço externo); domingo 6h40 só pelo cron; crons de seg–sex de reserva):
+  seg–sex **16h25, 17h25 e 18h25** (prontos 16h30, 17h30, 18h30; só o hoje) e, depois da das 18h25, o **fechamento** (mês inteiro até hoje);
+  **domingo 6h40** rodada completa (mês até ontem, "ontem" = sábado, hoje e conferência com o BI), pronta às 7h. O Sync continua atualizando o
+  Varejo nas horas dele; o fechamento do Varejo de seg–sex saiu do Sync (`fech-varejo` só no sábado, saída `dia`). `status-rodada.js`:
+  `prontas(dow, sistema)` com 16h30/17h30/18h30 e domingo 7h no Varejo; `rotulo` :20–:29 → "h30".
 - **Situação da atualização nas telas** (TI, 02/12/2026; SQL **`41_robo_status.sql`**, tabela `robo_status`, uma linha por sistema:
   televendas · varejo · atacado; só horários, leitura aberta, só o robô grava): o `sync-televendas.yml` marca "rodando" no começo de cada
   job (sync, varejo, atacado) e "ok"/"erro" no fim (`if: always()`, ok = API ou a reserva 553 deu certo) com `status_rodada.py`.
@@ -625,6 +665,113 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Atualização das 17h45 com erro · números de 15h52**. "Rodando" há mais de 45 min = erro (travou). Próxima: seg–sex 7h45…17h45, sáb
   7h45…11h45 (`proxima()`; mudou horário dos robôs: mudar lá também). Sem o SQL 41 não aparece nada.
   **Varejo · coluna "Pneus mês"** de volta, só o número (TI, 02/12/2026), ao lado do "Mês" (loja, vendedor e total).
+
+## 🏷️ Preços e estoque — branch `precos-estoque`
+
+- Pedido do TI (09/12/2026, Movere fora do ar): página **`/precos`** (`public/precos.html`, rewrite no `middleware.js`, bloco "Preços e estoque"
+  no FOXNET; pede login ATIVO): digita a medida (185/65R15, 185 65 15, 1856515, "pirelli 185/65") e aparecem os pneus de cada loja com o
+  **estoque** e o **preço da tabela VAREJO** (a da equipe do Jonathan e do televendas). Filtro por loja (abre na loja da pessoa) e "Só com
+  estoque" (padrão; a página carrega só os ~2 mil com estoque; sem estoque busca a medida no banco). Mostra a hora da cópia; mais de 3 h = aviso
+  amarelo "o Movere pode estar fora" (**só o admin geral vê**, TI 11/12/2026: as lojas não veem esse aviso nem o "Cópia mais antiga em").
+- Robô **`precos_estoque.py`** (workflow `precos-estoque.yml`, acordado pelo Sync **em toda rodada de resultados**, de hora em hora desde 11/12/2026 (antes 6h40 e as :45 de 9/11/13/15/17h); ~2 min com a API normal, ~7 min no 1º do dia com as marcas): API Movere
+  Inteligente **`/api/ProdutosConsultaAvancada`** (codigoLoja + descricaoItem obrigatórios; ~1 min por pedido, qualquer tamanho; a busca "PNEU"
+  NÃO serve, só 34 de 425 itens tinham medida) por aro **R13 … R22** × 8 lojas (`LOJAS_VAREJO`), 4 pedidos ao mesmo tempo; fica com os itens com
+  medida no nome. Campos: codigoItem, descricao, estoque ("4,000"), precosVendaPorTabela (tabela 1 = VAREJO). **O preço de custo (`precoCusto`)
+  vem na API e NUNCA é guardado nem impresso.** Loja com pedido que falhou fica com a cópia anterior. 1º teste (09/12): ~3.570 pneus por loja,
+  186 a 313 com estoque, ~300 sem preço de Varejo. Com o Movere fora (09/12 à tarde) a API respondia só login e listas simples: as consultas de
+  produto/estoque/preço ficavam sem resposta. SQL **`55_precos_estoque.sql`** (tabela `precos_estoque`, chave loja_cod + codigo_item, lê quem tem
+  `perfil_ativo()`). Testes: `python tests/test_precos_estoque.py`. A API tem também `/api/EstoquesDeItens` e `/api/PrecosDeItensPorEstabelecimentos`
+  (paginadas; não responderam em 4 min) e `/api/TabelasDePrecos` agora traz as 16 tabelas.
+- **Todos os produtos** (TI, 10/12/2026: "todos os produtos que a API consegue", com descrição, CBA, estoque e o **valor bruto** = preço de venda
+  da tabela VAREJO, o cadastrado na rotina 427, sem desconto; o custo NÃO): `descricaoItem="%"` devolve o cadastro inteiro da loja (~47 mil itens,
+  20 mil por página, ~30 s a 4 min por página); o robô guarda só o que tem estoque OU preço de Varejo (~25 mil por loja, ~200 mil linhas, ~15 min a
+  rodada; 3 tentativas de 600 s por pedido, C.AUTO PVH passou de 400 s no teste). Pneu ganha `medida`; os outros ficam com medida vazia. Página:
+  busca pela medida, pelo nome (palavras, sem acento) ou pelo CBA (só números); carrega na hora só os com estoque (~12 mil, 4 partes ao mesmo
+  tempo) e, com "Só com estoque" desmarcado, busca no banco (`buscarServidor`: medida, codigo_item ou ilike na descrição). Pneus agrupados pela
+  medida; outros produtos um quadro por produto (nome + CBA). SQL 55 ganhou os índices `precos_estoque_codigo_idx` e `precos_estoque_com_estoque_idx`.
+- **Em teste: só o admin** (TI, 10/12/2026; SQL 55 rodado; SQL **`56_precos_so_admin.sql`**: regra `eh_admin()`; na página `SO_ADMIN = true`
+  mostra "Esta página ainda está em teste" para os outros). Para liberar a todos com login ativo: `SO_ADMIN = false` e a regra do SQL 55 de novo.
+  Decisão do TI: **login de cada pessoa** (não login por loja nem página aberta: a trava de IP protege a página, mas não o banco).
+  1ª cópia (10/12/2026, 18 min): 206.086 produtos nas 8 lojas (~25 mil por loja, 1.000 a 2.400 com estoque).
+- **Tabela igual à da cotação do Movere** (TI, 10/12/2026, print da tela de cotação): **Cód · Descrição · Marca · Cód. Fabricação · Estoque ·
+  Qtd. (− +) · Preço Unit. · %Desc. · Preço Total** (+ coluna Loja com "Todas as lojas"); Qtd. e %Desc. recalculam o total só na tela (`recalcular`),
+  nada é gravado; até 300 linhas. Marca e código de fabricação vêm de **`/api/Itens`** (campos `marca` e `codigoDeFabricacao`; também `medidaPneu`,
+  `ativo`; 100 por página, ~9 s; `catalogo()` lê 1x por dia, 8 páginas ao mesmo tempo, guardado em `.cache/catalogo_itens.json` no actions/cache
+  do precos-estoque.yml). SQL **`57_precos_marca.sql`** (colunas `marca`, `cod_fabricacao`); sem ele o robô grava sem as 2 colunas e a página usa
+  `CAMPOS_BASE`.
+- **🧾 Orçamento na tela** (TI, 10/12/2026: "somar os produtos certinho", NÃO cria orçamento no Movere): botão **"+ Orçamento"** em cada linha soma o
+  produto (com a Qtd. e o %Desc. da linha) no quadro `#orc` acima do resultado: Loja · Cód · Descrição · Marca · Qtd. · Preço Unit. · %Desc. · Total, ✕
+  para tirar, total bruto, descontos, total à vista e **parcelamento no cartão** (`ACRESC`: 1x a 4x sem acréscimo; 5x 5,5% e +1,5% a cada parcela até
+  21x 29,5%, tabela do TI; aplicado em cada produto, arredondado por produto) + "Ver todas as parcelas" e 📋 Copiar (texto para o WhatsApp). Guardado
+  no navegador (`localStorage precos_orc`); aviso "⚠️ de N lojas diferentes". **Saiu em 11/12/2026** (TI: "o certo é essa parte nem existir"): sem o quadro e sem o botão "+ Orçamento"; no lugar fica só a linha amarela da cotação (embaixo da faixa "🧾 Cotação"), e a cotação é montada no /cotacao. Lojas com nome curto: **Cauto Pvh** e **Cauto Vlh** (`nomeLoja`).
+  **Serviços** (ex.: 9885/8193 TROCA JUNTA HOMOCINETICA, marca DIVERSOS): vêm na API com estoque 0 e preço de Varejo e ficam no banco; a busca por
+  nome/CBA vai sempre ao banco (`buscarServidor`) e o que não tem estoque em NENHUMA loja aparece mesmo com "Só com estoque".
+
+## 🧾 Cotação rápida — branch `claude/project-thread-xc1oq1`
+
+- Pedido do TI (11/12/2026, prints da cotação do Movere): página **`/cotacao`** (`public/cotacao.html`, rewrite no `middleware.js`, bloco
+  "Cotação rápida" no FOXNET; pede login; **em teste só o admin**, `SO_ADMIN = true`, como o /precos, porque lê a `precos_estoque`).
+  Tela inicial com o botão **Nova** → janela com **nome e telefone do cliente** (obrigatórios; sem isso não vê preço) → cotação aberta:
+  cliente com ✏️ Editar (edita, não apaga), data/hora da criação, **vendedor = `perfis.nome` de quem está logado**, **loja = nome completo**
+  (`LOJA_INFO`, os mesmos nomes/CNPJ das Informações rápidas do FOXNET; sem loja no cadastro, admin escolhe). Sem veículo, alinhador,
+  balanceador nem nº do Movere. Nada vai para o Movere.
+  **Guardada no banco** (TI, 11/12/2026; SQL **`58_cotacoes_rapidas.sql`**, tabela `cotacoes_rapidas`, `numero` bigserial = nº único da cotação):
+  **a cotação é da LOJA** (TI, 11/12/2026; SQL **`59_cotacoes_da_loja.sql`**, antes do 59 cada vendedor via só as suas): todos da loja
+  (`loja = minha_loja()`) acham, abrem e continuam qualquer cotação da loja, independente de quem criou; admin e gerente de todas
+  (`ve_todas_ligacoes()`) veem todas; apagar só quem criou (ou admin/gerente de todas). O número, quem criou (`vendedor_id`, `vendedor_nome`)
+  e a data de criação não mudam (gatilho); `atualizado_por` = quem mexeu por último. A busca mostra a coluna "Criada por" e o Vendedor
+  da cotação (tela e PDF) continua sendo quem criou. Salva sozinha
+  0,7 s depois de cada mudança (`agendarBanco`/`salvarBanco`, em fila; "✔ Salva" e "Cotação nº N" no topo); a cotação aberta também fica no
+  navegador (`localStorage cotacao_rapida_<id>`). Sem o SQL 58: "Guardada só neste navegador", como antes. Tela inicial: **Nova** + **🔎 Buscar
+  cotação já feita** (nome, telefone ou nº; as 30 mais recentes; clicar abre); botão "🔎 Minhas cotações" na cotação aberta. `?nova=1` abre a
+  janela do cliente, `?buscar=texto` abre a busca (usados pela página de Preços).
+  **Na página /precos** (mesmo dia): faixa **"🧾 Cotação · Nova cotação · Buscar cotação já feita"** antes da busca de produtos, e o seletor de
+  loja com "Todas as lojas" **só para o admin e o gerente de todas (Jonathan, `ve_todas_ligacoes()`)**; os outros veem só a própria loja
+  (seletor travado). **"🧾 Orçamentos abertos" no /precos** (TI, 11/12/2026: logo abaixo da busca de produtos, `#cot-abertos`): as 10 cotações mais recentes que a pessoa vê (a da loja; admin/gerente de todas, todas), a aberta neste navegador primeiro, uma linha amarela cada com o botão "Abrir cotação ➜". Antes: **Última cotação no /precos** (TI, 11/12/2026): o quadro "🧾 Orçamento" (e a faixa da Cotação, quando o orçamento está vazio) mostra nome, telefone e nº da cotação aberta neste navegador (`cotacao_rapida_<id>`; sem ela, a última que a pessoa criou/mexeu no banco) com o botão "Abrir cotação ➜" (`/cotacao?abrir=N`); a linha mostra só data e hora da criação, nome e telefone do cliente e a medida dos pneus cotados (TI, 11/12/2026); a lista "Buscar cotação já feita" do /cotacao também: Data/Hora · Cliente · Telefone · Medida · botão "Abrir cotação ➜". Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
+  (a cotação rápida mostra o estoque das outras lojas de Rondônia, então o banco precisa liberar essas lojas para quem é de Rondônia).
+- **+ Itens**: janela no MEIO da tela **só quando a Fernanda abre pelo print colado dos produtos** (TI, 11/12/2026: classe `centro`, `.fundo.centro>.janela{margin:auto 0}`, posta no `FE_COT.buscar`; pelo botão "+ Itens" fica em cima, como antes; maior que a tela, rola), busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
+  bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
+  "R14" · "175" (começo da medida, ou o código 175) · "pneu" (tem medida) · palavras no nome, marca, cód. fabricação ou código. Ordem: com
+  estoque na loja → com estoque em outra loja → sem estoque (só no Exibir Todos, inclui serviços). Colunas: Item, Marca + cód. fabricação,
+  Qtd, Preço p/ Venda (tabela VAREJO da loja da cotação), **ESTOQUE LOJA** (amarelo) e as outras lojas de **Rondônia** (ARIQ, C.A. PVH,
+  C.A. VLH, CAC, JIPA, MAT, ATAC; sem Recapagens). **Rio Branco e Manaus veem só o próprio estoque** (estoques diferentes). A coluna ATAC só
+  aparece quando o robô copiar o estoque do Atacado (hoje copia só as 8 lojas do varejo). Sem a coluna cartão 12x (TI).
+- Grade: Cód · Descrição · Marca · Cód. Fabricação · Qtd. · Preço Unit. · %Desc.Unit · Preço Total, produtos e serviços juntos, Valor Total.
+  **Pagamento** (uma lista só, sem bandeira; valor final ao lado muda com as parcelas): DINHEIRO · PIX · CARTAO DEBITO · BOLETO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
+  até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
+  **Com acréscimo (5x+) a grade e o PDF mostram o preço unitário JÁ com o acréscimo** (TI, 11/12/2026, print do Movere: 436,67 em 10x → 493,43
+  (cortado nos centavos), com 10% de desconto 444,09; `itemNaForma`); embaixo aparece "à vista: R$ …". Botão vermelho **"✔ Gerar cotação rápida"** ao lado do pagamento (no Movere é "Gerar O.S Aberta"): gera o PDF (`#bt-gerar`).
+- **🦊 Fernanda monta a cotação pelos prints** (TI, 11/12/2026; `public/fernanda-cotacao.js`, carregado pelo fernanda-ajuda.js só em /cotacao;
+  ponte `window.FE_COT` no cotacao.html; evento `fe-cot` {tipo: cliente | itens}): ao abrir a **Nova** ela abre o chat e pede o print do cliente.
+  **Print do cliente** (cartão do Kommo): nome = a linha que aparece 2 vezes (em cima e no contato) ou a 1ª linha; telefone do DDD em diante, sem o +55
+  ("+55 61 98100-723" → 6198100723; `telefonesDoTexto`, ignora o "#nº do cartão"); preenche a janela e a pessoa clica em Continuar (ou chip).
+  **Loja e nome "Cliente" pelo print** (TI, 11/12/2026): a janela da Nova tem o campo **Loja** (`#f-loja`; vendedor = a loja do cadastro, travada); a Fernanda lê a loja do cartão (campo "Lojas"/etiqueta "Ji-Paraná - RO", `lojaDoTexto`: Porto Velho = MATRIZ, Cauto Pvh, Vilhena, Rio Branco = XAPURI, Manaus = PARINTINS) e escolhe; se a loja do vendedor for outra, avisa. Cartão com nome de uma palavra só na 1ª linha ("Cliente") vale como nome (`umaPalavra`). O telefone é lido de novo só no pedaço dele, ampliado e só com números (`telefoneDeNovo`; o sublinhado do Kommo fazia 92074 virar 97074).
+  **Print do produto** (mensagem da IA do Kommo "⦿ 235/60R16 LISO MISTO H/T DESTINATION LE2 100V - FIRESTONE → de ~R$ 1.200,00~ por *R$ 1.062,00*"):
+  um item por medida no print (vários prints ou vários pneus no mesmo print = vários itens); busca medida + marca → só medida → Exibir Todos;
+  escolhe pela nota (palavras do print no nome/marca/cód. fabricação; +3 se tabela − 10% = preço do print); com dúvida mostra até 4 opções (chips ➕).
+  **Desconto: sempre 10%** (TI: o preço do print é a tabela com 10%); se tabela − 10% não der o preço do print (tabela da loja diferente), põe o
+  desconto que bate no centavo (até 4 casas) e avisa, com o chip "Deixar 10% no CÓD". Preço do print maior que a tabela: sem desconto + aviso.
+  Leitura no navegador (Tesseract, amplia, cinza, inverte tela escura; 2ª tentativa em preto e branco). Colar o print em qualquer lugar da tela
+  também vai para ela. Digitar "Maria Souza 69 99999-9999" ou "185/70r14" no chat também funciona. Pagamento e parcelas: a pessoa.
+- **📷 Fotos do produto** (TI, 11/12/2026): coluna **Foto** depois do Preço Total (e ao lado do item na busca) com **[IMG]** vermelho só quando o
+  CBA tem foto; clicar abre a janela com as miniaturas à esquerda e a foto grande ao lado (como no Movere). Fonte: planilha do TI **"Fotos Movere -
+  Fox Pneus"** (`FOTOS_PLAN`, aba Fotos: codigo, qtd_fotos, foto_1…foto_N; Apps Script dele atualiza todo dia às 19h; ~7.900 produtos com foto),
+  lida pelo navegador no endpoint gviz CSV (a planilha precisa estar "qualquer pessoa com o link: leitor"): a lista codigo/qtd 1x e guardada 6 h
+  (`localStorage cot_fotos`), as fotos do código na hora do clique; só aceita endereços de `foxpneus.moveresoftware.com/.../Imagens/Itens/` e,
+  se a planilha não responder, monta pelo padrão `…/Itens/CÓD/O/0.jpg, 1.jpg…`. Sem a planilha, o [IMG] não aparece (nada quebra).
+- **Pagamento maior e explicado** (TI, 11/12/2026): forma em botões grandes (💵 Dinheiro · ⚡ Pix · 💳 Cartão de crédito · 💳 Cartão de débito · 🧾 Boleto),
+  "Em quantas vezes no cartão?" (só no crédito, sem percentual: "5x de R$ 82,46"), 4 quadros (Preço de tabela à vista · Desconto · **À vista** verde ·
+  **No cartão em Nx** vermelho com o total e "R$ X a mais que à vista") e o Valor da cotação grande com o botão "✔ Gerar cotação rápida (PDF)".
+  Qtd. e %Desc. são campos de texto (aceitam vírgula: "10,5"); **"−" com 1 unidade tira o item**. Cotação já criada grava por **POST (upsert no nº)**, não PATCH (no navegador do TI o PATCH dava "TypeError: Failed to fetch"; testado no Postgres: a regra da loja vale igual). **Salvar no banco não perde nada**: se der erro, tenta de novo sozinho (5 s, 15 s,
+  30 s, depois a cada 1 min; renova o login se venceu), mostra o código do erro e guarda a cópia neste computador (`cotacao_pendente_<id>`); ao
+  abrir a mesma cotação pela busca vale a cópia que ainda não chegou ao banco. Admin/gerente de todas começam com a última loja escolhida
+  (`cotacao_loja_escolhida`); o vendedor já vem com a loja do cadastro. **Fotos sem a planilha**: se a planilha não abrir (ela precisa estar
+  "qualquer pessoa com o link: leitor"), a página tenta a foto `…/Itens/CÓD/O/0.jpg` direto no Movere e mostra o [IMG] se abrir (guardado 1 dia, `cot_fotos_sonda`).
+- **Botão WhatsApp** (TI, 11/12/2026; verde, depois do "+ Itens"): abre `api.whatsapp.com/send` com o telefone do cliente (55 + DDD) e o texto pronto (`textoWhats`, **modelo do TI**: "Olá {1º nome}, segue seu orçamento Fox Pneus:", cada produto "⦿ {Top de Linha | Custo-Benefício | Melhor Preço}: descrição - MARCA → de ~unit. cheio~ por *unit. com desconto*" (rótulos pelo preço, do maior ao menor; com 1 item sem rótulo), garantia 5 anos, montagem gratuita, até 21x, validade *7 dias*, "⚠ Os valores são unitários e já incluem 10% de desconto e o desconto da campanha *SEU USADO VALE DINHEIRO*…" (sem desconto, só "Os valores são unitários"; **à vista/até 4x**: "…à vista ou em até *4x* no cartão. Aproveite a melhor condição!"; **cartão 5x a 21x** (TI): cada valor JÁ no parcelamento escolhido (`itemNaForma`) com "(14x de R$ X)" e "Valores para pagamento no cartão em *14x*.") e "Qual opção você prefere: Marca, Marca A/T ou Marca?" (1 marca: "Qual o melhor dia para você passar na loja?")).
+- **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
+  endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
+  código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
+  em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista: R$ X · Parcelado em 5x de R$ Y"; TI 11/12/2026: o PDF NÃO mostra o percentual de acréscimo).
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
@@ -728,7 +875,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`public/mercado-carga.js`, colado no Console do Kommo logado ou rodado pelo Claude for Chrome: lê `/api/v4/leads` desde 01/09/2026 e o
   `events_timeline` de cada um com a sessão do navegador, type 89 = cliente, 90 = enviada, manda lotes de 20; continua de onde parou).
   Regras da leitura (`medidas`, `segmentoDe`, `categorias`, `resumir`, `agregar`): largura 135–335, perfil 25–85, aro 12–24; "Ex: 175/65R14" da
-  IA não conta; medida/segmento da IA só das linhas "⦿". Testes: `node tests/test_kommo_mensagens.mjs`. **Etapa 2** (TI, 06/12/2026; robô **`inteligencia_mercado.py`**, workflow `inteligencia-mercado.yml`, **todo dia à meia-noite de Porto Velho** (cron `0 4 * * *`, TI 07/12/2026; antes sábado 6h); ~25 min + as conversas do dia): lê do Kommo TODOS os funis desde 01/09/2026 (55 mil cartões em ~4 min), loja = campo 776466 ("Porto Velho - RO" = Matriz; sem loja = "Sem loja"), medidas = campo **Produtos (829923)** + as do cliente nas conversas, segmento = campo **Segmento (829925)** + conversa; senão o da IA para a medida (só se for um) ; senão "Não identificado". Cotou = recebeu preço na conversa, campos 2/3 do Trackeamento ou cotação do televendas (782403) pelo telefone. Fechou = 3 caminhos: telefone na venda (742591 + O.S. da API) · cotação virou O.S. (ConsultaOrcamentos status 2 e 1, `idcotacao`; o nº é igual ao do 782403, conferido) · código do cliente (`Cód cliente` do 742591 / `cliente.idclifor` da O.S.; código com mais de 5 telefones = consumidor final, fora; só vendas que não foram achadas pelo telefone). Telefones genéricos fora (`tel_generico`). Regra dos 60 dias em `compras_validas` (âncoras: entrada, cotação, outro lead do mesmo telefone; depois só com `comercial.idoperador` de `televendas_config.OPERADORES`). Grava `mercado_resumo` (90d, desde_0109). **Preenche Produtos e Segmento** (PATCH em lotes de 50, só cartões com os DOIS vazios e medida do CLIENTE na conversa; `preenchimento`); a carga inicial (12.618) foi feita pelo Chrome do TI. Teste sem gravar: diag-api-varejo parte 31 (06/12: 12.619 com medida, 1.436 fecharam desde 01/09). Tela: seção "12. Inteligência de mercado" (`mercado()` no funil-televendas.js): seletor 90 dias / desde 01/09 e loja, cartões, funil das perdas (6 tipos), top 10 medidas com o segmento, por loja, segmento, Misto mais procurado e os 3 caminhos. Testes: `python tests/test_inteligencia_mercado.py`.
+  IA não conta; medida/segmento da IA só das linhas "⦿". Testes: `node tests/test_kommo_mensagens.mjs`. **Etapa 2** (TI, 06/12/2026; robô **`inteligencia_mercado.py`**, workflow `inteligencia-mercado.yml`, **todo dia às 23h + seg–sáb às 6h40** (TI, 09/12/2026: o cron da meia-noite atrasou 11 h em 08/12; seg–sex a última rodada do Sync (18h10) chama com `esperar=23:00` e o job `esperar` aguarda; sáb/dom cron 23h; reserva seg–sex 00h30 que pula se já rodou nas últimas 3 h; o Sync das 6h40 chama de novo, pronta ≈ 7h10: **de manhã não relê as notas do período** (TI, 09/12/2026: ~1 h na API do Movere junto com o Sync; `notas_so_novas`, 4h–14h de Porto Velho): usa as guardadas pela rodada das 23h em `.cache/mercado_notas.json` (actions/cache, só número da nota/O.S., loja, dia, valor, medidas e código do cliente) e lê só do dia anterior à última rodada até hoje; a das 23h relê tudo e pega os cancelamentos; sem o arquivo guardado lê tudo; `NOTAS_COMPLETAS=1` força); ~25 min + as conversas do dia): lê do Kommo TODOS os funis desde 01/09/2026 (55 mil cartões em ~4 min), loja = campo 776466 ("Porto Velho - RO" = Matriz; sem loja = "Sem loja"), medidas = campo **Produtos (829923)** + as do cliente nas conversas, segmento = campo **Segmento (829925)** + conversa; senão o da IA para a medida (só se for um) ; senão "Não identificado". Cotou = recebeu preço na conversa, campos 2/3 do Trackeamento ou cotação do televendas (782403) pelo telefone. Fechou = 3 caminhos: telefone na venda (742591 + O.S. da API) · cotação virou O.S. (ConsultaOrcamentos status 2 e 1, `idcotacao`; o nº é igual ao do 782403, conferido) · código do cliente (`Cód cliente` do 742591 / `cliente.idclifor` da O.S.; código com mais de 5 telefones = consumidor final, fora; só vendas que não foram achadas pelo telefone). Telefones genéricos fora (`tel_generico`). Regra dos 60 dias em `compras_validas` (âncoras: entrada, cotação, outro lead do mesmo telefone; depois só com `comercial.idoperador` de `televendas_config.OPERADORES`). Grava `mercado_resumo` (90d, desde_0109). **Preenche Produtos e Segmento** (PATCH em lotes de 50, só cartões com os DOIS vazios e medida do CLIENTE na conversa; `preenchimento`); a carga inicial (12.618) foi feita pelo Chrome do TI. Teste sem gravar: diag-api-varejo parte 31 (06/12: 12.619 com medida, 1.436 fecharam desde 01/09). Tela: seção "12. Inteligência de mercado" (`mercado()` no funil-televendas.js): seletor 90 dias / desde 01/09 e loja, cartões, funil das perdas (6 tipos), top 10 medidas com o segmento, por loja, segmento, Misto mais procurado e os 3 caminhos. Testes: `python tests/test_inteligencia_mercado.py`.
   **O webhook da tela do Kommo só tem "Mensagem recebida"** (TI, 07/12/2026: 224 cartões em 1 noite, nenhum com a mensagem da IA). Por isso a
   **hora do preço** também vem da marcação "2 - Fez cotação"/"3 - Cotação criada pela IA" no histórico de eventos (`marcacoes_preco`, 23 mil cartões)
   e "Sumiu" só é decidido com a conversa lida (`conversa`). Documentação do Kommo (lida pelo GitHub, 07/12/2026): **`GET /api/v4/talks/{talk_id}/messages`**
@@ -763,7 +910,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "✅ Validação" ao lado de "📈 Estatísticas", só admin): o cliente cota com o televendas, vai à loja e a loja faz OUTRA cotação → a O.S. sai sem
   operador. O robô cruza as cotações do televendas (782403 + 782276) desde o dia 1º de DOIS meses atrás (`inicio_janela`: dez → 01/10, jan → 01/11)
   que NÃO viraram O.S. (idcotacao de ConsultaOrcamentos status 2/1) com as vendas do Varejo (tipo de preço 1/11, notas da API sem canceladas) dos
-  últimos 7 dias de todas as lojas, pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
+  últimos 7 dias de todas as lojas (volta até a venda mais antiga ainda "para lançar"/"erro", até 30 dias: `inicio_com_pendentes`; TI 08/12/2026, 2 vendas de 01/12 ficaram paradas) (**cadastro de pneus guardado**, TI 09/12/2026: com o Movere instável a API deu 400/503 no meio do `/api/Itens` e a Validação parou inteira; agora `cadastro_carro` do resultados_varejo.py segue com a última lista guardada em `.cache` (actions/cache, também no validacao-televendas.yml) ou a do repositório, avisa no registro e não grava por cima; teste `tests/test_cadastro_reserva.py`), pelos 8 dígitos do telefone, venda no dia da cotação ou depois. O.S. já com operador (qualquer) → fica (vira
   "resolvido"); sem operador → linha "pendente" com a operadora da **1ª cotação** no período (TI, 08/12/2026: quem atendeu primeiro; `casar_nome`; a outra Sabrina não casa). **Duas validações**
   (TI, 08/12/2026; coluna `validacao` telefone · codigo · ambos; duas abas na tela): **📞 8 dígitos (cotação)** = a de cima · **🪪 código do cliente
   (venda anterior)** = o cliente já comprou com o televendas (O.S. status 2 com operador de `OPERADORES`, desde o dia 1º de dois meses atrás; a
@@ -778,7 +925,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **🤖 Robô da 348** (`lancar_348.py`; LIGADO no job `lancar` do `validacao-televendas.yml`, logo depois de cada validação, TI 08/12/2026 depois de conferir a nota 398473 de PARINTINS → Graziele; só vendas conferidas nas últimas 4 h; entrada `lancar` desliga à mão): 348 → filtro "RPS / Nota · Igual" (`oPrinc_EdtFiltroValor` + `oPrinc_BtnFiltro`
   escondido, clicado por JS; a chave de acesso NÃO serve nesse filtro) → linha da loja certa (`getClick(this,'nota ü loja ü …')`) → "Alterar"
   (rotina348.003.aspx) → lê `cOperadorOrigem_edt` (preenchido = pula) → `cOperadorDestino_edt` = código da operadora (Tab: o Movere confere) →
-  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
+  "Salvar" (`oFerramentas_b0`) → confere pela API (O.S. `comercial.idoperador`) → `lancado`; venda que falha → fecha a janela e abre outra com login novo (`janela_nova`; 08/12/2026 uma falha travou a janela e as 5 seguintes falharam); falhou → de novo em 15 min → `erro`. TESTE=1 faz tudo
   menos o Salvar (diag parte 47: 27 de 27 prontas para salvar em 08/12/2026). Ligar só depois do TI aprovar, com 1 venda primeiro (SO_UMA=1). A API do Movere
   **NÃO grava operador** (Swagger lido em 08/12/2026, diag parte 41: só lê notas/O.S./cotações; o único POST com `operadorDePreVenda` CRIA orçamento
   novo). O TI quer lançar SOZINHO na 348 (tentar de novo 15 min depois, se falhar de novo mostra "erro" na tela): robô pela TELA do Movere

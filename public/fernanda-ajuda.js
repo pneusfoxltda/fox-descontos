@@ -470,6 +470,8 @@
 
   let arquivoPendente = null;
   async function receberArquivo(arquivo) {
+    // Cotação rápida: o print do cliente ou do produto (fernanda-cotacao.js)
+    if (/\/cotacao/.test(location.pathname) && window.feCot) { window.feCot.receberArquivo(arquivo); return; }
     const tela = telaCadastro();
     window.feMe("📎 " + arquivo.name);
     const ehPdf = /pdf$/i.test(arquivo.type) || /\.pdf$/i.test(arquivo.name);
@@ -814,6 +816,8 @@
 
   window.feAjuda = function (q) {
     const n = N(q);
+    // Cotação rápida: nome/telefone e medida digitados, "continuar", escolhas (fernanda-cotacao.js)
+    if (/\/cotacao/.test(location.pathname) && window.feCot && window.feCot.resposta(q)) return true;
     if (/quem (e|eh) (voce|vc)|qual (e )?(o )?seu nome|voce e (uma )?(ia|robo)/.test(n)) {
       bot("Eu sou a Fernanda, a assistente do FOXNET! 🦊\nAjudo a encontrar as coisas no site, explico tudo sobre pneus (medida, segmentos, quando trocar…), treino vendas (simulação com nota, objeções, auditoria de conversa), preencho o cadastro de desconto (até lendo o orçamento em PDF ou imagem), mostro os seus números no painel do televendas e faço contas.\nOs arquivos (PDF e imagem) ficam só no seu computador. O que você escreve aqui o TI acompanha para me deixar cada vez melhor (telefones ficam escondidos). 🔒");
       return true;
@@ -887,11 +891,13 @@
     st.textContent = ".fe-clip{background:#1B3247;border:none;color:#fff;border-radius:10px;width:42px;flex-shrink:0;font-size:18px;cursor:pointer}.fe-clip:hover{background:#2A4A66}.fe-in{gap:6px}";
     document.head.appendChild(st);
     const bt = document.createElement("button");
-    bt.type = "button"; bt.id = "fe-clip"; bt.className = "fe-clip"; bt.title = telaCadastro() ? "Enviar PDF ou imagem do orçamento (também dá para colar um print com Ctrl+V)" : "Enviar o print de uma conversa do WhatsApp para eu analisar (também dá para colar com Ctrl+V)"; bt.textContent = "📎";
+    bt.type = "button"; bt.id = "fe-clip"; bt.className = "fe-clip"; bt.title = /\/cotacao/.test(location.pathname) ? "Enviar o print do cliente (nome e telefone) ou do produto (também dá para colar com Ctrl+V)" : telaCadastro() ? "Enviar PDF ou imagem do orçamento (também dá para colar um print com Ctrl+V)" : "Enviar o print de uma conversa do WhatsApp para eu analisar (também dá para colar com Ctrl+V)"; bt.textContent = "📎";
     const inp = document.createElement("input");
     inp.type = "file"; inp.accept = "application/pdf,image/*"; inp.style.display = "none";
     bt.onclick = () => inp.click();
-    inp.onchange = () => { const f = inp.files[0]; inp.value = ""; if (f) receberArquivo(f); };
+    const VARIOS = /\/cotacao/.test(location.pathname);   // na Cotação rápida dá para mandar vários prints de uma vez (um item por print)
+    if (VARIOS) inp.multiple = true;
+    inp.onchange = () => { const fs = [...inp.files]; inp.value = ""; (VARIOS ? fs : fs.slice(0, 1)).forEach(f => receberArquivo(f)); };
     form.insertBefore(bt, form.firstChild); form.appendChild(inp);
 
     // Colar um print (Ctrl+V) ou arrastar o arquivo para a conversa
@@ -900,18 +906,20 @@
     if (campo) campo.placeholder = "Escreva, ou cole um print (Ctrl+V)…";
     painel.addEventListener("paste", e => {
       const itens = [...((e.clipboardData && e.clipboardData.items) || [])];
-      const img = itens.find(i => i.kind === "file" && /^image\//.test(i.type));
-      if (!img) return;                       // texto colado continua normal
+      const imgs = itens.filter(i => i.kind === "file" && /^image\//.test(i.type));
+      if (!imgs.length) return;               // texto colado continua normal
       e.preventDefault();
-      const f = img.getAsFile();
-      if (f) receberArquivo(new File([f], "print-colado." + ((f.type.split("/")[1] || "png").replace("jpeg", "jpg")), { type: f.type }));
+      (VARIOS ? imgs : imgs.slice(0, 1)).forEach(img => {
+        const f = img.getAsFile();
+        if (f) receberArquivo(new File([f], "print-colado." + ((f.type.split("/")[1] || "png").replace("jpeg", "jpg")), { type: f.type }));
+      });
     });
     painel.addEventListener("dragover", e => { e.preventDefault(); painel.style.outline = "2px dashed #E6F77A"; });
     painel.addEventListener("dragleave", () => { painel.style.outline = ""; });
     painel.addEventListener("drop", e => {
       e.preventDefault(); painel.style.outline = "";
-      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) receberArquivo(f);
+      const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+      (VARIOS ? fs : fs.slice(0, 1)).forEach(f => receberArquivo(f));
     });
 
     // Sugestões da tela ao abrir a conversa
@@ -921,7 +929,9 @@
       abrir.apply(this, arguments);
       if (!primeira) return;
       setTimeout(() => {
-        if (/\/ligacoes/.test(location.pathname) && window.feLig) {
+        if (/\/cotacao/.test(location.pathname) && window.feCot) {
+          window.feCot.boasVindas();
+        } else if (/\/ligacoes/.test(location.pathname) && window.feLig) {
           window.feLig.boasVindas();
         } else if (telaCadastro()) {
           bot("Estou vendo que você está no Cadastrar desconto. 📝 Posso preencher para você: mande o PDF pelo 📎, cole um print aqui (Ctrl+V) ou escreva os dados.");
@@ -938,6 +948,8 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", montar); else montar();
   // Ligações das lojas: carrega a parte da Fernanda que conhece os clientes da pessoa
   if (/\/ligacoes/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/fernanda-ligacoes.js"; s.defer = true; document.head.appendChild(s); }
+  // Cotação rápida: a Fernanda lê os prints do cliente e dos produtos e monta a cotação
+  if (/\/cotacao/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/fernanda-cotacao.js"; s.defer = true; document.head.appendChild(s); }
   // Conhecimento de pneus (estudo da Fox): em todas as telas
   { const s = document.createElement("script"); s.src = "/fernanda-pneus.js"; s.defer = true; document.head.appendChild(s); }
   // Treinadora de vendas (Base de Conhecimento Mestre da Fox): em todas as telas

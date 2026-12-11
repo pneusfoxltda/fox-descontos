@@ -1,0 +1,47 @@
+name: Preços e estoque (pneus por loja)
+
+# Página /precos (TI, 09/12/2026: Movere fora do ar): cópia dos preços da tabela VAREJO e do estoque dos pneus das 8 lojas, pela API do
+# Movere (ProdutosConsultaAvancada). Acordado pelo Sync em TODA rodada de resultados (de hora em hora, TI 11/12/2026). Se o Movere cair, a página continua com a última cópia. Nunca guarda o preço de custo.
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+
+concurrency:
+  group: precos-estoque
+  cancel-in-progress: false
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx
+
+      # Marcas e códigos de fabricação (/api/Itens, ~10 min): lidos 1x por dia e guardados aqui (TI, 10/12/2026)
+      - name: Catálogo guardado
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: catalogo-itens-${{ github.run_id }}
+          restore-keys: catalogo-itens-
+
+      - name: API do Movere → preços e estoque dos pneus
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+        run: python precos_estoque.py
