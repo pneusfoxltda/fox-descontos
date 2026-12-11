@@ -34,17 +34,20 @@ async def main():
         respostas.clear()
         for id_, v in (("dpDataInicial", "09/12/2026"), ("dpDataFinal", "10/12/2026")):
             el = pg.locator(f"#{id_} >> visible=true").first; await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
-        # caixa "Exibir Ordens de Serviços" (select2): clica e escolhe "Cotação"
-        try:
-            await pg.locator(".select2-container:visible").first.click(timeout=10000); await pg.wait_for_timeout(800)
-            await pg.locator(".select2-result-label:has-text('Cotação'), .select2-results li:has-text('Cotação')").first.click(timeout=10000)
-            print("Cotação escolhida: pela caixa")
-        except Exception as e:
-            print("Cotação escolhida: falhou", type(e).__name__)
+        sels = await pg.evaluate("""() => [...document.querySelectorAll('select')].filter(s=>[...s.options].some(o=>/Cota/.test(o.text))).map(s=>({id:s.id, nome:s.name, ng:s.getAttribute('ng-model'), vis:!!s.offsetParent, ops:[...s.options].map(o=>o.value+'='+o.text.trim())}))""")
+        print("CAIXAS com Cotação:", sels)
+        ok = await pg.evaluate("""() => { const s=[...document.querySelectorAll('select')].filter(s=>[...s.options].some(o=>o.text.trim()==='Cotação')).pop(); if(!s) return 'sem caixa';
+            const o=[...s.options].find(o=>o.text.trim()==='Cotação'); s.value=o.value;
+            if (window.jQuery) { try { jQuery(s).select2('val', o.value); } catch(e){}; jQuery(s).trigger('change'); } else s.dispatchEvent(new Event('change',{bubbles:true}));
+            return 'ok '+s.id+' '+o.value; }""")
+        print("Cotação escolhida:", ok)
+        await pg.wait_for_timeout(1500)
+        print("caixas visíveis:", await pg.evaluate("() => [...document.querySelectorAll('.select2-container')].filter(e=>e.offsetParent).map(e=>e.innerText.trim().slice(0,40))"))
         ctx = pg.context
         novas = []
         ctx.on("page", lambda np: novas.append(np))
-        pg.on("download", lambda d: print("DOWNLOAD", d.suggested_filename))
+        baixados = []
+        pg.on("download", lambda d: baixados.append(d))
         await pg.wait_for_timeout(1000)
         bt = pg.locator("input[type=button][value='Executar']:visible, button:has-text('Executar'):visible, a:has-text('Executar'):visible").first
         print("botão Executar:", await bt.count())
@@ -59,6 +62,20 @@ async def main():
                 print("  tabelas:", str(hh)[:1500])
             except Exception as e:
                 print("NOVA JANELA erro", type(e).__name__)
+        for d in baixados:
+            print("DOWNLOAD", d.suggested_filename, "de", d.url.split("?")[0][-100:])
+            cam = "/tmp/rel11.pdf"; await d.save_as(cam)
+            import pdfplumber, re
+            with pdfplumber.open(cam) as pdf:
+                txt = [l for p in pdf.pages for l in (p.extract_text() or "").splitlines()]
+                print("PDF páginas:", len(pdf.pages), "linhas:", len(txt))
+                # só linhas de título/cabeçalho (sem dígitos de telefone): as que têm Cliente/Telefone/Vendedor/Cotação/Data/Loja e NENHUM número com 6+ dígitos
+                cab = [l for l in txt if re.search(r"Cliente|Telefone|Vendedor|Cota|Emiss|Loja|Estabelec|Total|Situa|Operador", l) and not re.search(r"\d{6,}|\d{4}-\d{4}", l)]
+                for l in cab[:25]: print("  CAB:", l[:160])
+                tb = pdf.pages[0].extract_tables()
+                print("tabelas pág.1:", [(len(t), len(t[0]) if t else 0) for t in tb])
+                if tb and tb[0]: print("  1ª linha da 1ª tabela:", tb[0][0])
+                print("  linhas com nº de cotação/data (só contagem):", sum(1 for l in txt if re.search(r"\d{2}/\d{2}/\d{4}", l)))
         ifr = [f.url.split("?")[0][-100:] for f in pg.frames]
         print("frames:", ifr)
         heads = await pg.evaluate("() => [...document.querySelectorAll('table')].filter(t=>t.offsetParent).map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tbody tr').length}))")

@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Instalar dependências
-        run: pip install httpx playwright beautifulsoup4 holidays
+        run: pip install httpx playwright beautifulsoup4 holidays pdfplumber
       - name: Cadastro de pneus de carro guardado (cache de hoje cedo)
         if: inputs.parte == '15'
         uses: actions/cache/restore@v4
