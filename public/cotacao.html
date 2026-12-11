@@ -123,6 +123,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
 .btn-login{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:700;cursor:pointer}
 .login-erro{color:#b91c1c;font-size:12px;display:none}
 @media(max-width:640px){.header{padding:12px}.campo{min-width:0;flex:1}}
+.bt-abrir-lst{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 </style>
 <script src="/tema-comum.js"></script>
 <script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
@@ -398,8 +399,10 @@ async function listarCot() {
   if (error) { $("lista-cot").innerHTML = '<div class="vz">' + (semTabela(error) ? "A busca de cotações ainda não está ligada (falta rodar o SQL 58 no Supabase)." : "Não consegui buscar agora. Tente de novo.") + '</div>'; return; }
   if (!data.length) { $("lista-cot").innerHTML = '<div class="vz">' + (q ? "Nenhuma cotação da loja com " + esc(q) + "." : "Ainda não há cotação salva na sua loja. Clique em <b>Nova</b>.") + '</div>'; return; }
   LISTA = data;
-  $("lista-cot").innerHTML = '<table><thead><tr><th>Nº</th><th>Cliente</th><th>Telefone</th><th>Criada por</th><th class="c">Itens</th><th class="n">Total</th><th>Última mudança</th></tr></thead><tbody>'
-    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td><b>' + c.numero + '</b></td><td>' + esc(c.cliente) + '</td><td>' + esc(fone(c.telefone)) + '</td><td>' + esc(c.vendedor_nome || "") + '</td><td class="c">' + (((c.dados || {}).itens || []).length) + '</td><td class="n">' + brl(c.total) + '</td><td>' + esc(dataHora(c.atualizado_em)) + '</td></tr>').join("")
+  // TI, 11/12/2026: só data e hora, nome e telefone do cliente, medida do pneu cotado e o botão Abrir cotação
+  const medsDe = c => [...new Set((((c.dados || {}).itens) || []).map(i => (String(i.desc || "").toUpperCase().match(/\d{2,3}\/\d{2}Z?R\d{2}(?:[.,]\d)?/) || [""])[0]).filter(Boolean))].join(", ");
+  $("lista-cot").innerHTML = '<table><thead><tr><th>Data/Hora</th><th>Cliente</th><th>Telefone</th><th>Medida</th><th></th></tr></thead><tbody>'
+    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td>' + esc(dataHora(c.criado_em)) + '</td><td><b>' + esc(c.cliente) + '</b></td><td>' + esc(fone(c.telefone)) + '</td><td>' + esc(medsDe(c)) + '</td><td class="c"><button class="bt-abrir-lst">Abrir cotação ➜</button></td></tr>').join("")
     + '</tbody></table>' + (data.length === 30 ? '<div class="vz">Mostrando as 30 mais recentes. Busque pelo nome, telefone ou nº para achar outra.</div>' : "");
 }
 let LISTA = [];
