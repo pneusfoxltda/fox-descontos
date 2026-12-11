@@ -737,6 +737,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
   **Com acréscimo (5x+) a grade e o PDF mostram o preço unitário JÁ com o acréscimo** (TI, 11/12/2026, print do Movere: 436,67 em 10x → 493,43
   (cortado nos centavos), com 10% de desconto 444,09; `itemNaForma`); embaixo aparece "à vista: R$ …". Botão vermelho **"✔ Gerar cotação rápida"** ao lado do pagamento (no Movere é "Gerar O.S Aberta"): gera o PDF (`#bt-gerar`).
+- **🦊 Fernanda monta a cotação pelos prints** (TI, 11/12/2026; `public/fernanda-cotacao.js`, carregado pelo fernanda-ajuda.js só em /cotacao;
+  ponte `window.FE_COT` no cotacao.html; evento `fe-cot` {tipo: cliente | itens}): ao abrir a **Nova** ela abre o chat e pede o print do cliente.
+  **Print do cliente** (cartão do Kommo): nome = a linha que aparece 2 vezes (em cima e no contato) ou a 1ª linha; telefone do DDD em diante, sem o +55
+  ("+55 61 98100-723" → 6198100723; `telefonesDoTexto`, ignora o "#nº do cartão"); preenche a janela e a pessoa clica em Continuar (ou chip).
+  **Print do produto** (mensagem da IA do Kommo "⦿ 235/60R16 LISO MISTO H/T DESTINATION LE2 100V - FIRESTONE → de ~R$ 1.200,00~ por *R$ 1.062,00*"):
+  um item por medida no print (vários prints ou vários pneus no mesmo print = vários itens); busca medida + marca → só medida → Exibir Todos;
+  escolhe pela nota (palavras do print no nome/marca/cód. fabricação; +3 se tabela − 10% = preço do print); com dúvida mostra até 4 opções (chips ➕).
+  **Desconto: sempre 10%** (TI: o preço do print é a tabela com 10%); se tabela − 10% não der o preço do print (tabela da loja diferente), põe o
+  desconto que bate no centavo (até 4 casas) e avisa, com o chip "Deixar 10% no CÓD". Preço do print maior que a tabela: sem desconto + aviso.
+  Leitura no navegador (Tesseract, amplia, cinza, inverte tela escura; 2ª tentativa em preto e branco). Colar o print em qualquer lugar da tela
+  também vai para ela. Digitar "Maria Souza 69 99999-9999" ou "185/70r14" no chat também funciona. Pagamento e parcelas: a pessoa.
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto

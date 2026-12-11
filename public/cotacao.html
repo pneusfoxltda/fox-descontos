@@ -353,7 +353,11 @@ function abrirJanelaCli(edit) {
   $("f-nome").value = edit ? COT.cliente : ""; $("f-tel").value = edit ? COT.telefone : "";
   $("f-erro").style.display = "none";
   $("j-cli").style.display = "flex"; $("f-nome").focus();
+  if (!edit) avisarFernanda("cliente");
 }
+// A Fernanda (fernanda-cotacao.js) ouve a tela: janela do cliente aberta → pede o print do cliente; itens → o print do produto
+let FE_SILENCIO = false;
+function avisarFernanda(tipo) { if (FE_SILENCIO) return; document.dispatchEvent(new CustomEvent("fe-cot", {detail: {tipo}})); }
 $("bt-nova").onclick = () => abrirJanelaCli(false);
 $("bt-nova2").onclick = () => {
   if (SEM_BANCO && COT && COT.itens.length && !confirm("Começar uma cotação nova? Os itens desta saem da tela (gere o PDF antes, se precisar).")) return;
@@ -368,7 +372,7 @@ $("bt-cli-ok").onclick = () => {
   if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
   else salvarAgora(), COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
   salvarCot(); $("j-cli").style.display = "none"; abrirCot();
-  if (!editando) abrirItens();
+  if (!editando) { abrirItens(); avisarFernanda("itens"); }
 };
 ["f-nome", "f-tel"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("bt-cli-ok").click(); }));
 document.querySelectorAll("[data-fecha]").forEach(b => b.onclick = () => { $(b.dataset.fecha).style.display = "none"; });
@@ -508,22 +512,22 @@ function aplicarPartes(qq, partes) {
 let buscaN = 0;
 async function buscar() {
   const q = $("q").value.trim(), loja = lojaCot(), n = ++buscaN;
-  if (!q) { $("res").innerHTML = '<div class="vazio">Escreva o que procurar.</div>'; return; }
+  if (!q) { $("res").innerHTML = '<div class="vazio">Escreva o que procurar.</div>'; return []; }
   const partes = partesDaBusca(q);
-  if (!partes.length) { $("res").innerHTML = '<div class="vazio">Escreva um pouco mais.</div>'; return; }
+  if (!partes.length) { $("res").innerHTML = '<div class="vazio">Escreva um pouco mais.</div>'; return []; }
   $("res").innerHTML = '<div class="vazio">Buscando…</div>';
   const grupo = [loja, ...colunasDe(loja).map(c => c[0]).filter(l => l !== loja)];
   const consulta = () => aplicarPartes(sb.from("precos_estoque").select(CAMPOS), partes);
   // 1) com estoque na loja ou nas outras lojas do grupo
   let r = await consulta().in("loja", grupo).gt("estoque", 0).order("descricao").limit(3000);
   if (r.error && /marca|cod_fabricacao|column/i.test(r.error.message || "")) { CAMPOS = CAMPOS_BASE; r = await consulta().in("loja", grupo).gt("estoque", 0).order("descricao").limit(3000); }
-  if (n !== buscaN) return;
-  if (r.error) { $("res").innerHTML = '<div class="vazio">Não consegui buscar (' + esc(r.error.message || "erro") + ').</div>'; return; }
+  if (n !== buscaN) return [];
+  if (r.error) { $("res").innerHTML = '<div class="vazio">Não consegui buscar (' + esc(r.error.message || "erro") + ').</div>'; return []; }
   const linhas = [...r.data];
   // 2) Exibir Todos: também os sem estoque (serviços, itens zerados) da loja da cotação
   if (!MODO_EST) {
     const r2_ = await consulta().eq("loja", loja).lte("estoque", 0).order("descricao").limit(400);
-    if (n !== buscaN) return;
+    if (n !== buscaN) return [];
     if (!r2_.error) linhas.push(...r2_.data);
   }
   // 3) preço da loja da cotação para os itens que só têm estoque em outra loja
@@ -532,7 +536,7 @@ async function buscar() {
   const faltam = cods.filter(c => !temDaLoja.has(c));
   for (let i = 0; i < faltam.length; i += 200) {
     const rf = await sb.from("precos_estoque").select(CAMPOS).eq("loja", loja).in("codigo_item", faltam.slice(i, i + 200));
-    if (n !== buscaN) return;
+    if (n !== buscaN) return [];
     if (!rf.error) linhas.push(...rf.data);
   }
   // junta por produto
@@ -551,7 +555,7 @@ async function buscar() {
   RES = {}; lista.forEach(p => RES[p.cod] = p);
   if (!lista.length) {
     $("res").innerHTML = '<div class="vazio">Nenhum item encontrado' + (MODO_EST ? ' com estoque. Clique em <b>Exibir Todos</b> para ver também os sem estoque e os serviços.' : '.') + '</div>';
-    return;
+    return [];
   }
   const cols = colunasDe(loja).filter(c => c[0] !== loja && (c[0] !== "ATACADO" || lista.some(p => "ATACADO" in p.est)));
   let ult = -1;
@@ -570,6 +574,7 @@ async function buscar() {
         + cols.map(c => { const v = p.est[c[0]] || 0; return '<td class="el' + (v > 0 ? "" : " z") + '">' + num(v) + '</td>'; }).join("")
         + '<td class="c">' + (p.preco != null ? '<button class="bo">' + (ja ? "✓ Somar mais" : "Adicionar") + '</button>' : '') + '</td></tr>';
     }).join("") + '</tbody></table></div>';
+  return lista;
 }
 $("res").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-c]"); if (!tr) return;
@@ -578,11 +583,54 @@ $("res").addEventListener("click", e => {
   const bo = e.target.closest("button.bo"); if (!bo) return;
   const p = RES[tr.dataset.c]; if (!p || p.preco == null) return;
   const q = Math.max(1, Math.round(parseFloat(tr.querySelector("input.iq").value) || 1));
-  const j = COT.itens.find(i => i.cod === p.cod);
-  if (j) j.qtd += q; else COT.itens.push({cod: p.cod, desc: p.desc, marca: p.marca, fab: p.fab, preco: p.preco, qtd: q, desc_pct: 0});
-  salvarCot(); desenharGrade();
+  somarItem(p, q, 0);
   bo.textContent = "✓ Adicionado"; setTimeout(() => { bo.textContent = "✓ Somar mais"; }, 1200);
 });
+
+function somarItem(p, q, descPct) {
+  const j = COT.itens.find(i => i.cod === p.cod);
+  if (j) { j.qtd += q; if (descPct != null && descPct > 0) j.desc_pct = descPct; }
+  else COT.itens.push({cod: p.cod, desc: p.desc, marca: p.marca, fab: p.fab, preco: p.preco, qtd: q, desc_pct: descPct || 0});
+  salvarCot(); desenharGrade();
+}
+
+// ── Ponte para a Fernanda (fernanda-cotacao.js): lê os prints do cliente e dos produtos e preenche esta tela ──
+window.FE_COT = {
+  pronto: () => !!PERFIL,
+  estado: () => $("j-cli").style.display === "flex" ? "cliente" : !COT ? "inicio" : $("j-itens").style.display === "flex" ? "itens" : "cotacao",
+  temCot: () => !!COT,
+  cotNumero: () => (COT && COT.numero) || "",
+  semLoja: () => !!COT && !lojaCot(),
+  qtdItens: () => (COT ? COT.itens.length : 0),
+  novaJanela: silencio => { FE_SILENCIO = !!silencio; try { abrirJanelaCli(false); } finally { FE_SILENCIO = false; } },
+  preencherCliente: (nome, tel) => {
+    if ($("j-cli").style.display !== "flex") FE_COT.novaJanela(true);
+    if (nome) $("f-nome").value = nome;
+    if (tel) $("f-tel").value = fone(tel);
+    $("f-erro").style.display = "none";
+  },
+  continuar: () => { $("bt-cli-ok").click(); return $("j-cli").style.display !== "flex"; },
+  // Busca como a pessoa buscaria (a janela de itens fica aberta mostrando o resultado) e devolve a lista
+  buscar: async (texto, todos) => {
+    if (!COT || !lojaCot()) return [];
+    if ($("j-itens").style.display !== "flex") $("j-itens").style.display = "flex";
+    MODO_EST = !todos; $("m-todos").classList.toggle("on", !!todos); $("m-est").classList.toggle("on", !todos);
+    $("q").value = texto;
+    const l = await buscar();
+    return Array.isArray(l) ? l : [];
+  },
+  adicionar: (cod, qtd, descPct) => {
+    const p = RES[String(cod)]; if (!p || p.preco == null) return false;
+    somarItem(p, Math.max(1, qtd || 1), descPct);
+    $("j-itens").style.display = "none";
+    return true;
+  },
+  mudarDesconto: (cod, descPct) => { const i = COT && COT.itens.find(x => x.cod === String(cod)); if (!i) return false; i.desc_pct = descPct; salvarCot(); desenharGrade(); return true; },
+  estoque: cod => {
+    const p = RES[String(cod)] || {est: {}}, loja = lojaCot();
+    return {loja: p.est[loja] || 0, outras: colunasDe(loja).filter(c => c[0] !== loja && (p.est[c[0]] || 0) > 0).map(c => c[1] + " " + p.est[c[0]])};
+  },
+};
 
 // ── PDF da cotação (modelo da cotação do Movere) ──
 $("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.style.display = m.style.display === "block" ? "none" : "block"; };
