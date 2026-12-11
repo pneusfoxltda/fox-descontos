@@ -43,42 +43,31 @@ async def main():
         print("Cotação escolhida:", ok)
         await pg.wait_for_timeout(1500)
         print("caixas visíveis:", await pg.evaluate("() => [...document.querySelectorAll('.select2-container')].filter(e=>e.offsetParent).map(e=>e.innerText.trim().slice(0,40))"))
-        ctx = pg.context
-        novas = []
-        ctx.on("page", lambda np: novas.append(np))
-        baixados = []
-        pg.on("download", lambda d: baixados.append(d))
-        await pg.wait_for_timeout(1000)
-        bt = pg.locator("input[type=button][value='Executar']:visible, button:has-text('Executar'):visible, a:has-text('Executar'):visible").first
-        print("botão Executar:", await bt.count())
-        await bt.click()
-        await pg.wait_for_timeout(20000)
-        for r in respostas: print("XHR", r[0], r[1], "| corpo:", (r[2] or "")[:300].replace("\n", " "), "|", str(r[3])[:900])
-        for np in novas:
+        import pdfplumber, re
+        variantes = [
+            ("nao faturada", True, 0), ("cotacao", False, 0), ("cotacao", True, 0), ("todas", True, 0), ("nao faturada", True, 1), ("cotação", True, 0),
+        ]
+        for cons, so, sit in variantes:
+            corpo = {"dadosParaEmissao": {"CodigoDoVendedor": "", "CodigoDaLoja": "", "DataEmissaoFinal": "10/12/2026", "DataEmissaoInicial": "09/12/2026",
+                     "ConsiderarOrdensDeServicos": cons, "ExibeSomenteCotacoes": so, "CodigoSituacaoCotacao": sit, "TipoDeEstagioFunilDeVendas": 0}}
             try:
-                await np.wait_for_load_state("domcontentloaded", timeout=60000)
-                print("NOVA JANELA", np.url.split("?")[0][-100:])
-                hh = await np.evaluate("() => [...document.querySelectorAll('table')].map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tr').length}))")
-                print("  tabelas:", str(hh)[:1500])
+                r = await pg.request.post(f"{st.MOVERE_BASE}/foxpneus/rot.mvc/RelatorioDeOrdensDeServicosDoFastCheckup/Emitir", data=json.dumps(corpo),
+                                          headers={"Content-Type": "application/json;charset=UTF-8"}, timeout=180000)
+                em = (await r.text())[:120]
+                r2 = await pg.request.get(f"{st.MOVERE_BASE}/foxpneus/rot.mvc/RelatorioDeOrdensDeServicosDoFastCheckup/Baixar", timeout=180000)
+                corpo_pdf = await r2.body()
+                print("VARIANTE", cons, so, sit, "| emitir:", r.status, em.replace(chr(10)," ")[:80], "| baixar:", r2.status, r2.headers.get("content-type"), len(corpo_pdf))
+                if corpo_pdf[:4] == b"%PDF":
+                    open("/tmp/r.pdf", "wb").write(corpo_pdf)
+                    with pdfplumber.open("/tmp/r.pdf") as pdf:
+                        txt = [l for p in pdf.pages for l in (p.extract_text() or "").splitlines()]
+                    cab = [l for l in txt if re.search(r"Quantidade|Loja O|Cota|Telefone|Fone", l) and not re.search(r"\d{6,}|\d{4}-\d{4}", l)]
+                    print("   páginas", len(txt), "|", cab[:6])
+                    dados = [l for l in txt if re.search(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}", l)]
+                    print("   linhas de O.S:", len(dados), "| começam com nome de loja:", sorted({l.split()[0] for l in dados})[:15],
+                          "| com fone:", sum(1 for l in dados if re.search(r"\(?\d{2}\)?\s?9?\d{4}-?\d{4}", l)),
+                          "| situações:", sorted({w for l in dados for w in l.split() if w.isupper() and len(w) > 4 and w in ("COTACAO","COTAÇÃO","ABERTA","FATURADA","ESTOQUISTA","CAIXA","BLOQUEADO","CANCELADA")}))
             except Exception as e:
-                print("NOVA JANELA erro", type(e).__name__)
-        for d in baixados:
-            print("DOWNLOAD", d.suggested_filename, "de", d.url.split("?")[0][-100:])
-            cam = "/tmp/rel11.pdf"; await d.save_as(cam)
-            import pdfplumber, re
-            with pdfplumber.open(cam) as pdf:
-                txt = [l for p in pdf.pages for l in (p.extract_text() or "").splitlines()]
-                print("PDF páginas:", len(pdf.pages), "linhas:", len(txt))
-                # só linhas de título/cabeçalho (sem dígitos de telefone): as que têm Cliente/Telefone/Vendedor/Cotação/Data/Loja e NENHUM número com 6+ dígitos
-                cab = [l for l in txt if re.search(r"Cliente|Telefone|Vendedor|Cota|Emiss|Loja|Estabelec|Total|Situa|Operador", l) and not re.search(r"\d{6,}|\d{4}-\d{4}", l)]
-                for l in cab[:25]: print("  CAB:", l[:160])
-                tb = pdf.pages[0].extract_tables()
-                print("tabelas pág.1:", [(len(t), len(t[0]) if t else 0) for t in tb])
-                if tb and tb[0]: print("  1ª linha da 1ª tabela:", tb[0][0])
-                print("  linhas com nº de cotação/data (só contagem):", sum(1 for l in txt if re.search(r"\d{2}/\d{2}/\d{4}", l)))
-        ifr = [f.url.split("?")[0][-100:] for f in pg.frames]
-        print("frames:", ifr)
-        heads = await pg.evaluate("() => [...document.querySelectorAll('table')].filter(t=>t.offsetParent).map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tbody tr').length}))")
-        for h in heads: print("TABELA", h)
+                print("VARIANTE", cons, so, sit, "erro", type(e).__name__, str(e)[:150])
         await b.close()
 asyncio.run(main())
