@@ -98,7 +98,7 @@ td.tot{font-weight:800;white-space:nowrap}
 .janela h3{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
 .janela h3 button{background:none;border:none;font-size:20px;cursor:pointer;color:var(--fx-tx3,#94a3b8)}
 .janela label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
-.janela input[type=text],.janela input[type=tel]{width:100%;padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:15px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.janela input[type=text],.janela input[type=tel],.janela select#f-loja{width:100%;padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:15px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
 .janela .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 .erro{color:#b91c1c;font-size:12px;margin-top:8px;display:none}
 .ajuda{font-size:12px;color:var(--fx-tx3,#64748b);margin-bottom:8px}
@@ -217,6 +217,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
   <input type="text" id="f-nome" autocomplete="off" maxlength="80">
   <label for="f-tel">Telefone do cliente</label>
   <input type="tel" id="f-tel" autocomplete="off" maxlength="20" placeholder="(69) 99999-9999">
+  <div id="f-loja-cx"><label for="f-loja">Loja</label><select id="f-loja"></select></div>
   <div class="erro" id="f-erro"></div>
   <div class="acoes"><button class="bt-cinza" data-fecha="j-cli">Cancelar</button><button class="bt-red" id="bt-cli-ok">Continuar</button></div>
 </div></div>
@@ -441,6 +442,13 @@ function abrirJanelaCli(edit) {
   editando = edit;
   $("j-cli-tit").textContent = edit ? "Editar cliente" : "Nova cotação";
   $("f-nome").value = edit ? COT.cliente : ""; $("f-tel").value = edit ? COT.telefone : "";
+  // Loja da cotação (TI, 11/12/2026: a Fernanda lê a loja do print do Kommo). Vendedor: a loja do cadastro, travada.
+  $("f-loja-cx").style.display = edit ? "none" : "";
+  if (!edit) {
+    const l0 = LOJA || lojaLembrada();
+    $("f-loja").innerHTML = (LOJA ? "" : '<option value="">Escolha a loja…</option>') + (LOJA ? [LOJA] : ORDEM).map(l => '<option value="' + l + '"' + (l === l0 ? " selected" : "") + '>' + esc(LOJA_INFO[l].nome) + '</option>').join("");
+    $("f-loja").disabled = !!LOJA;
+  }
   $("f-erro").style.display = "none";
   $("j-cli").style.display = "flex"; $("f-nome").focus();
   if (!edit) avisarFernanda("cliente");
@@ -460,7 +468,11 @@ $("bt-cli-ok").onclick = () => {
   const erro = !nome || nome.length < 2 ? "Escreva o nome do cliente." : (tel.length < 10 || tel.length > 13) ? "Escreva o telefone com o DDD (10 ou 11 números)." : "";
   if (erro) { $("f-erro").textContent = erro; $("f-erro").style.display = "block"; return; }
   if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
-  else salvarAgora(), TENTATIVA = 0, COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || lojaLembrada(), itens: [], forma: "DINHEIRO", parc: 1};
+  else {
+    const lj = LOJA || $("f-loja").value || lojaLembrada();
+    if (!LOJA && $("f-loja").value) { try { localStorage.setItem("cotacao_loja_escolhida", $("f-loja").value); } catch (x) {} }
+    salvarAgora(); TENTATIVA = 0; COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: lj, itens: [], forma: "DINHEIRO", parc: 1};
+  }
   salvarCot(); $("j-cli").style.display = "none"; abrirCot();
   if (!editando) { abrirItens(); avisarFernanda("itens"); }
 };
@@ -792,10 +804,13 @@ window.FE_COT = {
   semLoja: () => !!COT && !lojaCot(),
   qtdItens: () => (COT ? COT.itens.length : 0),
   novaJanela: silencio => { FE_SILENCIO = !!silencio; try { abrirJanelaCli(false); } finally { FE_SILENCIO = false; } },
-  preencherCliente: (nome, tel) => {
+  lojaFixa: () => LOJA,
+  nomeLoja: l => (LOJA_INFO[l] || {}).nome || l,
+  preencherCliente: (nome, tel, loja) => {
     if ($("j-cli").style.display !== "flex") FE_COT.novaJanela(true);
     if (nome) $("f-nome").value = nome;
     if (tel) $("f-tel").value = fone(tel);
+    if (loja && !LOJA && LOJA_INFO[loja]) $("f-loja").value = loja;
     $("f-erro").style.display = "none";
   },
   continuar: () => { $("bt-cli-ok").click(); return $("j-cli").style.display !== "flex"; },
