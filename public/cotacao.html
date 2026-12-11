@@ -764,7 +764,7 @@ async function gerarPDF() {
   cab([["Condição Pagamento", X + 1.5], ["Parcelas", X + 75], ["Parcelas", X + 125], ["Total", D - 1.5, "right"]], y);
   y += 5; doc.setFont("helvetica", "normal");
   const pago = totalPago(COT.parc), ac = ACRESC(COT.parc);
-  doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc) + (ac ? "  (acréscimo " + String(ac).replace(".", ",") + "%)" : ""), X + 75, y + 4);
+  doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc), X + 75, y + 4);
   doc.text(COT.parc + " - " + COT.forma, X + 125, y + 4); doc.text(dec(pago), D - 1.5, y + 4, {align: "right"});
   y += 6; doc.line(X, y, D, y);
   doc.setFont("helvetica", "bold"); doc.text("Valor Total:", D - 30, y + 4, {align: "right"}); doc.text(brl(pago), D - 1.5, y + 4, {align: "right"});
@@ -788,7 +788,8 @@ async function gerarPDF() {
   if (y + 14 > 287) { doc.addPage(); y = 12; }
   doc.setFont("helvetica", "bold"); doc.setFontSize(18);
   doc.text("Valor Total: " + brl(pago), D - 1.5, y + 10, {align: "right"});
-  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("À vista: " + brl(t.vista) + " · no cartão em " + COT.parc + "x com acréscimo de " + String(ac).replace(".", ",") + "%", D - 1.5, y + 15, {align: "right"}); }
+  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); // TI, 11/12/2026: no PDF nada de percentual: só o valor à vista e o parcelado
+    doc.text("À vista: " + brl(t.vista) + " · Parcelado em " + COT.parc + "x de " + brl(pago / COT.parc), D - 1.5, y + 15, {align: "right"}); }
   const nomeArq = "Cotacao_" + semAcento(COT.cliente).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) + "_" + criado.toISOString().slice(0, 10) + ".pdf";
   doc.save(nomeArq);
 }

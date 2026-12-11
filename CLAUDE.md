@@ -761,7 +761,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
-  em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista").
+  em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista: R$ X · Parcelado em 5x de R$ Y"; TI 11/12/2026: o PDF NÃO mostra o percentual de acréscimo).
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
