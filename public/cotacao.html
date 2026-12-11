@@ -70,6 +70,15 @@ td.tot{font-weight:800;white-space:nowrap}
 .fundo{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow:auto}
 .janela{background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:10px;width:100%;max-width:440px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .janela.larga{max-width:1700px}
+.img-bt{background:none;border:none;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer;padding:0 2px;font-family:inherit}
+.img-bt:hover{text-decoration:underline}
+.foto-cx{display:flex;gap:14px;align-items:flex-start}
+.foto-mini{display:flex;flex-direction:column;gap:6px;flex-shrink:0;max-height:75vh;overflow:auto}
+.foto-mini img{width:70px;height:70px;object-fit:cover;border:2px solid transparent;border-radius:4px;cursor:pointer;background:#f1f5f9}
+.foto-mini img.on{border-color:var(--fx-ac,#CC1F1F)}
+.foto-grande{flex:1;text-align:center;min-height:300px}
+.foto-grande img{max-width:100%;max-height:75vh;border-radius:6px}
+@media(max-width:700px){.foto-cx{flex-direction:column-reverse}.foto-mini{flex-direction:row;max-width:100%}}
 .janela h3{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
 .janela h3 button{background:none;border:none;font-size:20px;cursor:pointer;color:var(--fx-tx3,#94a3b8)}
 .janela label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
@@ -160,7 +169,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
     </div>
     <div class="aviso" id="aviso"></div>
     <div class="tab-wrap">
-      <table><thead><tr><th class="n">Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.Unit</th><th class="n">Preço Total</th><th></th></tr></thead>
+      <table><thead><tr><th class="n">Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.Unit</th><th class="n">Preço Total</th><th class="c">Foto</th><th></th></tr></thead>
       <tbody id="grade"></tbody></table>
     </div>
     <div class="rodape">
@@ -184,6 +193,12 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
   <input type="tel" id="f-tel" autocomplete="off" maxlength="20" placeholder="(69) 99999-9999">
   <div class="erro" id="f-erro"></div>
   <div class="acoes"><button class="bt-cinza" data-fecha="j-cli">Cancelar</button><button class="bt-red" id="bt-cli-ok">Continuar</button></div>
+</div></div>
+
+<!-- Janela: fotos do produto (planilha "Fotos Movere", ligada pelo CBA) -->
+<div class="fundo" id="j-foto" style="z-index:60"><div class="janela larga" style="max-width:1100px">
+  <h3><span id="j-foto-tit">Fotos</span><button data-fecha="j-foto">×</button></h3>
+  <div class="foto-cx"><div class="foto-mini" id="foto-mini"></div><div class="foto-grande" id="foto-grande"></div></div>
 </div></div>
 
 <!-- Janela: + Itens -->
@@ -376,7 +391,7 @@ $("bt-cli-ok").onclick = () => {
 };
 ["f-nome", "f-tel"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("bt-cli-ok").click(); }));
 document.querySelectorAll("[data-fecha]").forEach(b => b.onclick = () => { $(b.dataset.fecha).style.display = "none"; });
-document.addEventListener("keydown", e => { if (e.key === "Escape") ["j-cli", "j-itens"].forEach(id => $(id).style.display = "none"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("j-foto").style.display === "flex") { $("j-foto").style.display = "none"; return; } ["j-cli", "j-itens"].forEach(id => $(id).style.display = "none"); } });
 
 // ── Cotação aberta ──
 function abrirCot() {
@@ -415,8 +430,8 @@ function desenharGrade() {
       + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
       + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
       + '<td class="c"><input class="id gd" type="number" min="0" max="100" step="0.01" value="' + (i.desc_pct ? i.desc_pct : "0") + '"></td>'
-      + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
-    : '<tr><td colspan="9" class="vazio">Nenhum item ainda. Clique em <b>+ Itens</b> para buscar os produtos.</td></tr>';
+      + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c">' + botaoFoto(i.cod, i.desc) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
+    : '<tr><td colspan="10" class="vazio">Nenhum item ainda. Clique em <b>+ Itens</b> para buscar os produtos.</td></tr>';
   const t = totais();
   $("t-total").textContent = brl(t.total);
   $("t-desc").textContent = t.desconto > 0.004 ? "Descontos: − " + brl(t.desconto) : "";
@@ -567,7 +582,7 @@ async function buscar() {
       const nv = nivel(p), sep = nv !== ult ? '<tr class="sep"><td colspan="' + (6 + cols.length) + '">' + sepTxt[nv] + '</td></tr>' : "";
       ult = nv;
       const ja = COT.itens.some(i => i.cod === p.cod);
-      return sep + '<tr data-c="' + esc(p.cod) + '"><td class="item">' + esc(p.cod) + ':' + esc(p.desc) + '</td><td>' + esc(p.marca) + '<div class="fab">' + esc(p.fab) + '</div></td>'
+      return sep + '<tr data-c="' + esc(p.cod) + '"><td class="item">' + esc(p.cod) + ':' + esc(p.desc) + ' ' + botaoFoto(p.cod, p.desc) + '</td><td>' + esc(p.marca) + '<div class="fab">' + esc(p.fab) + '</div></td>'
         + '<td class="c qtd"><button class="bq m" data-q="-1">−</button><input class="iq" type="number" min="1" value="1"><button class="bq p" data-q="1">+</button></td>'
         + '<td class="n">' + (p.preco != null ? brl(p.preco) : '<span style="color:#94a3b8">sem preço</span>') + '</td>'
         + '<td class="est-loja">' + num(p.est[loja] || 0) + '</td>'
@@ -593,6 +608,67 @@ function somarItem(p, q, descPct) {
   else COT.itens.push({cod: p.cod, desc: p.desc, marca: p.marca, fab: p.fab, preco: p.preco, qtd: q, desc_pct: descPct || 0});
   salvarCot(); desenharGrade();
 }
+
+// ── Fotos do produto (TI, 11/12/2026): planilha "Fotos Movere - Fox Pneus" (aba Fotos: codigo, qtd_fotos, foto_1 … foto_N; o Apps Script do TI
+// atualiza todo dia às 19h). A página lê a lista de códigos com foto (só as 2 colunas, guardada 6 h no navegador) e, ao clicar em [IMG],
+// as fotos daquele código. A planilha precisa estar "qualquer pessoa com o link: leitor". As fotos vêm do próprio Movere.
+const FOTOS_PLAN = "1Bf-cTQ5EbDNqDQhILWTgpASIMvHcPKMn5c1l4u8S0h8";
+const FOTO_HOST = "https://foxpneus.moveresoftware.com/foxpneus/Arquivos/Emp1/Imagens/Itens/";
+let FOTOS = {};   // codigo → quantidade de fotos
+const gviz = q => "https://docs.google.com/spreadsheets/d/" + FOTOS_PLAN + "/gviz/tq?tqx=out:csv&sheet=Fotos&tq=" + encodeURIComponent(q);
+function lerCSV(t) {
+  const linhas = []; let lin = [], campo = "", aspas = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) { if (c === '"') { if (t[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; }
+    else if (c === '"') aspas = true;
+    else if (c === ",") { lin.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; lin.push(campo); linhas.push(lin); lin = []; campo = ""; }
+    else campo += c;
+  }
+  if (campo || lin.length) { lin.push(campo); linhas.push(lin); }
+  return linhas;
+}
+const codFoto = v => String(v || "").trim().replace(/\.0+$/, "");
+async function carregarFotos() {
+  try {
+    const g = JSON.parse(localStorage.getItem("cot_fotos") || "null");
+    if (g && g.mapa && Date.now() - g.em < 6 * 3600e3) { FOTOS = g.mapa; return; }
+  } catch (e) {}
+  try {
+    const r = await fetch(gviz("select A, B where B > 0"));
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const mapa = {};
+    lerCSV(await r.text()).slice(1).forEach(l => { const c = codFoto(l[0]), n = parseInt(l[1]) || 0; if (/^\d+$/.test(c) && n > 0) mapa[c] = Math.min(n, 30); });
+    if (!Object.keys(mapa).length) throw new Error("planilha vazia");
+    FOTOS = mapa;
+    try { localStorage.setItem("cot_fotos", JSON.stringify({em: Date.now(), mapa})); } catch (e) {}
+    if (COT && $("tela-cot").style.display !== "none") desenharGrade();
+  } catch (e) { console.warn("Fotos: não consegui ler a planilha (" + e.message + ")"); }
+}
+const botaoFoto = (cod, desc) => FOTOS[String(cod)] ? '<button class="img-bt" data-foto="' + esc(cod) + '" data-desc="' + esc(desc || "") + '" title="Ver as fotos do produto">[IMG]</button>' : "";
+async function abrirFotos(cod, desc) {
+  cod = String(cod);
+  $("j-foto-tit").textContent = cod + " · " + desc;
+  $("foto-mini").innerHTML = ""; $("foto-grande").innerHTML = '<div class="vazio">Carregando as fotos…</div>';
+  $("j-foto").style.display = "flex";
+  let urls = [];
+  try {
+    const r = await fetch(gviz("select * where A = " + Number(cod)));
+    if (r.ok) { const l = lerCSV(await r.text())[1] || []; urls = l.slice(2).map(x => x.trim()).filter(x => x.startsWith(FOTO_HOST)); }
+  } catch (e) {}
+  // reserva: o endereço das fotos segue o padrão do Movere (…/Itens/CÓD/O/0.jpg, 1.jpg…)
+  if (!urls.length) urls = Array.from({length: FOTOS[cod] || 1}, (_, k) => FOTO_HOST + encodeURIComponent(cod) + "/O/" + k + ".jpg");
+  const mostrar = k => {
+    $("foto-grande").innerHTML = '<img src="' + esc(urls[k]) + '" alt="Foto ' + (k + 1) + '">';
+    [...$("foto-mini").children].forEach((im, j) => im.classList.toggle("on", j === k));
+  };
+  $("foto-mini").innerHTML = urls.map((u, k) => '<img src="' + esc(u) + '" alt="Foto ' + (k + 1) + '" data-k="' + k + '">').join("");
+  $("foto-mini").onclick = e => { const im = e.target.closest("img[data-k]"); if (im) mostrar(+im.dataset.k); };
+  mostrar(0);
+}
+document.addEventListener("click", e => { const b = e.target.closest("button[data-foto]"); if (b) { e.preventDefault(); e.stopPropagation(); abrirFotos(b.dataset.foto, b.dataset.desc); } }, true);
+carregarFotos();
 
 // ── Ponte para a Fernanda (fernanda-cotacao.js): lê os prints do cliente e dos produtos e preenche esta tela ──
 window.FE_COT = {

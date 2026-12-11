@@ -748,6 +748,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   desconto que bate no centavo (até 4 casas) e avisa, com o chip "Deixar 10% no CÓD". Preço do print maior que a tabela: sem desconto + aviso.
   Leitura no navegador (Tesseract, amplia, cinza, inverte tela escura; 2ª tentativa em preto e branco). Colar o print em qualquer lugar da tela
   também vai para ela. Digitar "Maria Souza 69 99999-9999" ou "185/70r14" no chat também funciona. Pagamento e parcelas: a pessoa.
+- **📷 Fotos do produto** (TI, 11/12/2026): coluna **Foto** depois do Preço Total (e ao lado do item na busca) com **[IMG]** vermelho só quando o
+  CBA tem foto; clicar abre a janela com as miniaturas à esquerda e a foto grande ao lado (como no Movere). Fonte: planilha do TI **"Fotos Movere -
+  Fox Pneus"** (`FOTOS_PLAN`, aba Fotos: codigo, qtd_fotos, foto_1…foto_N; Apps Script dele atualiza todo dia às 19h; ~7.900 produtos com foto),
+  lida pelo navegador no endpoint gviz CSV (a planilha precisa estar "qualquer pessoa com o link: leitor"): a lista codigo/qtd 1x e guardada 6 h
+  (`localStorage cot_fotos`), as fotos do código na hora do clique; só aceita endereços de `foxpneus.moveresoftware.com/.../Imagens/Itens/` e,
+  se a planilha não responder, monta pelo padrão `…/Itens/CÓD/O/0.jpg, 1.jpg…`. Sem a planilha, o [IMG] não aparece (nada quebra).
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
