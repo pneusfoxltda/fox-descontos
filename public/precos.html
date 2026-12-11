@@ -17,6 +17,10 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .container{max-width:1100px;margin:0 auto;padding:22px 16px}
 .page-title{font-size:22px;font-weight:800;color:var(--fx-tx,#0f1f3d)}.page-title span{color:var(--fx-ac,#CC1F1F)}
 .page-meta{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin:4px 0 16px}
+.cots{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.cots b.t{font-size:14px;margin-right:4px}.cots input{flex:1;min-width:200px;font-size:14px;padding:9px 12px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.cots .bt-n{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.cots .bt-b{background:var(--fx-s2,#e2e8f0);color:var(--fx-tx,#1a2332);border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer}
 .busca{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:14px}
 .busca input[type=text]{flex:1;min-width:220px;font-size:20px;font-weight:700;padding:10px 14px;border:2px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
 .busca select{font-size:14px;padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
@@ -91,6 +95,13 @@ td.tot{font-weight:800;white-space:nowrap}
   <div id="app" style="display:none">
     <div class="page-title">Preços e <span>estoque</span></div>
     <div class="page-meta" id="meta">Carregando…</div>
+    <!-- Cotações (TI, 11/12/2026): antes da busca de produtos, criar uma cotação nova ou buscar uma já feita -->
+    <div class="cots">
+      <b class="t">🧾 Cotação</b>
+      <button class="bt-n" id="bt-cot-nova">Nova cotação</button>
+      <input type="text" id="q-cot" placeholder="Buscar cotação já feita: nome do cliente, telefone ou nº" autocomplete="off">
+      <button class="bt-b" id="bt-cot-buscar">🔎 Buscar cotação</button>
+    </div>
     <div class="busca">
       <input type="text" id="q" placeholder="Medida, nome do produto ou CBA" autocomplete="off" inputmode="text">
       <select id="f-loja"><option value="">Todas as lojas</option></select>
@@ -115,7 +126,7 @@ const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America
 const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
 const nomeLoja = l => ({"C.AUTO PVH": "Cauto Pvh", "C.AUTO VLH": "Cauto Vlh", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
 const SO_ADMIN = true;
-let ITENS = [], SEM_EST = {}, ITEM = {};
+let ITENS = [], SEM_EST = {}, ITEM = {}, EH_ADMIN = false;
 const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 let CAMPOS = CAMPOS_BASE + ",marca,cod_fabricacao";
 
@@ -134,12 +145,16 @@ async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
   const { data: p } = await sb.from("perfis").select("id,ativo,funcoes,loja").eq("id", sessao.user.id).maybeSingle();
   if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
-  const ehAdmin = (p.funcoes || []).includes("admin");
+  const ehAdmin = (p.funcoes || []).includes("admin"); EH_ADMIN = ehAdmin;
   if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
   // TI, 10/12/2026: em teste, só o admin (o banco também só responde ao admin: SQL 56). Para liberar: SO_ADMIN = false + regra do SQL 55.
   if (SO_ADMIN && !ehAdmin) { $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Esta página ainda está em teste. Em breve ela será liberada."; return; }
   $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
   if (p.loja && ORDEM.includes(p.loja)) $("f-loja").dataset.minha = p.loja;
+  // Escolher a loja: só o admin e o gerente de todas as lojas (Jonathan). Os outros veem só a própria loja (TI, 11/12/2026).
+  let todas = ehAdmin;
+  if (!todas) { const r = await sb.rpc("ve_todas_ligacoes"); todas = !r.error && r.data === true; }
+  if (!todas && $("f-loja").dataset.minha) $("f-loja").dataset.fixa = "1";
   carregar();
 }
 $("l-entrar").onclick = async () => {
@@ -149,6 +164,9 @@ $("l-entrar").onclick = async () => {
   if (error) { $("l-erro").style.display = "block"; $("l-erro").textContent = error.mensagem || "E-mail ou senha incorretos."; return; }
   entrar(data.session);
 };
+$("bt-cot-nova").onclick = () => { location.href = "/cotacao?nova=1"; };
+$("bt-cot-buscar").onclick = () => { location.href = "/cotacao?buscar=" + encodeURIComponent($("q-cot").value.trim()); };
+$("q-cot").addEventListener("keydown", e => { if (e.key === "Enter") $("bt-cot-buscar").click(); });
 $("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entrar").click(); });
 sb.auth.getSession().then(({data}) => entrar(data.session));
 
@@ -168,7 +186,8 @@ async function carregar() {
   }
   ITENS = todos;
   const lojas = [...new Set(todos.map(x => x.loja))].sort((a, b) => (ORDEM.indexOf(a) + 99 * (ORDEM.indexOf(a) < 0)) - (ORDEM.indexOf(b) + 99 * (ORDEM.indexOf(b) < 0)));
-  $("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + lojas.map(l => '<option value="' + esc(l) + '">' + esc(nomeLoja(l)) + '</option>').join("");
+  if ($("f-loja").dataset.fixa) { const m = $("f-loja").dataset.minha; $("f-loja").innerHTML = '<option value="' + esc(m) + '">' + esc(nomeLoja(m)) + '</option>'; $("f-loja").disabled = true; }
+  else $("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + lojas.map(l => '<option value="' + esc(l) + '">' + esc(nomeLoja(l)) + '</option>').join("");
   if ($("f-loja").dataset.minha && lojas.includes($("f-loja").dataset.minha)) $("f-loja").value = $("f-loja").dataset.minha;
   // hora da cópia de cada loja: a mais antiga é a que vale para o aviso
   const porLoja = {};
@@ -179,9 +198,10 @@ async function carregar() {
   $("meta").textContent = todos.length.toLocaleString("pt-BR") + " produtos com estoque nas lojas · cópia do Movere de " + horaPVH(ult) + " (atualiza junto com os resultados)";
   const velhas = Object.entries(porLoja).filter(([, h]) => new Date(ult) - new Date(h) > 3 * 3600e3).map(([l]) => nomeLoja(l));
   const horasDesde = (Date.now() - new Date(ult)) / 3600e3;
+  // Aviso da cópia antiga: só o admin geral vê (TI, 11/12/2026); as lojas não
   const av = [];
-  if (horasDesde > 3) av.push("⚠️ A cópia é de " + horaPVH(ult) + ": o Movere pode estar fora. Os preços e o estoque podem ter mudado depois disso.");
-  if (velhas.length) av.push("⚠️ Cópia mais antiga em: " + velhas.join(", ") + " (desde " + horaPVH(ant) + ").");
+  if (EH_ADMIN && horasDesde > 3) av.push("⚠️ A cópia é de " + horaPVH(ult) + ": o Movere pode estar fora. Os preços e o estoque podem ter mudado depois disso.");
+  if (EH_ADMIN && velhas.length) av.push("⚠️ Cópia mais antiga em: " + velhas.join(", ") + " (desde " + horaPVH(ant) + ").");
   $("aviso").style.display = av.length ? "block" : "none"; $("aviso").innerHTML = av.map(esc).join("<br>");
   buscar();
 }

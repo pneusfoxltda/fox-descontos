@@ -672,7 +672,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   no FOXNET; pede login ATIVO): digita a medida (185/65R15, 185 65 15, 1856515, "pirelli 185/65") e aparecem os pneus de cada loja com o
   **estoque** e o **preço da tabela VAREJO** (a da equipe do Jonathan e do televendas). Filtro por loja (abre na loja da pessoa) e "Só com
   estoque" (padrão; a página carrega só os ~2 mil com estoque; sem estoque busca a medida no banco). Mostra a hora da cópia; mais de 3 h = aviso
-  amarelo "o Movere pode estar fora".
+  amarelo "o Movere pode estar fora" (**só o admin geral vê**, TI 11/12/2026: as lojas não veem esse aviso nem o "Cópia mais antiga em").
 - Robô **`precos_estoque.py`** (workflow `precos-estoque.yml`, acordado pelo Sync às 6h40 e nas :45 de 9/11/13/15/17h; ~12 min): API Movere
   Inteligente **`/api/ProdutosConsultaAvancada`** (codigoLoja + descricaoItem obrigatórios; ~1 min por pedido, qualquer tamanho; a busca "PNEU"
   NÃO serve, só 34 de 425 itens tinham medida) por aro **R13 … R22** × 8 lojas (`LOJAS_VAREJO`), 4 pedidos ao mesmo tempo; fica com os itens com
@@ -706,6 +706,62 @@ vendas para o televendas; `apps-script/` tem o do painel).
   no navegador (`localStorage precos_orc`); aviso "⚠️ de N lojas diferentes". Lojas com nome curto: **Cauto Pvh** e **Cauto Vlh** (`nomeLoja`).
   **Serviços** (ex.: 9885/8193 TROCA JUNTA HOMOCINETICA, marca DIVERSOS): vêm na API com estoque 0 e preço de Varejo e ficam no banco; a busca por
   nome/CBA vai sempre ao banco (`buscarServidor`) e o que não tem estoque em NENHUMA loja aparece mesmo com "Só com estoque".
+
+## 🧾 Cotação rápida — branch `claude/project-thread-xc1oq1`
+
+- Pedido do TI (11/12/2026, prints da cotação do Movere): página **`/cotacao`** (`public/cotacao.html`, rewrite no `middleware.js`, bloco
+  "Cotação rápida" no FOXNET; pede login; **em teste só o admin**, `SO_ADMIN = true`, como o /precos, porque lê a `precos_estoque`).
+  Tela inicial com o botão **Nova** → janela com **nome e telefone do cliente** (obrigatórios; sem isso não vê preço) → cotação aberta:
+  cliente com ✏️ Editar (edita, não apaga), data/hora da criação, **vendedor = `perfis.nome` de quem está logado**, **loja = nome completo**
+  (`LOJA_INFO`, os mesmos nomes/CNPJ das Informações rápidas do FOXNET; sem loja no cadastro, admin escolhe). Sem veículo, alinhador,
+  balanceador nem nº do Movere. Nada vai para o Movere.
+  **Guardada no banco** (TI, 11/12/2026; SQL **`58_cotacoes_rapidas.sql`**, tabela `cotacoes_rapidas`, `numero` bigserial = nº único da cotação):
+  **a cotação é da LOJA** (TI, 11/12/2026; SQL **`59_cotacoes_da_loja.sql`**, antes do 59 cada vendedor via só as suas): todos da loja
+  (`loja = minha_loja()`) acham, abrem e continuam qualquer cotação da loja, independente de quem criou; admin e gerente de todas
+  (`ve_todas_ligacoes()`) veem todas; apagar só quem criou (ou admin/gerente de todas). O número, quem criou (`vendedor_id`, `vendedor_nome`)
+  e a data de criação não mudam (gatilho); `atualizado_por` = quem mexeu por último. A busca mostra a coluna "Criada por" e o Vendedor
+  da cotação (tela e PDF) continua sendo quem criou. Salva sozinha
+  0,7 s depois de cada mudança (`agendarBanco`/`salvarBanco`, em fila; "✔ Salva" e "Cotação nº N" no topo); a cotação aberta também fica no
+  navegador (`localStorage cotacao_rapida_<id>`). Sem o SQL 58: "Guardada só neste navegador", como antes. Tela inicial: **Nova** + **🔎 Buscar
+  cotação já feita** (nome, telefone ou nº; as 30 mais recentes; clicar abre); botão "🔎 Minhas cotações" na cotação aberta. `?nova=1` abre a
+  janela do cliente, `?buscar=texto` abre a busca (usados pela página de Preços).
+  **Na página /precos** (mesmo dia): faixa **"🧾 Cotação · Nova cotação · Buscar cotação já feita"** antes da busca de produtos, e o seletor de
+  loja com "Todas as lojas" **só para o admin e o gerente de todas (Jonathan, `ve_todas_ligacoes()`)**; os outros veem só a própria loja
+  (seletor travado). Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
+  (a cotação rápida mostra o estoque das outras lojas de Rondônia, então o banco precisa liberar essas lojas para quem é de Rondônia).
+- **+ Itens**: busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
+  bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
+  "R14" · "175" (começo da medida, ou o código 175) · "pneu" (tem medida) · palavras no nome, marca, cód. fabricação ou código. Ordem: com
+  estoque na loja → com estoque em outra loja → sem estoque (só no Exibir Todos, inclui serviços). Colunas: Item, Marca + cód. fabricação,
+  Qtd, Preço p/ Venda (tabela VAREJO da loja da cotação), **ESTOQUE LOJA** (amarelo) e as outras lojas de **Rondônia** (ARIQ, C.A. PVH,
+  C.A. VLH, CAC, JIPA, MAT, ATAC; sem Recapagens). **Rio Branco e Manaus veem só o próprio estoque** (estoques diferentes). A coluna ATAC só
+  aparece quando o robô copiar o estoque do Atacado (hoje copia só as 8 lojas do varejo). Sem a coluna cartão 12x (TI).
+- Grade: Cód · Descrição · Marca · Cód. Fabricação · Qtd. · Preço Unit. · %Desc.Unit · Preço Total, produtos e serviços juntos, Valor Total.
+  **Pagamento** (uma lista só, sem bandeira; valor final ao lado muda com as parcelas): DINHEIRO · PIX · CARTAO DEBITO · BOLETO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
+  até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
+  **Com acréscimo (5x+) a grade e o PDF mostram o preço unitário JÁ com o acréscimo** (TI, 11/12/2026, print do Movere: 436,67 em 10x → 493,43
+  (cortado nos centavos), com 10% de desconto 444,09; `itemNaForma`); embaixo aparece "à vista: R$ …". Botão vermelho **"✔ Gerar cotação rápida"** ao lado do pagamento (no Movere é "Gerar O.S Aberta"): gera o PDF (`#bt-gerar`).
+- **🦊 Fernanda monta a cotação pelos prints** (TI, 11/12/2026; `public/fernanda-cotacao.js`, carregado pelo fernanda-ajuda.js só em /cotacao;
+  ponte `window.FE_COT` no cotacao.html; evento `fe-cot` {tipo: cliente | itens}): ao abrir a **Nova** ela abre o chat e pede o print do cliente.
+  **Print do cliente** (cartão do Kommo): nome = a linha que aparece 2 vezes (em cima e no contato) ou a 1ª linha; telefone do DDD em diante, sem o +55
+  ("+55 61 98100-723" → 6198100723; `telefonesDoTexto`, ignora o "#nº do cartão"); preenche a janela e a pessoa clica em Continuar (ou chip).
+  **Print do produto** (mensagem da IA do Kommo "⦿ 235/60R16 LISO MISTO H/T DESTINATION LE2 100V - FIRESTONE → de ~R$ 1.200,00~ por *R$ 1.062,00*"):
+  um item por medida no print (vários prints ou vários pneus no mesmo print = vários itens); busca medida + marca → só medida → Exibir Todos;
+  escolhe pela nota (palavras do print no nome/marca/cód. fabricação; +3 se tabela − 10% = preço do print); com dúvida mostra até 4 opções (chips ➕).
+  **Desconto: sempre 10%** (TI: o preço do print é a tabela com 10%); se tabela − 10% não der o preço do print (tabela da loja diferente), põe o
+  desconto que bate no centavo (até 4 casas) e avisa, com o chip "Deixar 10% no CÓD". Preço do print maior que a tabela: sem desconto + aviso.
+  Leitura no navegador (Tesseract, amplia, cinza, inverte tela escura; 2ª tentativa em preto e branco). Colar o print em qualquer lugar da tela
+  também vai para ela. Digitar "Maria Souza 69 99999-9999" ou "185/70r14" no chat também funciona. Pagamento e parcelas: a pessoa.
+- **📷 Fotos do produto** (TI, 11/12/2026): coluna **Foto** depois do Preço Total (e ao lado do item na busca) com **[IMG]** vermelho só quando o
+  CBA tem foto; clicar abre a janela com as miniaturas à esquerda e a foto grande ao lado (como no Movere). Fonte: planilha do TI **"Fotos Movere -
+  Fox Pneus"** (`FOTOS_PLAN`, aba Fotos: codigo, qtd_fotos, foto_1…foto_N; Apps Script dele atualiza todo dia às 19h; ~7.900 produtos com foto),
+  lida pelo navegador no endpoint gviz CSV (a planilha precisa estar "qualquer pessoa com o link: leitor"): a lista codigo/qtd 1x e guardada 6 h
+  (`localStorage cot_fotos`), as fotos do código na hora do clique; só aceita endereços de `foxpneus.moveresoftware.com/.../Imagens/Itens/` e,
+  se a planilha não responder, monta pelo padrão `…/Itens/CÓD/O/0.jpg, 1.jpg…`. Sem a planilha, o [IMG] não aparece (nada quebra).
+- **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
+  endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
+  código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
+  em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista").
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 

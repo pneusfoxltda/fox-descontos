@@ -117,5 +117,7 @@ function encaminhar(url, request) {
   // 📦 Resultado Atacado (no modelo do painel do Televendas). Pede o login.
   if (caminho === '/atacado') return rewrite(new URL('/atacado.html', request.url));
   if (caminho === '/precos') return rewrite(new URL('/precos.html', request.url));
+  // 🧾 Cotação rápida (TI, 11/12/2026): cliente + itens com estoque das lojas + PDF. Pede o login.
+  if (caminho === '/cotacao') return rewrite(new URL('/cotacao.html', request.url));
   return next();
 }

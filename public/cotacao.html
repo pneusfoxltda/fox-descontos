@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Cotação rápida · Fox Pneus</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Inter',sans-serif;min-height:100vh}
+.header{background:var(--fx-hd,#0f1f3d);padding:14px 24px;display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--fx-s1,#fff)}
+.brand{color:#fff;font-weight:800;font-size:15px}.brand small{display:block;font-weight:400;font-size:11px;color:#8fb3ff}
+.header-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--fx-hd2,#1e3a6e);border:none;color:#8fb3ff;font-size:12px;border-radius:6px;padding:7px 12px;cursor:pointer}
+.container{max-width:1500px;margin:0 auto;padding:22px 16px}
+.page-title{font-size:22px;font-weight:800;color:var(--fx-tx,#0f1f3d)}.page-title span{color:var(--fx-ac,#CC1F1F)}
+.page-meta{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin:4px 0 16px}
+.bt-red{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:6px;padding:9px 18px;font-weight:700;font-size:14px;cursor:pointer}
+.bt-red:disabled{opacity:.5;cursor:default}
+.bt-cinza{background:var(--fx-s2,#e2e8f0);color:var(--fx-tx,#1a2332);border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer}
+.bt-ico{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:7px 11px;font-size:16px;cursor:pointer;line-height:1}
+/* tela inicial */
+.inicio{max-width:520px;margin:50px auto;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:14px;padding:34px;text-align:center;box-shadow:0 8px 30px rgba(15,31,61,.08)}
+.inicio h2{font-size:24px;font-weight:800;margin-bottom:6px}.inicio h2 span{color:var(--fx-ac,#CC1F1F)}
+.inicio p{font-size:14px;color:var(--fx-tx3,#64748b);margin-bottom:22px;line-height:1.5}
+.inicio .bt-red{font-size:18px;padding:14px 46px}
+/* cabeçalho da cotação */
+.cab{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px}
+.barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.barra .bt-itens{background:var(--fx-s2,#e2e8f0);border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:7px 14px;font-weight:700;cursor:pointer;color:var(--fx-tx,#1a2332)}
+.barra .dir{margin-left:auto;display:flex;gap:8px}
+.linha-cli{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:13px;margin-top:12px}
+.linha-cli .cli b{font-weight:700}
+.busca-cot{max-width:900px;margin:18px auto 0;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:14px;padding:18px}
+.busca-cot h3{font-size:16px;font-weight:800;margin-bottom:10px}
+.busca-cot .lin{display:flex;gap:8px}.busca-cot input{flex:1;font-size:15px;padding:10px 12px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.busca-cot table td,.busca-cot table th{padding:8px 8px;border-bottom:1px solid var(--fx-bd,#eef2f7);text-align:left}
+.busca-cot tr.ab{cursor:pointer}.busca-cot tr.ab:hover td{background:var(--fx-acbg,#fdecec)}
+.busca-cot .vz{color:var(--fx-tx3,#64748b);font-size:13px;padding:14px 4px}
+.salvo{font-size:12px;color:var(--fx-tx3,#64748b)}.salvo.er{color:#b45309}
+.lk{color:var(--fx-ac,#CC1F1F);cursor:pointer;background:none;border:none;font-size:13px}
+.campos{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.campo{border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:7px 10px;font-size:13px;background:var(--fx-s2,#f8fafc);min-width:220px}
+.campo small{display:block;font-size:10px;color:var(--fx-tx3,#7a8ba0);text-transform:uppercase}
+.campo select{border:none;background:transparent;font-size:13px;font-weight:600;color:var(--fx-tx,#1a2332);width:100%}
+/* grade */
+.tab-wrap{margin-top:12px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:12px;font-weight:700;padding:8px 10px;background:var(--fx-s2,#f1f5f9);border-bottom:2px solid var(--fx-bd,#cbd5e1);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--fx-bd,#eef2f7);vertical-align:middle}
+th.n,td.n{text-align:right;white-space:nowrap}th.c,td.c{text-align:center}
+td.tot{font-weight:800;white-space:nowrap}
+.qtd{white-space:nowrap}
+.bq{width:20px;height:20px;border:none;border-radius:4px;color:#fff;font-weight:800;line-height:18px;cursor:pointer;vertical-align:middle}
+.bq.m{background:#dc2626}.bq.p{background:#16a34a}
+.iq{width:46px;margin:0 4px;text-align:center;padding:3px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
+.id{width:70px;text-align:right;padding:3px 6px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
+.bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
+.vazio{padding:28px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
+.rodape{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin-top:14px}
+.pag{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pag-valor{margin-left:14px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fx-tx3,#64748b);background:var(--fx-s2,#f8fafc)}.pag-valor b{font-size:18px;color:var(--fx-tx,#1a2332)}
+.pag .cif{font-size:28px;color:var(--fx-tx3,#94a3b8);font-weight:800;margin-right:4px}
+.pag select{font-size:13px;padding:7px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.total{font-size:15px;text-align:right}.total b{display:block;font-size:26px;font-weight:800}
+.total small{color:var(--fx-tx3,#64748b);font-size:12px}
+/* janelas */
+.fundo{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow:auto}
+.janela{background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:10px;width:100%;max-width:440px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.janela.larga{max-width:1700px}
+.img-bt{background:none;border:none;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer;padding:0 2px;font-family:inherit}
+.img-bt:hover{text-decoration:underline}
+.foto-cx{display:flex;gap:14px;align-items:flex-start}
+.foto-mini{display:flex;flex-direction:column;gap:6px;flex-shrink:0;max-height:75vh;overflow:auto}
+.foto-mini img{width:70px;height:70px;object-fit:cover;border:2px solid transparent;border-radius:4px;cursor:pointer;background:#f1f5f9}
+.foto-mini img.on{border-color:var(--fx-ac,#CC1F1F)}
+.foto-grande{flex:1;text-align:center;min-height:300px}
+.foto-grande img{max-width:100%;max-height:75vh;border-radius:6px}
+@media(max-width:700px){.foto-cx{flex-direction:column-reverse}.foto-mini{flex-direction:row;max-width:100%}}
+.janela h3{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.janela h3 button{background:none;border:none;font-size:20px;cursor:pointer;color:var(--fx-tx3,#94a3b8)}
+.janela label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}
+.janela input[type=text],.janela input[type=tel]{width:100%;padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:15px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.janela .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.erro{color:#b91c1c;font-size:12px;margin-top:8px;display:none}
+.ajuda{font-size:12px;color:var(--fx-tx3,#64748b);margin-bottom:8px}
+.busca{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.busca input{flex:1;min-width:220px;font-size:15px;padding:9px 12px;border:2px solid var(--fx-ac,#CC1F1F);border-radius:6px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.modo{background:var(--fx-s2,#f1f5f9);color:var(--fx-tx,#1a2332);border:1px solid var(--fx-bd,#cbd5e1);border-radius:5px;padding:8px 12px;font-size:13px;cursor:pointer}
+.modo.on{background:var(--fx-ac,#CC1F1F);color:#fff;border-color:var(--fx-ac,#CC1F1F)}
+table.res{min-width:1100px}
+table.res td.item{min-width:320px}
+table.res td.est-loja,table.res th.est-loja{background:#fef9a7;color:#1a2332;text-align:center;font-weight:700}
+table.res td.el{text-align:center}
+table.res td.el.z{color:var(--fx-tx3,#b6c0cc)}
+table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
+.bo{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.sep td{background:var(--fx-s2,#f8fafc);font-size:11px;font-weight:700;text-transform:uppercase;color:var(--fx-tx3,#64748b)}
+.aviso{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#854d0e);font-size:13px;display:none}
+.menu-pdf{position:absolute;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;box-shadow:0 8px 20px rgba(0,0,0,.15);padding:4px;display:none;z-index:40}
+.menu-pdf button{display:block;background:none;border:none;padding:8px 12px;font-size:13px;cursor:pointer;color:var(--fx-tx,#1a2332);white-space:nowrap}
+.menu-pdf button:hover{background:var(--fx-s2,#f1f5f9)}
+.login-box{max-width:340px;margin:60px auto;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.login-input{padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:14px}
+.btn-login{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:700;cursor:pointer}
+.login-erro{color:#b91c1c;font-size:12px;display:none}
+@media(max-width:640px){.header{padding:12px}.campo{min-width:0;flex:1}}
+</style>
+<script src="/tema-comum.js"></script>
+<script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
+</head>
+<body>
+<header class="header">
+  <div class="logo"><img src="/logo-fox.png" alt="Fox Pneus" style="width:34px;height:34px;object-fit:contain"></div>
+  <div class="brand">Fox Pneus <small>Cotação rápida</small></div>
+  <div class="header-right">
+    <button class="btn" id="bt-sair" style="display:none" onclick="sb.auth.signOut().then(() => location.reload())">Sair</button>
+  </div>
+</header>
+<div class="container">
+  <div id="tela-login" style="display:none">
+    <div class="login-box">
+      <img src="/logo-fox.png" alt="" style="width:52px;margin:0 auto">
+      <div class="page-title" style="font-size:18px">Cotação <span>rápida</span></div>
+      <p style="font-size:12px;color:var(--fx-tx3,#7a8ba0)">Entre com o mesmo login das Ligações e do App.</p>
+      <input class="login-input" id="l-email" type="email" placeholder="E-mail" autocomplete="username">
+      <input class="login-input" id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+      <p class="login-erro" id="l-erro"></p>
+      <button class="btn-login" id="l-entrar">Entrar</button>
+    </div>
+  </div>
+
+  <!-- 1) Tela inicial: só o botão Nova -->
+  <div id="tela-inicio" style="display:none">
+    <div class="inicio">
+      <img src="/logo-fox.png" alt="" style="width:64px;margin-bottom:10px">
+      <h2>Cotação <span>rápida</span></h2>
+      <p>Para ver os preços, comece uma cotação nova com o <b>nome</b> e o <b>telefone</b> do cliente.</p>
+      <button class="bt-red" id="bt-nova">Nova</button>
+      <div id="ini-continuar" style="margin-top:14px;display:none"><button class="lk" id="bt-continuar"></button></div>
+    </div>
+    <!-- Buscar cotação já feita (TI, 11/12/2026): todas as cotações da loja (SQL 59), qualquer um da loja abre e continua -->
+    <div class="busca-cot" id="busca-cot">
+      <h3>🔎 Buscar cotação já feita</h3>
+      <div class="lin"><input id="b-cot" placeholder="Nome do cliente, telefone ou nº da cotação" autocomplete="off"><button class="bt-red" id="bt-b-cot">Buscar</button></div>
+      <div id="lista-cot"></div>
+    </div>
+  </div>
+
+  <!-- 2) Cotação aberta -->
+  <div id="tela-cot" style="display:none">
+    <div class="cab">
+      <div class="barra">
+        <span style="position:relative"><button class="bt-ico" id="bt-pdf" title="Impressão de documentos">📄</button>
+          <div class="menu-pdf" id="menu-pdf"><button id="bt-pdf-gerar">📄 Imprimir cotação (PDF)</button></div></span>
+        <button class="bt-itens" id="bt-itens">+ Itens</button>
+        <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Cotações da loja</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
+      </div>
+      <div class="linha-cli">
+        <span class="cli">👤 <b id="c-cli"></b> <span id="c-tel"></span> · <button class="lk" id="bt-editar-cli">✏️ Editar</button></span>
+        <b id="c-num" style="color:var(--fx-ac,#CC1F1F)"></b> <span id="c-data" style="color:var(--fx-tx3,#64748b)"></span>
+      </div>
+      <div class="campos">
+        <div class="campo"><small>Vendedor</small><span id="c-vend"></span></div>
+        <div class="campo" style="min-width:300px"><small>Loja</small><span id="c-loja"></span><select id="c-loja-sel" style="display:none"></select></div>
+      </div>
+    </div>
+    <div class="aviso" id="aviso"></div>
+    <div class="tab-wrap">
+      <table><thead><tr><th class="n">Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.Unit</th><th class="n">Preço Total</th><th class="c">Foto</th><th></th></tr></thead>
+      <tbody id="grade"></tbody></table>
+    </div>
+    <div class="rodape">
+      <div class="pag">
+        <span class="cif">$</span>
+        <select id="p-forma"></select> - <select id="p-parc"></select>
+        <span class="pag-valor">$ <b id="p-valor">0,00</b></span>
+        <button class="bt-red" id="bt-gerar" style="margin-left:auto" title="Gera o PDF da cotação com a forma de pagamento escolhida">✔ Gerar cotação rápida</button>
+      </div>
+      <div class="total"><small id="t-desc" style="display:block"></small>Valor Total<b id="t-total">R$ 0,00</b><small id="t-pago" style="display:block;color:var(--fx-ac,#CC1F1F);font-weight:700"></small></div>
+    </div>
+  </div>
+</div>
+
+<!-- Janela: cliente -->
+<div class="fundo" id="j-cli"><div class="janela">
+  <h3><span id="j-cli-tit">Nova cotação</span><button data-fecha="j-cli">×</button></h3>
+  <label for="f-nome">Nome do cliente</label>
+  <input type="text" id="f-nome" autocomplete="off" maxlength="80">
+  <label for="f-tel">Telefone do cliente</label>
+  <input type="tel" id="f-tel" autocomplete="off" maxlength="20" placeholder="(69) 99999-9999">
+  <div class="erro" id="f-erro"></div>
+  <div class="acoes"><button class="bt-cinza" data-fecha="j-cli">Cancelar</button><button class="bt-red" id="bt-cli-ok">Continuar</button></div>
+</div></div>
+
+<!-- Janela: fotos do produto (planilha "Fotos Movere", ligada pelo CBA) -->
+<div class="fundo" id="j-foto" style="z-index:60"><div class="janela larga" style="max-width:1100px">
+  <h3><span id="j-foto-tit">Fotos</span><button data-fecha="j-foto">×</button></h3>
+  <div class="foto-cx"><div class="foto-mini" id="foto-mini"></div><div class="foto-grande" id="foto-grande"></div></div>
+</div></div>
+
+<!-- Janela: + Itens -->
+<div class="fundo" id="j-itens"><div class="janela larga">
+  <h3>Adicionar itens<button data-fecha="j-itens">×</button></h3>
+  <div class="ajuda">Buscar itens por: código, nome, marca, medida (pneu) ou código de fabricação. O termo é dividido em partes e todas precisam aparecer no item, até 50 itens. Exemplos: <b>175/70R14</b> · <b>70 R14</b> (todas as larguras) · <b>175</b> (pneus que começam com 175) · <b>pneu</b> · <b>válvula</b>.</div>
+  <div class="busca">
+    <input type="text" id="q" placeholder="O que o cliente procura?" autocomplete="off">
+    <button class="bt-ico" id="bt-buscar" title="Buscar">🔍</button>
+    <button class="modo" id="m-todos">Exibir Todos</button>
+    <button class="modo on" id="m-est">Apenas Com Estoque</button>
+  </div>
+  <div id="res" style="margin-top:10px"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/vendor/jspdf.umd.min.js"></script>
+<script>
+const SUPA_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxnet-auth", persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const dec = v => Number(v || 0).toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const brl = v => "R$ " + dec(v);
+const num = v => Number(v || 0).toLocaleString("pt-BR", {maximumFractionDigits: 0});
+const r2 = v => Math.round(v * 100) / 100;
+const semAcento = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+const SO_ADMIN = true;   // em teste, como a página de Preços (o banco também só responde ao admin: SQL 56)
+
+// Lojas (nomes completos e CNPJ: os mesmos das "Informações rápidas" do FOXNET)
+const LOJA_INFO = {
+  "MATRIZ":     {nome: "FOX PNEUS LTDA - MATRIZ PVH", cnpj: "03.983.300/0001-26", ie: "00000000554251", end: "Av. Gov. Jorge Teixeira, 1159 - Nossa Sra. das Graças, Porto Velho - RO, 76804-149", tel: "(69) 3217-3040"},
+  "JI-PARANA":  {nome: "FOX PNEUS LTDA - JI-PARANÁ", cnpj: "03.983.300/0005-50", ie: "00000001410229", end: "Av. Transcontinental, 2444, Casa Preta, Ji-Paraná - RO, 76907-537", tel: "(69) 3422-2711"},
+  "CACOAL":     {nome: "FOX PNEUS LTDA - CACOAL", cnpj: "03.983.300/0006-30", ie: "00000001410237", end: "Av. Castelo Branco, 19558, Centro, Cacoal - RO, 76963-764", tel: "(69) 3441-2384"},
+  "C.AUTO PVH": {nome: "FOX PNEUS LTDA - CENTRO AUTOMOTIVO PVH", cnpj: "03.983.300/0008-00", ie: "00000001710966", end: "Av. Nações Unidas, 805, Nossa Senhora das Graças, Porto Velho - RO, 76804-177", tel: "(69) 3217-3030"},
+  "C.AUTO VLH": {nome: "FOX PNEUS LTDA - CENTRO AUTOMOTIVO VLH", cnpj: "03.983.300/0009-83", ie: "00000003114686", end: "Av. Marechal Rondon, 3224, Centro (S-01), Vilhena - RO, 76980-156", tel: "(69) 3321-4155"},
+  "ARIQUEMES":  {nome: "FOX PNEUS LTDA - ARIQUEMES", cnpj: "03.983.300/0011-06", ie: "00000005245991", end: "Avenida Canaã, 1717 - Áreas Especiais, Ariquemes - RO, 76870-249", tel: "(69) 3535-3270"},
+  "XAPURI":     {nome: "XAPURI PNEUS LTDA - RIO BRANCO", cnpj: "03.942.081/0001-37", ie: "01.010.941/001-49", end: "Rua Via Chico Mendes, 1473, Vila do DNER, Rio Branco - AC, 69906-150", tel: "(68) 3221-2271"},
+  "PARINTINS":  {nome: "PARINTINS PNEUS LTDA - MANAUS", cnpj: "04.480.376/0001-00", ie: "04.147.646-8 NL", end: "Rua Tarumã, 700, Praça 14 de Janeiro, Manaus - AM, 69020-000", tel: "(92) 3622-7777"},
+};
+const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
+// Rondônia vê o estoque das outras lojas de Rondônia (sem as Recapagens); Rio Branco e Manaus são estoques à parte (TI, 11/12/2026).
+const COLUNAS_RO = [["ARIQUEMES", "ARIQ"], ["C.AUTO PVH", "C.A. PVH"], ["C.AUTO VLH", "C.A. VLH"], ["CACOAL", "CAC"], ["JI-PARANA", "JIPA"], ["MATRIZ", "MAT"], ["ATACADO", "ATAC"]];
+const colunasDe = loja => ["XAPURI", "PARINTINS"].includes(loja) ? [] : COLUNAS_RO;
+const MAX_ITENS = 50;
+
+let PERFIL = null, LOJA = "", ADMIN = false;
+let COT = null;            // {cliente, telefone, criado_em, loja, itens:[{cod,desc,marca,fab,preco,qtd,desc_pct}], forma, parc}
+let MODO_EST = true, RES = {}, CAMPOS = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em,marca,cod_fabricacao";
+const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
+
+// ── Login ──
+async function entrar(sessao) {
+  if (!sessao) { $("tela-login").style.display = ""; return; }
+  const { data: p } = await sb.from("perfis").select("id,nome,ativo,funcoes,loja").eq("id", sessao.user.id).maybeSingle();
+  if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Seu acesso está desativado ou não existe. Fale com o TI."; return; }
+  ADMIN = (p.funcoes || []).includes("admin");
+  if (ADMIN && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  if (SO_ADMIN && !ADMIN) { $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Esta página ainda está em teste. Em breve ela será liberada."; return; }
+  PERFIL = p;
+  LOJA = LOJA_INFO[p.loja] ? p.loja : "";
+  $("tela-login").style.display = "none"; $("bt-sair").style.display = "";
+  carregarCot();
+  // Vindo da página de Preços: ?nova=1 abre a cotação nova; ?buscar=texto abre a busca (TI, 11/12/2026)
+  const u = new URLSearchParams(location.search);
+  if (u.has("nova") || u.has("buscar")) {
+    history.replaceState(null, "", location.pathname);
+    COT = null; try { localStorage.removeItem(chaveCot()); } catch (e) {}
+    $("b-cot").value = u.get("buscar") || "";
+    mostrarInicio();
+    if (u.has("nova")) abrirJanelaCli(false); else $("b-cot").focus();
+    return;
+  }
+  COT ? abrirCot() : mostrarInicio();
+}
+$("l-entrar").onclick = async () => {
+  $("l-erro").style.display = "none";
+  const cred = {email: $("l-email").value.trim().toLowerCase(), password: $("l-senha").value};
+  const { data, error } = await (window.FoxLogin ? FoxLogin.entrar(sb, cred) : sb.auth.signInWithPassword(cred));
+  if (error) { $("l-erro").style.display = "block"; $("l-erro").textContent = error.mensagem || "E-mail ou senha incorretos."; return; }
+  entrar(data.session);
+};
+$("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entrar").click(); });
+sb.auth.getSession().then(({data}) => entrar(data.session));
+
+// ── Cotação guardada no banco (SQL 58, TI 11/12/2026: número único, cada vendedor vê só as suas) ──
+// A cotação aberta também fica neste navegador (abre de novo ao voltar). Nada vai para o Movere.
+// Sem o SQL 58 rodado, fica só no navegador, como antes.
+const chaveCot = () => "cotacao_rapida_" + (PERFIL ? PERFIL.id : "");
+function carregarCot() { try { const c = JSON.parse(localStorage.getItem(chaveCot()) || "null"); COT = c && c.cliente && Array.isArray(c.itens) ? c : null; } catch (e) { COT = null; } }
+function salvarCot() { try { COT ? localStorage.setItem(chaveCot(), JSON.stringify(COT)) : localStorage.removeItem(chaveCot()); } catch (e) {} agendarBanco(); }
+let SEM_BANCO = false, T_BANCO = null, FILA = Promise.resolve();
+const semTabela = e => e && (e.code === "42P01" || e.code === "PGRST205" || /cotacoes_rapidas/.test(e.message || ""));
+function mostrarSalvo(txt, erro) { const el = $("c-salvo"); if (!el) return; el.textContent = txt; el.className = "salvo" + (erro ? " er" : ""); }
+function mostrarNumero() { $("c-num").textContent = COT && COT.numero ? "Cotação nº " + COT.numero + " ·" : ""; }
+function agendarBanco() {
+  if (!COT || SEM_BANCO) return;
+  clearTimeout(T_BANCO); mostrarSalvo("salvando…");
+  const c = COT;
+  T_BANCO = setTimeout(() => { T_BANCO = null; FILA = FILA.then(() => salvarBanco(c)); }, 700);
+}
+// Salva já o que estava esperando (antes de trocar de cotação)
+function salvarAgora() { if (T_BANCO && COT && !SEM_BANCO) { clearTimeout(T_BANCO); T_BANCO = null; const c = COT; FILA = FILA.then(() => salvarBanco(c)); } }
+async function salvarBanco(c) {
+  if (!c || SEM_BANCO) return;
+  // Quem criou fica (vendedor_nome só vai na criação); quem continua a cotação da loja não troca o nome
+  const linha = {loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
+    dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalPago(c.parc || 1))};
+  let r;
+  if (c.numero) r = await sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero");
+  else r = await sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
+  if (r.error) {
+    if (semTabela(r.error)) { SEM_BANCO = true; mostrarSalvo("Guardada só neste navegador"); return; }
+    mostrarSalvo("⚠️ Não salvou no banco (tenta de novo na próxima mudança)", true); return;
+  }
+  const n = r.data && r.data[0] && r.data[0].numero;
+  if (!n) { mostrarSalvo("⚠️ Não salvou no banco", true); return; }
+  if (!c.numero) { c.numero = n; try { localStorage.setItem(chaveCot(), JSON.stringify(c)); } catch (e) {} }
+  if (c === COT) { mostrarNumero(); mostrarSalvo("✔ Salva"); }
+}
+
+// ── Buscar cotação já feita (nome, telefone ou nº) ──
+async function listarCot() {
+  const q = $("b-cot").value.trim(), dig = q.replace(/\D/g, "");
+  $("lista-cot").innerHTML = '<div class="vz">Buscando…</div>';
+  let req = sb.from("cotacoes_rapidas").select("numero,cliente,telefone,loja,total,criado_em,atualizado_em,dados,vendedor_nome").order("atualizado_em", {ascending: false}).limit(30);
+  if (q) {
+    if (dig && dig.length === q.replace(/[\s().\-#nºNº]/g, "").length) req = dig.length <= 8 ? req.or("numero.eq." + dig + ",telefone.like.*" + dig + "*") : req.like("telefone", "*" + dig + "*");
+    else req = req.ilike("cliente", "*" + q.replace(/[%*,()]/g, " ").trim().replace(/\s+/g, "*") + "*");
+  }
+  const { data, error } = await req;
+  if (error) { $("lista-cot").innerHTML = '<div class="vz">' + (semTabela(error) ? "A busca de cotações ainda não está ligada (falta rodar o SQL 58 no Supabase)." : "Não consegui buscar agora. Tente de novo.") + '</div>'; return; }
+  if (!data.length) { $("lista-cot").innerHTML = '<div class="vz">' + (q ? "Nenhuma cotação da loja com " + esc(q) + "." : "Ainda não há cotação salva na sua loja. Clique em <b>Nova</b>.") + '</div>'; return; }
+  LISTA = data;
+  $("lista-cot").innerHTML = '<table><thead><tr><th>Nº</th><th>Cliente</th><th>Telefone</th><th>Criada por</th><th class="c">Itens</th><th class="n">Total</th><th>Última mudança</th></tr></thead><tbody>'
+    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td><b>' + c.numero + '</b></td><td>' + esc(c.cliente) + '</td><td>' + esc(fone(c.telefone)) + '</td><td>' + esc(c.vendedor_nome || "") + '</td><td class="c">' + (((c.dados || {}).itens || []).length) + '</td><td class="n">' + brl(c.total) + '</td><td>' + esc(dataHora(c.atualizado_em)) + '</td></tr>').join("")
+    + '</tbody></table>' + (data.length === 30 ? '<div class="vz">Mostrando as 30 mais recentes. Busque pelo nome, telefone ou nº para achar outra.</div>' : "");
+}
+let LISTA = [];
+$("bt-b-cot").onclick = listarCot;
+$("b-cot").addEventListener("keydown", e => { if (e.key === "Enter") listarCot(); });
+$("lista-cot").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+  salvarAgora();
+  const c = LISTA[+tr.dataset.i], d = c.dados || {};
+  COT = {numero: c.numero, vendedor_nome: c.vendedor_nome || "", cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
+  try { localStorage.setItem(chaveCot(), JSON.stringify(COT)); } catch (e) {}
+  abrirCot(); mostrarSalvo("✔ Salva");
+});
+
+function mostrarInicio() {
+  $("tela-cot").style.display = "none"; $("tela-inicio").style.display = "";
+  $("ini-continuar").style.display = "none";
+  listarCot();
+}
+const lojaCot = () => (COT && COT.loja) || LOJA;
+const nomeVend = () => String((PERFIL && PERFIL.nome) || "").toUpperCase();
+// Vendedor da cotação = quem CRIOU (cotação da loja aberta por outra pessoa continua com o nome de quem criou)
+const vendCot = () => String((COT && COT.vendedor_nome) || nomeVend()).toUpperCase();
+const fone = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : t; };
+const dataHora = iso => new Date(iso).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const soData = d => d.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit", year: "numeric"});
+
+// ── Janela do cliente (Nova e ✏️ Editar: edita, não apaga) ──
+let editando = false;
+function abrirJanelaCli(edit) {
+  editando = edit;
+  $("j-cli-tit").textContent = edit ? "Editar cliente" : "Nova cotação";
+  $("f-nome").value = edit ? COT.cliente : ""; $("f-tel").value = edit ? COT.telefone : "";
+  $("f-erro").style.display = "none";
+  $("j-cli").style.display = "flex"; $("f-nome").focus();
+  if (!edit) avisarFernanda("cliente");
+}
+// A Fernanda (fernanda-cotacao.js) ouve a tela: janela do cliente aberta → pede o print do cliente; itens → o print do produto
+let FE_SILENCIO = false;
+function avisarFernanda(tipo) { if (FE_SILENCIO) return; document.dispatchEvent(new CustomEvent("fe-cot", {detail: {tipo}})); }
+$("bt-nova").onclick = () => abrirJanelaCli(false);
+$("bt-nova2").onclick = () => {
+  if (SEM_BANCO && COT && COT.itens.length && !confirm("Começar uma cotação nova? Os itens desta saem da tela (gere o PDF antes, se precisar).")) return;
+  abrirJanelaCli(false);
+};
+$("bt-minhas").onclick = () => { if (SEM_BANCO && COT && COT.itens.length && !confirm("Sem o banco ligado, esta cotação fica só nesta tela. Sair dela mesmo assim?")) return; salvarAgora(); COT = null; try { localStorage.removeItem(chaveCot()); } catch (e) {} mostrarInicio(); };
+$("bt-editar-cli").onclick = () => abrirJanelaCli(true);
+$("bt-cli-ok").onclick = () => {
+  const nome = $("f-nome").value.trim().replace(/\s+/g, " "), tel = $("f-tel").value.replace(/\D/g, "");
+  const erro = !nome || nome.length < 2 ? "Escreva o nome do cliente." : (tel.length < 10 || tel.length > 13) ? "Escreva o telefone com o DDD (10 ou 11 números)." : "";
+  if (erro) { $("f-erro").textContent = erro; $("f-erro").style.display = "block"; return; }
+  if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
+  else salvarAgora(), COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
+  salvarCot(); $("j-cli").style.display = "none"; abrirCot();
+  if (!editando) { abrirItens(); avisarFernanda("itens"); }
+};
+["f-nome", "f-tel"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("bt-cli-ok").click(); }));
+document.querySelectorAll("[data-fecha]").forEach(b => b.onclick = () => { $(b.dataset.fecha).style.display = "none"; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("j-foto").style.display === "flex") { $("j-foto").style.display = "none"; return; } ["j-cli", "j-itens"].forEach(id => $(id).style.display = "none"); } });
+
+// ── Cotação aberta ──
+function abrirCot() {
+  $("tela-inicio").style.display = "none"; $("tela-cot").style.display = "";
+  $("c-cli").textContent = COT.cliente; $("c-tel").textContent = fone(COT.telefone);
+  $("c-data").textContent = "🕒 " + dataHora(COT.criado_em); mostrarNumero(); mostrarSalvo(COT.numero ? "✔ Salva" : "");
+  $("c-vend").textContent = vendCot();
+  // Sem loja no cadastro (admin, gerente de todas): escolhe a loja aqui
+  if (!LOJA) {
+    $("c-loja").style.display = "none"; $("c-loja-sel").style.display = "";
+    $("c-loja-sel").innerHTML = '<option value="">Escolha a loja…</option>' + ORDEM.map(l => '<option value="' + l + '"' + (l === COT.loja ? " selected" : "") + '>' + esc(LOJA_INFO[l].nome) + '</option>').join("");
+  } else { $("c-loja").textContent = LOJA_INFO[LOJA].nome; $("c-loja-sel").style.display = "none"; $("c-loja").style.display = ""; }
+  desenharGrade(); desenharPag();
+}
+$("c-loja-sel").onchange = e => {
+  if (COT.itens.length && !confirm("Trocar a loja? Os preços e o estoque são de cada loja: os itens já lançados saem da cotação.")) { e.target.value = COT.loja; return; }
+  COT.loja = e.target.value; COT.itens = []; salvarCot(); desenharGrade(); desenharPag(); RES = {};
+};
+
+// TI, 11/12/2026 (print do Movere em 10x): com acréscimo do cartão a grade mostra o preço unitário JÁ com o acréscimo
+// (436,67 em 10x → 493,43; com 10% de desconto o total fica 444,09). À vista (1x a 4x, dinheiro etc.) fica o preço da tabela.
+function itemNaForma(i, n) {
+  const f = 1 + ACRESC(n == null ? (COT.parc || 1) : n) / 100;
+  const liqV = r2(i.preco * i.qtd * (1 - i.desc_pct / 100));
+  const unit = Math.floor(i.preco * f * 100 + 1e-6) / 100, bruto = r2(i.preco * i.qtd * f), liq = r2(liqV * f);
+  return {unit, bruto, liq, liqVista: liqV};
+}
+function totais() {
+  const its = COT.itens.map(i => itemNaForma(i));
+  const bruto = its.reduce((s, x) => s + x.bruto, 0), total = its.reduce((s, x) => s + x.liq, 0);
+  const vista = its.reduce((s, x) => s + x.liqVista, 0);
+  return {bruto: r2(bruto), total: r2(total), desconto: r2(bruto - total), vista: r2(vista)};
+}
+function desenharGrade() {
+  $("grade").innerHTML = COT.itens.length ? COT.itens.map((i, n) => '<tr data-n="' + n + '"><td class="n">' + esc(i.cod) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.marca) + '</td><td>' + esc(i.fab) + '</td>'
+      + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
+      + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
+      + '<td class="c"><input class="id gd" type="number" min="0" max="100" step="0.01" value="' + (i.desc_pct ? i.desc_pct : "0") + '"></td>'
+      + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c">' + botaoFoto(i.cod, i.desc) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
+    : '<tr><td colspan="10" class="vazio">Nenhum item ainda. Clique em <b>+ Itens</b> para buscar os produtos.</td></tr>';
+  const t = totais();
+  $("t-total").textContent = brl(t.total);
+  $("t-desc").textContent = t.desconto > 0.004 ? "Descontos: − " + brl(t.desconto) : "";
+  desenharPag();
+  mostrarTotalPago();
+}
+function mostrarTotalPago() {
+  const n = COT.parc || 1, ac = ACRESC(n);
+  $("p-valor").textContent = dec(totalPago(n));
+  $("t-pago").textContent = ac && COT.itens.length ? "Cartão em " + n + "x (+" + String(ac).replace(".", ",") + "% nos preços) · à vista: " + brl(totais().vista) : "";
+}
+$("grade").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-n]"); if (!tr) return;
+  const i = COT.itens[+tr.dataset.n];
+  if (e.target.closest("button.bx")) { COT.itens.splice(+tr.dataset.n, 1); salvarCot(); desenharGrade(); return; }
+  const b = e.target.closest("button[data-g]");
+  if (b) { i.qtd = Math.max(1, i.qtd + Number(b.dataset.g)); salvarCot(); desenharGrade(); }
+});
+$("grade").addEventListener("change", e => {
+  const tr = e.target.closest("tr[data-n]"); if (!tr) return;
+  const i = COT.itens[+tr.dataset.n];
+  if (e.target.matches("input.gq")) i.qtd = Math.max(1, Math.round(parseFloat(e.target.value) || 1));
+  else if (e.target.matches("input.gd")) i.desc_pct = Math.min(100, Math.max(0, parseFloat(String(e.target.value).replace(",", ".")) || 0));
+  else return;
+  salvarCot(); setTimeout(desenharGrade, 0);   // depois do evento: redesenhar no meio do "blur" dava erro no navegador
+});
+
+// ── Pagamento: Dinheiro (Dinheiro ou Pix, 1x) · Cartão de débito (1x) · Cartão de crédito (1x a 21x) · Boleto (1x) ──
+// Cartão de crédito: 1x a 4x sem acréscimo; 5x 5,5% e +1,5% a cada parcela até 21x 29,5% (a mesma tabela da página de Preços; confere com o Movere:
+// R$ 532,92 → 5x de 112,45, 6x de 95,04). Acréscimo aplicado em cada produto, arredondado por produto.
+// TI, 11/12/2026: só a forma (sem a 2ª lista de bandeira/tipo) e o valor final ao lado, que muda com as parcelas.
+const FORMAS = ["DINHEIRO", "PIX", "CARTAO CREDITO", "CARTAO DEBITO", "BOLETO"];
+const MAX_PARC = forma => forma === "CARTAO CREDITO" ? 21 : 1;
+const ACRESC = n => n <= 4 ? 0 : 5.5 + 1.5 * (n - 5);
+const totalPago = n => COT.itens.reduce((s, i) => s + r2(r2(i.preco * i.qtd * (1 - i.desc_pct / 100)) * (1 + ACRESC(n) / 100)), 0);
+function desenharPag() {
+  if (!COT) return;
+  if (!FORMAS.includes(COT.forma)) COT.forma = COT.tipo === "PIX" ? "PIX" : "DINHEIRO";
+  COT.parc = Math.min(Math.max(1, COT.parc || 1), MAX_PARC(COT.forma));
+  $("p-forma").innerHTML = FORMAS.map(f => '<option' + (f === COT.forma ? " selected" : "") + '>' + f + '</option>').join("");
+  $("p-parc").innerHTML = Array.from({length: MAX_PARC(COT.forma)}, (_, k) => k + 1).map(n => '<option value="' + n + '"' + (n === COT.parc ? " selected" : "") + '>' + n + 'X de R$ ' + dec(totalPago(n) / n) + (ACRESC(n) ? ' (+' + String(ACRESC(n)).replace(".", ",") + '%)' : '') + '</option>').join("");
+}
+$("p-forma").onchange = e => { COT.forma = e.target.value; COT.parc = 1; salvarCot(); desenharGrade(); };
+$("p-parc").onchange = e => { COT.parc = +e.target.value; salvarCot(); desenharGrade(); };
+
+// ── + Itens: busca ──
+function abrirItens() {
+  if (!lojaCot()) { alert("Escolha a loja da cotação primeiro."); $("c-loja-sel").focus(); return; }
+  $("j-itens").style.display = "flex"; $("q").focus(); $("q").select();
+}
+$("bt-itens").onclick = abrirItens;
+$("bt-buscar").onclick = () => buscar();
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") buscar(); });
+$("m-todos").onclick = () => { MODO_EST = false; $("m-todos").classList.add("on"); $("m-est").classList.remove("on"); if ($("q").value.trim()) buscar(); };
+$("m-est").onclick = () => { MODO_EST = true; $("m-est").classList.add("on"); $("m-todos").classList.remove("on"); if ($("q").value.trim()) buscar(); };
+
+// O termo vira partes; TODAS precisam bater (cada parte procura no nome, na marca, no cód. de fabricação e no código).
+// Pedaços de medida: "175/70R14" (medida inteira) · "70 R14" / "70R14" (perfil + aro, qualquer largura) · "175/70" · "R14" · "175" (começo da medida).
+function partesDaBusca(q) {
+  let s = semAcento(q).replace(/[,()%*"\\]/g, " ").trim();
+  const f = [];   // cada item: {tipo, v}
+  let m = s.match(/(\d{3})\s*[\/\sX-]?\s*(\d{2})\s*[\/\s-]*Z?R\s*-?\s*(\d{2}(?:\.5)?)(?!\d)/) || s.match(/(\d{3})\/(\d{2})\s*[\/\s-]*Z?R?\s*-?\s*(\d{2}(?:\.5)?)(?!\d)/) || s.match(/(?<!\d)(\d{3})(\d{2})(\d{2})(?!\d)/);
+  if (m) { f.push({tipo: "medida", v: m[1] + "/" + m[2] + "R" + m[3]}); s = s.replace(m[0], " "); }
+  m = s.match(/(?<![\d\/])(\d{2})\s*\/?\s*Z?R\s*-?\s*(\d{2})(?!\d)/);
+  if (m) { f.push({tipo: "perfil_aro", v: "/" + m[1] + "R" + m[2]}); s = s.replace(m[0], " "); }
+  m = s.match(/(?<!\d)(\d{3})\s*\/\s*(\d{2})(?!\d)/);
+  if (m) { f.push({tipo: "largura_perfil", v: m[1] + "/" + m[2] + "R"}); s = s.replace(m[0], " "); }
+  s.split(/\s+/).filter(Boolean).forEach(w => {
+    if (/^(PNEU|PNEUS)$/.test(w)) f.push({tipo: "pneu"});
+    else if (/^Z?R\d{2}$/.test(w)) f.push({tipo: "aro", v: "R" + w.replace(/\D/g, "")});
+    else if (/^\d{3}$/.test(w) && +w >= 135 && +w <= 335) f.push({tipo: "largura", v: w});
+    else if (w.length >= 2 || /^\d$/.test(w)) f.push({tipo: "palavra", v: w});
+  });
+  return f;
+}
+function aplicarPartes(qq, partes) {
+  partes.forEach(p => {
+    if (p.tipo === "medida") qq = qq.eq("medida", p.v);
+    else if (p.tipo === "perfil_aro") qq = qq.like("medida", "%" + p.v);
+    else if (p.tipo === "largura_perfil") qq = qq.like("medida", p.v + "%");
+    else if (p.tipo === "aro") qq = qq.like("medida", "%" + p.v);
+    else if (p.tipo === "pneu") qq = qq.neq("medida", "");
+    else if (p.tipo === "largura") qq = qq.or("medida.like." + p.v + "/*,codigo_item.eq." + p.v + ",descricao.ilike.*" + p.v + "*");
+    else {
+      const ors = ["descricao.ilike.*" + p.v + "*", "marca.ilike.*" + p.v + "*", "cod_fabricacao.ilike.*" + p.v + "*"];
+      if (/^\d+$/.test(p.v)) ors.push("codigo_item.eq." + p.v);
+      qq = qq.or((CAMPOS === CAMPOS_BASE ? ors.filter(o => !/^(marca|cod_fabricacao)/.test(o)) : ors).join(","));
+    }
+  });
+  return qq;
+}
+
+let buscaN = 0;
+async function buscar() {
+  const q = $("q").value.trim(), loja = lojaCot(), n = ++buscaN;
+  if (!q) { $("res").innerHTML = '<div class="vazio">Escreva o que procurar.</div>'; return []; }
+  const partes = partesDaBusca(q);
+  if (!partes.length) { $("res").innerHTML = '<div class="vazio">Escreva um pouco mais.</div>'; return []; }
+  $("res").innerHTML = '<div class="vazio">Buscando…</div>';
+  const grupo = [loja, ...colunasDe(loja).map(c => c[0]).filter(l => l !== loja)];
+  const consulta = () => aplicarPartes(sb.from("precos_estoque").select(CAMPOS), partes);
+  // 1) com estoque na loja ou nas outras lojas do grupo
+  let r = await consulta().in("loja", grupo).gt("estoque", 0).order("descricao").limit(3000);
+  if (r.error && /marca|cod_fabricacao|column/i.test(r.error.message || "")) { CAMPOS = CAMPOS_BASE; r = await consulta().in("loja", grupo).gt("estoque", 0).order("descricao").limit(3000); }
+  if (n !== buscaN) return [];
+  if (r.error) { $("res").innerHTML = '<div class="vazio">Não consegui buscar (' + esc(r.error.message || "erro") + ').</div>'; return []; }
+  const linhas = [...r.data];
+  // 2) Exibir Todos: também os sem estoque (serviços, itens zerados) da loja da cotação
+  if (!MODO_EST) {
+    const r2_ = await consulta().eq("loja", loja).lte("estoque", 0).order("descricao").limit(400);
+    if (n !== buscaN) return [];
+    if (!r2_.error) linhas.push(...r2_.data);
+  }
+  // 3) preço da loja da cotação para os itens que só têm estoque em outra loja
+  const cods = [...new Set(linhas.map(x => String(x.codigo_item)))];
+  const temDaLoja = new Set(linhas.filter(x => x.loja === loja).map(x => String(x.codigo_item)));
+  const faltam = cods.filter(c => !temDaLoja.has(c));
+  for (let i = 0; i < faltam.length; i += 200) {
+    const rf = await sb.from("precos_estoque").select(CAMPOS).eq("loja", loja).in("codigo_item", faltam.slice(i, i + 200));
+    if (n !== buscaN) return [];
+    if (!rf.error) linhas.push(...rf.data);
+  }
+  // junta por produto
+  const porCod = {};
+  linhas.forEach(x => {
+    const c = String(x.codigo_item);
+    const p = porCod[c] || (porCod[c] = {cod: c, desc: x.descricao, marca: x.marca || "", fab: x.cod_fabricacao || "", medida: x.medida || "", preco: null, est: {}});
+    p.est[x.loja] = Math.max(p.est[x.loja] || 0, Number(x.estoque) || 0);
+    if (x.loja === loja) { p.preco = x.preco_varejo != null ? Number(x.preco_varejo) : null; p.desc = x.descricao; p.marca = x.marca || p.marca; p.fab = x.cod_fabricacao || p.fab; }
+  });
+  const outras = grupo.filter(l => l !== loja);
+  const nivel = p => (p.est[loja] > 0 ? 0 : outras.some(l => p.est[l] > 0) ? 1 : 2);
+  let lista = Object.values(porCod).filter(p => !MODO_EST || nivel(p) < 2);
+  lista.sort((a, b) => nivel(a) - nivel(b) || String(a.medida).localeCompare(String(b.medida)) || String(a.desc).localeCompare(String(b.desc)));
+  const total = lista.length; lista = lista.slice(0, MAX_ITENS);
+  RES = {}; lista.forEach(p => RES[p.cod] = p);
+  if (!lista.length) {
+    $("res").innerHTML = '<div class="vazio">Nenhum item encontrado' + (MODO_EST ? ' com estoque. Clique em <b>Exibir Todos</b> para ver também os sem estoque e os serviços.' : '.') + '</div>';
+    return [];
+  }
+  const cols = colunasDe(loja).filter(c => c[0] !== loja && (c[0] !== "ATACADO" || lista.some(p => "ATACADO" in p.est)));
+  let ult = -1;
+  const sepTxt = ["Com estoque na sua loja", "Com estoque em outra loja", "Sem estoque"];
+  $("res").innerHTML = '<div class="ajuda">' + total + ' item(ns)' + (total > MAX_ITENS ? ' · mostrando os ' + MAX_ITENS + ' primeiros: escreva mais para filtrar' : '') + ' · preço = tabela VAREJO de ' + esc(LOJA_INFO[loja].nome) + '</div>'
+    + '<div class="tab-wrap" style="margin-top:4px"><table class="res"><thead><tr><th>Item</th><th>Marca</th><th class="c">Qtd</th><th class="n">Preço p/ Venda</th><th class="est-loja">ESTOQUE LOJA</th>'
+    + cols.map(c => '<th class="c">' + esc(c[1]) + '</th>').join("") + '<th></th></tr></thead><tbody>'
+    + lista.map(p => {
+      const nv = nivel(p), sep = nv !== ult ? '<tr class="sep"><td colspan="' + (6 + cols.length) + '">' + sepTxt[nv] + '</td></tr>' : "";
+      ult = nv;
+      const ja = COT.itens.some(i => i.cod === p.cod);
+      return sep + '<tr data-c="' + esc(p.cod) + '"><td class="item">' + esc(p.cod) + ':' + esc(p.desc) + ' ' + botaoFoto(p.cod, p.desc) + '</td><td>' + esc(p.marca) + '<div class="fab">' + esc(p.fab) + '</div></td>'
+        + '<td class="c qtd"><button class="bq m" data-q="-1">−</button><input class="iq" type="number" min="1" value="1"><button class="bq p" data-q="1">+</button></td>'
+        + '<td class="n">' + (p.preco != null ? brl(p.preco) : '<span style="color:#94a3b8">sem preço</span>') + '</td>'
+        + '<td class="est-loja">' + num(p.est[loja] || 0) + '</td>'
+        + cols.map(c => { const v = p.est[c[0]] || 0; return '<td class="el' + (v > 0 ? "" : " z") + '">' + num(v) + '</td>'; }).join("")
+        + '<td class="c">' + (p.preco != null ? '<button class="bo">' + (ja ? "✓ Somar mais" : "Adicionar") + '</button>' : '') + '</td></tr>';
+    }).join("") + '</tbody></table></div>';
+  return lista;
+}
+$("res").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-c]"); if (!tr) return;
+  const bq = e.target.closest("button.bq");
+  if (bq) { const i = tr.querySelector("input.iq"); i.value = Math.max(1, (parseInt(i.value) || 1) + Number(bq.dataset.q)); return; }
+  const bo = e.target.closest("button.bo"); if (!bo) return;
+  const p = RES[tr.dataset.c]; if (!p || p.preco == null) return;
+  const q = Math.max(1, Math.round(parseFloat(tr.querySelector("input.iq").value) || 1));
+  somarItem(p, q, 0);
+  bo.textContent = "✓ Adicionado"; setTimeout(() => { bo.textContent = "✓ Somar mais"; }, 1200);
+});
+
+function somarItem(p, q, descPct) {
+  const j = COT.itens.find(i => i.cod === p.cod);
+  if (j) { j.qtd += q; if (descPct != null && descPct > 0) j.desc_pct = descPct; }
+  else COT.itens.push({cod: p.cod, desc: p.desc, marca: p.marca, fab: p.fab, preco: p.preco, qtd: q, desc_pct: descPct || 0});
+  salvarCot(); desenharGrade();
+}
+
+// ── Fotos do produto (TI, 11/12/2026): planilha "Fotos Movere - Fox Pneus" (aba Fotos: codigo, qtd_fotos, foto_1 … foto_N; o Apps Script do TI
+// atualiza todo dia às 19h). A página lê a lista de códigos com foto (só as 2 colunas, guardada 6 h no navegador) e, ao clicar em [IMG],
+// as fotos daquele código. A planilha precisa estar "qualquer pessoa com o link: leitor". As fotos vêm do próprio Movere.
+const FOTOS_PLAN = "1Bf-cTQ5EbDNqDQhILWTgpASIMvHcPKMn5c1l4u8S0h8";
+const FOTO_HOST = "https://foxpneus.moveresoftware.com/foxpneus/Arquivos/Emp1/Imagens/Itens/";
+let FOTOS = {};   // codigo → quantidade de fotos
+const gviz = q => "https://docs.google.com/spreadsheets/d/" + FOTOS_PLAN + "/gviz/tq?tqx=out:csv&sheet=Fotos&tq=" + encodeURIComponent(q);
+function lerCSV(t) {
+  const linhas = []; let lin = [], campo = "", aspas = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) { if (c === '"') { if (t[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; }
+    else if (c === '"') aspas = true;
+    else if (c === ",") { lin.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; lin.push(campo); linhas.push(lin); lin = []; campo = ""; }
+    else campo += c;
+  }
+  if (campo || lin.length) { lin.push(campo); linhas.push(lin); }
+  return linhas;
+}
+const codFoto = v => String(v || "").trim().replace(/\.0+$/, "");
+async function carregarFotos() {
+  try {
+    const g = JSON.parse(localStorage.getItem("cot_fotos") || "null");
+    if (g && g.mapa && Date.now() - g.em < 6 * 3600e3) { FOTOS = g.mapa; return; }
+  } catch (e) {}
+  try {
+    const r = await fetch(gviz("select A, B where B > 0"));
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const mapa = {};
+    lerCSV(await r.text()).slice(1).forEach(l => { const c = codFoto(l[0]), n = parseInt(l[1]) || 0; if (/^\d+$/.test(c) && n > 0) mapa[c] = Math.min(n, 30); });
+    if (!Object.keys(mapa).length) throw new Error("planilha vazia");
+    FOTOS = mapa;
+    try { localStorage.setItem("cot_fotos", JSON.stringify({em: Date.now(), mapa})); } catch (e) {}
+    if (COT && $("tela-cot").style.display !== "none") desenharGrade();
+  } catch (e) { console.warn("Fotos: não consegui ler a planilha (" + e.message + ")"); }
+}
+const botaoFoto = (cod, desc) => FOTOS[String(cod)] ? '<button class="img-bt" data-foto="' + esc(cod) + '" data-desc="' + esc(desc || "") + '" title="Ver as fotos do produto">[IMG]</button>' : "";
+async function abrirFotos(cod, desc) {
+  cod = String(cod);
+  $("j-foto-tit").textContent = cod + " · " + desc;
+  $("foto-mini").innerHTML = ""; $("foto-grande").innerHTML = '<div class="vazio">Carregando as fotos…</div>';
+  $("j-foto").style.display = "flex";
+  let urls = [];
+  try {
+    const r = await fetch(gviz("select * where A = " + Number(cod)));
+    if (r.ok) { const l = lerCSV(await r.text())[1] || []; urls = l.slice(2).map(x => x.trim()).filter(x => x.startsWith(FOTO_HOST)); }
+  } catch (e) {}
+  // reserva: o endereço das fotos segue o padrão do Movere (…/Itens/CÓD/O/0.jpg, 1.jpg…)
+  if (!urls.length) urls = Array.from({length: FOTOS[cod] || 1}, (_, k) => FOTO_HOST + encodeURIComponent(cod) + "/O/" + k + ".jpg");
+  const mostrar = k => {
+    $("foto-grande").innerHTML = '<img src="' + esc(urls[k]) + '" alt="Foto ' + (k + 1) + '">';
+    [...$("foto-mini").children].forEach((im, j) => im.classList.toggle("on", j === k));
+  };
+  $("foto-mini").innerHTML = urls.map((u, k) => '<img src="' + esc(u) + '" alt="Foto ' + (k + 1) + '" data-k="' + k + '">').join("");
+  $("foto-mini").onclick = e => { const im = e.target.closest("img[data-k]"); if (im) mostrar(+im.dataset.k); };
+  mostrar(0);
+}
+document.addEventListener("click", e => { const b = e.target.closest("button[data-foto]"); if (b) { e.preventDefault(); e.stopPropagation(); abrirFotos(b.dataset.foto, b.dataset.desc); } }, true);
+carregarFotos();
+
+// ── Ponte para a Fernanda (fernanda-cotacao.js): lê os prints do cliente e dos produtos e preenche esta tela ──
+window.FE_COT = {
+  pronto: () => !!PERFIL,
+  estado: () => $("j-cli").style.display === "flex" ? "cliente" : !COT ? "inicio" : $("j-itens").style.display === "flex" ? "itens" : "cotacao",
+  temCot: () => !!COT,
+  cotNumero: () => (COT && COT.numero) || "",
+  semLoja: () => !!COT && !lojaCot(),
+  qtdItens: () => (COT ? COT.itens.length : 0),
+  novaJanela: silencio => { FE_SILENCIO = !!silencio; try { abrirJanelaCli(false); } finally { FE_SILENCIO = false; } },
+  preencherCliente: (nome, tel) => {
+    if ($("j-cli").style.display !== "flex") FE_COT.novaJanela(true);
+    if (nome) $("f-nome").value = nome;
+    if (tel) $("f-tel").value = fone(tel);
+    $("f-erro").style.display = "none";
+  },
+  continuar: () => { $("bt-cli-ok").click(); return $("j-cli").style.display !== "flex"; },
+  // Busca como a pessoa buscaria (a janela de itens fica aberta mostrando o resultado) e devolve a lista
+  buscar: async (texto, todos) => {
+    if (!COT || !lojaCot()) return [];
+    if ($("j-itens").style.display !== "flex") $("j-itens").style.display = "flex";
+    MODO_EST = !todos; $("m-todos").classList.toggle("on", !!todos); $("m-est").classList.toggle("on", !todos);
+    $("q").value = texto;
+    const l = await buscar();
+    return Array.isArray(l) ? l : [];
+  },
+  adicionar: (cod, qtd, descPct) => {
+    const p = RES[String(cod)]; if (!p || p.preco == null) return false;
+    somarItem(p, Math.max(1, qtd || 1), descPct);
+    $("j-itens").style.display = "none";
+    return true;
+  },
+  mudarDesconto: (cod, descPct) => { const i = COT && COT.itens.find(x => x.cod === String(cod)); if (!i) return false; i.desc_pct = descPct; salvarCot(); desenharGrade(); return true; },
+  estoque: cod => {
+    const p = RES[String(cod)] || {est: {}}, loja = lojaCot();
+    return {loja: p.est[loja] || 0, outras: colunasDe(loja).filter(c => c[0] !== loja && (p.est[c[0]] || 0) > 0).map(c => c[1] + " " + p.est[c[0]])};
+  },
+};
+
+// ── PDF da cotação (modelo da cotação do Movere) ──
+$("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.style.display = m.style.display === "block" ? "none" : "block"; };
+document.addEventListener("click", () => { $("menu-pdf").style.display = "none"; });
+$("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarPDF(); };
+// TI, 11/12/2026: no Movere o botão da tela de parcelas é "Gerar O.S Aberta"; aqui é "Gerar cotação rápida" (gera o PDF, nada vai para o Movere).
+$("bt-gerar").onclick = () => { if (!COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; } gerarPDF(); };
+
+let LOGO = null;
+async function logoDataURL() {
+  if (LOGO) return LOGO;
+  try {
+    const b = await (await fetch("/logo-fox.png")).blob();
+    LOGO = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); });
+  } catch (e) { LOGO = ""; }
+  return LOGO;
+}
+async function gerarPDF() {
+  if (!COT.itens.length) { alert("Adicione pelo menos um item antes de gerar o PDF."); return; }
+  const loja = lojaCot(), L = LOJA_INFO[loja];
+  if (!L) { alert("Escolha a loja da cotação."); return; }
+  const { jsPDF } = window.jspdf, doc = new jsPDF({unit: "mm", format: "a4"});
+  const X = 10, W = 190, D = X + W;
+  const t = totais(), logo = await logoDataURL();
+  const criado = new Date(COT.criado_em), valido = new Date(criado.getTime() + 3 * 864e5);
+  let y = 10;
+  doc.setLineWidth(0.3);
+  // Cabeçalho: logo · loja · "Cotação"
+  doc.rect(X, y, W, 32);
+  doc.line(X + 42, y, X + 42, y + 32); doc.line(D - 50, y, D - 50, y + 32);
+  if (logo) doc.addImage(logo, "PNG", X + 7, y + 2, 28, 28);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(L.nome, X + 45, y + 6);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+  doc.text("CNPJ: " + L.cnpj + (L.ie ? ", IE: " + L.ie : ""), X + 45, y + 11);
+  const end = doc.splitTextToSize("End.: " + L.end, W - 42 - 50 - 6);
+  doc.text(end, X + 45, y + 15);
+  if (L.tel) doc.text("Fone: " + L.tel, X + 45, y + 15 + end.length * 3.8);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.text("Cotação", D - 25, y + 19, {align: "center"});
+  y += 32;
+  doc.rect(X, y, W, 6); doc.setFontSize(9);
+  doc.text("Data/Hora da Criação: " + dataHora(COT.criado_em) + "   Válido até: " + soData(valido), X + W / 2, y + 4.2, {align: "center"});
+  y += 6;
+  // Cliente · Telefone · Vendedor / Canal · Campanha
+  const caixa = (x, w, tit, val, yy) => { doc.rect(x, yy, w, 10); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.text(tit, x + 1.5, yy + 3.8); doc.setFont("helvetica", "normal"); doc.text(doc.splitTextToSize(val, w - 3)[0] || "", x + 1.5, yy + 8); };
+  caixa(X, 95, "Cliente:", COT.cliente, y); caixa(X + 95, 40, "Telefone:", fone(COT.telefone), y); caixa(X + 135, 55, "Vendedor:", vendCot(), y);
+  y += 10;
+  caixa(X, 95, "Canal de Venda:", "INTRANET", y); caixa(X + 95, 95, "Campanha de Venda:", "NÃO INFORMADO", y);
+  y += 15;
+  // Pagamento
+  doc.setFillColor(235, 238, 242);
+  const cab = (cols, yy) => { doc.setFillColor(235, 238, 242); doc.setTextColor(0, 0, 0); doc.rect(X, yy, W, 5, "FD"); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); cols.forEach(c => doc.text(c[0], c[1], yy + 3.6, c[2] ? {align: c[2]} : undefined)); };
+  cab([["Condição Pagamento", X + 1.5], ["Parcelas", X + 75], ["Parcelas", X + 125], ["Total", D - 1.5, "right"]], y);
+  y += 5; doc.setFont("helvetica", "normal");
+  const pago = totalPago(COT.parc), ac = ACRESC(COT.parc);
+  doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc) + (ac ? "  (acréscimo " + String(ac).replace(".", ",") + "%)" : ""), X + 75, y + 4);
+  doc.text(COT.parc + " - " + COT.forma, X + 125, y + 4); doc.text(dec(pago), D - 1.5, y + 4, {align: "right"});
+  y += 6; doc.line(X, y, D, y);
+  doc.setFont("helvetica", "bold"); doc.text("Valor Total:", D - 30, y + 4, {align: "right"}); doc.text(brl(pago), D - 1.5, y + 4, {align: "right"});
+  y += 9;
+  // Itens (produtos e serviços juntos): preço unitário cheio, desconto em R$ e total
+  const C = {cod: X + 13, desc: X + 15, fab: X + 84, marca: X + 112, qtd: X + 145, unit: X + 162, dsc: X + 176, tot: D - 1.5};
+  const cabItens = yy => cab([["Cód.", C.cod, "right"], ["Descrição", C.desc], ["Cód. Fabricação", C.fab], ["Marca", C.marca], ["Qtd.", C.qtd, "right"], ["Preço Unit.", C.unit, "right"], ["Desc.", C.dsc, "right"], ["Total", C.tot, "right"]], yy);
+  cabItens(y); y += 5; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+  COT.itens.forEach(i => {
+    const ds = doc.splitTextToSize(i.desc, C.fab - C.desc - 2), h = Math.max(1, ds.length) * 3.8 + 1.4;
+    if (y + h > 280) { doc.addPage(); y = 12; cabItens(y); y += 5; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); }
+    const {unit, bruto, liq} = itemNaForma(i);
+    doc.text(String(i.cod), C.cod, y + 3.6, {align: "right"}); doc.text(ds, C.desc, y + 3.6);
+    doc.text(doc.splitTextToSize(i.fab || "", C.marca - C.fab - 2)[0] || "", C.fab, y + 3.6); doc.text(doc.splitTextToSize(i.marca || "", C.qtd - C.marca - 8)[0] || "", C.marca, y + 3.6);
+    doc.text(String(i.qtd), C.qtd, y + 3.6, {align: "right"}); doc.text(dec(unit), C.unit, y + 3.6, {align: "right"});
+    doc.text(dec(bruto - liq), C.dsc, y + 3.6, {align: "right"}); doc.text(dec(liq), C.tot, y + 3.6, {align: "right"});
+    y += h;
+  });
+  doc.line(X, y, D, y);
+  if (t.desconto > 0.004) { doc.setFont("helvetica", "normal"); doc.text("Descontos: R$ " + dec(t.desconto), D - 1.5, y + 4, {align: "right"}); y += 5; }
+  if (y + 14 > 287) { doc.addPage(); y = 12; }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18);
+  doc.text("Valor Total: " + brl(pago), D - 1.5, y + 10, {align: "right"});
+  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("À vista: " + brl(t.vista) + " · no cartão em " + COT.parc + "x com acréscimo de " + String(ac).replace(".", ",") + "%", D - 1.5, y + 15, {align: "right"}); }
+  const nomeArq = "Cotacao_" + semAcento(COT.cliente).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) + "_" + criado.toISOString().slice(0, 10) + ".pdf";
+  doc.save(nomeArq);
+}
+</script>
+<script src="/fernanda.js" defer></script>
+</body>
+</html>
