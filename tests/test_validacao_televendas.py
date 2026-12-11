@@ -96,6 +96,32 @@ def t_proibido():
     assert pend[0]["situacao"] == "proibido" and cont == {"batem": 1, "proibido": 1}
 
 
+def t_kommo():
+    """💬 Validação via Kommo (TI, 11/12/2026): comprou até 60 dias depois de entrar no Kommo → operadora responsável pelo cartão."""
+    G, K = OPS[0], OPS[1]
+    leads = [{"lead_id": 1, "entrou": D(2026, 10, 1), "op": G, "tels": {"11112222"}},     # 65 dias antes: fora
+             {"lead_id": 2, "entrou": D(2026, 11, 20), "op": K, "tels": {"11112222"}},    # dentro dos 60 dias: vale (o mais recente)
+             {"lead_id": 3, "entrou": D(2026, 11, 1), "op": G, "tels": {"11112222"}},     # dentro, mas mais antigo
+             {"lead_id": 4, "entrou": D(2026, 12, 6), "op": G, "tels": {"33334444"}},     # entrou DEPOIS da venda: fora
+             {"lead_id": 5, "entrou": D(2026, 12, 1), "op": G, "tels": {"55556666"}}]
+    notas = [{"loja": "1", "loja_nome": "MATRIZ", "os": "1", "nota": "9", "dia": D(2026, 12, 5), "valor": 400, "tels": {"11112222"}, "tipo": 1},
+             {"loja": "1", "os": "2", "nota": "8", "dia": D(2026, 12, 5), "valor": 100, "tels": {"33334444"}, "tipo": 1},
+             {"loja": "1", "os": "3", "nota": "7", "dia": D(2026, 12, 5), "valor": 100, "tels": {"55556666"}, "tipo": 1},
+             {"loja": "8", "os": "4", "nota": "6", "dia": D(2026, 12, 5), "valor": 100, "tels": {"55556666"}, "tipo": 4}]   # atacado: proibido
+    os_info = {("1", "3"): {"op": "298172"}}                                                   # já tem operador
+    pend, resol, cont = vt.cruzar_kommo(leads, os_info, notas, D(2026, 12, 1), D(2026, 12, 7))
+    ok = [p for p in pend if p.get("situacao") != "proibido"]
+    assert len(ok) == 1 and ok[0]["os"] == "1" and ok[0]["operador_cod"] == K["codigo"] and ok[0]["lead_id"] == 2
+    assert ok[0]["validacao"] == "kommo" and ok[0]["lead_dia"] == "2026-11-20"
+    assert resol == [{"loja_cod": "1", "os": "3"}]
+    assert cont == {"batem": 3, "ja_tem_operador": 1, "sem_operador": 1, "proibido": 1}
+    # juntar: venda já achada pela cotação ganha só o link do Kommo; a operadora continua a da cotação
+    tel = [{"loja_cod": "1", "os": "1", "operador_cod": G["codigo"], "operador_nome": G["nome"]}]
+    j = {x["os"]: x for x in vt.juntar(tel, [], pend)}
+    assert j["1"]["validacao"] == "telefone" and j["1"]["operador_cod"] == G["codigo"] and j["1"]["lead_id"] == 2
+    assert j["4"]["validacao"] == "kommo" and j["4"]["situacao"] == "proibido"
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

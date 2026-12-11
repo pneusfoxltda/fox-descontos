@@ -13,7 +13,11 @@
   // data e hora de Porto Velho (TI, 08/12/2026: acompanhar quando o cliente entrou na lista e quando foi incluído)
   const dh = t => t ? new Date(t).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}).replace(",", "") : "";
   const ABAS = {telefone: ["📞 Validação 8 dígitos (cotação)", "Cliente cotou com o televendas e a loja fez outra cotação: liga pela cotação do televendas que não virou venda, pelos 8 últimos dígitos do telefone. Operadora = a da 1ª cotação no período (quem atendeu primeiro)."],
-                codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a que vendeu PRIMEIRO para ele no período (já passou por ela). Código de consumidor final fica fora."]};
+                codigo: ["🪪 Validação código do cliente (venda anterior)", "Cliente que já comprou com o televendas (a cotação já virou venda) e voltou a comprar na loja: liga pelo código do cliente. Operadora = a que vendeu PRIMEIRO para ele no período (já passou por ela). Código de consumidor final fica fora."],
+                kommo: ["💬 Validação via sistema Kommo (atendimento → venda concluída na loja)", "Cliente que entrou no Kommo (Funil Principal) e comprou na loja em até 60 dias depois: liga pelos 8 últimos dígitos do telefone do cartão. Operadora = a responsável pelo cartão (quem atendeu); com mais de um cartão, o que entrou por último antes da venda. Só entra aqui a venda que as outras duas validações não acharam; se acharam, a linha delas ganha o link do Kommo. Clique em 🔗 para ver o atendimento."]};
+  // 💬 link do cartão no Kommo (TI, 11/12/2026: "clica e vai para o kommo para ver o atendimento")
+  const KOMMO = "https://foxpneusltda.kommo.com/leads/detail/";
+  const lk = x => x.lead_id ? `<a href="${KOMMO}${encodeURIComponent(x.lead_id)}" target="_blank" rel="noopener" title="Abrir o atendimento no Kommo">🔗 cartão ${E(x.lead_id)}</a>` : "";
   // o mesmo visual das Estatísticas (copiado do funil-televendas.js, só trocando o #funil-tv)
   const CSS = `
   #valid-tv{margin-top:28px}#valid-tv[hidden]{display:none}
@@ -43,12 +47,13 @@
 
   function html() {
     let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo dos <b>últimos 7 dias</b> (todas as lojas) que saíram <b>sem operador</b>, de clientes
-      do televendas desde o dia 1º de dois meses atrás. Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
+      do televendas desde o dia 1º de dois meses atrás (ou que entraram no Kommo até 60 dias antes da compra). Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
     if (L === null) return h + `<div class="ft-sec">Carregando…</div>`;
     if (L.erro) return h + `<div class="ft-sec">${E(L.erro)}</div>`;
     const ini = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const R = L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === aba));
-    const qt = k => L.filter(x => (x.dia || "") >= ini && (x.validacao === "ambos" || (x.validacao || "telefone") === k)).length;
+    const naAba = (x, k) => (x.validacao === "ambos" && k !== "kommo") || (x.validacao || "telefone") === k;
+    const R = L.filter(x => (x.dia || "") >= ini && naAba(x, aba));
+    const qt = k => L.filter(x => (x.dia || "") >= ini && naAba(x, k)).length;
     h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
       <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
     const n = k => R.filter(x => x.situacao === k).length;
@@ -63,10 +68,12 @@
     const op = {}; S.filter(x => x.situacao !== "proibido").forEach(x => { const o = op[x.operador_nome || x.operador_cod] ||= {n: 0, v: 0}; o.n++; o.v += Number(x.valor || 0); });
     if (Object.keys(op).length) h += `<div style="font-size:12.5px;margin:4px 0 10px">${Object.entries(op).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<b>${E(k)}</b>: ${o.n} · ${brl(o.v)}`).join(" &nbsp;·&nbsp; ")}</div>`;
     if (!S.length) return h + `<div class="ft-sec">Nenhuma venda com esse filtro nos últimos 7 dias.</div>`;
-    const ref = x => aba === "telefone"
-      ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 já comprou com o televendas em ${dm(x.ref_dia)}: vale quem vendeu primeiro</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
-      : `<td>${dm(x.ref_dia)} · ${E(x.ref_loja || "")}<br><small style="color:#64748b">O.S. ${E(x.ref_os || "")}${x.ref_nota ? " · nota " + E(x.ref_nota) : ""}</small>${x.validacao === "ambos" ? `<br><small>📞 também pela cotação ${E(x.cotacao || "")}</small>` : ""}</td>`;
-    h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th>${aba === "telefone" ? "<th>Cotação do televendas</th><th>Cotação da loja</th>" : "<th>Venda anterior com o televendas</th>"}<th style="text-align:left">Situação</th><th>Achado em</th><th>Incluído em</th></tr>` +
+    const ref = x => aba === "kommo"
+      ? `<td>${dm(x.lead_dia)}</td><td>${lk(x)}</td>`
+      : aba === "telefone"
+      ? `<td>${E(x.cotacao)} <small style="color:#64748b">${dm(x.cotacao_dia)}</small>${x.validacao === "ambos" ? `<br><small>🪪 já comprou com o televendas em ${dm(x.ref_dia)}: vale quem vendeu primeiro</small>` : ""}${x.lead_id ? `<br><small>💬 ${lk(x)}</small>` : ""}</td><td>${E(x.cotacao_os || "")}</td>`
+      : `<td>${dm(x.ref_dia)} · ${E(x.ref_loja || "")}<br><small style="color:#64748b">O.S. ${E(x.ref_os || "")}${x.ref_nota ? " · nota " + E(x.ref_nota) : ""}</small>${x.validacao === "ambos" ? `<br><small>📞 também pela cotação ${E(x.cotacao || "")}</small>` : ""}${x.lead_id ? `<br><small>💬 ${lk(x)}</small>` : ""}</td>`;
+    h += `<div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">Operadora a colocar</th>${aba === "kommo" ? "<th>Entrou no Kommo</th><th>Atendimento no Kommo</th>" : aba === "telefone" ? "<th>Cotação do televendas</th><th>Cotação da loja</th>" : "<th>Venda anterior com o televendas</th>"}<th style="text-align:left">Situação</th><th>Achado em</th><th>Incluído em</th></tr>` +
       S.sort((a, b) => (a.situacao === "proibido") - (b.situacao === "proibido") || (b.dia || "").localeCompare(a.dia || "") || Number(b.valor) - Number(a.valor)).map(x => {
         const [t, cor] = SIT[x.situacao] || [x.situacao, "#475569"];
         const pr = x.situacao === "proibido";
