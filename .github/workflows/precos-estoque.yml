@@ -1,8 +1,7 @@
 name: Preços e estoque (pneus por loja)
 
 # Página /precos (TI, 09/12/2026: Movere fora do ar): cópia dos preços da tabela VAREJO e do estoque dos pneus das 8 lojas, pela API do
-# Movere (ProdutosConsultaAvancada, ~1 min por pedido). Acordado pelo Sync às 6h40 e nas rodadas das 9h45, 11h45, 13h45, 15h45 e 17h45
-# (sábado 6h40, 9h45 e 11h45). Se o Movere cair, a página continua com a última cópia. Nunca guarda o preço de custo.
+# Movere (ProdutosConsultaAvancada). Acordado pelo Sync em TODA rodada de resultados (de hora em hora, TI 11/12/2026). Se o Movere cair, a página continua com a última cópia. Nunca guarda o preço de custo.
 on:
   workflow_dispatch:
     inputs:

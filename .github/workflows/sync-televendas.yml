@@ -506,7 +506,6 @@ jobs:
           if [ "$M" -ge 40 ] && [ "$M" -lt 50 ]; then
             case "$H" in 7|9|11|13|15|17) acordar avisos-ligacoes.yml ;; esac
           fi
-          # Preços e estoque dos pneus (página /precos, TI 09/12/2026): ~15 min de API, então não em toda rodada: 6h40 e as :45 de 9/11/13/15/17h.
-          if [ "$H" = "6" ] || { [ "$M" -ge 40 ] && [ "$M" -lt 50 ] && case "$H" in 9|11|13|15|17) true ;; *) false ;; esac; }; then
-            acordar precos-estoque.yml
-          fi
+          # Preços e estoque (página /precos): em TODA rodada de resultados (TI, 11/12/2026: "de hora em hora"; a cópia leva ~2 min
+          # com a API normal, as marcas são lidas 1x por dia). O grupo de concorrência do robô não deixa duas cópias ao mesmo tempo.
+          if [ "$RES" = "true" ]; then acordar precos-estoque.yml; fi
