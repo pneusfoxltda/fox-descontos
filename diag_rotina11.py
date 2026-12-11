@@ -25,9 +25,11 @@ async def main():
         respostas.clear()
         abas = await pg.evaluate("() => [...document.querySelectorAll('a,li,span,div')].filter(e=>e.offsetParent && /^(Relatório|Gestão de Serviços|Acompanhamento de Call Center)$/.test(e.innerText.trim())).map(e=>e.tagName+':'+e.innerText.trim())")
         print("abas visíveis:", abas[:10])
-        for t in ("Relatório",):
+        menu = await pg.evaluate("() => [...document.querySelectorAll('a,li,span,div,input')].filter(e=>e.offsetParent && e.children.length<3 && (e.innerText||e.value||'').trim().length<40 && (e.innerText||e.value||'').trim()).map(e=>e.tagName+':'+(e.innerText||e.value).trim())")
+        print("textos visíveis:", sorted(set(menu))[:60])
+        for t in ("Relatórios", "Relatório"):
             try:
-                await pg.get_by_text(t, exact=True).first.click(timeout=10000); await pg.wait_for_timeout(3000)
+                await pg.locator(f"text='{t}' >> visible=true").first.click(timeout=10000); await pg.wait_for_timeout(3000)
             except Exception as e:
                 print("não cliquei em", t, type(e).__name__)
         vis = await pg.evaluate("() => [...document.querySelectorAll('input,select')].filter(e=>e.offsetParent).map(e=>e.tagName+'#'+e.id+':'+e.type)")
