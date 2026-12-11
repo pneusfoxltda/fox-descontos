@@ -45,7 +45,7 @@ async def main():
         print("caixas visíveis:", await pg.evaluate("() => [...document.querySelectorAll('.select2-container')].filter(e=>e.offsetParent).map(e=>e.innerText.trim().slice(0,40))"))
         import pdfplumber, re
         variantes = [
-            ("nao faturada", True, 0), ("cotacao", False, 0), ("cotacao", True, 0), ("todas", True, 0), ("nao faturada", True, 1), ("cotação", True, 0),
+            ("cotacao", False, 0),
         ]
         for cons, so, sit in variantes:
             corpo = {"dadosParaEmissao": {"CodigoDoVendedor": "", "CodigoDaLoja": "", "DataEmissaoFinal": "10/12/2026", "DataEmissaoInicial": "09/12/2026",
@@ -61,6 +61,16 @@ async def main():
                     open("/tmp/r.pdf", "wb").write(corpo_pdf)
                     with pdfplumber.open("/tmp/r.pdf") as pdf:
                         txt = [l for p in pdf.pages for l in (p.extract_text() or "").splitlines()]
+                    with pdfplumber.open("/tmp/r.pdf") as pdf:
+                        ws = pdf.pages[0].extract_words()
+                        print("   CABX (só o cabeçalho):", [(w["text"], round(w["x0"])) for w in ws if w["text"] in ("Loja","O.S","Data/Hora","Cliente","Placa","Veículo","Situação","Vendedor","Valor","Total","Telefone","Fone")])
+                    datas = [l for l in txt if re.search(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}", l)]
+                    outras = [l for l in txt if l not in datas]
+                    print("   SÓ CONTAGENS: linhas com O.S", len(datas), "| outras linhas", len(outras),
+                          "| com 10-11 dígitos seguidos", sum(1 for l in datas if re.search(r"(?<!\d)\d{10,11}(?!\d)", l)),
+                          "| com (DD) 9XXXX-XXXX", sum(1 for l in datas if re.search(r"\(\d{2}\)\s?\d{4,5}-?\d{4}", l)),
+                          "| com 8-9 dígitos seguidos", sum(1 for l in datas if re.search(r"(?<!\d)\d{8,9}(?!\d)", l)),
+                          "| situações (palavras do cabeçalho de situação):", {k: sum(1 for l in datas if k in l) for k in ("Cotação","Cotacao","Aberta","Faturada","Cancelada","Estoquista")})
                     cab = [l for l in txt if re.search(r"Quantidade|Loja O|Cota|Telefone|Fone", l) and not re.search(r"\d{6,}|\d{4}-\d{4}", l)]
                     print("   páginas", len(txt), "|", cab[:6])
                     dados = [l for l in txt if re.search(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}", l)]
