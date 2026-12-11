@@ -30,17 +30,31 @@ async def main():
         respostas.clear()
         for id_, v in (("dpDataInicial", "09/12/2026"), ("dpDataFinal", "10/12/2026")):
             el = pg.locator(f"#{id_} >> visible=true").first; await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
-        # select escondido (select2) com a opção Cotação
-        ok = await pg.evaluate("""() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text.trim()==='Cotação'));
-            if (!s) return 'sem select'; const o = [...s.options].find(o => o.text.trim()==='Cotação'); s.value = o.value;
-            s.dispatchEvent(new Event('change', {bubbles:true})); if (window.jQuery) jQuery(s).trigger('change'); return 'ok ' + o.value; }""")
-        print("Cotação escolhida:", ok)
+        # caixa "Exibir Ordens de Serviços" (select2): clica e escolhe "Cotação"
+        try:
+            await pg.locator(".select2-container:visible").first.click(timeout=10000); await pg.wait_for_timeout(800)
+            await pg.locator(".select2-result-label:has-text('Cotação'), .select2-results li:has-text('Cotação')").first.click(timeout=10000)
+            print("Cotação escolhida: pela caixa")
+        except Exception as e:
+            print("Cotação escolhida: falhou", type(e).__name__)
+        ctx = pg.context
+        novas = []
+        ctx.on("page", lambda np: novas.append(np))
+        pg.on("download", lambda d: print("DOWNLOAD", d.suggested_filename))
         await pg.wait_for_timeout(1000)
         bt = pg.locator("input[type=button][value='Executar']:visible, button:has-text('Executar'):visible, a:has-text('Executar'):visible").first
         print("botão Executar:", await bt.count())
         await bt.click()
         await pg.wait_for_timeout(20000)
         for r in respostas: print("XHR", r[0], r[1], "| corpo:", (r[2] or "")[:300].replace("\n", " "), "|", str(r[3])[:900])
+        for np in novas:
+            try:
+                await np.wait_for_load_state("domcontentloaded", timeout=60000)
+                print("NOVA JANELA", np.url.split("?")[0][-100:])
+                hh = await np.evaluate("() => [...document.querySelectorAll('table')].map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tr').length}))")
+                print("  tabelas:", str(hh)[:1500])
+            except Exception as e:
+                print("NOVA JANELA erro", type(e).__name__)
         heads = await pg.evaluate("() => [...document.querySelectorAll('table')].filter(t=>t.offsetParent).map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tbody tr').length}))")
         for h in heads: print("TABELA", h)
         await b.close()
