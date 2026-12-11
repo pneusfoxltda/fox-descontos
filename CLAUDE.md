@@ -938,7 +938,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   que FEZ O ORÇAMENTO (cotação do televendas pelo telefone até o dia da venda), senão a que recebeu o cliente PRIMEIRO (cartão mais antigo)
   (`cruzar_kommo`, `ler_kommo`). Conferência de outro período à mão: entrada `vendas_desde` (dd/mm/aaaa) do workflow; a tela mostra o mês todo
   (`inicioLista`: dia 1º ou 7 dias atrás, o que vier antes). Conferência de 01 a 11/12/2026 (teste): 371 vendas batem, 318 já com operador,
-  36 para validar (R$ 43.716,27), 17 proibidas, nenhum caso de duas operadoras. Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
+  36 para validar (R$ 43.716,27), 17 proibidas, nenhum caso de duas operadoras.
+  **Coluna "Cliente"** (TI, 11/12/2026; SQL **`61_validacao_cliente.sql`**, `validacao_televendas.cliente`): o nome do cliente da nota de venda
+  (`razaosocial`/`nome` da API) em todas as abas, depois do dia da venda. Só o admin lê a tabela; o registro público do robô continua só com contagens. Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
   `lead_id` (operadora continua a delas). Mesmas regras (já com operador, proibido incluir) e o robô da 348 lança igual. Tela: 3ª aba "💬 Validação
   via sistema Kommo (atendimento → venda concluída na loja)" com "Entrou no Kommo" e **🔗 cartão Nº** (abre o atendimento); nas outras abas o link
   aparece embaixo da referência. Segredo `KOMMO_TOKEN` no validacao-televendas.yml. 1º teste (11/12/2026): 28.722 cartões desde 06/10 (28.701 com
