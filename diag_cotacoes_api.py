@@ -149,5 +149,36 @@ def main():
     return 0
 
 
+def parte2():
+    """Cotações puras (status 5) de ontem nas lojas: quantas têm cliente, telefone no cadastro ou telefone escrito na observação."""
+    hoje = datetime.now(TZ).date(); ontem = hoje - timedelta(days=1)
+    tel = re.compile(r"(?:\d[\s.()-]?){10,11}")
+    with httpx.Client(timeout=120) as cli:
+        tok = ma.login(cli)
+        nomes = {x["codigoEstabelecimento"]: str(x.get("nomeFantasia") or x.get("descricao") or x.get("nome") or "")[:20]
+                 for x in ma._lista(ma._get(cli, tok, "/api/Estabelecimentos"))}
+        origens = {}
+        for loja in ma.lojas(cli, tok):
+            l = []
+            for p in range(1, 50):
+                q = ma._lista(ma._get(cli, tok, "/api/ConsultaOrcamentos", {"codigoLoja": loja, "emissaoInicial": ontem.isoformat(),
+                              "emissaoFinal": ontem.isoformat(), "status": 5, "pagina": p}, tentativas=2))
+                l += q
+                if len(q) < ma.POR_PAGINA: break
+            cli_ = fone = obs_tel = obs = 0
+            for x in l:
+                o = x.get("orcamento") or x
+                c = o.get("cliente") or {}
+                if c.get("idclifor"): cli_ += 1
+                if c.get("fonecelular") or c.get("fonecom"): fone += 1
+                ob = str(o.get("observacao") or "")
+                if ob.strip(): obs += 1
+                if tel.search(ob): obs_tel += 1
+                og = str(o.get("origem") or "(vazio)")[:25]
+                origens[og] = origens.get(og, 0) + 1
+            print(f"   loja {loja} {nomes.get(loja,'')}: {len(l)} cotações · com cliente {cli_} · com telefone no cadastro {fone} · observação preenchida {obs} · telefone escrito na observação {obs_tel}")
+        print("   origem das cotações:", ", ".join(f"{k}: {v}" for k, v in sorted(origens.items(), key=lambda z: -z[1])[:12]))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(parte2() if "2" in sys.argv[1:] else main())
