@@ -155,6 +155,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
         <span class="cif">$</span>
         <select id="p-forma"></select> - <select id="p-parc"></select>
         <span class="pag-valor">$ <b id="p-valor">0,00</b></span>
+        <button class="bt-red" id="bt-gerar" style="margin-left:auto" title="Gera o PDF da cotação com a forma de pagamento escolhida">✔ Gerar cotação rápida</button>
       </div>
       <div class="total"><small id="t-desc" style="display:block"></small>Valor Total<b id="t-total">R$ 0,00</b><small id="t-pago" style="display:block;color:var(--fx-ac,#CC1F1F);font-weight:700"></small></div>
     </div>
@@ -503,6 +504,8 @@ $("res").addEventListener("click", e => {
 $("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.style.display = m.style.display === "block" ? "none" : "block"; };
 document.addEventListener("click", () => { $("menu-pdf").style.display = "none"; });
 $("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarPDF(); };
+// TI, 11/12/2026: no Movere o botão da tela de parcelas é "Gerar O.S Aberta"; aqui é "Gerar cotação rápida" (gera o PDF, nada vai para o Movere).
+$("bt-gerar").onclick = () => { if (!COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; } gerarPDF(); };
 
 let LOGO = null;
 async function logoDataURL() {

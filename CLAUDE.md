@@ -726,7 +726,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Pagamento** (uma lista só, sem bandeira; valor final ao lado muda com as parcelas): DINHEIRO · PIX · CARTAO DEBITO · BOLETO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
   até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
   **Com acréscimo (5x+) a grade e o PDF mostram o preço unitário JÁ com o acréscimo** (TI, 11/12/2026, print do Movere: 436,67 em 10x → 493,43
-  (cortado nos centavos), com 10% de desconto 444,09; `itemNaForma`); embaixo aparece "à vista: R$ …". O botão final vai se chamar "Gerar cotação aberta" (o TI ainda vai mostrar o que faz).
+  (cortado nos centavos), com 10% de desconto 444,09; `itemNaForma`); embaixo aparece "à vista: R$ …". Botão vermelho **"✔ Gerar cotação rápida"** ao lado do pagamento (no Movere é "Gerar O.S Aberta"): gera o PDF (`#bt-gerar`).
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
