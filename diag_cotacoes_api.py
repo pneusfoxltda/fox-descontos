@@ -166,6 +166,7 @@ def parte2():
                 l += q
                 if len(q) < ma.POR_PAGINA: break
             cli_ = fone = obs_tel = obs = 0
+            cruz = {}
             for x in l:
                 o = x.get("orcamento") or x
                 c = o.get("cliente") or {}
@@ -175,7 +176,15 @@ def parte2():
                 if ob.strip(): obs += 1
                 if tel.search(ob): obs_tel += 1
                 og = str(o.get("origem") or "(vazio)")[:25]
+                com = o.get("comercial") or {}
+                quem = "Fernanda" if "FERNANDA" in str(com.get("nomevendedor") or "").upper() else "outro vendedor"
+                k = (og, quem, "op" if com.get("idoperador") else "sem op")
+                v = cruz.setdefault(k, [0, 0, 0])
+                v[0] += 1; v[1] += 1 if c.get("idclifor") else 0
+                v[2] += 1 if len(re.sub(r"\D", "", ob)) >= 8 else 0
                 origens[og] = origens.get(og, 0) + 1
+            for k, v in sorted(cruz.items()):
+                print(f"      origem {k[0]} · vendedor {k[1]} · {k[2]}: {v[0]} cotações · com cliente {v[1]} · observação com 8+ números {v[2]}")
             print(f"   loja {loja} {nomes.get(loja,'')}: {len(l)} cotações · com cliente {cli_} · com telefone no cadastro {fone} · observação preenchida {obs} · telefone escrito na observação {obs_tel}")
         print("   origem das cotações:", ", ".join(f"{k}: {v}" for k, v in sorted(origens.items(), key=lambda z: -z[1])[:12]))
 
