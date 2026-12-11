@@ -34,10 +34,10 @@ async def main():
         respostas.clear()
         for id_, v in (("dpDataInicial", "09/12/2026"), ("dpDataFinal", "10/12/2026")):
             el = pg.locator(f"#{id_} >> visible=true").first; await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
-        sels = await pg.evaluate("""() => [...document.querySelectorAll('select')].filter(s=>[...s.options].some(o=>/Cota/.test(o.text))).map(s=>({id:s.id, nome:s.name, ng:s.getAttribute('ng-model'), vis:!!s.offsetParent, ops:[...s.options].map(o=>o.value+'='+o.text.trim())}))""")
+        sels = await pg.evaluate("""() => [...document.querySelectorAll('select')].filter(s=>s.offsetParent || (s.previousElementSibling && s.previousElementSibling.offsetParent) || [...document.querySelectorAll('.select2-container')].some(c=>c.offsetParent && c.nextElementSibling===s)).map(s=>({id:s.id, nome:s.name, ng:s.getAttribute('ng-model'), vis:!!s.offsetParent, ops:[...s.options].map(o=>o.value+'='+o.text.trim())}))""")
         print("CAIXAS com Cotação:", sels)
-        ok = await pg.evaluate("""() => { const s=[...document.querySelectorAll('select')].filter(s=>[...s.options].some(o=>o.text.trim()==='Cotação')).pop(); if(!s) return 'sem caixa';
-            const o=[...s.options].find(o=>o.text.trim()==='Cotação'); s.value=o.value;
+        ok = await pg.evaluate("""() => { const c=[...document.querySelectorAll('.select2-container')].filter(e=>e.offsetParent && /OS n/.test(e.innerText))[0]; const s=c && (c.nextElementSibling && c.nextElementSibling.tagName==='SELECT' ? c.nextElementSibling : document.getElementById(c.id.replace('s2id_',''))); if(!s) return 'sem caixa';
+            const o=[...s.options].find(o=>/Cota/i.test(o.text)); if(!o) return 'sem opção: '+[...s.options].map(o=>o.text).join('|'); s.value=o.value;
             if (window.jQuery) { try { jQuery(s).select2('val', o.value); } catch(e){}; jQuery(s).trigger('change'); } else s.dispatchEvent(new Event('change',{bubbles:true}));
             return 'ok '+s.id+' '+o.value; }""")
         print("Cotação escolhida:", ok)
