@@ -19,7 +19,11 @@ async def main():
                 except Exception:
                     respostas.append((r.request.method, r.url.split("?")[0][-90:], None, "não-json"))
         pg.on("response", resp)
-        await st.login(pg)
+        for t in range(3):
+            try:
+                await st.login(pg); break
+            except Exception as e:
+                print("login falhou", t+1, type(e).__name__); await pg.wait_for_timeout(30000)
         await pg.goto(f"{st.MOVERE_BASE}/foxpneus/Rotinas/000/Rotina11.aspx", wait_until="domcontentloaded", timeout=90000)
         await pg.wait_for_timeout(4000)
         respostas.clear()
@@ -55,6 +59,8 @@ async def main():
                 print("  tabelas:", str(hh)[:1500])
             except Exception as e:
                 print("NOVA JANELA erro", type(e).__name__)
+        ifr = [f.url.split("?")[0][-100:] for f in pg.frames]
+        print("frames:", ifr)
         heads = await pg.evaluate("() => [...document.querySelectorAll('table')].filter(t=>t.offsetParent).map(t => ({cab: [...t.querySelectorAll('th')].map(x=>x.innerText.trim()).slice(0,30), linhas: t.querySelectorAll('tbody tr').length}))")
         for h in heads: print("TABELA", h)
         await b.close()
