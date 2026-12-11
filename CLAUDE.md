@@ -707,6 +707,29 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Serviços** (ex.: 9885/8193 TROCA JUNTA HOMOCINETICA, marca DIVERSOS): vêm na API com estoque 0 e preço de Varejo e ficam no banco; a busca por
   nome/CBA vai sempre ao banco (`buscarServidor`) e o que não tem estoque em NENHUMA loja aparece mesmo com "Só com estoque".
 
+## 🧾 Cotação rápida — branch `claude/project-thread-xc1oq1`
+
+- Pedido do TI (11/12/2026, prints da cotação do Movere): página **`/cotacao`** (`public/cotacao.html`, rewrite no `middleware.js`, bloco
+  "Cotação rápida" no FOXNET; pede login; **em teste só o admin**, `SO_ADMIN = true`, como o /precos, porque lê a `precos_estoque`).
+  Tela inicial com o botão **Nova** → janela com **nome e telefone do cliente** (obrigatórios; sem isso não vê preço) → cotação aberta:
+  cliente com ✏️ Editar (edita, não apaga), data/hora da criação, **vendedor = `perfis.nome` de quem está logado**, **loja = nome completo**
+  (`LOJA_INFO`, os mesmos nomes/CNPJ das Informações rápidas do FOXNET; sem loja no cadastro, admin escolhe). Sem veículo, alinhador,
+  balanceador nem nº da cotação. Fica só no navegador (`localStorage cotacao_rapida_<id>`): nada vai para o Movere nem para o banco.
+- **+ Itens**: busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
+  bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
+  "R14" · "175" (começo da medida, ou o código 175) · "pneu" (tem medida) · palavras no nome, marca, cód. fabricação ou código. Ordem: com
+  estoque na loja → com estoque em outra loja → sem estoque (só no Exibir Todos, inclui serviços). Colunas: Item, Marca + cód. fabricação,
+  Qtd, Preço p/ Venda (tabela VAREJO da loja da cotação), **ESTOQUE LOJA** (amarelo) e as outras lojas de **Rondônia** (ARIQ, C.A. PVH,
+  C.A. VLH, CAC, JIPA, MAT, ATAC; sem Recapagens). **Rio Branco e Manaus veem só o próprio estoque** (estoques diferentes). A coluna ATAC só
+  aparece quando o robô copiar o estoque do Atacado (hoje copia só as 8 lojas do varejo). Sem a coluna cartão 12x (TI).
+- Grade: Cód · Descrição · Marca · Cód. Fabricação · Qtd. · Preço Unit. · %Desc.Unit · Preço Total, produtos e serviços juntos, Valor Total.
+  **Pagamento**: DINHEIRO (DINHEIRO ou PIX, 1x) · CARTAO DEBITO (1x) · CARTAO CREDITO (1x a 4x sem acréscimo; 5x 5,5% e +1,5% por parcela
+  até 21x, a mesma `ACRESC` do /precos, confere com o Movere: R$ 532,92 → 5x 112,45, 6x 95,04) · BOLETO (1x).
+- **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
+  endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
+  código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
+  em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista").
+
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
 - Página **`/atacado`** (`public/atacado.html`; aba e cartão "Resultado Atacado" em /resultados). **Visual copiado do painel
