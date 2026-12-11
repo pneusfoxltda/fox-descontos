@@ -766,6 +766,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   abrir a mesma cotação pela busca vale a cópia que ainda não chegou ao banco. Admin/gerente de todas começam com a última loja escolhida
   (`cotacao_loja_escolhida`); o vendedor já vem com a loja do cadastro. **Fotos sem a planilha**: se a planilha não abrir (ela precisa estar
   "qualquer pessoa com o link: leitor"), a página tenta a foto `…/Itens/CÓD/O/0.jpg` direto no Movere e mostra o [IMG] se abrir (guardado 1 dia, `cot_fotos_sonda`).
+- **Botão WhatsApp** (TI, 11/12/2026; verde, depois do "+ Itens"): abre `api.whatsapp.com/send` com o telefone do cliente (55 + DDD) e o texto pronto (`textoWhats`: saudação com o 1º nome do cliente e do vendedor, cada produto "⦿ descrição - marca · qtd: de ~cheio~ por *à vista*", total à vista, parcelado, montagem + checklist grátis, preço garantido 3 dias, "qual o melhor dia para passar na loja"). Texto PROVISÓRIO até o TI mandar o modelo.
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto

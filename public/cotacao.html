@@ -59,6 +59,7 @@ td.tot{font-weight:800;white-space:nowrap}
 .id{width:70px;text-align:right;padding:3px 6px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
 .vazio{padding:28px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
+.bt-wa{background:#25D366;color:#fff;border:none;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:13px}.bt-wa:hover{background:#1ebe57}
 /* pagamento (maior e mais claro) */
 .pg{margin-top:16px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:18px 20px}
 .pg-tit{font-size:18px;font-weight:800;margin-bottom:12px}
@@ -171,6 +172,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
         <span style="position:relative"><button class="bt-ico" id="bt-pdf" title="Impressão de documentos">📄</button>
           <div class="menu-pdf" id="menu-pdf"><button id="bt-pdf-gerar">📄 Imprimir cotação (PDF)</button></div></span>
         <button class="bt-itens" id="bt-itens">+ Itens</button>
+        <button class="bt-wa" id="bt-wa" title="Mandar a cotação no WhatsApp do cliente (abre a conversa com o texto pronto)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg> WhatsApp</button>
         <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Cotações da loja</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
       </div>
       <div class="linha-cli">
@@ -815,6 +817,33 @@ $("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.sty
 document.addEventListener("click", () => { $("menu-pdf").style.display = "none"; });
 $("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarPDF(); };
 // TI, 11/12/2026: no Movere o botão da tela de parcelas é "Gerar O.S Aberta"; aqui é "Gerar cotação rápida" (gera o PDF, nada vai para o Movere).
+// ── WhatsApp (TI, 11/12/2026): abre a conversa com o cliente com a cotação pronta (todos os produtos, à vista e o parcelamento escolhido).
+// Texto provisório: o TI vai mandar o modelo. Nunca prometer pneu separado nem horário reservado (regra da Fox).
+function textoWhats() {
+  const prim = s => String(s || "").trim().split(/\s+/)[0] || "";
+  const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
+  const cli = cap(prim(COT.cliente)), vend = cap(prim(vendCot())), L = LOJA_INFO[lojaCot()] || {};
+  const cidade = (String(L.nome || "").split(" - ")[1] || "").trim();
+  const n = COT.parc || 1, cart = COT.forma === "CARTAO CREDITO", t = totais();
+  const val = new Date(new Date(COT.criado_em).getTime() + 3 * 864e5).toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"});
+  const linhas = COT.itens.map(i => {
+    const x = itemNaForma(i, 1), cheio = r2(i.preco * i.qtd);
+    return "⦿ " + i.desc + (i.marca ? " - " + i.marca : "") + "\n   " + i.qtd + (i.qtd === 1 ? " unidade" : " unidades") + ": "
+      + (x.liqVista < cheio - 0.004 ? "de ~" + brl(cheio) + "~ por *" + brl(x.liqVista) + "*" : "*" + brl(x.liqVista) + "*");
+  });
+  const pag = cart && n > 1 ? "💳 Ou no cartão em *" + n + "x de " + brl(totalPago(n) / n) + "*" + (ACRESC(n) ? "" : " sem juros") : "💳 Ou em até *4x de " + brl(t.vista / 4) + "* sem juros no cartão";
+  return "Olá, " + cli + "! 👋 Aqui é " + (vend ? vend + ", " : "") + "da Fox Pneus" + (cidade ? " " + cidade : "") + ".\n\n"
+    + "Segue a sua cotação" + (COT.numero ? " nº " + COT.numero : "") + ":\n\n" + linhas.join("\n\n") + "\n\n"
+    + "💰 *Total à vista: " + brl(t.vista) + "*\n" + pag + "\n\n"
+    + "✅ Montagem gratuita\n✅ Checklist preventivo completo gratuito\n"
+    + "📅 Preço garantido até " + val + "\n\n"
+    + "Qual o melhor dia para você passar na loja? 😊";
+}
+$("bt-wa").onclick = () => {
+  if (!COT || !COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; }
+  let tel = String(COT.telefone || "").replace(/\D/g, ""); if (tel.length <= 11) tel = "55" + tel;
+  window.open("https://api.whatsapp.com/send?phone=" + tel + "&text=" + encodeURIComponent(textoWhats()), "_blank", "noopener");
+};
 $("bt-gerar").onclick = () => { if (!COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; } gerarPDF(); };
 
 let LOGO = null;
