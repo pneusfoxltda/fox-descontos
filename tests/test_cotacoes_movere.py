@@ -90,7 +90,7 @@ def test_linhas_pdf():
                               ("MATRIZ900001", "NOME MUITO GRANDE QUE")):
         y -= 12
         c.drawString(5, y, loja_num)
-        c.drawString(82, y, "08/12/2026 10:15")
+        c.drawString(76, y, "08/12/2026 10:15")       # no PDF real a data começa antes do cabeçalho "Data/Hora"
         c.drawString(128, y, cliente)
         c.drawString(411, y, "Cotação")
         c.drawString(473, y, "VENDEDOR")

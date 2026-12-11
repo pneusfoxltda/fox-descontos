@@ -83,7 +83,7 @@ def linhas_pdf(caminho: str) -> dict:
             for top in sorted(linhas):
                 ws_ = sorted(linhas[top], key=lambda w: w["x0"])
                 txt = " ".join(w["text"] for w in ws_ if x_ini <= w["x0"] < x_fim)
-                esq = "".join(w["text"] for w in ws_ if w["x0"] < x_data)
+                esq = "".join(w["text"] for w in ws_ if w["x0"] < x_data and not re.search(r"[/:]", w["text"]))  # a data começa um pouco antes do cabeçalho
                 num = numero_da_linha(esq)
                 if num:
                     out[num] = txt
