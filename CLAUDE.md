@@ -574,6 +574,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
+- **🅱️ Plano B quando o BI não atualiza** (TI, 11/12/2026: o BI 782403 parou e as cotações de 09 e 10/12 não entraram; `cotacoes_movere.py`,
+  chamado pelo `ligacoes_lojas.py`, sem SQL novo): nos dias fechados (D+1 6h) de seg–sáb em que o BI trouxe menos de 400 cotações das lojas
+  (`LIMIAR_BI`), o robô conta as cotações na **API do Movere** (`ConsultaOrcamentos` **status 5 = cotação**, as 8 lojas); se a API tiver mais
+  que 125% do BI + 20 (`dias_incompletos`), as cotações que faltam vêm do Movere: nº, loja, dia, vendedor (`comercial.nomevendedor` = a coluna
+  "Vendedor" do BI), valor e medida pela API; **telefone e nome pela Rotina 11** (Relatório de Ordens de Serviços, Exibir = Cotação: POST
+  `/foxpneus/rot.mvc/RelatorioDeOrdensDeServicosDoFastCheckup/Emitir` com `ConsiderarOrdensDeServicos: "cotacao"` e GET `.../Baixar` = PDF, lido
+  pela posição das colunas com pdfplumber; o telefone digitado na cotação vem junto do nome) e, se o cliente tem cadastro (vem o código no
+  lugar), o telefone do cadastro na API. Sem telefone fica fora. Depois segue igual ao BI (quem cotou, divisão, comprou, Kommo). Conferido em
+  08/12/2026: 761 cotações das 8 lojas na API = Rotina 11; das 714 também no BI, telefone igual em 618 + 88 pelo cadastro, vendedor igual em 711.
+  Se a API ou a Rotina 11 falharem, segue só com o BI. O navegador só é instalado quando o plano B precisa. Monitor: `detalhes.plano_b`.
+  Testes: `python tests/test_cotacoes_movere.py`.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
