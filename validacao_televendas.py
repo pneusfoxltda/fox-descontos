@@ -80,7 +80,7 @@ def cruzar_validacao(cots: list, convertidas: set, os_info: dict, notas: list, i
         info = os_info.get(k) or {}
         if str(info.get("op") or "").strip() not in ("", "0", "None"):
             cont["ja_tem_operador"] += 1
-            resol.append({"loja_cod": k[0], "os": k[1]})
+            resol.append({"loja_cod": k[0], "os": k[1], "cliente": v.get("cliente")})
             continue
         c = cands[0]                                    # a 1ª cotação no período: quem atendeu primeiro (TI, 08/12/2026)
         cont["proibido" if v.get("motivo") else "sem_operador"] += 1
@@ -104,7 +104,7 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
         cont["batem"] += 1
         if str((os_info.get(k) or {}).get("op") or "").strip() not in ("", "0", "None"):
             cont["ja_tem_operador"] += 1
-            resol.append({"loja_cod": k[0], "os": k[1]})
+            resol.append({"loja_cod": k[0], "os": k[1], "cliente": v.get("cliente")})
             continue
         a = min(refs, key=lambda a: (a["dia"], a["os"]))      # quem vendeu PRIMEIRO no período (TI, 08/12/2026)
         cont["proibido" if v.get("motivo") else "sem_operador"] += 1
@@ -138,7 +138,7 @@ def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: da
         cont["batem"] += 1
         if str((os_info.get(k) or {}).get("op") or "").strip() not in ("", "0", "None"):
             cont["ja_tem_operador"] += 1
-            resol.append({"loja_cod": k[0], "os": k[1]})
+            resol.append({"loja_cod": k[0], "os": k[1], "cliente": v.get("cliente")})
             continue
         ops = {l["op"]["codigo"] for l in cands}
         if len(ops) > 1:
@@ -342,6 +342,26 @@ def gravar(cli, chave, pend, resol):
         print("ℹ️ Falta rodar o SQL 52 no Supabase: a lista não foi gravada"); return
     r.raise_for_status()
     print(f"✅ Gravado: {len(pend)} para validar · {len(resol)} já com operador")
+    completar_cliente(cli, chave, pend + resol)
+
+
+def completar_cliente(cli, chave, linhas):
+    """Coluna "Cliente" (SQL 61): preenche o nome nas vendas da lista que ainda estão sem (as já lançadas ou já com operador não voltam
+    como "para validar"). Só o admin lê; o registro mostra só a contagem."""
+    nomes = {(x["loja_cod"], x["os"]): x.get("cliente") for x in linhas if x.get("cliente")}
+    if not nomes:
+        return
+    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os&cliente=is.null&limit=5000", headers=cv._sb_headers(chave))
+    if r.status_code != 200:
+        print("ℹ️ Falta rodar o SQL 61 (coluna Cliente)"); return
+    n = 0
+    for x in r.json():
+        nome = nomes.get((x["loja_cod"], x["os"]))
+        if nome:
+            cli.patch(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?loja_cod=eq.{x['loja_cod']}&os=eq.{x['os']}",
+                      headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}), json={"cliente": nome}).raise_for_status()
+            n += 1
+    print(f"👤 Nome do cliente preenchido em {n} venda(s) da lista")
 
 
 def main() -> int:
