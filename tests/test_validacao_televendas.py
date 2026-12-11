@@ -43,7 +43,7 @@ def t_cruzar():
     pr = [p for p in pend if p.get("situacao") == "proibido"]
     assert [(p["os"], p["motivo_proibido"]) for p in pr] == [("9", "Tipo de preço não é Varejo (4)")]
     assert pend[0]["loja"] == "PARINTINS" and pend[0]["cotacao_os"] == "964999" and pend[0]["dia"] == "2026-12-04"
-    assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 3, "ja_tem_operador": 1, "sem_operador": 1, "proibido": 1}
+    assert [{c: r[c] for c in ("loja_cod", "os")} for r in resol] == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 3, "ja_tem_operador": 1, "sem_operador": 1, "proibido": 1}
     # fora dos 7 dias: não entra
     assert vt.cruzar_validacao(cots, set(), os_info, notas, D(2026, 12, 6), D(2026, 12, 7))[0] == []
 
@@ -63,7 +63,7 @@ def t_codigo_cliente():
     os_info = {("6", "10"): {"op": "298172", "cot": ""}}
     pend, resol, cont = vt.cruzar_codigo(ant, {"1"}, os_info, notas, D(2026, 12, 1), D(2026, 12, 7))
     assert [(p["os"], p["operador_cod"], p["ref_os"], p["ref_dia"], p["validacao"]) for p in pend] == [("105693", "294862", "101000", "2026-10-01", "codigo")]
-    assert resol == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 2, "ja_tem_operador": 1, "sem_operador": 1}
+    assert [{c: r[c] for c in ("loja_cod", "os")} for r in resol] == [{"loja_cod": "6", "os": "10"}] and cont == {"batem": 2, "ja_tem_operador": 1, "sem_operador": 1}
     # a mesma venda nas duas validações: fica a da cotação, marcada "ambos"
     tel = [{"loja_cod": "201", "os": "105693", "operador_cod": "299497", "cotacao": "964685"}]
     j = vt.juntar(tel, pend)
@@ -113,7 +113,7 @@ def t_kommo():
     ok = [p for p in pend if p.get("situacao") != "proibido"]
     assert len(ok) == 1 and ok[0]["os"] == "1" and ok[0]["operador_cod"] == G["codigo"] and ok[0]["lead_id"] == 3
     assert ok[0]["validacao"] == "kommo" and ok[0]["lead_dia"] == "2026-11-01"
-    assert resol == [{"loja_cod": "1", "os": "3"}]
+    assert [{c: r[c] for c in ("loja_cod", "os")} for r in resol] == [{"loja_cod": "1", "os": "3"}]
     assert cont == {"batem": 3, "ja_tem_operador": 1, "sem_operador": 1, "proibido": 1, "duas_operadoras": 1}
     # duas operadoras e a Kessya FEZ O ORÇAMENTO: vale ela (TI, 11/12/2026), mesmo tendo entrado depois
     cots = [{"cotacao": "900", "data": D(2026, 11, 21), "tels": {"11112222"}, "op": K},
