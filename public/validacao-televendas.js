@@ -52,6 +52,30 @@
     return mes < sete ? mes : sete;
   }
 
+  // 🟢 Venda ganha no Kommo (TI, 11/12/2026; kommo_venda_ganha.py, SQL 62): o que o robô fez em cada venda e quem está ⏳ esperando
+  // resposta (o cliente mandou mensagem e ninguém respondeu: o cartão NÃO foi fechado, a operadora recebeu uma tarefa no Kommo)
+  const KSIT = {ganha: ["🟢 Venda ganha no Kommo", "#15803d"], aguardando: ["⏳ Cliente sem resposta no Kommo", "#b45309"], aviso: ["🔴 Kommo", "#b91c1c"]};
+  const kommoCel = x => {
+    if (!x.kommo_situacao) return "";
+    const [t, c] = KSIT[x.kommo_situacao] || [x.kommo_situacao, "#475569"];
+    const lead = x.kommo_lead ? ` <a href="${KOMMO}${encodeURIComponent(x.kommo_lead)}" target="_blank" rel="noopener">🔗</a>` : "";
+    return `<br><small style="color:${c};font-weight:700">${t}${x.kommo_situacao === "ganha" && x.kommo_em ? " em " + E(dh(x.kommo_em)) : ""}${x.kommo_erro ? ": " + E(x.kommo_erro) : ""}${lead}</small>`;
+  };
+  const fechaEm = d => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + 2); return t.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"}); };
+  function kommoResumo(R) {
+    const K = R.filter(x => x.kommo_situacao);
+    if (!K.length) return "";
+    const n = k => K.filter(x => x.kommo_situacao === k).length;
+    const ag = K.filter(x => x.kommo_situacao === "aguardando").sort((a, b) => (a.dia || "").localeCompare(b.dia || ""));
+    const av = K.filter(x => x.kommo_situacao === "aviso");
+    const lin = x => `<tr><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${brl(x.valor)}</td><td style="text-align:left"><b>${E(x.operador_nome)}</b></td><td>${x.kommo_lead ? `<a href="${KOMMO}${encodeURIComponent(x.kommo_lead)}" target="_blank" rel="noopener">🔗 cartão ${E(x.kommo_lead)}</a>` : ""}</td><td style="text-align:left">${x.kommo_situacao === "aguardando" ? `fecha sozinho em ${fechaEm(x.dia)} se ninguém responder` : E(x.kommo_erro || "")}</td></tr>`;
+    const tab = (L2, tit) => L2.length ? `<h3 style="margin-top:10px">${tit}</h3><div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Cliente</th><th style="text-align:left">Loja</th><th>Nota</th><th>Valor</th><th style="text-align:left">Operadora</th><th>Kommo</th><th style="text-align:left">Situação</th></tr>${L2.map(lin).join("")}</table></div>` : "";
+    return `<div class="ft-sec"><h3>🟢 Vendas no Kommo</h3><div class="ex">O robô marca no Kommo como <b>VENDA GANHA</b> cada venda que recebeu a operadora: data da compra na 1ª, 2ª… Venda e o valor (sem centavos) no campo Venda.
+      Se o cliente mandou mensagem e está <b>sem resposta</b>, o cartão <b>não é fechado</b> (para não sumir da tela da operadora): ela recebe uma <b>tarefa no Kommo</b> e o robô fecha depois da resposta, ou 2 dias depois da compra.</div>
+      <div class="ft-grid"><div class="ft-k"><span>🟢 Venda ganha no Kommo</span><b>${n("ganha")}</b></div><div class="ft-k"><span>⏳ Cliente sem resposta</span><b>${n("aguardando")}</b><small>tarefa para a operadora</small></div><div class="ft-k"><span>🔴 Avisos</span><b>${n("aviso")}</b><small>cliente não achado, 6 vendas cheias…</small></div></div>
+      ${tab(ag, "⏳ Clientes sem resposta (o cartão ainda não foi fechado)")}${tab(av, "🔴 Avisos do Kommo")}</div>`;
+  }
+
   function html() {
     let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo <b>do mês</b> (ou dos últimos 7 dias, no começo do mês; todas as lojas) que saíram <b>sem operador</b>, de clientes
       do televendas desde o dia 1º de dois meses atrás (ou que entraram no Kommo até 60 dias antes da compra). Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
@@ -61,6 +85,7 @@
     const naAba = (x, k) => (x.validacao === "ambos" && k !== "kommo") || (x.validacao || "telefone") === k;
     const R = L.filter(x => (x.dia || "") >= ini && naAba(x, aba));
     const qt = k => L.filter(x => (x.dia || "") >= ini && naAba(x, k)).length;
+    h += kommoResumo(L.filter(x => (x.dia || "") >= ini));
     h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
       <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
     const n = k => R.filter(x => x.situacao === k).length;
@@ -87,7 +112,7 @@
         return `<tr${pr ? ` style="opacity:.6;background:var(--fx-s2,#f1f5f9)"` : ""}><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td>
           <td style="text-align:left">${pr ? `<s>${E(x.operador_nome)}</s> <small>não incluir</small>` : `<b>${E(x.operador_nome)}</b> <small style="color:#64748b">${E(x.operador_cod)}</small>`}</td>
           ${ref(x)}
-          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}</td>
+          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}${kommoCel(x)}</td>
           <td style="white-space:nowrap">${E(dh(x.achado_em))}</td><td style="white-space:nowrap">${["lancado", "resolvido"].includes(x.situacao) ? E(dh(x.atualizado_em)) : ""}</td></tr>`;
       }).join("") + `</table></div>`;
     h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Na rotina 348: Estabelecimento + nota → <b>Destino Op. Pré-Venda</b> = código da operadora → Adicionar → salvar. Depois disso a venda entra no painel do Televendas na próxima atualização e aqui aparece "Já com operador".</div>`;

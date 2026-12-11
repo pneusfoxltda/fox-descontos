@@ -9,6 +9,10 @@ Para cada venda da ✅ Validação que já recebeu a operadora (situação "lanc
      as 6 cheias = não mexe e avisa;
   4. campo "Venda" (valor do cartão, aba Principal) = o valor da ÚLTIMA compra, sem os centavos (R$ 1.200,50 → 1200).
 Cartão em outro funil não é mexido (avisa). Cada venda vai uma vez só: validacao_televendas.kommo_em (SQL 62).
+⏳ Mensagem do cliente SEM RESPOSTA (TI, 11/12/2026: fechar como venda ganha tira o cliente da tela da operadora): a última mensagem da
+conversa é do cliente (eventos incoming/outgoing_chat_message do cartão) → NÃO fecha ainda: grava a data e o valor, deixa o cartão na
+etapa, cria uma TAREFA no Kommo para a operadora responsável ("cliente comprou na loja, responda") e marca "aguardando". As rodadas
+seguintes conferem de novo; respondeu → fecha. Passou de PRAZO_DIAS (2) da compra sem resposta → fecha assim mesmo (a tarefa fica).
 Modo (env KOMMO_VENDA): "teste" (padrão: mostra o que faria) · "um" (só a 1ª venda, para conferir) · "sim" (todas).
 Registro público: só números de cartão, nota e O.S.; nunca nome nem telefone.
 """
@@ -19,6 +23,7 @@ import conferir_vendas_movere as cv
 FUNIL = 11611467                                   # Funil Principal (o mesmo do ligacoes_lojas.FUNIL)
 GANHA, PERDIDA = 142, 143
 CAMPOS_VENDA = [813604, 813606, 813608, 813610, 813612, 813614]   # 1ª Venda … 6ª Venda (data)
+PRAZO_DIAS = 2                                     # sem resposta ao cliente: fecha 2 dias depois da compra (TI, 11/12/2026)
 
 
 def valor_inteiro(v) -> int:
@@ -60,8 +65,9 @@ def _dia_texto(v: str):
         return None
 
 
-def plano(lead: dict, dia: date, valor) -> tuple:
-    """O que gravar no cartão para esta venda → (patch ou None, situação). Situação: 'ok' · 'ja_tinha' · motivo do aviso."""
+def plano(lead: dict, dia: date, valor, fechar: bool = True) -> tuple:
+    """O que gravar no cartão para esta venda → (patch ou None, situação). Situação: 'ok' · 'ja_tinha' · motivo do aviso.
+    fechar=False (cliente esperando resposta): grava a data e o valor, mas não muda a etapa."""
     if lead.get("pipeline_id") != FUNIL:
         return None, "cartão em outro funil (não mexi)"
     datas = datas_vendas(lead)
@@ -74,7 +80,7 @@ def plano(lead: dict, dia: date, valor) -> tuple:
             return None, "as 6 vendas do cartão já estão preenchidas"
         campos.append({"field_id": livre, "values": [{"value": ts_dia(dia)}]})
         sit = "ok"
-    if lead.get("status_id") != GANHA:
+    if fechar and lead.get("status_id") != GANHA:
         patch.update(status_id=GANHA, pipeline_id=FUNIL, closed_at=ts_dia(dia))
     if not datas or dia >= max(datas.values()):                  # o campo "Venda" fica com a ÚLTIMA compra
         patch["price"] = valor_inteiro(valor)
@@ -117,19 +123,47 @@ def escolher(cartoes: list, dia: date):
     return max(lista, key=lambda l: l.get("created_at") or 0) if lista else (cartoes[0] if cartoes else None)
 
 
+def sem_resposta(k, lead_id: int):
+    """A última mensagem da conversa do cartão é do CLIENTE (ninguém respondeu)? → data/hora dela, ou None.
+    Pelos eventos do cartão (incoming_chat_message / outgoing_chat_message), sem ler o texto. Não deu para conferir → trata como
+    sem resposta (é mais seguro não fechar)."""
+    try:
+        d = k.pedir("GET", f"/events?filter%5Bentity%5D=lead&filter%5Bentity_id%5D%5B%5D={lead_id}"
+                           "&filter%5Btype%5D%5B%5D=incoming_chat_message&filter%5Btype%5D%5B%5D=outgoing_chat_message&limit=20")
+    except Exception:
+        return datetime.now(cv.TZ_LOJA)
+    evs = sorted((d or {}).get("_embedded", {}).get("events", []), key=lambda e: e.get("created_at") or 0)
+    if not evs or evs[-1].get("type") != "incoming_chat_message":
+        return None
+    return datetime.fromtimestamp(int(evs[-1]["created_at"]), cv.TZ_LOJA)
+
+
+def tarefa(k, lead: dict, dia: date, nota) -> None:
+    """Tarefa no Kommo para a operadora responsável: responder o cliente que comprou na loja (vence no fim do dia seguinte)."""
+    fim = datetime.now(cv.TZ_LOJA).replace(hour=18, minute=0, second=0, microsecond=0)
+    k.pedir("POST", "/tasks", json=[{
+        "text": f"Cliente comprou na loja em {dia:%d/%m} (nota {nota}). Ele mandou mensagem e está sem resposta: responda. "
+                f"O sistema fecha como VENDA GANHA depois da resposta (ou em {PRAZO_DIAS} dias).",
+        "complete_till": int(fim.timestamp()) + 86400, "entity_id": lead["id"], "entity_type": "leads",
+        "responsible_user_id": lead.get("responsible_user_id"), "task_type_id": 1}])
+
+
 # ── Rodada ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def pendentes(cli, chave) -> list:
-    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,valor,lead_id"
+    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,valor,lead_id,kommo_lead,kommo_situacao"
                 f"&situacao=in.(lancado,resolvido)&kommo_em=is.null&order=dia.asc&limit=2000", headers=cv._sb_headers(chave))
     if r.status_code != 200:
         print("ℹ️ Falta rodar o SQL 62 (Kommo venda ganha): nada foi para o Kommo"); return None
     return r.json()
 
 
-def marcar(cli, chave, linha, lead_id, erro=None):
-    corpo = {"kommo_lead": lead_id, "kommo_erro": erro}
-    if not erro:
-        corpo["kommo_em"] = datetime.now().astimezone().isoformat()
+def marcar(cli, chave, linha, lead_id, erro=None, situacao=None):
+    """situacao: 'ganha' (fechou: kommo_em) · 'aguardando' (cliente sem resposta, tarefa criada) · 'aviso' (erro)."""
+    agora = datetime.now().astimezone().isoformat()
+    sit = situacao or ("aviso" if erro else "ganha")
+    corpo = {"kommo_lead": lead_id, "kommo_erro": erro, "kommo_situacao": sit, "kommo_visto_em": agora}
+    if sit == "ganha":
+        corpo["kommo_em"] = agora
     cli.patch(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?loja_cod=eq.{linha['loja_cod']}&os=eq.{linha['os']}",
               headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}), json=corpo).raise_for_status()
 
@@ -142,14 +176,14 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
     if linhas is None:
         return {}
     k = im.Kommo(cli, token)
-    cont = {"vendas": len(linhas), "ok": 0, "ja_tinha": 0, "aviso": 0, "sem_cartao": 0, "sem_telefone": 0}
+    cont = {"vendas": len(linhas), "ok": 0, "ja_tinha": 0, "aguardando": 0, "aviso": 0, "sem_cartao": 0, "sem_telefone": 0}
     feitos = 0
     for l in linhas:
         if modo == "um" and feitos >= 1:
             break
         dia = date.fromisoformat(l["dia"])
-        if l.get("lead_id"):
-            cards = buscar_cartoes(k, {l["lead_id"]})
+        if l.get("kommo_lead") or l.get("lead_id"):              # cartão já escolhido numa rodada anterior, ou o da validação via Kommo
+            cards = buscar_cartoes(k, {l.get("kommo_lead") or l["lead_id"]})
         else:
             tels = tels_por_os.get((l["loja_cod"], l["os"]))
             if not tels:
@@ -162,25 +196,35 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
             if modo != "teste":
                 marcar(cli, chave, l, None, "cliente não encontrado no Kommo")
             continue
-        patch, sit = plano(lead, dia, l["valor"])
-        acao = ("VENDA GANHA + " if patch and patch.get("status_id") else "") + \
+        # ⏳ cliente esperando resposta: não fecha (só depois da resposta ou do prazo)
+        pend = sem_resposta(k, lead["id"]) if lead.get("status_id") != GANHA else None
+        prazo = (datetime.now(cv.TZ_LOJA).date() - dia).days >= PRAZO_DIAS
+        fechar = not pend or prazo
+        patch, sit = plano(lead, dia, l["valor"], fechar)
+        acao = ("VENDA GANHA + " if patch and patch.get("status_id") else ("⏳ sem fechar (cliente sem resposta) + " if not fechar else "")) + \
                ("data na " + str(CAMPOS_VENDA.index(patch["custom_fields_values"][0]["field_id"]) + 1) + "ª Venda"
                 if patch and patch.get("custom_fields_values") else "data já estava") + \
-               (f" + Venda R$ {patch['price']}" if patch and "price" in patch else "")
+               (f" + Venda R$ {patch['price']}" if patch and "price" in patch else "") + \
+               (" (prazo de 2 dias passou: fecha mesmo sem resposta)" if pend and prazo else "")
         if sit not in ("ok", "ja_tinha"):
             cont["aviso"] += 1
             print(f"   ⚠️ cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']}: {sit}")
             if modo != "teste":
                 marcar(cli, chave, l, lead["id"], sit)
             continue
-        cont[sit] += 1
+        cont["aguardando" if not fechar else sit] += 1
         print(f"   {'TESTE ' if modo == 'teste' else ''}cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']} · {dia:%d/%m}: {acao}")
         if modo == "teste":
             continue
         if patch:
             k.pedir("PATCH", "/leads", json=[patch])
-        marcar(cli, chave, l, lead["id"])
+        if not fechar:
+            if l.get("kommo_situacao") != "aguardando":                       # a tarefa sai uma vez só
+                tarefa(k, lead, dia, l.get("nota"))
+            marcar(cli, chave, l, lead["id"], None, "aguardando")
+        else:
+            marcar(cli, chave, l, lead["id"])
         feitos += 1
     print(f"🟢 Kommo venda ganha ({modo}): vendas {cont['vendas']} · gravadas {cont['ok']} · a data já estava {cont['ja_tinha']} · "
-          f"avisos {cont['aviso']} · cliente não achado {cont['sem_cartao']} · fora desta rodada {cont['sem_telefone']}")
+          f"⏳ aguardando resposta ao cliente {cont['aguardando']} · avisos {cont['aviso']} · cliente não achado {cont['sem_cartao']} · fora desta rodada {cont['sem_telefone']}")
     return cont
