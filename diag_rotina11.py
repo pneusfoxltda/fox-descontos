@@ -29,7 +29,7 @@ async def main():
             await pg.locator(f"text='{t}' >> visible=true").first.click(timeout=15000); await pg.wait_for_timeout(4000)
         respostas.clear()
         for id_, v in (("dpDataInicial", "09/12/2026"), ("dpDataFinal", "10/12/2026")):
-            el = pg.locator(f"#{id_}"); await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
+            el = pg.locator(f"#{id_} >> visible=true").first; await el.click(); await el.fill(""); await el.type(v); await el.press("Tab")
         # select escondido (select2) com a opção Cotação
         ok = await pg.evaluate("""() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text.trim()==='Cotação'));
             if (!s) return 'sem select'; const o = [...s.options].find(o => o.text.trim()==='Cotação'); s.value = o.value;
