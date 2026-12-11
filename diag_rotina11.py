@@ -23,8 +23,17 @@ async def main():
         await pg.goto(f"{st.MOVERE_BASE}/foxpneus/Rotinas/000/Rotina11.aspx", wait_until="domcontentloaded", timeout=90000)
         await pg.wait_for_timeout(4000)
         respostas.clear()
+        abas = await pg.evaluate("() => [...document.querySelectorAll('a,li,span,div')].filter(e=>e.offsetParent && /^(Relatório|Gestão de Serviços|Acompanhamento de Call Center)$/.test(e.innerText.trim())).map(e=>e.tagName+':'+e.innerText.trim())")
+        print("abas visíveis:", abas[:10])
+        for t in ("Relatório",):
+            try:
+                await pg.get_by_text(t, exact=True).first.click(timeout=10000); await pg.wait_for_timeout(3000)
+            except Exception as e:
+                print("não cliquei em", t, type(e).__name__)
+        vis = await pg.evaluate("() => [...document.querySelectorAll('input,select')].filter(e=>e.offsetParent).map(e=>e.tagName+'#'+e.id+':'+e.type)")
+        print("campos visíveis:", vis[:30])
         ini = pg.locator("input[id^='txtDataInicial']:visible").first; fim = pg.locator("input[id^='txtDataFinal']:visible").first
-        print("datas visíveis:", await pg.locator("input[id^='txtDataInicial']:visible").count(), await ini.get_attribute("id"))
+        print("datas visíveis:", await pg.locator("input[id^='txtDataInicial']:visible").count())
         await ini.fill("09/12/2026"); await fim.fill("10/12/2026")
         sel = pg.locator("select:visible").first
         print("selects visíveis:", await pg.locator("select:visible").count())
