@@ -33,6 +33,13 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .barra .dir{margin-left:auto;display:flex;gap:8px}
 .linha-cli{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:13px;margin-top:12px}
 .linha-cli .cli b{font-weight:700}
+.busca-cot{max-width:900px;margin:18px auto 0;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:14px;padding:18px}
+.busca-cot h3{font-size:16px;font-weight:800;margin-bottom:10px}
+.busca-cot .lin{display:flex;gap:8px}.busca-cot input{flex:1;font-size:15px;padding:10px 12px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.busca-cot table td,.busca-cot table th{padding:8px 8px;border-bottom:1px solid var(--fx-bd,#eef2f7);text-align:left}
+.busca-cot tr.ab{cursor:pointer}.busca-cot tr.ab:hover td{background:var(--fx-acbg,#fdecec)}
+.busca-cot .vz{color:var(--fx-tx3,#64748b);font-size:13px;padding:14px 4px}
+.salvo{font-size:12px;color:var(--fx-tx3,#64748b)}.salvo.er{color:#b45309}
 .lk{color:var(--fx-ac,#CC1F1F);cursor:pointer;background:none;border:none;font-size:13px}
 .campos{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .campo{border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:7px 10px;font-size:13px;background:var(--fx-s2,#f8fafc);min-width:220px}
@@ -125,6 +132,12 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
       <button class="bt-red" id="bt-nova">Nova</button>
       <div id="ini-continuar" style="margin-top:14px;display:none"><button class="lk" id="bt-continuar"></button></div>
     </div>
+    <!-- Buscar cotação já feita (TI, 11/12/2026): cada vendedor vê só as suas -->
+    <div class="busca-cot" id="busca-cot">
+      <h3>🔎 Buscar cotação já feita</h3>
+      <div class="lin"><input id="b-cot" placeholder="Nome do cliente, telefone ou nº da cotação" autocomplete="off"><button class="bt-red" id="bt-b-cot">Buscar</button></div>
+      <div id="lista-cot"></div>
+    </div>
   </div>
 
   <!-- 2) Cotação aberta -->
@@ -134,11 +147,11 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
         <span style="position:relative"><button class="bt-ico" id="bt-pdf" title="Impressão de documentos">📄</button>
           <div class="menu-pdf" id="menu-pdf"><button id="bt-pdf-gerar">📄 Imprimir cotação (PDF)</button></div></span>
         <button class="bt-itens" id="bt-itens">+ Itens</button>
-        <div class="dir"><button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
+        <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Minhas cotações</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
       </div>
       <div class="linha-cli">
         <span class="cli">👤 <b id="c-cli"></b> <span id="c-tel"></span> · <button class="lk" id="bt-editar-cli">✏️ Editar</button></span>
-        <span id="c-data" style="color:var(--fx-tx3,#64748b)"></span>
+        <b id="c-num" style="color:var(--fx-ac,#CC1F1F)"></b> <span id="c-data" style="color:var(--fx-tx3,#64748b)"></span>
       </div>
       <div class="campos">
         <div class="campo"><small>Vendedor</small><span id="c-vend"></span></div>
@@ -235,6 +248,16 @@ async function entrar(sessao) {
   LOJA = LOJA_INFO[p.loja] ? p.loja : "";
   $("tela-login").style.display = "none"; $("bt-sair").style.display = "";
   carregarCot();
+  // Vindo da página de Preços: ?nova=1 abre a cotação nova; ?buscar=texto abre a busca (TI, 11/12/2026)
+  const u = new URLSearchParams(location.search);
+  if (u.has("nova") || u.has("buscar")) {
+    history.replaceState(null, "", location.pathname);
+    COT = null; try { localStorage.removeItem(chaveCot()); } catch (e) {}
+    $("b-cot").value = u.get("buscar") || "";
+    mostrarInicio();
+    if (u.has("nova")) abrirJanelaCli(false); else $("b-cot").focus();
+    return;
+  }
   COT ? abrirCot() : mostrarInicio();
 }
 $("l-entrar").onclick = async () => {
@@ -247,14 +270,74 @@ $("l-entrar").onclick = async () => {
 $("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entrar").click(); });
 sb.auth.getSession().then(({data}) => entrar(data.session));
 
-// ── Cotação guardada neste navegador (não vai para o Movere nem para o banco) ──
+// ── Cotação guardada no banco (SQL 58, TI 11/12/2026: número único, cada vendedor vê só as suas) ──
+// A cotação aberta também fica neste navegador (abre de novo ao voltar). Nada vai para o Movere.
+// Sem o SQL 58 rodado, fica só no navegador, como antes.
 const chaveCot = () => "cotacao_rapida_" + (PERFIL ? PERFIL.id : "");
 function carregarCot() { try { const c = JSON.parse(localStorage.getItem(chaveCot()) || "null"); COT = c && c.cliente && Array.isArray(c.itens) ? c : null; } catch (e) { COT = null; } }
-function salvarCot() { try { COT ? localStorage.setItem(chaveCot(), JSON.stringify(COT)) : localStorage.removeItem(chaveCot()); } catch (e) {} }
+function salvarCot() { try { COT ? localStorage.setItem(chaveCot(), JSON.stringify(COT)) : localStorage.removeItem(chaveCot()); } catch (e) {} agendarBanco(); }
+let SEM_BANCO = false, T_BANCO = null, FILA = Promise.resolve();
+const semTabela = e => e && (e.code === "42P01" || e.code === "PGRST205" || /cotacoes_rapidas/.test(e.message || ""));
+function mostrarSalvo(txt, erro) { const el = $("c-salvo"); if (!el) return; el.textContent = txt; el.className = "salvo" + (erro ? " er" : ""); }
+function mostrarNumero() { $("c-num").textContent = COT && COT.numero ? "Cotação nº " + COT.numero + " ·" : ""; }
+function agendarBanco() {
+  if (!COT || SEM_BANCO) return;
+  clearTimeout(T_BANCO); mostrarSalvo("salvando…");
+  const c = COT;
+  T_BANCO = setTimeout(() => { T_BANCO = null; FILA = FILA.then(() => salvarBanco(c)); }, 700);
+}
+// Salva já o que estava esperando (antes de trocar de cotação)
+function salvarAgora() { if (T_BANCO && COT && !SEM_BANCO) { clearTimeout(T_BANCO); T_BANCO = null; const c = COT; FILA = FILA.then(() => salvarBanco(c)); } }
+async function salvarBanco(c) {
+  if (!c || SEM_BANCO) return;
+  const linha = {vendedor_nome: nomeVend(), loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
+    dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalPago(c.parc || 1))};
+  let r;
+  if (c.numero) r = await sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero");
+  else r = await sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em}, linha)).select("numero");
+  if (r.error) {
+    if (semTabela(r.error)) { SEM_BANCO = true; mostrarSalvo("Guardada só neste navegador"); return; }
+    mostrarSalvo("⚠️ Não salvou no banco (tenta de novo na próxima mudança)", true); return;
+  }
+  const n = r.data && r.data[0] && r.data[0].numero;
+  if (!n) { mostrarSalvo("⚠️ Não salvou no banco", true); return; }
+  if (!c.numero) { c.numero = n; try { localStorage.setItem(chaveCot(), JSON.stringify(c)); } catch (e) {} }
+  if (c === COT) { mostrarNumero(); mostrarSalvo("✔ Salva"); }
+}
+
+// ── Buscar cotação já feita (nome, telefone ou nº) ──
+async function listarCot() {
+  const q = $("b-cot").value.trim(), dig = q.replace(/\D/g, "");
+  $("lista-cot").innerHTML = '<div class="vz">Buscando…</div>';
+  let req = sb.from("cotacoes_rapidas").select("numero,cliente,telefone,loja,total,criado_em,atualizado_em,dados").order("atualizado_em", {ascending: false}).limit(30);
+  if (q) {
+    if (dig && dig.length === q.replace(/[\s().\-#nºNº]/g, "").length) req = dig.length <= 8 ? req.or("numero.eq." + dig + ",telefone.like.*" + dig + "*") : req.like("telefone", "*" + dig + "*");
+    else req = req.ilike("cliente", "*" + q.replace(/[%*,()]/g, " ").trim().replace(/\s+/g, "*") + "*");
+  }
+  const { data, error } = await req;
+  if (error) { $("lista-cot").innerHTML = '<div class="vz">' + (semTabela(error) ? "A busca de cotações ainda não está ligada (falta rodar o SQL 58 no Supabase)." : "Não consegui buscar agora. Tente de novo.") + '</div>'; return; }
+  if (!data.length) { $("lista-cot").innerHTML = '<div class="vz">' + (q ? "Nenhuma cotação sua com " + esc(q) + "." : "Você ainda não tem cotação salva. Clique em <b>Nova</b>.") + '</div>'; return; }
+  LISTA = data;
+  $("lista-cot").innerHTML = '<table><thead><tr><th>Nº</th><th>Cliente</th><th>Telefone</th><th class="c">Itens</th><th class="n">Total</th><th>Última mudança</th></tr></thead><tbody>'
+    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td><b>' + c.numero + '</b></td><td>' + esc(c.cliente) + '</td><td>' + esc(fone(c.telefone)) + '</td><td class="c">' + (((c.dados || {}).itens || []).length) + '</td><td class="n">' + brl(c.total) + '</td><td>' + esc(dataHora(c.atualizado_em)) + '</td></tr>').join("")
+    + '</tbody></table>' + (data.length === 30 ? '<div class="vz">Mostrando as 30 mais recentes. Busque pelo nome, telefone ou nº para achar outra.</div>' : "");
+}
+let LISTA = [];
+$("bt-b-cot").onclick = listarCot;
+$("b-cot").addEventListener("keydown", e => { if (e.key === "Enter") listarCot(); });
+$("lista-cot").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+  salvarAgora();
+  const c = LISTA[+tr.dataset.i], d = c.dados || {};
+  COT = {numero: c.numero, cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
+  try { localStorage.setItem(chaveCot(), JSON.stringify(COT)); } catch (e) {}
+  abrirCot(); mostrarSalvo("✔ Salva");
+});
 
 function mostrarInicio() {
   $("tela-cot").style.display = "none"; $("tela-inicio").style.display = "";
   $("ini-continuar").style.display = "none";
+  listarCot();
 }
 const lojaCot = () => (COT && COT.loja) || LOJA;
 const nomeVend = () => String((PERFIL && PERFIL.nome) || "").toUpperCase();
@@ -273,16 +356,17 @@ function abrirJanelaCli(edit) {
 }
 $("bt-nova").onclick = () => abrirJanelaCli(false);
 $("bt-nova2").onclick = () => {
-  if (COT && COT.itens.length && !confirm("Começar uma cotação nova? Os itens desta saem da tela (gere o PDF antes, se precisar).")) return;
+  if (SEM_BANCO && COT && COT.itens.length && !confirm("Começar uma cotação nova? Os itens desta saem da tela (gere o PDF antes, se precisar).")) return;
   abrirJanelaCli(false);
 };
+$("bt-minhas").onclick = () => { if (SEM_BANCO && COT && COT.itens.length && !confirm("Sem o banco ligado, esta cotação fica só nesta tela. Sair dela mesmo assim?")) return; salvarAgora(); COT = null; try { localStorage.removeItem(chaveCot()); } catch (e) {} mostrarInicio(); };
 $("bt-editar-cli").onclick = () => abrirJanelaCli(true);
 $("bt-cli-ok").onclick = () => {
   const nome = $("f-nome").value.trim().replace(/\s+/g, " "), tel = $("f-tel").value.replace(/\D/g, "");
   const erro = !nome || nome.length < 2 ? "Escreva o nome do cliente." : (tel.length < 10 || tel.length > 13) ? "Escreva o telefone com o DDD (10 ou 11 números)." : "";
   if (erro) { $("f-erro").textContent = erro; $("f-erro").style.display = "block"; return; }
   if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
-  else COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
+  else salvarAgora(), COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
   salvarCot(); $("j-cli").style.display = "none"; abrirCot();
   if (!editando) abrirItens();
 };
@@ -294,7 +378,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") ["j-cli", "j
 function abrirCot() {
   $("tela-inicio").style.display = "none"; $("tela-cot").style.display = "";
   $("c-cli").textContent = COT.cliente; $("c-tel").textContent = fone(COT.telefone);
-  $("c-data").textContent = "🕒 " + dataHora(COT.criado_em);
+  $("c-data").textContent = "🕒 " + dataHora(COT.criado_em); mostrarNumero(); mostrarSalvo(COT.numero ? "✔ Salva" : "");
   $("c-vend").textContent = nomeVend();
   // Sem loja no cadastro (admin, gerente de todas): escolhe a loja aqui
   if (!LOJA) {
@@ -353,7 +437,7 @@ $("grade").addEventListener("change", e => {
   if (e.target.matches("input.gq")) i.qtd = Math.max(1, Math.round(parseFloat(e.target.value) || 1));
   else if (e.target.matches("input.gd")) i.desc_pct = Math.min(100, Math.max(0, parseFloat(String(e.target.value).replace(",", ".")) || 0));
   else return;
-  salvarCot(); desenharGrade();
+  salvarCot(); setTimeout(desenharGrade, 0);   // depois do evento: redesenhar no meio do "blur" dava erro no navegador
 });
 
 // ── Pagamento: Dinheiro (Dinheiro ou Pix, 1x) · Cartão de débito (1x) · Cartão de crédito (1x a 21x) · Boleto (1x) ──

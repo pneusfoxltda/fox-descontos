@@ -714,7 +714,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Tela inicial com o botão **Nova** → janela com **nome e telefone do cliente** (obrigatórios; sem isso não vê preço) → cotação aberta:
   cliente com ✏️ Editar (edita, não apaga), data/hora da criação, **vendedor = `perfis.nome` de quem está logado**, **loja = nome completo**
   (`LOJA_INFO`, os mesmos nomes/CNPJ das Informações rápidas do FOXNET; sem loja no cadastro, admin escolhe). Sem veículo, alinhador,
-  balanceador nem nº da cotação. Fica só no navegador (`localStorage cotacao_rapida_<id>`): nada vai para o Movere nem para o banco.
+  balanceador nem nº do Movere. Nada vai para o Movere.
+  **Guardada no banco** (TI, 11/12/2026; SQL **`58_cotacoes_rapidas.sql`**, tabela `cotacoes_rapidas`, `numero` bigserial = nº único da cotação):
+  **cada vendedor vê, muda e apaga só as suas** (RLS `vendedor_id = auth.uid()`; o número e a data de criação não mudam: gatilho). Salva sozinha
+  0,7 s depois de cada mudança (`agendarBanco`/`salvarBanco`, em fila; "✔ Salva" e "Cotação nº N" no topo); a cotação aberta também fica no
+  navegador (`localStorage cotacao_rapida_<id>`). Sem o SQL 58: "Guardada só neste navegador", como antes. Tela inicial: **Nova** + **🔎 Buscar
+  cotação já feita** (nome, telefone ou nº; as 30 mais recentes; clicar abre); botão "🔎 Minhas cotações" na cotação aberta. `?nova=1` abre a
+  janela do cliente, `?buscar=texto` abre a busca (usados pela página de Preços).
+  **Na página /precos** (mesmo dia): faixa **"🧾 Cotação · Nova cotação · Buscar cotação já feita"** antes da busca de produtos, e o seletor de
+  loja com "Todas as lojas" **só para o admin e o gerente de todas (Jonathan, `ve_todas_ligacoes()`)**; os outros veem só a própria loja
+  (seletor travado). Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
+  (a cotação rápida mostra o estoque das outras lojas de Rondônia, então o banco precisa liberar essas lojas para quem é de Rondônia).
 - **+ Itens**: busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
   bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
   "R14" · "175" (começo da medida, ou o código 175) · "pneu" (tem medida) · palavras no nome, marca, cód. fabricação ou código. Ordem: com
