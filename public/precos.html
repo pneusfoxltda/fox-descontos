@@ -289,7 +289,7 @@ async function buscar() {
   const est = l.reduce((s, x) => s + Math.max(0, Number(x.estoque)), 0);
   $("res").innerHTML = '<div class="resumo">' + l.length.toLocaleString("pt-BR") + ' item(ns) · ' + num(est) + ' em estoque' + (todas ? ' na rede' : ' em ' + esc(nomeLoja(loja)))
     + (l.length > MAX ? ' · mostrando os primeiros ' + MAX + ': escreva mais para filtrar ou escolha a loja' : '') + '</div>'
-    + '<div class="tab-wrap"><table class="mov"><thead><tr>' + (todas ? '<th>Loja</th>' : '') + '<th>Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Estoque</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.</th><th class="n">Preço Total</th><th></th></tr></thead><tbody>'
+    + '<div class="tab-wrap"><table class="mov"><thead><tr>' + (todas ? '<th>Loja</th>' : '') + '<th>Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Estoque</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.</th><th class="n">Preço Total</th></tr></thead><tbody>'
     + l.slice(0, MAX).map(x => {
       const pv = x.preco_varejo != null ? Number(x.preco_varejo) : null, tem = Number(x.estoque) > 0;
       ITEM[x.loja + "|" + x.codigo_item] = x;
@@ -299,8 +299,7 @@ async function buscar() {
         + '<td class="c qtd"><button class="bq m" data-q="-1" title="Menos">−</button><input class="iq" type="number" min="0" value="1"><button class="bq p" data-q="1" title="Mais">+</button></td>'
         + '<td class="n">' + (pv != null ? pv.toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '<span class="sp">sem preço</span>') + '</td>'
         + '<td class="c"><input class="id" type="number" min="0" max="100" step="0.01" value="0,00" placeholder="0,00"></td>'
-        + '<td class="n tot">' + (pv != null ? brl2(pv) : "") + '</td>'
-        + '<td class="c">' + (pv != null ? '<button class="bo" title="Somar no orçamento">+ Orçamento</button>' : '') + '</td></tr>';
+        + '<td class="n tot">' + (pv != null ? brl2(pv) : "") + '</td></tr>';
     }).join("") + '</tbody></table></div>';
   $("res").querySelectorAll("input.id").forEach(i => i.value = "0");
 }
@@ -332,7 +331,8 @@ $("res").addEventListener("input", e => { if (e.target.matches("input.iq, input.
 // Parcelamento no cartão: 1x a 4x sem acréscimo; 5x 5,5% e +1,5% a cada parcela até 21x 29,5% (tabela do TI), aplicado em cada produto.
 const ACRESC = n => n <= 4 ? 0 : 5.5 + 1.5 * (n - 5);
 let ORC = {itens: [], parc: 1};
-try { const o = JSON.parse(localStorage.getItem("precos_orc") || "null"); if (o && Array.isArray(o.itens)) ORC = o; } catch (e) {}
+// O quadro "Orçamento" saiu (TI, 11/12/2026: fica só a linha amarela da cotação, com o botão Abrir)
+try { localStorage.removeItem("precos_orc"); } catch (e) {}
 const salvarOrc = () => { try { localStorage.setItem("precos_orc", JSON.stringify(ORC)); } catch (e) {} };
 const r2 = v => Math.round(v * 100) / 100;
 function contasOrc() {
