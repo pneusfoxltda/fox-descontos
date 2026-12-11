@@ -758,6 +758,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   lida pelo navegador no endpoint gviz CSV (a planilha precisa estar "qualquer pessoa com o link: leitor"): a lista codigo/qtd 1x e guardada 6 h
   (`localStorage cot_fotos`), as fotos do código na hora do clique; só aceita endereços de `foxpneus.moveresoftware.com/.../Imagens/Itens/` e,
   se a planilha não responder, monta pelo padrão `…/Itens/CÓD/O/0.jpg, 1.jpg…`. Sem a planilha, o [IMG] não aparece (nada quebra).
+- **Pagamento maior e explicado** (TI, 11/12/2026): forma em botões grandes (💵 Dinheiro · ⚡ Pix · 💳 Cartão de crédito · 💳 Cartão de débito · 🧾 Boleto),
+  "Em quantas vezes no cartão?" (só no crédito, sem percentual: "5x de R$ 82,46"), 4 quadros (Preço de tabela à vista · Desconto · **À vista** verde ·
+  **No cartão em Nx** vermelho com o total e "R$ X a mais que à vista") e o Valor da cotação grande com o botão "✔ Gerar cotação rápida (PDF)".
+  Qtd. e %Desc. são campos de texto (aceitam vírgula: "10,5"). **Salvar no banco não perde nada**: se der erro, tenta de novo sozinho (5 s, 15 s,
+  30 s, depois a cada 1 min; renova o login se venceu), mostra o código do erro e guarda a cópia neste computador (`cotacao_pendente_<id>`); ao
+  abrir a mesma cotação pela busca vale a cópia que ainda não chegou ao banco. Admin/gerente de todas começam com a última loja escolhida
+  (`cotacao_loja_escolhida`); o vendedor já vem com a loja do cadastro. **Fotos sem a planilha**: se a planilha não abrir (ela precisa estar
+  "qualquer pessoa com o link: leitor"), a página tenta a foto `…/Itens/CÓD/O/0.jpg` direto no Movere e mostra o [IMG] se abrir (guardado 1 dia, `cot_fotos_sonda`).
 - **📄 → "Imprimir cotação (PDF)"** (jsPDF 2.5.2 MIT copiado em `public/vendor/`, sem CDN): modelo da cotação do Movere: logo, loja, CNPJ,
   endereço, fone, "Cotação" (sem número), Data/Hora da Criação e Válido até (+3 dias: cotação da loja), Cliente, Telefone, Vendedor (sem
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
