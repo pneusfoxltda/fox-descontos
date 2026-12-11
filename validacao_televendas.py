@@ -212,7 +212,7 @@ def _juntar_notas(notas: list, ini_v: date, fim_v: date) -> dict:
 def _linha(k, v, info, op, extra) -> dict:
     out = {"loja_cod": k[0], "os": k[1], "loja": v.get("loja_nome") or k[0], "nota": v.get("nota"), "dia": v["dia"].isoformat(),
            "valor": round(v["valor"], 2), "operador_cod": op["codigo"], "operador_nome": op["nome"],
-           "cotacao_os": str((info or {}).get("cot") or "") or None, **extra}
+           "cotacao_os": str((info or {}).get("cot") or "") or None, "cliente": v.get("cliente"), **extra}
     if v.get("motivo"):
         out.update(situacao="proibido", motivo_proibido=v["motivo"])
     return out
@@ -277,6 +277,7 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
             notas.append({"loja": lj, "loja_nome": nomes.get(lj, lj), "os": str(cm.get("idorcamento") or ""),
                           "nota": str(nf.get("idnotafiscal") or ""), "dia": ma._dia(nf.get("dtaemissao")),
                           "valor": float(nf.get("valortotalnota") or 0), "tels": tels8(cl.get("fonecelular"), cl.get("fonecom")),
+                          "cliente": str(cl.get("razaosocial") or cl.get("nome") or "").strip()[:120] or None,   # só no banco (admin), nunca no registro
                           "tipo": tipo, "cli": str(cl.get("idclifor") or "").strip(),
                           "atacado": vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")),
                           "sem_item_varejo": bool(nf.get("Produtos")) and all(fora_do_varejo(p.get("codigo"), p.get("descricao"), cad)
