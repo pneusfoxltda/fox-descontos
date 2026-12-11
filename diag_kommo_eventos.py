@@ -1,14 +1,15 @@
-"""Diagnóstico (só leitura, só contagens e nomes de campos): como achar a conversa de um cartão e quem falou por último."""
-import os, httpx
-import mercado_conversas as mc
-IDS = [24906119, 26142277, 26170953, 26596043, 20864748]
-ch = mc.Chats(os.environ["KOMMO_TOKEN_CHATS"])
-for q in ("filter[entity_id]", "filter[lead_id]", "filter[entity_id][]"):
-    try:
-        d = ch.get("/talks", {q: IDS[0], "limit": 50})
-        ts = ((d or {}).get("_embedded") or {}).get("talks") or []
-        print("FILTRO", q, "→", len(ts), "conversas · cartões:", sorted({(t.get("_embedded") or {}).get("leads", [{}])[0].get("id") if (t.get("_embedded") or {}).get("leads") else t.get("entity_id") for t in ts})[:5])
-        if ts:
-            print("   CAMPOS DA CONVERSA:", sorted(ts[0].keys()))
-    except Exception as e:
-        print("FILTRO", q, "erro", type(e).__name__, str(e)[:100])
+"""Diagnóstico (só leitura, só contagens): dos cartões das vendas, quantos têm conversa e quem falou por último."""
+import os, time
+from collections import Counter
+import kommo_venda_ganha as kv
+IDS = [int(x) for x in "10682450,10682852,13386828,13651098,14914355,15012805,16527680,16789374,17558694,17706702,18179764,20353386,20864748,22680820,22843375,23079663,23084447,23118897,23569885,23577643,23615021,24072991,24077917,24077949,24084939,24342707,24659289,24692377,24906119,24974621,24975029,25153671,25192421,25254359,25317037,25355731,25376447,25389039,25415293,25437685,25523577,25551041,25571465,25650271,25679005,25684283,25720829,25739279,25772797,25773913,25793165,25802649,25821109,25911031,25971717,25990123,25991099,25997877,26026073,26060991,26074787,26080813,26092209,26105235,26142277,26170953,26323173,26336949,26363621,26402505,26417697,26465427,26477121,26478153,26509055,26511141,26516631,26521711,26522545,26527155,26542581,26547093,26549885,26570365,26573759,26596043,26603761,26605965,26608525,26623651,26633587,26646763,26654035,26661775,26669927,26682545,26684471,26685557,26688349,26693907,26702485,26704821,26715793,26717441,26717879,26719673,26724135,26729877,26739861,26740893,26741189,26741507,26744919,26744949,26746031,26747051,26749545,26769933,26770643,26771587,26772579,26772899,26773565,26775901,26777259,26779045,26780649,26794707,26797177,26797861,26799611,26800241,26800351,26802541,26809901,26827571,26827639,26828163,26834777,26837693,7312502,9562950".split(",")]
+for dias in (7, 30):
+    c = kv.Conversas(os.environ["KOMMO_TOKEN_CHATS"], dias)
+    com = [i for i in IDS if i in c.por_lead]
+    ult = Counter()
+    for i in com:
+        ms = []
+        for t in c.por_lead[i]:
+            ms += c.ch.mensagens(t)
+        ult["sem mensagem" if not ms else ("cliente" if max(ms, key=lambda m: m["em"])["cliente"] else "nossa")] += 1
+    print(f"DIAS {dias}: cartões das vendas {len(IDS)} · com conversa {len(com)} · última mensagem: {dict(ult)}")
