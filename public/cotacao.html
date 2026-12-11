@@ -59,6 +59,7 @@ td.tot{font-weight:800;white-space:nowrap}
 .id{width:70px;text-align:right;padding:3px 6px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
 .vazio{padding:28px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
+.bt-wa{background:#25D366;color:#fff;border:none;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:13px}.bt-wa:hover{background:#1ebe57}
 /* pagamento (maior e mais claro) */
 .pg{margin-top:16px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:18px 20px}
 .pg-tit{font-size:18px;font-weight:800;margin-bottom:12px}
@@ -171,6 +172,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
         <span style="position:relative"><button class="bt-ico" id="bt-pdf" title="Impressão de documentos">📄</button>
           <div class="menu-pdf" id="menu-pdf"><button id="bt-pdf-gerar">📄 Imprimir cotação (PDF)</button></div></span>
         <button class="bt-itens" id="bt-itens">+ Itens</button>
+        <button class="bt-wa" id="bt-wa" title="Mandar a cotação no WhatsApp do cliente (abre a conversa com o texto pronto)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg> WhatsApp</button>
         <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Cotações da loja</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
       </div>
       <div class="linha-cli">
@@ -352,7 +354,9 @@ async function salvarBanco(c) {
   const linha = {loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
     dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalDe(c))};
   const ir = () => c.numero
-    ? sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero")
+    // Cotação já criada: grava por POST (upsert no nº). Em 11/12/2026 o PATCH era barrado no navegador do TI ("Failed to fetch");
+    // o banco faz a mesma coisa (só muda a linha que a pessoa pode mudar; nº, quem criou e a data ficam pelo gatilho).
+    ? sb.from("cotacoes_rapidas").upsert(Object.assign({numero: c.numero}, linha), {onConflict: "numero"}).select("numero")
     : sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
   let r = await ir();
   // Login vencido (computador ficou parado): renova e tenta de novo na hora
@@ -489,7 +493,7 @@ function totais() {
 }
 function desenharGrade() {
   $("grade").innerHTML = COT.itens.length ? COT.itens.map((i, n) => '<tr data-n="' + n + '"><td class="n">' + esc(i.cod) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.marca) + '</td><td>' + esc(i.fab) + '</td>'
-      + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="text" inputmode="numeric" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
+      + '<td class="c qtd"><button class="bq m" data-g="-1" title="Tirar 1 (com 1 unidade, tira o item)">−</button><input class="iq gq" type="text" inputmode="numeric" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
       + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
       + '<td class="c"><input class="id gd" type="text" inputmode="decimal" value="' + String(i.desc_pct ? i.desc_pct : 0).replace(".", ",") + '"></td>'
       + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c">' + botaoFoto(i.cod, i.desc) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
@@ -521,7 +525,8 @@ $("grade").addEventListener("click", e => {
   const i = COT.itens[+tr.dataset.n];
   if (e.target.closest("button.bx")) { COT.itens.splice(+tr.dataset.n, 1); salvarCot(); desenharGrade(); return; }
   const b = e.target.closest("button[data-g]");
-  if (b) { i.qtd = Math.max(1, i.qtd + Number(b.dataset.g)); salvarCot(); desenharGrade(); }
+  // "−" com 1 unidade tira o item da cotação (TI, 11/12/2026)
+  if (b) { if (i.qtd + Number(b.dataset.g) < 1) COT.itens.splice(+tr.dataset.n, 1); else i.qtd += Number(b.dataset.g); salvarCot(); desenharGrade(); }
 });
 $("grade").addEventListener("change", e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
@@ -812,6 +817,34 @@ $("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.sty
 document.addEventListener("click", () => { $("menu-pdf").style.display = "none"; });
 $("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarPDF(); };
 // TI, 11/12/2026: no Movere o botão da tela de parcelas é "Gerar O.S Aberta"; aqui é "Gerar cotação rápida" (gera o PDF, nada vai para o Movere).
+// ── WhatsApp (TI, 11/12/2026): abre a conversa com o cliente com a cotação pronta, no modelo do TI
+// (Top de Linha / Custo-Benefício / Melhor Preço pelo preço; valores unitários "de ~cheio~ por *com desconto*").
+function textoWhats() {
+  const cap = s => String(s || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
+  const cli = cap(String(COT.cliente || "").trim().split(/\s+/)[0]);
+  // Parcelado no cartão com acréscimo (5x a 21x): os valores vão JÁ no parcelamento escolhido (TI, 11/12/2026)
+  const n = COT.forma === "CARTAO CREDITO" ? (COT.parc || 1) : 1, ac = ACRESC(n) > 0;
+  const its = COT.itens.map(i => { const x = itemNaForma(i, n); return {i, cheio: ac ? x.unit : i.preco, unit: ac ? r2(x.liq / i.qtd) : r2(i.preco * (1 - i.desc_pct / 100))}; }).sort((a, b) => b.unit - a.unit);
+  const rot = (k, n) => n < 2 ? "" : k === 0 ? "Top de Linha: " : k === n - 1 ? "Melhor Preço: " : "Custo-Benefício: ";
+  const linhas = its.map(({i, cheio, unit}, k) => "⦿ " + rot(k, its.length) + i.desc + (i.marca ? " - " + i.marca : "") + " → "
+    + (unit < cheio - 0.004 ? "de ~" + brl(cheio) + "~ por *" + brl(unit) + "*" : "*" + brl(unit) + "*")
+    + (ac ? " (" + n + "x de " + brl(unit / n) + ")" : ""));
+  const temDesc = its.some(x => x.unit < x.cheio - 0.004);
+  const nomeOp = ({i}) => { const m = String(i.marca || "").trim(); return (m.length <= 4 ? m.toUpperCase() : cap(m)) + (/A\/T/.test(i.desc) ? " A/T" : ""); };
+  const ops = [...new Set(its.map(nomeOp).filter(x => x.trim()))];
+  const pergunta = ops.length > 1 ? "Qual opção você prefere: " + ops.slice(0, -1).join(", ") + " ou " + ops[ops.length - 1] + "?" : "Qual o melhor dia para você passar na loja?";
+  return "Olá " + cli + ", segue seu orçamento Fox Pneus:\n\n" + linhas.join("\n") + "\n\n"
+    + "✅ Garantia de 5 anos contra defeitos de fabricação\n✅ Montagem gratuita\n✅ Pneus, peças e serviços: parcelamento em até 21x\n"
+    + "✅ A validade deste orçamento é de *7 dias* a partir da emissão\n\n"
+    + "⚠ Os valores são unitários" + (temDesc ? " e já incluem 10% de desconto e o desconto da campanha *SEU USADO VALE DINHEIRO*" : "")
+    + (ac ? ". Valores para pagamento no cartão em *" + n + "x*."
+          : ", à vista ou em até *4x* no cartão. Aproveite a melhor condição!") + "\n\n" + pergunta;
+}
+$("bt-wa").onclick = () => {
+  if (!COT || !COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; }
+  let tel = String(COT.telefone || "").replace(/\D/g, ""); if (tel.length <= 11) tel = "55" + tel;
+  window.open("https://api.whatsapp.com/send?phone=" + tel + "&text=" + encodeURIComponent(textoWhats()), "_blank", "noopener");
+};
 $("bt-gerar").onclick = () => { if (!COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; } gerarPDF(); };
 
 let LOGO = null;
