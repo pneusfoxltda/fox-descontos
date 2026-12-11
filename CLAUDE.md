@@ -716,7 +716,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`LOJA_INFO`, os mesmos nomes/CNPJ das Informações rápidas do FOXNET; sem loja no cadastro, admin escolhe). Sem veículo, alinhador,
   balanceador nem nº do Movere. Nada vai para o Movere.
   **Guardada no banco** (TI, 11/12/2026; SQL **`58_cotacoes_rapidas.sql`**, tabela `cotacoes_rapidas`, `numero` bigserial = nº único da cotação):
-  **cada vendedor vê, muda e apaga só as suas** (RLS `vendedor_id = auth.uid()`; o número e a data de criação não mudam: gatilho). Salva sozinha
+  **a cotação é da LOJA** (TI, 11/12/2026; SQL **`59_cotacoes_da_loja.sql`**, antes do 59 cada vendedor via só as suas): todos da loja
+  (`loja = minha_loja()`) acham, abrem e continuam qualquer cotação da loja, independente de quem criou; admin e gerente de todas
+  (`ve_todas_ligacoes()`) veem todas; apagar só quem criou (ou admin/gerente de todas). O número, quem criou (`vendedor_id`, `vendedor_nome`)
+  e a data de criação não mudam (gatilho); `atualizado_por` = quem mexeu por último. A busca mostra a coluna "Criada por" e o Vendedor
+  da cotação (tela e PDF) continua sendo quem criou. Salva sozinha
   0,7 s depois de cada mudança (`agendarBanco`/`salvarBanco`, em fila; "✔ Salva" e "Cotação nº N" no topo); a cotação aberta também fica no
   navegador (`localStorage cotacao_rapida_<id>`). Sem o SQL 58: "Guardada só neste navegador", como antes. Tela inicial: **Nova** + **🔎 Buscar
   cotação já feita** (nome, telefone ou nº; as 30 mais recentes; clicar abre); botão "🔎 Minhas cotações" na cotação aberta. `?nova=1` abre a

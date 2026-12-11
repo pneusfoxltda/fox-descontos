@@ -141,7 +141,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
       <button class="bt-red" id="bt-nova">Nova</button>
       <div id="ini-continuar" style="margin-top:14px;display:none"><button class="lk" id="bt-continuar"></button></div>
     </div>
-    <!-- Buscar cotação já feita (TI, 11/12/2026): cada vendedor vê só as suas -->
+    <!-- Buscar cotação já feita (TI, 11/12/2026): todas as cotações da loja (SQL 59), qualquer um da loja abre e continua -->
     <div class="busca-cot" id="busca-cot">
       <h3>🔎 Buscar cotação já feita</h3>
       <div class="lin"><input id="b-cot" placeholder="Nome do cliente, telefone ou nº da cotação" autocomplete="off"><button class="bt-red" id="bt-b-cot">Buscar</button></div>
@@ -156,7 +156,7 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
         <span style="position:relative"><button class="bt-ico" id="bt-pdf" title="Impressão de documentos">📄</button>
           <div class="menu-pdf" id="menu-pdf"><button id="bt-pdf-gerar">📄 Imprimir cotação (PDF)</button></div></span>
         <button class="bt-itens" id="bt-itens">+ Itens</button>
-        <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Minhas cotações</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
+        <div class="dir"><span class="salvo" id="c-salvo"></span> <button class="bt-cinza" id="bt-minhas" style="padding:7px 12px;font-size:13px">🔎 Cotações da loja</button> <button class="bt-red" id="bt-nova2" style="padding:7px 14px;font-size:13px">Nova</button></div>
       </div>
       <div class="linha-cli">
         <span class="cli">👤 <b id="c-cli"></b> <span id="c-tel"></span> · <button class="lk" id="bt-editar-cli">✏️ Editar</button></span>
@@ -305,11 +305,12 @@ function agendarBanco() {
 function salvarAgora() { if (T_BANCO && COT && !SEM_BANCO) { clearTimeout(T_BANCO); T_BANCO = null; const c = COT; FILA = FILA.then(() => salvarBanco(c)); } }
 async function salvarBanco(c) {
   if (!c || SEM_BANCO) return;
-  const linha = {vendedor_nome: nomeVend(), loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
+  // Quem criou fica (vendedor_nome só vai na criação); quem continua a cotação da loja não troca o nome
+  const linha = {loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
     dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalPago(c.parc || 1))};
   let r;
   if (c.numero) r = await sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero");
-  else r = await sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em}, linha)).select("numero");
+  else r = await sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
   if (r.error) {
     if (semTabela(r.error)) { SEM_BANCO = true; mostrarSalvo("Guardada só neste navegador"); return; }
     mostrarSalvo("⚠️ Não salvou no banco (tenta de novo na próxima mudança)", true); return;
@@ -324,17 +325,17 @@ async function salvarBanco(c) {
 async function listarCot() {
   const q = $("b-cot").value.trim(), dig = q.replace(/\D/g, "");
   $("lista-cot").innerHTML = '<div class="vz">Buscando…</div>';
-  let req = sb.from("cotacoes_rapidas").select("numero,cliente,telefone,loja,total,criado_em,atualizado_em,dados").order("atualizado_em", {ascending: false}).limit(30);
+  let req = sb.from("cotacoes_rapidas").select("numero,cliente,telefone,loja,total,criado_em,atualizado_em,dados,vendedor_nome").order("atualizado_em", {ascending: false}).limit(30);
   if (q) {
     if (dig && dig.length === q.replace(/[\s().\-#nºNº]/g, "").length) req = dig.length <= 8 ? req.or("numero.eq." + dig + ",telefone.like.*" + dig + "*") : req.like("telefone", "*" + dig + "*");
     else req = req.ilike("cliente", "*" + q.replace(/[%*,()]/g, " ").trim().replace(/\s+/g, "*") + "*");
   }
   const { data, error } = await req;
   if (error) { $("lista-cot").innerHTML = '<div class="vz">' + (semTabela(error) ? "A busca de cotações ainda não está ligada (falta rodar o SQL 58 no Supabase)." : "Não consegui buscar agora. Tente de novo.") + '</div>'; return; }
-  if (!data.length) { $("lista-cot").innerHTML = '<div class="vz">' + (q ? "Nenhuma cotação sua com " + esc(q) + "." : "Você ainda não tem cotação salva. Clique em <b>Nova</b>.") + '</div>'; return; }
+  if (!data.length) { $("lista-cot").innerHTML = '<div class="vz">' + (q ? "Nenhuma cotação da loja com " + esc(q) + "." : "Ainda não há cotação salva na sua loja. Clique em <b>Nova</b>.") + '</div>'; return; }
   LISTA = data;
-  $("lista-cot").innerHTML = '<table><thead><tr><th>Nº</th><th>Cliente</th><th>Telefone</th><th class="c">Itens</th><th class="n">Total</th><th>Última mudança</th></tr></thead><tbody>'
-    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td><b>' + c.numero + '</b></td><td>' + esc(c.cliente) + '</td><td>' + esc(fone(c.telefone)) + '</td><td class="c">' + (((c.dados || {}).itens || []).length) + '</td><td class="n">' + brl(c.total) + '</td><td>' + esc(dataHora(c.atualizado_em)) + '</td></tr>').join("")
+  $("lista-cot").innerHTML = '<table><thead><tr><th>Nº</th><th>Cliente</th><th>Telefone</th><th>Criada por</th><th class="c">Itens</th><th class="n">Total</th><th>Última mudança</th></tr></thead><tbody>'
+    + data.map((c, i) => '<tr class="ab" data-i="' + i + '"><td><b>' + c.numero + '</b></td><td>' + esc(c.cliente) + '</td><td>' + esc(fone(c.telefone)) + '</td><td>' + esc(c.vendedor_nome || "") + '</td><td class="c">' + (((c.dados || {}).itens || []).length) + '</td><td class="n">' + brl(c.total) + '</td><td>' + esc(dataHora(c.atualizado_em)) + '</td></tr>').join("")
     + '</tbody></table>' + (data.length === 30 ? '<div class="vz">Mostrando as 30 mais recentes. Busque pelo nome, telefone ou nº para achar outra.</div>' : "");
 }
 let LISTA = [];
@@ -344,7 +345,7 @@ $("lista-cot").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-i]"); if (!tr) return;
   salvarAgora();
   const c = LISTA[+tr.dataset.i], d = c.dados || {};
-  COT = {numero: c.numero, cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
+  COT = {numero: c.numero, vendedor_nome: c.vendedor_nome || "", cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
   try { localStorage.setItem(chaveCot(), JSON.stringify(COT)); } catch (e) {}
   abrirCot(); mostrarSalvo("✔ Salva");
 });
@@ -356,6 +357,8 @@ function mostrarInicio() {
 }
 const lojaCot = () => (COT && COT.loja) || LOJA;
 const nomeVend = () => String((PERFIL && PERFIL.nome) || "").toUpperCase();
+// Vendedor da cotação = quem CRIOU (cotação da loja aberta por outra pessoa continua com o nome de quem criou)
+const vendCot = () => String((COT && COT.vendedor_nome) || nomeVend()).toUpperCase();
 const fone = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : t; };
 const dataHora = iso => new Date(iso).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 const soData = d => d.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit", year: "numeric"});
@@ -398,7 +401,7 @@ function abrirCot() {
   $("tela-inicio").style.display = "none"; $("tela-cot").style.display = "";
   $("c-cli").textContent = COT.cliente; $("c-tel").textContent = fone(COT.telefone);
   $("c-data").textContent = "🕒 " + dataHora(COT.criado_em); mostrarNumero(); mostrarSalvo(COT.numero ? "✔ Salva" : "");
-  $("c-vend").textContent = nomeVend();
+  $("c-vend").textContent = vendCot();
   // Sem loja no cadastro (admin, gerente de todas): escolhe a loja aqui
   if (!LOJA) {
     $("c-loja").style.display = "none"; $("c-loja-sel").style.display = "";
@@ -751,7 +754,7 @@ async function gerarPDF() {
   y += 6;
   // Cliente · Telefone · Vendedor / Canal · Campanha
   const caixa = (x, w, tit, val, yy) => { doc.rect(x, yy, w, 10); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.text(tit, x + 1.5, yy + 3.8); doc.setFont("helvetica", "normal"); doc.text(doc.splitTextToSize(val, w - 3)[0] || "", x + 1.5, yy + 8); };
-  caixa(X, 95, "Cliente:", COT.cliente, y); caixa(X + 95, 40, "Telefone:", fone(COT.telefone), y); caixa(X + 135, 55, "Vendedor:", nomeVend(), y);
+  caixa(X, 95, "Cliente:", COT.cliente, y); caixa(X + 95, 40, "Telefone:", fone(COT.telefone), y); caixa(X + 135, 55, "Vendedor:", vendCot(), y);
   y += 10;
   caixa(X, 95, "Canal de Venda:", "INTRANET", y); caixa(X + 95, 95, "Campanha de Venda:", "NÃO INFORMADO", y);
   y += 15;
