@@ -932,6 +932,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
   "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
   operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar.
+  **💬 Validação via sistema Kommo** (TI, 11/12/2026; SQL **`60_validacao_kommo.sql`**: `lead_id`, `lead_dia`, `validacao` = 'kommo'; rodado): o
+  cliente entrou no Kommo (Funil Principal, data de criação do cartão; fora as etapas de disparo) e comprou na loja em até **60 dias** (`DIAS_KOMMO`)
+  → a operadora **responsável pelo cartão** (`responsible_user_id` → `/users` → `OPERADORES` por `casar_nome`); vários cartões: o que entrou por
+  último antes da venda (`cruzar_kommo`, `ler_kommo`). Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
+  `lead_id` (operadora continua a delas). Mesmas regras (já com operador, proibido incluir) e o robô da 348 lança igual. Tela: 3ª aba "💬 Validação
+  via sistema Kommo (atendimento → venda concluída na loja)" com "Entrou no Kommo" e **🔗 cartão Nº** (abre o atendimento); nas outras abas o link
+  aparece embaixo da referência. Segredo `KOMMO_TOKEN` no validacao-televendas.yml. 1º teste (11/12/2026): 28.722 cartões desde 06/10 (28.701 com
+  operadora responsável), 209 vendas batem, 172 já com operador, **30 para validar (R$ 35.548,88)**, 7 proibidas.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
