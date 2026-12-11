@@ -822,11 +822,14 @@ $("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarP
 function textoWhats() {
   const cap = s => String(s || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
   const cli = cap(String(COT.cliente || "").trim().split(/\s+/)[0]);
-  const its = COT.itens.map(i => ({i, unit: r2(i.preco * (1 - i.desc_pct / 100))})).sort((a, b) => b.unit - a.unit);
+  // Parcelado no cartão com acréscimo (5x a 21x): os valores vão JÁ no parcelamento escolhido (TI, 11/12/2026)
+  const n = COT.forma === "CARTAO CREDITO" ? (COT.parc || 1) : 1, ac = ACRESC(n) > 0;
+  const its = COT.itens.map(i => { const x = itemNaForma(i, n); return {i, cheio: ac ? x.unit : i.preco, unit: ac ? r2(x.liq / i.qtd) : r2(i.preco * (1 - i.desc_pct / 100))}; }).sort((a, b) => b.unit - a.unit);
   const rot = (k, n) => n < 2 ? "" : k === 0 ? "Top de Linha: " : k === n - 1 ? "Melhor Preço: " : "Custo-Benefício: ";
-  const linhas = its.map(({i, unit}, k) => "⦿ " + rot(k, its.length) + i.desc + (i.marca ? " - " + i.marca : "") + " → "
-    + (unit < i.preco - 0.004 ? "de ~" + brl(i.preco) + "~ por *" + brl(unit) + "*" : "*" + brl(unit) + "*"));
-  const temDesc = its.some(x => x.unit < x.i.preco - 0.004);
+  const linhas = its.map(({i, cheio, unit}, k) => "⦿ " + rot(k, its.length) + i.desc + (i.marca ? " - " + i.marca : "") + " → "
+    + (unit < cheio - 0.004 ? "de ~" + brl(cheio) + "~ por *" + brl(unit) + "*" : "*" + brl(unit) + "*")
+    + (ac ? " (" + n + "x de " + brl(unit / n) + ")" : ""));
+  const temDesc = its.some(x => x.unit < x.cheio - 0.004);
   const nomeOp = ({i}) => { const m = String(i.marca || "").trim(); return (m.length <= 4 ? m.toUpperCase() : cap(m)) + (/A\/T/.test(i.desc) ? " A/T" : ""); };
   const ops = [...new Set(its.map(nomeOp).filter(x => x.trim()))];
   const pergunta = ops.length > 1 ? "Qual opção você prefere: " + ops.slice(0, -1).join(", ") + " ou " + ops[ops.length - 1] + "?" : "Qual o melhor dia para você passar na loja?";
@@ -834,7 +837,8 @@ function textoWhats() {
     + "✅ Garantia de 5 anos contra defeitos de fabricação\n✅ Montagem gratuita\n✅ Pneus, peças e serviços: parcelamento em até 21x\n"
     + "✅ A validade deste orçamento é de *7 dias* a partir da emissão\n\n"
     + "⚠ Os valores são unitários" + (temDesc ? " e já incluem 10% de desconto e o desconto da campanha *SEU USADO VALE DINHEIRO*" : "")
-    + ". Aproveite a melhor condição em até 4x no cartão.\n\n" + pergunta;
+    + (ac ? ". Valores para pagamento no cartão em *" + n + "x*."
+          : ", à vista ou em até *4x* no cartão. Aproveite a melhor condição!") + "\n\n" + pergunta;
 }
 $("bt-wa").onclick = () => {
   if (!COT || !COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; }
