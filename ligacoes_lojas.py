@@ -538,8 +538,20 @@ def main() -> int:
                                                            filtro_dias([uris_vendas[d] for d in dias_cot]))), todas_cots)
             print(f"🏪 Cotações dos vendedores das lojas: {len(cots_loja)}")
         DETALHES.update(cotacoes_loja=len(cots_loja))
+        # Plano B (TI, 11/12/2026): o BI não atualizou (ou veio pela metade) → as cotações das lojas vêm direto do Movere
+        # (API + Rotina 11). Só nos dias em que o BI tem bem menos que o Movere; nunca derruba a rodada.
+        fechados = sorted({d for d in dias + revisar if d >= INICIO_LOJA and
+                           agora >= datetime(d.year, d.month, d.day) + timedelta(days=1, hours=HORA_MIN_IMPORTAR)})
+        dias_b = []
+        if tem_origem and fechados:
+            import cotacoes_movere as cm
+            reserva, dias_b = cm.plano_b(fechados, cots_loja, medida_de)
+            if dias_b:
+                cots_loja = cots_loja + reserva
+                prontos = sorted(set(prontos) | set(dias_b))
+            DETALHES.update(plano_b=dict(cm.ESTADO) or None)
         # Dia novo sem nenhuma cotação: ainda não chegou (fica para a próxima rodada; às 18h vira aviso)
-        com_dados = {c["data"] for c in todas_cots}
+        com_dados = {c["data"] for c in todas_cots} | set(dias_b)
         vazios = [d for d in prontos if d in dias and d not in com_dados]
         if vazios:
             print(f"⏳ Sem nenhuma cotação ainda em {', '.join(d.strftime('%d/%m') for d in vazios)}: importo na próxima rodada.")
