@@ -352,7 +352,9 @@ async function salvarBanco(c) {
   const linha = {loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
     dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalDe(c))};
   const ir = () => c.numero
-    ? sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero")
+    // Cotação já criada: grava por POST (upsert no nº). Em 11/12/2026 o PATCH era barrado no navegador do TI ("Failed to fetch");
+    // o banco faz a mesma coisa (só muda a linha que a pessoa pode mudar; nº, quem criou e a data ficam pelo gatilho).
+    ? sb.from("cotacoes_rapidas").upsert(Object.assign({numero: c.numero}, linha), {onConflict: "numero"}).select("numero")
     : sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
   let r = await ir();
   // Login vencido (computador ficou parado): renova e tenta de novo na hora
@@ -489,7 +491,7 @@ function totais() {
 }
 function desenharGrade() {
   $("grade").innerHTML = COT.itens.length ? COT.itens.map((i, n) => '<tr data-n="' + n + '"><td class="n">' + esc(i.cod) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.marca) + '</td><td>' + esc(i.fab) + '</td>'
-      + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="text" inputmode="numeric" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
+      + '<td class="c qtd"><button class="bq m" data-g="-1" title="Tirar 1 (com 1 unidade, tira o item)">−</button><input class="iq gq" type="text" inputmode="numeric" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
       + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
       + '<td class="c"><input class="id gd" type="text" inputmode="decimal" value="' + String(i.desc_pct ? i.desc_pct : 0).replace(".", ",") + '"></td>'
       + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c">' + botaoFoto(i.cod, i.desc) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
@@ -521,7 +523,8 @@ $("grade").addEventListener("click", e => {
   const i = COT.itens[+tr.dataset.n];
   if (e.target.closest("button.bx")) { COT.itens.splice(+tr.dataset.n, 1); salvarCot(); desenharGrade(); return; }
   const b = e.target.closest("button[data-g]");
-  if (b) { i.qtd = Math.max(1, i.qtd + Number(b.dataset.g)); salvarCot(); desenharGrade(); }
+  // "−" com 1 unidade tira o item da cotação (TI, 11/12/2026)
+  if (b) { if (i.qtd + Number(b.dataset.g) < 1) COT.itens.splice(+tr.dataset.n, 1); else i.qtd += Number(b.dataset.g); salvarCot(); desenharGrade(); }
 });
 $("grade").addEventListener("change", e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;

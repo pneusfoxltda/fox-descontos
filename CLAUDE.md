@@ -761,7 +761,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Pagamento maior e explicado** (TI, 11/12/2026): forma em botões grandes (💵 Dinheiro · ⚡ Pix · 💳 Cartão de crédito · 💳 Cartão de débito · 🧾 Boleto),
   "Em quantas vezes no cartão?" (só no crédito, sem percentual: "5x de R$ 82,46"), 4 quadros (Preço de tabela à vista · Desconto · **À vista** verde ·
   **No cartão em Nx** vermelho com o total e "R$ X a mais que à vista") e o Valor da cotação grande com o botão "✔ Gerar cotação rápida (PDF)".
-  Qtd. e %Desc. são campos de texto (aceitam vírgula: "10,5"). **Salvar no banco não perde nada**: se der erro, tenta de novo sozinho (5 s, 15 s,
+  Qtd. e %Desc. são campos de texto (aceitam vírgula: "10,5"); **"−" com 1 unidade tira o item**. Cotação já criada grava por **POST (upsert no nº)**, não PATCH (no navegador do TI o PATCH dava "TypeError: Failed to fetch"; testado no Postgres: a regra da loja vale igual). **Salvar no banco não perde nada**: se der erro, tenta de novo sozinho (5 s, 15 s,
   30 s, depois a cada 1 min; renova o login se venceu), mostra o código do erro e guarda a cópia neste computador (`cotacao_pendente_<id>`); ao
   abrir a mesma cotação pela busca vale a cópia que ainda não chegou ao banco. Admin/gerente de todas começam com a última loja escolhida
   (`cotacao_loja_escolhida`); o vendedor já vem com a loja do cadastro. **Fotos sem a planilha**: se a planilha não abrir (ela precisa estar
