@@ -173,21 +173,26 @@ $("l-entrar").onclick = async () => {
 let ULT_COT = null;
 const foneP = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : String(t || ""); };
 async function carregarUltCot(id) {
-  try { const c = JSON.parse(localStorage.getItem("cotacao_rapida_" + id) || "null"); if (c && c.cliente) ULT_COT = {numero: c.numero || null, cliente: c.cliente, telefone: c.telefone}; } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem("cotacao_rapida_" + id) || "null"); if (c && c.cliente) ULT_COT = {numero: c.numero || null, cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, itens: c.itens || []}; } catch (e) {}
   if (!ULT_COT) {
     try {
-      const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone").or("atualizado_por.eq." + id + ",vendedor_id.eq." + id).order("atualizado_em", {ascending: false}).limit(1);
-      if (data && data[0]) ULT_COT = data[0];
+      const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone,criado_em,dados").or("atualizado_por.eq." + id + ",vendedor_id.eq." + id).order("atualizado_em", {ascending: false}).limit(1);
+      if (data && data[0]) ULT_COT = Object.assign({}, data[0], {itens: ((data[0].dados || {}).itens) || []});
     } catch (e) {}
   }
   desenharUltCot();
 }
 function linhaUltCot() {
   if (!ULT_COT) return "";
-  return '<div class="cot-ult">👤 <span><b>' + esc(ULT_COT.cliente) + '</b>' + (ULT_COT.telefone ? ' · ' + esc(foneP(ULT_COT.telefone)) : '') + (ULT_COT.numero ? ' · Cotação nº <b>' + esc(ULT_COT.numero) + '</b>' : '') + '</span><button class="bt-abrir-cot">Abrir cotação ➜</button></div>';
+  // TI, 11/12/2026: só data e hora, nome e telefone do cliente, medida do pneu cotado e o botão
+  const dt = ULT_COT.criado_em ? new Date(ULT_COT.criado_em) : null;
+  const quando = dt && !isNaN(dt) ? dt.toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}).replace(",", "") : "";
+  const meds = [...new Set((ULT_COT.itens || []).map(i => (String(i.desc || i.desc_txt || "").toUpperCase().match(/\d{2,3}\/\d{2}Z?R\d{2}(?:[.,]\d)?/) || [""])[0]).filter(Boolean))];
+  return '<div class="cot-ult">' + (quando ? '<span>🕒 ' + esc(quando) + '</span>' : '') + '<span>👤 <b>' + esc(ULT_COT.cliente) + '</b>' + (ULT_COT.telefone ? ' · ' + esc(foneP(ULT_COT.telefone)) : '') + '</span>'
+    + (meds.length ? '<span>Medida: <b>' + esc(meds.join(", ")) + '</b></span>' : '') + '<button class="bt-abrir-cot">Abrir cotação ➜</button></div>';
 }
 function desenharUltCot() {
-  const f = $("cot-ult-faixa"); if (f) f.innerHTML = ORC.itens.length ? "" : linhaUltCot().replace("👤", "Última cotação: 👤");
+  const f = $("cot-ult-faixa"); if (f) f.innerHTML = ORC.itens.length ? "" : linhaUltCot();
   if (ORC.itens.length) desenharOrc();
 }
 document.addEventListener("click", e => {
@@ -338,7 +343,7 @@ function contasOrc() {
 }
 function desenharOrc() {
   const el = $("orc");
-  const fx = $("cot-ult-faixa"); if (fx) fx.innerHTML = ORC.itens.length ? "" : linhaUltCot().replace("👤", "Última cotação: 👤");
+  const fx = $("cot-ult-faixa"); if (fx) fx.innerHTML = ORC.itens.length ? "" : linhaUltCot();
   if (!ORC.itens.length) { el.style.display = "none"; el.innerHTML = ""; return; }
   const c = contasOrc(), lojas = new Set(ORC.itens.map(i => i.loja));
   el.style.display = "";
