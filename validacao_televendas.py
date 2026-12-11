@@ -113,9 +113,16 @@ def cruzar_codigo(ant: dict, genericos: set, os_info: dict, notas: list, ini_v: 
     return pend, resol, dict(cont)
 
 
-def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: date):
+def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: date, cots: list = ()):
     """leads = [{lead_id, entrou, op, tels}] (cartões do Kommo com operadora reconhecida) → (pendentes, resolvidas, contagens) da validação
-    via Kommo: venda de 0 a DIAS_KOMMO dias depois de o cliente entrar no Kommo; vale o cartão que entrou por último antes da venda."""
+    via Kommo: venda de 0 a DIAS_KOMMO dias depois de o cliente entrar no Kommo. Duas operadoras (TI, 11/12/2026): vale a que FEZ O
+    ORÇAMENTO para o cliente (cotação do televendas pelo telefone, até o dia da venda); sem orçamento, a que recebeu o cliente PRIMEIRO
+    (o cartão que entrou primeiro). cots = [{cotacao, data, tels, op}] (as cotações do televendas)."""
+    cot_tel = defaultdict(list)
+    for c in cots:
+        if c.get("op"):
+            for t in c["tels"]:
+                cot_tel[t].append(c)
     por_tel = defaultdict(list)
     for l in leads:
         if l.get("op") and l.get("entrou"):
@@ -133,7 +140,15 @@ def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: da
             cont["ja_tem_operador"] += 1
             resol.append({"loja_cod": k[0], "os": k[1]})
             continue
-        l = max(cands, key=lambda l: (l["entrou"], l["lead_id"]))     # o atendimento mais recente antes da venda
+        ops = {l["op"]["codigo"] for l in cands}
+        if len(ops) > 1:
+            cont["duas_operadoras"] += 1
+            orc = sorted((c for t in v["tels"] for c in cot_tel.get(t, []) if c["op"]["codigo"] in ops and c["data"] <= v["dia"]),
+                         key=lambda c: (c["data"], c["cotacao"]))
+            if orc:
+                cont["desempate_orcamento"] += 1
+                cands = [l for l in cands if l["op"]["codigo"] == orc[0]["op"]["codigo"]]
+        l = min(cands, key=lambda l: (l["entrou"], l["lead_id"]))     # quem recebeu o cliente primeiro
         cont["proibido" if v.get("motivo") else "sem_operador"] += 1
         pend.append(_linha(k, v, os_info.get(k), l["op"], {"validacao": "kommo", "lead_id": l["lead_id"], "lead_dia": l["entrou"].isoformat()}))
     return pend, resol, dict(cont)
@@ -340,6 +355,12 @@ def main() -> int:
         print("❌ Faltam segredos"); return 1
     print(f"🔎 Cotações do televendas de {ini_cot:%d/%m/%Y} a {hoje:%d/%m/%Y} × vendas do Varejo de {ini_v:%d/%m} a {fim_v:%d/%m}")
     with httpx.Client(timeout=180) as cli:
+        desde = os.environ.get("VENDAS_DESDE", "").strip()      # conferência de um período maior (ex.: o mês todo), à mão
+        if desde:
+            d = datetime.strptime(desde, "%d/%m/%Y").date() if "/" in desde else date.fromisoformat(desde)
+            if d < ini_v:
+                print(f"📅 Conferência pedida: vendas desde {d:%d/%m/%Y}")
+                ini_v = d
         ini_p = inicio_com_pendentes(ini_v, dias_pendentes(cli, seg["SUPABASE_SERVICE_KEY"]), hoje)
         if ini_p < ini_v:
             print(f"⏪ Ainda há venda para lançar desde {ini_p:%d/%m}: as vendas são lidas desde esse dia")
@@ -353,7 +374,7 @@ def main() -> int:
         tok_k = os.environ.get("KOMMO_TOKEN", "").strip()
         if tok_k:
             try:
-                p3, r3, c3 = cruzar_kommo(ler_kommo(cli, tok_k, ini_v - timedelta(days=DIAS_KOMMO), tc.OPERADORES), os_info, notas, ini_v, fim_v)
+                p3, r3, c3 = cruzar_kommo(ler_kommo(cli, tok_k, ini_v - timedelta(days=DIAS_KOMMO), tc.OPERADORES), os_info, notas, ini_v, fim_v, cots)
             except Exception as e:
                 print(f"⚠️ Validação via Kommo: {type(e).__name__}: {str(e)[:120]} (segue com as outras duas)")
         else:
@@ -368,6 +389,19 @@ def main() -> int:
         print(f"📊 lista: {len(ok)} vendas para validar (nas duas: {sum(1 for p in ok if p['validacao'] == 'ambos')} · só via Kommo: "
               f"{sum(1 for p in ok if p['validacao'] == 'kommo')} · com cartão do Kommo: {sum(1 for p in ok if p.get('lead_id'))}) · "
               f"R$ {sum(p['valor'] for p in ok):,.2f} · 🚫 proibido incluir: {len(pend) - len(ok)}")
+        por = defaultdict(lambda: [0, 0.0])
+        for p in ok:
+            por[(p["validacao"], p["operador_nome"])][0] += 1
+            por[(p["validacao"], p["operador_nome"])][1] += p["valor"]
+        for (va, op), (n, v) in sorted(por.items()):
+            print(f"   {va:9} · {op}: {n} venda(s) · R$ {v:,.2f}")
+        pd = defaultdict(int)
+        for p in ok:
+            pd[p["dia"]] += 1
+        print("   por dia da venda: " + " · ".join(f"{d[8:10]}/{d[5:7]} {n}" for d, n in sorted(pd.items())))
+        if c3.get("duas_operadoras"):
+            print(f"   💬 duas operadoras no mesmo cliente: {c3['duas_operadoras']} (resolvido pelo orçamento: {c3.get('desempate_orcamento', 0)},"
+                  f" o resto pela entrada mais antiga)")
         if DRY:
             print("TESTE: nada foi gravado."); return 0
         gravar(cli, seg["SUPABASE_SERVICE_KEY"], pend, resol)
