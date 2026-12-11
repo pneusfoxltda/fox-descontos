@@ -64,10 +64,37 @@
     await carregarScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
     const pronta = await prepararImagem(arquivo, binarizar);
     const r = await window.Tesseract.recognize(pronta || arquivo, "por");
-    return (r.data.lines || [])
-      .map(l => ({ t: String(l.text || "").replace(/\s+/g, " ").trim(), conf: l.confidence || 0, y: l.bbox.y0 }))
+    const linhas = (r.data.lines || [])
+      .map(l => ({ t: String(l.text || "").replace(/\s+/g, " ").trim(), conf: l.confidence || 0, y: l.bbox.y0, bbox: l.bbox }))
       .filter(l => l.t && l.conf >= 20)
       .sort((a, b) => a.y - b.y);
+    linhas.imagem = pronta;
+    return linhas;
+  }
+  // TI, 11/12/2026 (print do Kommo: "+55 69 92074-363" lido como 97074): o número sublinhado e pequeno engana a leitura.
+  // Lê de novo SÓ o pedaço do telefone, ampliado e só com números, e fica com essa leitura quando ela der um telefone válido.
+  async function telefoneDeNovo(linhas, alvo) {
+    try {
+      const l = linhas.find(x => telefonesDoTexto(x.t).includes(alvo));
+      if (!l || !linhas.imagem) return null;
+      const url = URL.createObjectURL(linhas.imagem);
+      let blob;
+      try {
+        const img = new Image(); img.src = url; await img.decode();
+        const b = l.bbox, m = 10, x0 = Math.max(0, b.x0 - m), y0 = Math.max(0, b.y0 - m), w = Math.min(img.width, b.x1 + m) - x0, h = Math.min(img.height, b.y1 + m) - y0;
+        const k = Math.max(1, Math.min(4, 120 / h));
+        const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, x0, y0, w, h, 0, 0, c.width, c.height);
+        blob = await new Promise(r => c.toBlob(r, "image/png"));
+      } finally { URL.revokeObjectURL(url); }
+      const wk = await window.Tesseract.createWorker("eng");
+      try {
+        await wk.setParameters({ tessedit_char_whitelist: "0123456789+-() ", tessedit_pageseg_mode: "7" });
+        const r = await wk.recognize(blob);
+        const t = telefonesDoTexto(String(r.data.text || ""));
+        return t[0] || null;
+      } finally { await wk.terminate(); }
+    } catch (e) { return null; }
   }
 
   // ══════════════════ Cliente: nome e telefone ══════════════════
@@ -94,7 +121,7 @@
     "remarketing estatisticas midia trackeamento agente disparos perdido organizacao recebeu mensagem produto produtos configuracoes " +
     "proximo agendamento nao sim hoje ontem online visto ultimo digitando clique dados rio branco porto velho manaus vilhena cacoal " +
     "ariquemes parintins xapuri matriz fox pneus pneu lead leads ia cliente nome email e-mail endereco cidade cpf cnpj cep entregue " +
-    "negociacao agendou ganha perdida etapa responsavel tarefa tarefas nota notas chat chats conversa").split(" "));
+    "negociacao agendou ganha perdida etapa responsavel tarefa tarefas nota notas chat chats conversa ro ac am follow-up follow up ji-parana ji parana jiparana cauto pvh vlh rs").split(" "));
   function nomeLimpo(t) {
     const s = String(t || "").replace(/^[^A-Za-zÀ-ú]+|[^A-Za-zÀ-ú]+$/g, "").replace(/\s+/g, " ").trim();
     if (!s || /\d|@/.test(s)) return null;
@@ -106,6 +133,19 @@
     if (p.some(w => PALAVRAS_TELA.has(N(w).replace(/[^a-z-]/g, "")))) return null;
     return s;
   }
+  // Loja do cartão do Kommo (campo "Lojas" e a etiqueta em cima: "Ji-Paraná - RO", "Porto Velho - RO", "Cauto Pvh - RO"…)
+  const LOJAS_TXT = [[/c\.?\s*auto\s*(pvh|porto\s*velho)|centro\s*automotivo\s*(pvh|porto)/, "C.AUTO PVH"], [/c\.?\s*auto\s*vlh|vilhena/, "C.AUTO VLH"],
+    [/ji\s*-?\s*parana|jipa/, "JI-PARANA"], [/cacoal/, "CACOAL"], [/ariquemes/, "ARIQUEMES"], [/rio\s*branco|xapuri/, "XAPURI"],
+    [/manaus|parintins/, "PARINTINS"], [/matriz|porto\s*velho/, "MATRIZ"]];
+  function lojaDoTexto(t) {
+    const s = N(t), conta = {};
+    LOJAS_TXT.forEach(([rx, l]) => { const m = s.match(new RegExp(rx.source, "g")); if (m) conta[l] = (conta[l] || 0) + m.length; });
+    if (conta["C.AUTO PVH"]) delete conta["MATRIZ"];   // "Cauto Porto Velho" não é a Matriz
+    const ks = Object.keys(conta).sort((a, b) => conta[b] - conta[a]);
+    return ks[0] || null;
+  }
+  const umaPalavra = linhas => linhas.slice(0, 2).map(l => String(l.t || "").replace(/^[^A-Za-zÀ-ú]+|[^A-Za-zÀ-ú]+$/g, "").trim())
+    .find(w => /^[A-ZÀ-Ú][A-Za-zÀ-ú]{2,20}$/.test(w) && (N(w) === "cliente" || !PALAVRAS_TELA.has(N(w)))) || null;
   function lerCliente(linhas) {
     const tels = [];
     linhas.forEach((l, i) => telefonesDoTexto(l.t).forEach(d => tels.push({ d, i, forte: /tel|fone|cel|whats|zap|\+\s*55/i.test(l.t) })));
@@ -119,10 +159,12 @@
     if (repetido) nome = repetido.nome;
     // 2º: o de cima (no Kommo o nome do cliente é a 1ª linha)
     else if (nomes.length && nomes[0].i <= 2) nome = nomes[0].nome;
-    // 3º: o mais perto acima do telefone
+    // 3º (TI, 11/12/2026): no Kommo o cartão pode se chamar só "Cliente" (uma palavra na 1ª linha)
+    else if (umaPalavra(linhas)) nome = umaPalavra(linhas);
+    // 4º: o mais perto acima do telefone
     else if (tel) { const ac = nomes.filter(x => x.i <= tel.i); nome = ac.length ? ac[ac.length - 1].nome : (nomes[0] || {}).nome || null; }
     else if (nomes.length) nome = nomes[0].nome;
-    return { nome, telefone: tel ? tel.d : null };
+    return { nome, telefone: tel ? tel.d : null, loja: lojaDoTexto(linhas.map(l => l.t).join("\n")) };
   }
 
   // ══════════════════ Produto: medida, descrição e preço ══════════════════
@@ -234,9 +276,11 @@
   // ── Print do cliente ──
   async function preencherCliente(c, origem) {
     if (!c.nome && !c.telefone) return false;
-    C().preencherCliente(c.nome || "", c.telefone || "");
+    C().preencherCliente(c.nome || "", c.telefone || "", c.loja || "");
+    const fixa = C().lojaFixa ? C().lojaFixa() : "";
+    const txLoja = !c.loja ? "" : !fixa ? " e a loja " + C().nomeLoja(c.loja) : fixa !== c.loja ? `\n⚠️ O print é da loja ${C().nomeLoja(c.loja)}, mas a cotação fica na sua loja (${C().nomeLoja(fixa)}).` : "";
     const falta = !c.nome ? "o nome" : !c.telefone ? "o telefone (com o DDD)" : "";
-    falar(`Preenchi${c.nome ? " o nome " + titulo(c.nome) : ""}${c.nome && c.telefone ? " e" : ""}${c.telefone ? " o telefone " + fone(c.telefone) : ""}${origem === "print" ? " (li do print)" : ""}. ✍️\n` +
+    falar(`Preenchi${c.nome ? " o nome " + titulo(c.nome) : ""}${c.nome && c.telefone ? (txLoja && !fixa ? "," : " e") : ""}${c.telefone ? " o telefone " + fone(c.telefone) : ""}${txLoja && !fixa ? txLoja : ""}${origem === "print" ? " (li do print)" : ""}. ✍️${txLoja && fixa ? txLoja : ""}\n` +
       (falta ? `Não consegui ler ${falta}: escreve na janela ou me manda aqui, tá?` : "Confere na janela e clique em Continuar (ou me diga \"continuar\")."),
       falta ? null : ["Continuar"]);
     return true;
@@ -323,6 +367,7 @@
         if (p2.length || c2.telefone) { linhas = l2; texto = t2; produtos = p2; cli = c2; }
       } catch (e) {}
     }
+    if (cli.telefone) { const t2 = await telefoneDeNovo(linhas, cli.telefone); if (t2 && t2 !== cli.telefone) cli.telefone = t2; }
     const est = F.estado();
     // Sem cotação aberta (ou com a janela do cliente aberta): é o print do cliente
     const ehCliente = (est === "inicio" || est === "cliente") ? (cli.telefone || cli.nome) : (cli.telefone && !produtos.length);

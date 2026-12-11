@@ -745,6 +745,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   ponte `window.FE_COT` no cotacao.html; evento `fe-cot` {tipo: cliente | itens}): ao abrir a **Nova** ela abre o chat e pede o print do cliente.
   **Print do cliente** (cartão do Kommo): nome = a linha que aparece 2 vezes (em cima e no contato) ou a 1ª linha; telefone do DDD em diante, sem o +55
   ("+55 61 98100-723" → 6198100723; `telefonesDoTexto`, ignora o "#nº do cartão"); preenche a janela e a pessoa clica em Continuar (ou chip).
+  **Loja e nome "Cliente" pelo print** (TI, 11/12/2026): a janela da Nova tem o campo **Loja** (`#f-loja`; vendedor = a loja do cadastro, travada); a Fernanda lê a loja do cartão (campo "Lojas"/etiqueta "Ji-Paraná - RO", `lojaDoTexto`: Porto Velho = MATRIZ, Cauto Pvh, Vilhena, Rio Branco = XAPURI, Manaus = PARINTINS) e escolhe; se a loja do vendedor for outra, avisa. Cartão com nome de uma palavra só na 1ª linha ("Cliente") vale como nome (`umaPalavra`). O telefone é lido de novo só no pedaço dele, ampliado e só com números (`telefoneDeNovo`; o sublinhado do Kommo fazia 92074 virar 97074).
   **Print do produto** (mensagem da IA do Kommo "⦿ 235/60R16 LISO MISTO H/T DESTINATION LE2 100V - FIRESTONE → de ~R$ 1.200,00~ por *R$ 1.062,00*"):
   um item por medida no print (vários prints ou vários pneus no mesmo print = vários itens); busca medida + marca → só medida → Exibir Todos;
   escolhe pela nota (palavras do print no nome/marca/cód. fabricação; +3 se tabela − 10% = preço do print); com dúvida mostra até 4 opções (chips ➕).
