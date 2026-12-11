@@ -90,7 +90,7 @@ def test_dias_para_importar():
 
 
 def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultima="2026-11-19", ja_na_lista=(),
-                    sql31=False, cot_loja="", perfis=(), ja_loja=()):
+                    sql31=False, cot_loja="", perfis=(), ja_loja=(), kommo_loja=()):
     reg = {"post_ligacoes": [], "patch": [], "hist": [], "rodadas": [], "logs": [], "divisao": 0, "nomes": [], "cot_execs": 0}
 
     def responder(req: httpx.Request):
@@ -107,6 +107,8 @@ def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultim
                 return httpx.Response(200, json=[]) if sql31 else httpx.Response(400, json={})
             if "/perfis?" in u:
                 return httpx.Response(200, json=list(perfis))
+            if "status=eq.agendou&origem=in.(loja,ligacao)" in u:
+                return httpx.Response(200, json=list(kommo_loja))
             if "origem=eq.loja&fora_controle=eq.false" in u:
                 return httpx.Response(200, json=list(ja_loja))
             if "/ligacoes_historico" in u:
@@ -270,6 +272,34 @@ def test_ja_na_lista_de_fora_da_equipe_sai():
     assert len(fc) == 1 and "id=in.(501)" in fc[0], fc
     assert ll.DETALHES["sairam_de_fora"] == 1
     assert any(isinstance(h, list) and h[0]["ligacao_id"] == 501 for h in reg["hist"])
+
+
+def test_kommo_so_vale_para_o_televendas():
+    """TI 11/12/2026: agendamento do Kommo é do televendas. Cotação da loja (e ligação não atendida) não sai da lista nem vira
+    Agendou por causa do Kommo; só a do televendas."""
+    agendados = {cv.chave_tel("69 98888-0003")}
+    cots = ll.cotacoes(ler(COT))
+    loja = [{**c, "origem": "loja"} for c in cots]
+    novas, motivos = ll.escolher_novas(loja, {}, agendados, set(), set())
+    assert "5003" in [c["cotacao"] for c in novas] and motivos["agendou"] == 0
+    novas_tv, m_tv = ll.escolher_novas(cots, {}, agendados, set(), set())
+    assert "5003" not in [c["cotacao"] for c in novas_tv] and m_tv["agendou"] == 1
+    abertas = [{"id": 1, "telefone": "69 98888-0003", "data_cotacao": "2026-11-18", "status": "pendente", "origem": "loja"},
+               {"id": 2, "telefone": "69 98888-0003", "data_cotacao": "2026-11-18", "status": "pendente", "origem": "ligacao"},
+               {"id": 3, "telefone": "69 98888-0003", "data_cotacao": "2026-11-18", "status": "agendou", "origem": "loja"},
+               {"id": 4, "telefone": "69 98888-0003", "data_cotacao": "2026-11-18", "status": "pendente", "origem": "televendas"}]
+    m = {x["id"]: x for x in ll.reconferir(abertas, {}, agendados, {cv.chave_tel("69 98888-0003"): date(2026, 12, 20)})}
+    assert set(m) == {4} and m[4]["status"] == "agendou"
+
+
+def test_agendado_pelo_kommo_na_loja_volta_para_pendente():
+    codigo, reg = _rodar_com_rede({"20/11/2026", "21/11/2026"}, sql31=True, perfis=PERFIS, kommo_loja=[{"id": 801}, {"id": 802}])
+    assert codigo == 0
+    volta = [(u, c) for u, c in reg["patch"] if c.get("status") == "pendente"]
+    assert len(volta) == 1 and "id=in.(801,802)" in volta[0][0] and volta[0][1]["agendado_para"] is None
+    assert volta[0][1]["status_por"].startswith("Robô")
+    assert ll.DETALHES["kommo_desfeitos"] == 2
+    assert any(isinstance(h, list) and h[0]["ligacao_id"] == 801 and "Kommo" in h[0]["obs"] for h in reg["hist"])
 
 
 def test_sem_sql31_nao_traz_cotacoes_da_loja():

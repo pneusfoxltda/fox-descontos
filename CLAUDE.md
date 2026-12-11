@@ -574,6 +574,20 @@ vendas para o televendas; `apps-script/` tem o do painel).
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
+- **Agendamento do Kommo só vale para o televendas** (TI, 11/12/2026; `usa_kommo` no `ligacoes_lojas.py`): cotação da loja e ligação não
+  atendida NÃO saem da lista nem viram "Agendou" pelo Kommo (nem a data da visita); só o "Agendou" que o próprio vendedor marcar. As que o robô
+  do Kommo já tinha marcado voltam para Pendente (passo 1a, `status_por` "Robô (Kommo)" → "Robô (Sistema)", histórico; 7 em 11/12/2026).
+- **🅱️ Plano B quando o BI não atualiza** (TI, 11/12/2026: o BI 782403 parou e as cotações de 09 e 10/12 não entraram; `cotacoes_movere.py`,
+  chamado pelo `ligacoes_lojas.py`, sem SQL novo): nos dias fechados (D+1 6h) de seg–sáb em que o BI trouxe menos de 400 cotações das lojas
+  (`LIMIAR_BI`), o robô conta as cotações na **API do Movere** (`ConsultaOrcamentos` **status 5 = cotação**, as 8 lojas); se a API tiver mais
+  que 125% do BI + 20 (`dias_incompletos`), as cotações que faltam vêm do Movere: nº, loja, dia, vendedor (`comercial.nomevendedor` = a coluna
+  "Vendedor" do BI), valor e medida pela API; **telefone e nome pela Rotina 11** (Relatório de Ordens de Serviços, Exibir = Cotação: POST
+  `/foxpneus/rot.mvc/RelatorioDeOrdensDeServicosDoFastCheckup/Emitir` com `ConsiderarOrdensDeServicos: "cotacao"` e GET `.../Baixar` = PDF, lido
+  pela posição das colunas com pdfplumber; o telefone digitado na cotação vem junto do nome) e, se o cliente tem cadastro (vem o código no
+  lugar), o telefone do cadastro na API. Sem telefone fica fora. Depois segue igual ao BI (quem cotou, divisão, comprou, Kommo). Conferido em
+  08/12/2026: 761 cotações das 8 lojas na API = Rotina 11; das 714 também no BI, telefone igual em 618 + 88 pelo cadastro, vendedor igual em 711.
+  Se a API ou a Rotina 11 falharem, segue só com o BI. O navegador só é instalado quando o plano B precisa. Monitor: `detalhes.plano_b`.
+  Testes: `python tests/test_cotacoes_movere.py`.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
 - **As planilhas do Google (Apps Script) continuam funcionando** — decisão do TI.
@@ -918,6 +932,19 @@ vendas para o televendas; `apps-script/` tem o do painel).
   08/12/2026: "já passou por ela"; `cruzar_codigo`, `ref_os/ref_nota/ref_dia/ref_loja`); código usado por mais de 5 telefones (consumidor final) e
   "0"/"1" ficam fora. Nas duas → vale quem vendeu primeiro, marcada "ambos" (`juntar`). O orçamento de outro vendedor que FOI usado = a O.S. já tem
   operador → pula. Venda com operador (qualquer um) → sempre pula; o robô da 348 confere de novo na tela antes de alterar.
+  **💬 Validação via sistema Kommo** (TI, 11/12/2026; SQL **`60_validacao_kommo.sql`**: `lead_id`, `lead_dia`, `validacao` = 'kommo'; rodado): o
+  cliente entrou no Kommo (Funil Principal, data de criação do cartão; fora as etapas de disparo) e comprou na loja em até **60 dias** (`DIAS_KOMMO`)
+  → a operadora **responsável pelo cartão** (`responsible_user_id` → `/users` → `OPERADORES` por `casar_nome`); **duas operadoras** (TI, 11/12/2026): vale a
+  que FEZ O ORÇAMENTO (cotação do televendas pelo telefone até o dia da venda), senão a que recebeu o cliente PRIMEIRO (cartão mais antigo)
+  (`cruzar_kommo`, `ler_kommo`). Conferência de outro período à mão: entrada `vendas_desde` (dd/mm/aaaa) do workflow; a tela mostra o mês todo
+  (`inicioLista`: dia 1º ou 7 dias atrás, o que vier antes). Conferência de 01 a 11/12/2026 (teste): 371 vendas batem, 318 já com operador,
+  36 para validar (R$ 43.716,27), 17 proibidas, nenhum caso de duas operadoras.
+  **Coluna "Cliente"** (TI, 11/12/2026; SQL **`61_validacao_cliente.sql`**, `validacao_televendas.cliente`): o nome do cliente da nota de venda
+  (`razaosocial`/`nome` da API) em todas as abas, depois do dia da venda. Só o admin lê a tabela; o registro público do robô continua só com contagens. Só entra como 'kommo' a venda que as outras duas não acharam; se acharam, a linha ganha o
+  `lead_id` (operadora continua a delas). Mesmas regras (já com operador, proibido incluir) e o robô da 348 lança igual. Tela: 3ª aba "💬 Validação
+  via sistema Kommo (atendimento → venda concluída na loja)" com "Entrou no Kommo" e **🔗 cartão Nº** (abre o atendimento); nas outras abas o link
+  aparece embaixo da referência. Segredo `KOMMO_TOKEN` no validacao-televendas.yml. 1º teste (11/12/2026): 28.722 cartões desde 06/10 (28.701 com
+  operadora responsável), 209 vendas batem, 172 já com operador, **30 para validar (R$ 35.548,88)**, 7 proibidas.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;

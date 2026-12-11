@@ -39,6 +39,7 @@ from datetime import date, datetime, timedelta, timezone
 import re as _re
 
 import httpx
+from urllib.parse import quote
 
 import conferir_vendas_movere as cv   # login/relatórios do Analytics e utilidades
 
@@ -264,6 +265,12 @@ def comprou_desde(tel: str, desde: date, vendas: dict):
 
 
 # ── Regras (testáveis sem rede) ───────────────────────────────────────────────
+def usa_kommo(c: dict) -> bool:
+    """O agendamento do Kommo é do televendas (TI, 11/12/2026): só vale para as cotações do televendas. Nas da loja
+    (e nas ligações não atendidas) só conta o "Agendou" que o próprio vendedor marcar."""
+    return (c.get("origem") or "televendas") == "televendas"
+
+
 def escolher_novas(cots: list, vendas: dict, agendados: set, ja_existem: set, tel_abertos: set, cot_vendidas: set = frozenset()):
     """Decide quais cotações entram na lista. Devolve (novas, contagem dos motivos).
     cot_vendidas = nº das cotações que já viraram O.S. com nota de venda (API do Movere): não entram."""
@@ -280,7 +287,7 @@ def escolher_novas(cots: list, vendas: dict, agendados: set, ja_existem: set, te
         if c["cotacao"] in cot_vendidas or comprou_desde(c["telefone"], c["data"], vendas):
             motivos["comprou"] += 1
             continue
-        if chaves & agendados:
+        if usa_kommo(c) and chaves & agendados:
             motivos["agendou"] += 1
             continue
         if chaves and (chaves & vistos or chaves & tel_abertos):
@@ -362,10 +369,10 @@ def reconferir(abertas: list, vendas: dict, agendados: set, datas: dict = None) 
     datas, mudancas = datas or {}, []
     for l in abertas:
         dia = comprou_desde(l.get("telefone"), date.fromisoformat(l["data_cotacao"]), vendas)
-        quando = data_kommo(l.get("telefone"), datas)
+        quando = data_kommo(l.get("telefone"), datas) if usa_kommo(l) else None
         if dia:
             mudancas.append({"id": l["id"], "status": STATUS_COMPROU, "comprou_em": dia.isoformat(), "quem": ROBO_MOVERE})
-        elif l["status"] in SEM_CONTATO and cv.chaves_tel(l.get("telefone")) & agendados:
+        elif usa_kommo(l) and l["status"] in SEM_CONTATO and cv.chaves_tel(l.get("telefone")) & agendados:
             m = {"id": l["id"], "status": "agendou", "quem": ROBO_KOMMO}
             if quando:
                 m["agendado_para"] = quando.isoformat()
@@ -475,6 +482,7 @@ def main() -> int:
         ultima = date.fromisoformat(ult[0]["data_cotacao"]) if ult else None
         desde = (hoje - timedelta(days=DIAS_RECONFERIR)).isoformat()
         abertas = sb_get(cli, chave, "ligacoes?select=id,cotacao,telefone,tel_chave,data_cotacao,status,agendado_para" + (",medida" if tem_medida else "") +
+                                     (",origem" if tem_origem else "") +
                                      f"&status=in.({','.join(ABERTOS)})&data_cotacao=gte.{desde}&limit=10000")
         # Cotações já na lista sem a medida (últimos 7 dias): completar com o relatório
         sem_medida = [l for l in abertas if tem_medida and not l.get("medida")
@@ -538,8 +546,20 @@ def main() -> int:
                                                            filtro_dias([uris_vendas[d] for d in dias_cot]))), todas_cots)
             print(f"🏪 Cotações dos vendedores das lojas: {len(cots_loja)}")
         DETALHES.update(cotacoes_loja=len(cots_loja))
+        # Plano B (TI, 11/12/2026): o BI não atualizou (ou veio pela metade) → as cotações das lojas vêm direto do Movere
+        # (API + Rotina 11). Só nos dias em que o BI tem bem menos que o Movere; nunca derruba a rodada.
+        fechados = sorted({d for d in dias + revisar if d >= INICIO_LOJA and
+                           agora >= datetime(d.year, d.month, d.day) + timedelta(days=1, hours=HORA_MIN_IMPORTAR)})
+        dias_b = []
+        if tem_origem and fechados:
+            import cotacoes_movere as cm
+            reserva, dias_b = cm.plano_b(fechados, cots_loja, medida_de)
+            if dias_b:
+                cots_loja = cots_loja + reserva
+                prontos = sorted(set(prontos) | set(dias_b))
+            DETALHES.update(plano_b=dict(cm.ESTADO) or None)
         # Dia novo sem nenhuma cotação: ainda não chegou (fica para a próxima rodada; às 18h vira aviso)
-        com_dados = {c["data"] for c in todas_cots}
+        com_dados = {c["data"] for c in todas_cots} | set(dias_b)
         vazios = [d for d in prontos if d in dias and d not in com_dados]
         if vazios:
             print(f"⏳ Sem nenhuma cotação ainda em {', '.join(d.strftime('%d/%m') for d in vazios)}: importo na próxima rodada.")
@@ -636,6 +656,26 @@ def main() -> int:
                 if r.status_code >= 300:
                     print(f"⚠️ Não gravei os nomes do Movere ({r.status_code})")
             DETALHES.update(nomes_movere=len(nomes), nomes_sem_ligacao=sum(1 for n in nomes.values() if not n["perfil_id"]))
+
+        # 1a) Agendado pelo Kommo (televendas) numa cotação da loja ou ligação não atendida volta para Pendente: na loja só vale o
+        #     "Agendou" que o próprio vendedor marcar (TI, 11/12/2026). Idempotente: só pega o que o robô do Kommo marcou.
+        if tem_origem:
+            try:
+                kommo = sb_get(cli, chave, "ligacoes?select=id&status=eq.agendou&origem=in.(loja,ligacao)"
+                                           f"&status_por=eq.{quote(ROBO_KOMMO)}&limit=20000")
+                agora_k = datetime.now(timezone.utc).isoformat()
+                for i in range(0, 0 if dry else len(kommo), 100):
+                    ids = ",".join(str(l["id"]) for l in kommo[i:i + 100])
+                    cli.patch(f"{cv.SUPABASE_URL}/rest/v1/ligacoes?id=in.({ids})", headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}),
+                              json={"status": "pendente", "agendado_para": None, "status_em": agora_k, "status_por": "Robô (Sistema)"}).raise_for_status()
+                    cli.post(f"{cv.SUPABASE_URL}/rest/v1/ligacoes_historico", headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}),
+                             json=[{"ligacao_id": l["id"], "quem": "Robô (Sistema)", "status": "pendente",
+                                    "obs": "Agendamento do televendas (Kommo) não vale na loja: voltou para Pendente"} for l in kommo[i:i + 100]])
+                if kommo:
+                    print(f"↩️ Voltaram para Pendente (agendados pelo Kommo, não pela loja): {len(kommo)}" + (" (teste, nada gravado)" if dry else ""))
+                DETALHES.update(kommo_desfeitos=len(kommo))
+            except Exception as e:
+                print(f"⚠️ Não desfiz os agendados do Kommo nas cotações da loja ({type(e).__name__})")
 
         # 1b) Já na lista: cotação da loja de quem não é vendedor nem gerente da loja sai (fora_controle; o trabalho feito
         #     continua no Dashboard). TI, 03/12/2026.
