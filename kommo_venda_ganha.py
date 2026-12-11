@@ -123,19 +123,39 @@ def escolher(cartoes: list, dia: date):
     return max(lista, key=lambda l: l.get("created_at") or 0) if lista else (cartoes[0] if cartoes else None)
 
 
-def sem_resposta(k, lead_id: int):
-    """A última mensagem da conversa do cartão é do CLIENTE (ninguém respondeu)? → data/hora dela, ou None.
-    Pelos eventos do cartão (incoming_chat_message / outgoing_chat_message), sem ler o texto. Não deu para conferir → trata como
-    sem resposta (é mais seguro não fechar)."""
-    try:
-        d = k.pedir("GET", f"/events?filter%5Bentity%5D=lead&filter%5Bentity_id%5D%5B%5D={lead_id}"
-                           "&filter%5Btype%5D%5B%5D=incoming_chat_message&filter%5Btype%5D%5B%5D=outgoing_chat_message&limit=20")
-    except Exception:
-        return datetime.now(cv.TZ_LOJA)
-    evs = sorted((d or {}).get("_embedded", {}).get("events", []), key=lambda e: e.get("created_at") or 0)
-    if not evs or evs[-1].get("type") != "incoming_chat_message":
-        return None
-    return datetime.fromtimestamp(int(evs[-1]["created_at"]), cv.TZ_LOJA)
+class Conversas:
+    """Quem falou por último na conversa do cartão (TI, 11/12/2026). Os eventos do cartão NÃO trazem as mensagens do chat (conferido
+    11/12/2026), então lê pelo histórico de conversas (KOMMO_TOKEN_CHATS, o mesmo da Seção 12): as conversas mexidas nos últimos 7 dias
+    → {cartão: [conversas]} e, só para os cartões das vendas, as mensagens. Sem o segredo ou se der erro: "não deu para conferir"."""
+    def __init__(self, token: str, dias: int = 7):
+        self.ok, self.por_lead, self.ch = False, {}, None
+        if not token:
+            return
+        try:
+            import time as _t
+            import mercado_conversas as mc
+            self.ch = mc.Chats(token)
+            for tid, lid, _ in self.ch.conversas(int(_t.time()) - dias * 86400):
+                self.por_lead.setdefault(lid, []).append(tid)
+            self.ok = True
+            print(f"💬 Conversas do Kommo dos últimos {dias} dias: {sum(len(v) for v in self.por_lead.values())} (de {len(self.por_lead)} cartões)")
+        except Exception as e:
+            print(f"⚠️ Não li as conversas do Kommo ({type(e).__name__}): cliente com mensagem não é conferido (não fecho ninguém sem ver)")
+
+    def sem_resposta(self, lead_id: int):
+        """A última mensagem da conversa é do CLIENTE? → data/hora dela; senão None. Não deu para conferir → agora (não fecha)."""
+        if not self.ok:
+            return datetime.now(cv.TZ_LOJA)
+        msgs = []
+        try:
+            for tid in self.por_lead.get(lead_id, []):
+                msgs += self.ch.mensagens(tid)
+        except Exception:
+            return datetime.now(cv.TZ_LOJA)
+        if not msgs:
+            return None
+        ult = max(msgs, key=lambda m: m["em"])
+        return datetime.fromtimestamp(ult["em"], cv.TZ_LOJA) if ult["cliente"] else None
 
 
 def tarefa(k, lead: dict, dia: date, nota) -> None:
@@ -176,8 +196,10 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
     if linhas is None:
         return {}
     k = im.Kommo(cli, token)
+    import os as _os
+    conv = Conversas(_os.environ.get("KOMMO_TOKEN_CHATS", "").strip()) if linhas else None
     cont = {"vendas": len(linhas), "ok": 0, "ja_tinha": 0, "aguardando": 0, "aviso": 0, "sem_cartao": 0, "sem_telefone": 0}
-    feitos = 0
+    feitos, sim = 0, {}
     for l in linhas:
         if modo == "um" and feitos >= 1:
             break
@@ -191,13 +213,16 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
                 continue
             cards = cartoes_por_telefone(k, tels)
         lead = escolher(cards, dia)
+        if lead and lead["id"] in sim:                                      # teste: o que já "gravaria" neste cartão nesta rodada
+            lead = dict(lead, custom_fields_values=(lead.get("custom_fields_values") or []) + sim[lead["id"]]["campos"],
+                        status_id=sim[lead["id"]].get("status_id", lead.get("status_id")))
         if not lead:
             cont["sem_cartao"] += 1
             if modo != "teste":
                 marcar(cli, chave, l, None, "cliente não encontrado no Kommo")
             continue
         # ⏳ cliente esperando resposta: não fecha (só depois da resposta ou do prazo)
-        pend = sem_resposta(k, lead["id"]) if lead.get("status_id") != GANHA else None
+        pend = conv.sem_resposta(lead["id"]) if lead.get("status_id") != GANHA else None
         prazo = (datetime.now(cv.TZ_LOJA).date() - dia).days >= PRAZO_DIAS
         fechar = not pend or prazo
         patch, sit = plano(lead, dia, l["valor"], fechar)
@@ -215,6 +240,11 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
         cont["aguardando" if not fechar else sit] += 1
         print(f"   {'TESTE ' if modo == 'teste' else ''}cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']} · {dia:%d/%m}: {acao}")
         if modo == "teste":
+            if patch:
+                m = sim.setdefault(lead["id"], {"campos": []})
+                m["campos"] += patch.get("custom_fields_values") or []
+                if patch.get("status_id"):
+                    m["status_id"] = patch["status_id"]
             continue
         if patch:
             k.pedir("PATCH", "/leads", json=[patch])

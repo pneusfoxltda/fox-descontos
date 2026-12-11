@@ -951,7 +951,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   último até a venda (`/contacts?query=` → leads); etapa **🟢VENDA GANHA** (142) com `closed_at` = dia da venda; data no 1º campo vazio de
   **1ª … 6ª Venda** (813604, 813606, 813608, 813610, 813612, 813614; a data já estar = não repete; as 6 cheias = aviso); **"Venda" (price) = valor da
   ÚLTIMA compra sem centavos** (1200,50 → 1200). Outro funil: não mexe (aviso). **⏳ Cliente sem resposta** (TI: fechar tira o cliente da tela da
-  operadora): última mensagem do cartão é do cliente (`/events` incoming/outgoing_chat_message) → grava data e valor, NÃO fecha, cria **tarefa no
+  operadora): última mensagem da conversa do cartão é do cliente (os `/events` do cartão NÃO trazem o chat, conferido 11/12/2026: lê `/talks` dos últimos 7 dias → cartão e `/talks/{id}/messages`, `KOMMO_TOKEN_CHATS`; sem conseguir ler = não fecha) → grava data e valor, NÃO fecha, cria **tarefa no
   Kommo** para a operadora responsável e marca "aguardando"; fecha quando responderem ou **2 dias** depois da compra (`PRAZO_DIAS`). Modo pela entrada
   `kommo_venda` do workflow (env `KOMMO_VENDA`): **teste** (padrão, só mostra) · um · sim. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
   lista dos ⏳ sem resposta com cliente, operadora, 🔗 cartão e "fecha sozinho em dd/mm", e os avisos) e a linha do Kommo na Situação de cada venda.
