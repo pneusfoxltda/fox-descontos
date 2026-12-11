@@ -47,9 +47,9 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .campo select{border:none;background:transparent;font-size:13px;font-weight:600;color:var(--fx-tx,#1a2332);width:100%}
 /* grade */
 .tab-wrap{margin-top:12px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;font-size:12px;font-weight:700;padding:8px 10px;background:var(--fx-s2,#f1f5f9);border-bottom:2px solid var(--fx-bd,#cbd5e1);white-space:nowrap}
-td{padding:7px 10px;border-bottom:1px solid var(--fx-bd,#eef2f7);vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:13px;font-weight:700;padding:8px 10px;background:var(--fx-s2,#f1f5f9);border-bottom:2px solid var(--fx-bd,#cbd5e1);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--fx-bd,#eef2f7);vertical-align:middle}
 th.n,td.n{text-align:right;white-space:nowrap}th.c,td.c{text-align:center}
 td.tot{font-weight:800;white-space:nowrap}
 .qtd{white-space:nowrap}
@@ -59,13 +59,28 @@ td.tot{font-weight:800;white-space:nowrap}
 .id{width:70px;text-align:right;padding:3px 6px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;font-size:13px}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
 .vazio{padding:28px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
-.rodape{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin-top:14px}
-.pag{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pag-valor{margin-left:14px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;padding:6px 12px;font-size:13px;color:var(--fx-tx3,#64748b);background:var(--fx-s2,#f8fafc)}.pag-valor b{font-size:18px;color:var(--fx-tx,#1a2332)}
-.pag .cif{font-size:28px;color:var(--fx-tx3,#94a3b8);font-weight:800;margin-right:4px}
-.pag select{font-size:13px;padding:7px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:6px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
-.total{font-size:15px;text-align:right}.total b{display:block;font-size:26px;font-weight:800}
-.total small{color:var(--fx-tx3,#64748b);font-size:12px}
+/* pagamento (maior e mais claro) */
+.pg{margin-top:16px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:18px 20px}
+.pg-tit{font-size:18px;font-weight:800;margin-bottom:12px}
+.pg-formas{display:flex;gap:10px;flex-wrap:wrap}
+.pg-formas button{flex:1;min-width:140px;padding:14px 12px;font-size:16px;font-weight:700;border-radius:10px;cursor:pointer;border:2px solid var(--fx-bd,#cbd5e1);background:var(--fx-s2,#f8fafc);color:var(--fx-tx,#1a2332)}
+.pg-formas button.on{border-color:var(--fx-ac,#CC1F1F);background:var(--fx-acbg,#fdecec);color:var(--fx-ac,#CC1F1F)}
+.pg-parc{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.pg-parc label{font-size:16px;font-weight:700}
+.pg-parc select{font-size:18px;font-weight:700;padding:10px 12px;border:2px solid var(--fx-ac,#CC1F1F);border-radius:10px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332);min-width:260px}
+.pg-dica{font-size:13px;color:var(--fx-tx3,#64748b)}
+.pg-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.pg-box{border:1px solid var(--fx-bd,#e2e8f0);border-radius:10px;padding:12px 14px;background:var(--fx-s2,#f8fafc)}
+.pg-box small{display:block;font-size:13px;font-weight:700;text-transform:uppercase;color:var(--fx-tx3,#64748b);letter-spacing:.3px}
+.pg-box b{display:block;font-size:24px;font-weight:800;margin-top:4px}
+.pg-box span{display:block;font-size:13px;color:var(--fx-tx3,#64748b);margin-top:4px}
+.pg-box.vista{border:2px solid #16a34a;background:var(--fx-okbg,#ecfdf5)}.pg-box.vista b{color:#15803d}
+.pg-box.cartao{border:2px solid var(--fx-ac,#CC1F1F);background:var(--fx-acbg,#fdecec)}.pg-box.cartao b{color:var(--fx-ac,#CC1F1F)}
+.pg-final{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:2px dashed var(--fx-bd,#e2e8f0)}
+.pg-valor small{display:block;font-size:15px;font-weight:700;color:var(--fx-tx3,#64748b)}
+.pg-valor b{display:block;font-size:38px;font-weight:900;line-height:1.1}
+.pg-valor span{display:block;font-size:15px;font-weight:700;color:var(--fx-ac,#CC1F1F);margin-top:2px}
+.bt-gerar{font-size:18px;padding:16px 30px;border-radius:10px}
 /* janelas */
 .fundo{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow:auto}
 .janela{background:var(--fx-s1,#fff);color:var(--fx-tx,#1a2332);border-radius:10px;width:100%;max-width:440px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
@@ -172,14 +187,22 @@ table.res .fab{font-size:11px;font-weight:700;color:var(--fx-tx3,#475569)}
       <table><thead><tr><th class="n">Cód</th><th>Descrição</th><th>Marca</th><th>Cód. Fabricação</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.Unit</th><th class="n">Preço Total</th><th class="c">Foto</th><th></th></tr></thead>
       <tbody id="grade"></tbody></table>
     </div>
-    <div class="rodape">
-      <div class="pag">
-        <span class="cif">$</span>
-        <select id="p-forma"></select> - <select id="p-parc"></select>
-        <span class="pag-valor">$ <b id="p-valor">0,00</b></span>
-        <button class="bt-red" id="bt-gerar" style="margin-left:auto" title="Gera o PDF da cotação com a forma de pagamento escolhida">✔ Gerar cotação rápida</button>
+    <!-- Pagamento (TI, 11/12/2026: maior e mais claro para os vendedores): forma em botões, parcelas, à vista × parcelado e o valor final -->
+    <div class="pg" id="pg">
+      <div class="pg-tit">💳 Como o cliente vai pagar?</div>
+      <div class="pg-formas" id="p-formas"></div>
+      <div class="pg-parc" id="p-parc-box"><label for="p-parc">Em quantas vezes no cartão?</label><select id="p-parc"></select>
+        <span class="pg-dica">Até 4x sem acréscimo. A partir de 5x o cartão tem acréscimo.</span></div>
+      <div class="pg-res">
+        <div class="pg-box"><small>Preço de tabela (à vista)</small><b id="r-cheio">R$ 0,00</b><span id="r-qtd"></span></div>
+        <div class="pg-box"><small>Desconto</small><b id="r-desc">R$ 0,00</b><span id="r-desc-s"></span></div>
+        <div class="pg-box vista"><small>À vista</small><b id="r-vista">R$ 0,00</b><span>Dinheiro, Pix, débito ou cartão até 4x</span></div>
+        <div class="pg-box cartao" id="r-parc-box"><small id="r-parc-tit">Parcelado</small><b id="r-parc">R$ 0,00</b><span id="r-parc-s"></span></div>
       </div>
-      <div class="total"><small id="t-desc" style="display:block"></small>Valor Total<b id="t-total">R$ 0,00</b><small id="t-pago" style="display:block;color:var(--fx-ac,#CC1F1F);font-weight:700"></small></div>
+      <div class="pg-final">
+        <div class="pg-valor"><small id="t-rot">Valor da cotação</small><b id="t-total">R$ 0,00</b><span id="t-pago"></span></div>
+        <button class="bt-red bt-gerar" id="bt-gerar" title="Gera o PDF da cotação com a forma de pagamento escolhida">✔ Gerar cotação rápida (PDF)</button>
+      </div>
     </div>
   </div>
 </div>
@@ -291,35 +314,66 @@ sb.auth.getSession().then(({data}) => entrar(data.session));
 const chaveCot = () => "cotacao_rapida_" + (PERFIL ? PERFIL.id : "");
 function carregarCot() { try { const c = JSON.parse(localStorage.getItem(chaveCot()) || "null"); COT = c && c.cliente && Array.isArray(c.itens) ? c : null; } catch (e) { COT = null; } }
 function salvarCot() { try { COT ? localStorage.setItem(chaveCot(), JSON.stringify(COT)) : localStorage.removeItem(chaveCot()); } catch (e) {} agendarBanco(); }
-let SEM_BANCO = false, T_BANCO = null, FILA = Promise.resolve();
+let SEM_BANCO = false, T_BANCO = null, T_DENOVO = null, FILA = Promise.resolve();
 const semTabela = e => e && (e.code === "42P01" || e.code === "PGRST205" || /cotacoes_rapidas/.test(e.message || ""));
-function mostrarSalvo(txt, erro) { const el = $("c-salvo"); if (!el) return; el.textContent = txt; el.className = "salvo" + (erro ? " er" : ""); }
+function mostrarSalvo(txt, erro, detalhe) { const el = $("c-salvo"); if (!el) return; el.textContent = txt; el.title = detalhe || ""; el.className = "salvo" + (erro ? " er" : ""); }
 function mostrarNumero() { $("c-num").textContent = COT && COT.numero ? "Cotação nº " + COT.numero + " ·" : ""; }
+// Cópias ainda não salvas no banco (por nº da cotação): ao abrir a mesma cotação de novo, vale a cópia daqui (não perde os itens).
+const chavePend = () => "cotacao_pendente_" + (PERFIL ? PERFIL.id : "");
+function pendentes() { try { return JSON.parse(localStorage.getItem(chavePend()) || "{}") || {}; } catch (e) { return {}; } }
+function marcarPendente(c, sim) {
+  if (!c || !c.numero) return;
+  const p = pendentes();
+  if (sim) p[c.numero] = Object.assign({}, c, {_pend: Date.now()}); else delete p[c.numero];
+  try { localStorage.setItem(chavePend(), JSON.stringify(p)); } catch (e) {}
+}
+// A fila nunca trava: um erro numa gravação não impede as próximas
+function enfileirar(c) { FILA = FILA.then(() => salvarBanco(c)).catch(e => { mostrarSalvo("⚠️ Não salvou no banco. Tentando de novo…", true, String(e && e.message || e)); denovo(c); }); }
 function agendarBanco() {
   if (!COT || SEM_BANCO) return;
   clearTimeout(T_BANCO); mostrarSalvo("salvando…");
   const c = COT;
-  T_BANCO = setTimeout(() => { T_BANCO = null; FILA = FILA.then(() => salvarBanco(c)); }, 700);
+  T_BANCO = setTimeout(() => { T_BANCO = null; enfileirar(c); }, 700);
 }
 // Salva já o que estava esperando (antes de trocar de cotação)
-function salvarAgora() { if (T_BANCO && COT && !SEM_BANCO) { clearTimeout(T_BANCO); T_BANCO = null; const c = COT; FILA = FILA.then(() => salvarBanco(c)); } }
+function salvarAgora() { if (T_BANCO && COT && !SEM_BANCO) { clearTimeout(T_BANCO); T_BANCO = null; enfileirar(COT); } }
+// Deu erro: tenta de novo sozinho (5 s, 15 s, 30 s, depois a cada 1 min), enquanto a cotação estiver aberta
+let TENTATIVA = 0;
+function denovo(c) {
+  clearTimeout(T_DENOVO);
+  if (c !== COT) return;
+  const ms = [5000, 15000, 30000][TENTATIVA] || 60000; TENTATIVA++;
+  T_DENOVO = setTimeout(() => { if (c === COT && !T_BANCO) enfileirar(c); }, ms);
+}
+const totalDe = c => c.itens.reduce((s, i) => s + r2(r2(i.preco * i.qtd * (1 - i.desc_pct / 100)) * (1 + ACRESC(c.parc || 1) / 100)), 0);
 async function salvarBanco(c) {
   if (!c || SEM_BANCO) return;
   // Quem criou fica (vendedor_nome só vai na criação); quem continua a cotação da loja não troca o nome
   const linha = {loja: c.loja || LOJA || null, cliente: c.cliente, telefone: c.telefone,
-    dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalPago(c.parc || 1))};
-  let r;
-  if (c.numero) r = await sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero");
-  else r = await sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
+    dados: {itens: c.itens, forma: c.forma, parc: c.parc}, total: r2(totalDe(c))};
+  const ir = () => c.numero
+    ? sb.from("cotacoes_rapidas").update(linha).eq("numero", c.numero).select("numero")
+    : sb.from("cotacoes_rapidas").insert(Object.assign({criado_em: c.criado_em, vendedor_nome: nomeVend()}, linha)).select("numero");
+  let r = await ir();
+  // Login vencido (computador ficou parado): renova e tenta de novo na hora
+  if (r.error && /jwt|token|401|PGRST30/i.test((r.error.code || "") + " " + (r.error.message || ""))) {
+    try { await sb.auth.refreshSession(); } catch (e) {}
+    r = await ir();
+  }
   if (r.error) {
     if (semTabela(r.error)) { SEM_BANCO = true; mostrarSalvo("Guardada só neste navegador"); return; }
-    mostrarSalvo("⚠️ Não salvou no banco (tenta de novo na próxima mudança)", true); return;
+    marcarPendente(c, true);
+    if (c === COT) { mostrarSalvo("⚠️ Não salvou no banco ainda (os itens ficam guardados neste computador). Tentando de novo… [" + String(r.error.code || r.error.status || "?").slice(0, 12) + ": " + String(r.error.message || "").slice(0, 60) + "]", true, (r.error.code || "") + " " + (r.error.message || "")); denovo(c); }
+    return;
   }
   const n = r.data && r.data[0] && r.data[0].numero;
-  if (!n) { mostrarSalvo("⚠️ Não salvou no banco", true); return; }
-  if (!c.numero) { c.numero = n; try { localStorage.setItem(chaveCot(), JSON.stringify(c)); } catch (e) {} }
-  if (c === COT) { mostrarNumero(); mostrarSalvo("✔ Salva"); }
+  if (!n) { marcarPendente(c, true); if (c === COT) { mostrarSalvo("⚠️ Não salvou no banco (sem permissão nesta cotação?). Tentando de novo…", true); denovo(c); } return; }
+  if (!c.numero) c.numero = n;
+  marcarPendente(c, false); TENTATIVA = 0;
+  if (c === COT) { try { localStorage.setItem(chaveCot(), JSON.stringify(c)); } catch (e) {} mostrarNumero(); mostrarSalvo("✔ Salva"); }
 }
+// Ao fechar a aba com mudança esperando, grava já
+window.addEventListener("pagehide", salvarAgora);
 
 // ── Buscar cotação já feita (nome, telefone ou nº) ──
 async function listarCot() {
@@ -344,10 +398,13 @@ $("b-cot").addEventListener("keydown", e => { if (e.key === "Enter") listarCot()
 $("lista-cot").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-i]"); if (!tr) return;
   salvarAgora();
-  const c = LISTA[+tr.dataset.i], d = c.dados || {};
+  const c = LISTA[+tr.dataset.i], d = c.dados || {}, pend = pendentes()[c.numero];
   COT = {numero: c.numero, vendedor_nome: c.vendedor_nome || "", cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
+  // Mudança feita aqui que não chegou ao banco: vale a cópia deste computador (e grava de novo)
+  if (pend && Array.isArray(pend.itens)) { delete pend._pend; COT = Object.assign(COT, pend); }
   try { localStorage.setItem(chaveCot(), JSON.stringify(COT)); } catch (e) {}
-  abrirCot(); mostrarSalvo("✔ Salva");
+  TENTATIVA = 0; abrirCot();
+  if (pend) salvarCot(); else mostrarSalvo("✔ Salva");
 });
 
 function mostrarInicio() {
@@ -356,6 +413,8 @@ function mostrarInicio() {
   listarCot();
 }
 const lojaCot = () => (COT && COT.loja) || LOJA;
+// Quem não tem loja no cadastro (admin, gerente de todas) começa com a última loja que escolheu; o vendedor já vem com a loja dele
+const lojaLembrada = () => { try { const l = localStorage.getItem("cotacao_loja_escolhida") || ""; return LOJA_INFO[l] ? l : ""; } catch (e) { return ""; } };
 const nomeVend = () => String((PERFIL && PERFIL.nome) || "").toUpperCase();
 // Vendedor da cotação = quem CRIOU (cotação da loja aberta por outra pessoa continua com o nome de quem criou)
 const vendCot = () => String((COT && COT.vendedor_nome) || nomeVend()).toUpperCase();
@@ -388,7 +447,7 @@ $("bt-cli-ok").onclick = () => {
   const erro = !nome || nome.length < 2 ? "Escreva o nome do cliente." : (tel.length < 10 || tel.length > 13) ? "Escreva o telefone com o DDD (10 ou 11 números)." : "";
   if (erro) { $("f-erro").textContent = erro; $("f-erro").style.display = "block"; return; }
   if (editando) { COT.cliente = nome.toUpperCase(); COT.telefone = tel; }
-  else salvarAgora(), COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || "", itens: [], forma: "DINHEIRO", parc: 1};
+  else salvarAgora(), TENTATIVA = 0, COT = {cliente: nome.toUpperCase(), telefone: tel, criado_em: new Date().toISOString(), loja: LOJA || lojaLembrada(), itens: [], forma: "DINHEIRO", parc: 1};
   salvarCot(); $("j-cli").style.display = "none"; abrirCot();
   if (!editando) { abrirItens(); avisarFernanda("itens"); }
 };
@@ -411,7 +470,7 @@ function abrirCot() {
 }
 $("c-loja-sel").onchange = e => {
   if (COT.itens.length && !confirm("Trocar a loja? Os preços e o estoque são de cada loja: os itens já lançados saem da cotação.")) { e.target.value = COT.loja; return; }
-  COT.loja = e.target.value; COT.itens = []; salvarCot(); desenharGrade(); desenharPag(); RES = {};
+  COT.loja = e.target.value; COT.itens = []; try { localStorage.setItem("cotacao_loja_escolhida", COT.loja); } catch (x) {} salvarCot(); desenharGrade(); desenharPag(); RES = {};
 };
 
 // TI, 11/12/2026 (print do Movere em 10x): com acréscimo do cartão a grade mostra o preço unitário JÁ com o acréscimo
@@ -430,21 +489,32 @@ function totais() {
 }
 function desenharGrade() {
   $("grade").innerHTML = COT.itens.length ? COT.itens.map((i, n) => '<tr data-n="' + n + '"><td class="n">' + esc(i.cod) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.marca) + '</td><td>' + esc(i.fab) + '</td>'
-      + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
+      + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="text" inputmode="numeric" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
       + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
-      + '<td class="c"><input class="id gd" type="number" min="0" max="100" step="0.01" value="' + (i.desc_pct ? i.desc_pct : "0") + '"></td>'
+      + '<td class="c"><input class="id gd" type="text" inputmode="decimal" value="' + String(i.desc_pct ? i.desc_pct : 0).replace(".", ",") + '"></td>'
       + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c">' + botaoFoto(i.cod, i.desc) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
     : '<tr><td colspan="10" class="vazio">Nenhum item ainda. Clique em <b>+ Itens</b> para buscar os produtos.</td></tr>';
   const t = totais();
-  $("t-total").textContent = brl(t.total);
-  $("t-desc").textContent = t.desconto > 0.004 ? "Descontos: − " + brl(t.desconto) : "";
   desenharPag();
   mostrarTotalPago();
 }
+// Resumo do pagamento: preço de tabela, desconto, à vista, parcelado e o valor final (sem percentual: o vendedor vê em R$)
 function mostrarTotalPago() {
-  const n = COT.parc || 1, ac = ACRESC(n);
-  $("p-valor").textContent = dec(totalPago(n));
-  $("t-pago").textContent = ac && COT.itens.length ? "Cartão em " + n + "x (+" + String(ac).replace(".", ",") + "% nos preços) · à vista: " + brl(totais().vista) : "";
+  const n = COT.parc || 1, ac = ACRESC(n), cart = COT.forma === "CARTAO CREDITO", pago = totalPago(n);
+  const cheio = r2(COT.itens.reduce((s, i) => s + r2(i.preco * i.qtd), 0)), vista = totais().vista, desc = r2(cheio - vista);
+  const qtd = COT.itens.reduce((s, i) => s + i.qtd, 0);
+  $("r-cheio").textContent = brl(cheio);
+  $("r-qtd").textContent = COT.itens.length ? qtd + (qtd === 1 ? " item" : " itens") + " na cotação" : "Nenhum item ainda";
+  $("r-desc").textContent = desc > 0.004 ? "− " + brl(desc) : "R$ 0,00";
+  $("r-desc-s").textContent = desc > 0.004 ? "O cliente economiza " + brl(desc) : "Sem desconto";
+  $("r-vista").textContent = brl(vista);
+  $("r-parc-box").style.display = cart && n > 1 ? "" : "none";
+  $("r-parc-tit").textContent = "No cartão em " + n + "x";
+  $("r-parc").textContent = n + "x de " + brl(pago / n);
+  $("r-parc-s").textContent = ac ? "Total " + brl(pago) + " · " + brl(r2(pago - vista)) + " a mais que à vista" : "Total " + brl(pago) + " · sem acréscimo";
+  $("t-rot").textContent = "Valor da cotação · " + NOME_FORMA[COT.forma] + (cart ? " em " + n + "x" : "");
+  $("t-total").textContent = brl(pago);
+  $("t-pago").textContent = cart && n > 1 ? n + "x de " + brl(pago / n) + (ac ? " · à vista sai " + brl(vista) : " sem acréscimo") : "";
 }
 $("grade").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
@@ -456,7 +526,7 @@ $("grade").addEventListener("click", e => {
 $("grade").addEventListener("change", e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
   const i = COT.itens[+tr.dataset.n];
-  if (e.target.matches("input.gq")) i.qtd = Math.max(1, Math.round(parseFloat(e.target.value) || 1));
+  if (e.target.matches("input.gq")) i.qtd = Math.max(1, Math.round(parseFloat(String(e.target.value).replace(",", ".")) || 1));
   else if (e.target.matches("input.gd")) i.desc_pct = Math.min(100, Math.max(0, parseFloat(String(e.target.value).replace(",", ".")) || 0));
   else return;
   salvarCot(); setTimeout(desenharGrade, 0);   // depois do evento: redesenhar no meio do "blur" dava erro no navegador
@@ -474,10 +544,13 @@ function desenharPag() {
   if (!COT) return;
   if (!FORMAS.includes(COT.forma)) COT.forma = COT.tipo === "PIX" ? "PIX" : "DINHEIRO";
   COT.parc = Math.min(Math.max(1, COT.parc || 1), MAX_PARC(COT.forma));
-  $("p-forma").innerHTML = FORMAS.map(f => '<option' + (f === COT.forma ? " selected" : "") + '>' + f + '</option>').join("");
-  $("p-parc").innerHTML = Array.from({length: MAX_PARC(COT.forma)}, (_, k) => k + 1).map(n => '<option value="' + n + '"' + (n === COT.parc ? " selected" : "") + '>' + n + 'X de R$ ' + dec(totalPago(n) / n) + (ACRESC(n) ? ' (+' + String(ACRESC(n)).replace(".", ",") + '%)' : '') + '</option>').join("");
+  $("p-formas").innerHTML = FORMAS.map(f => '<button type="button" data-f="' + f + '"' + (f === COT.forma ? ' class="on"' : '') + '>' + ICONE_FORMA[f] + ' ' + NOME_FORMA[f] + '</button>').join("");
+  $("p-parc-box").style.display = MAX_PARC(COT.forma) > 1 ? "" : "none";
+  $("p-parc").innerHTML = Array.from({length: MAX_PARC(COT.forma)}, (_, k) => k + 1).map(n => '<option value="' + n + '"' + (n === COT.parc ? " selected" : "") + '>' + n + 'x de R$ ' + dec(totalPago(n) / n) + (ACRESC(n) ? '' : ' (sem acréscimo)') + '</option>').join("");
 }
-$("p-forma").onchange = e => { COT.forma = e.target.value; COT.parc = 1; salvarCot(); desenharGrade(); };
+const NOME_FORMA = {"DINHEIRO": "Dinheiro", "PIX": "Pix", "CARTAO CREDITO": "Cartão de crédito", "CARTAO DEBITO": "Cartão de débito", "BOLETO": "Boleto"};
+const ICONE_FORMA = {"DINHEIRO": "💵", "PIX": "⚡", "CARTAO CREDITO": "💳", "CARTAO DEBITO": "💳", "BOLETO": "🧾"};
+$("p-formas").onclick = e => { const b = e.target.closest("button[data-f]"); if (!b || b.dataset.f === COT.forma) return; COT.forma = b.dataset.f; COT.parc = 1; salvarCot(); desenharGrade(); };
 $("p-parc").onchange = e => { COT.parc = +e.target.value; salvarCot(); desenharGrade(); };
 
 // ── + Itens: busca ──
@@ -586,7 +659,7 @@ async function buscar() {
       ult = nv;
       const ja = COT.itens.some(i => i.cod === p.cod);
       return sep + '<tr data-c="' + esc(p.cod) + '"><td class="item">' + esc(p.cod) + ':' + esc(p.desc) + ' ' + botaoFoto(p.cod, p.desc) + '</td><td>' + esc(p.marca) + '<div class="fab">' + esc(p.fab) + '</div></td>'
-        + '<td class="c qtd"><button class="bq m" data-q="-1">−</button><input class="iq" type="number" min="1" value="1"><button class="bq p" data-q="1">+</button></td>'
+        + '<td class="c qtd"><button class="bq m" data-q="-1">−</button><input class="iq" type="text" inputmode="numeric" value="1"><button class="bq p" data-q="1">+</button></td>'
         + '<td class="n">' + (p.preco != null ? brl(p.preco) : '<span style="color:#94a3b8">sem preço</span>') + '</td>'
         + '<td class="est-loja">' + num(p.est[loja] || 0) + '</td>'
         + cols.map(c => { const v = p.est[c[0]] || 0; return '<td class="el' + (v > 0 ? "" : " z") + '">' + num(v) + '</td>'; }).join("")
@@ -647,9 +720,30 @@ async function carregarFotos() {
     FOTOS = mapa;
     try { localStorage.setItem("cot_fotos", JSON.stringify({em: Date.now(), mapa})); } catch (e) {}
     if (COT && $("tela-cot").style.display !== "none") desenharGrade();
-  } catch (e) { console.warn("Fotos: não consegui ler a planilha (" + e.message + ")"); }
+  } catch (e) {
+    // Planilha fechada (não está "qualquer pessoa com o link") ou fora do ar: confere a foto direto no Movere, produto por produto
+    console.warn("Fotos: não consegui ler a planilha (" + e.message + "); conferindo direto no Movere");
+    SONDAR = true;
+    document.querySelectorAll("[data-fcod]").forEach(el => sondarFoto(el.dataset.fcod));
+  }
 }
-const botaoFoto = (cod, desc) => FOTOS[String(cod)] ? '<button class="img-bt" data-foto="' + esc(cod) + '" data-desc="' + esc(desc || "") + '" title="Ver as fotos do produto">[IMG]</button>' : "";
+// Reserva sem a planilha: tenta carregar a 1ª foto do produto (…/Itens/CÓD/O/0.jpg); se abrir, aparece o [IMG]. Guardado 1 dia neste navegador.
+let SONDAR = false, SONDA = {};
+try { const g = JSON.parse(localStorage.getItem("cot_fotos_sonda") || "null"); if (g && Date.now() - g.em < 24 * 3600e3) SONDA = g.mapa || {}; } catch (e) {}
+function sondarFoto(cod) {
+  cod = String(cod);
+  if (FOTOS[cod]) return;
+  if (SONDA[cod] === 1) { FOTOS[cod] = 1; return mostrarBotaoFoto(cod); }
+  if (cod in SONDA) return;
+  SONDA[cod] = null;
+  const im = new Image();
+  const fim = ok => { SONDA[cod] = ok ? 1 : 0; try { localStorage.setItem("cot_fotos_sonda", JSON.stringify({em: Date.now(), mapa: SONDA})); } catch (e) {} if (ok) { FOTOS[cod] = FOTOS[cod] || 1; mostrarBotaoFoto(cod); } };
+  im.onload = () => fim(im.naturalWidth > 1); im.onerror = () => fim(false);
+  im.src = FOTO_HOST + encodeURIComponent(cod) + "/O/0.jpg";
+}
+function mostrarBotaoFoto(cod) { document.querySelectorAll('[data-fcod="' + CSS.escape(cod) + '"]').forEach(el => { el.innerHTML = btFoto(cod, el.dataset.fdesc); }); }
+const btFoto = (cod, desc) => '<button class="img-bt" data-foto="' + esc(cod) + '" data-desc="' + esc(desc || "") + '" title="Ver as fotos do produto">[IMG]</button>';
+const botaoFoto = (cod, desc) => { cod = String(cod); if (SONDAR && !FOTOS[cod]) setTimeout(() => sondarFoto(cod), 0); return '<span data-fcod="' + esc(cod) + '" data-fdesc="' + esc(desc || "") + '">' + (FOTOS[cod] ? btFoto(cod, desc) : "") + '</span>'; };
 async function abrirFotos(cod, desc) {
   cod = String(cod);
   $("j-foto-tit").textContent = cod + " · " + desc;
@@ -661,12 +755,14 @@ async function abrirFotos(cod, desc) {
     if (r.ok) { const l = lerCSV(await r.text())[1] || []; urls = l.slice(2).map(x => x.trim()).filter(x => x.startsWith(FOTO_HOST)); }
   } catch (e) {}
   // reserva: o endereço das fotos segue o padrão do Movere (…/Itens/CÓD/O/0.jpg, 1.jpg…)
-  if (!urls.length) urls = Array.from({length: FOTOS[cod] || 1}, (_, k) => FOTO_HOST + encodeURIComponent(cod) + "/O/" + k + ".jpg");
+  // (sem a planilha não se sabe quantas são: tenta até 8 e some com as que não abrirem)
+  const adivinhou = !urls.length;
+  if (!urls.length) urls = Array.from({length: SONDAR ? 8 : (FOTOS[cod] || 1)}, (_, k) => FOTO_HOST + encodeURIComponent(cod) + "/O/" + k + ".jpg");
   const mostrar = k => {
     $("foto-grande").innerHTML = '<img src="' + esc(urls[k]) + '" alt="Foto ' + (k + 1) + '">';
     [...$("foto-mini").children].forEach((im, j) => im.classList.toggle("on", j === k));
   };
-  $("foto-mini").innerHTML = urls.map((u, k) => '<img src="' + esc(u) + '" alt="Foto ' + (k + 1) + '" data-k="' + k + '">').join("");
+  $("foto-mini").innerHTML = urls.map((u, k) => '<img src="' + esc(u) + '" alt="Foto ' + (k + 1) + '" data-k="' + k + '"' + (adivinhou ? ' onerror="this.remove()"' : '') + '>').join("");
   $("foto-mini").onclick = e => { const im = e.target.closest("img[data-k]"); if (im) mostrar(+im.dataset.k); };
   mostrar(0);
 }
@@ -764,7 +860,7 @@ async function gerarPDF() {
   cab([["Condição Pagamento", X + 1.5], ["Parcelas", X + 75], ["Parcelas", X + 125], ["Total", D - 1.5, "right"]], y);
   y += 5; doc.setFont("helvetica", "normal");
   const pago = totalPago(COT.parc), ac = ACRESC(COT.parc);
-  doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc) + (ac ? "  (acréscimo " + String(ac).replace(".", ",") + "%)" : ""), X + 75, y + 4);
+  doc.text(COT.forma, X + 1.5, y + 4); doc.text(COT.parc + "X de R$ " + dec(pago / COT.parc), X + 75, y + 4);
   doc.text(COT.parc + " - " + COT.forma, X + 125, y + 4); doc.text(dec(pago), D - 1.5, y + 4, {align: "right"});
   y += 6; doc.line(X, y, D, y);
   doc.setFont("helvetica", "bold"); doc.text("Valor Total:", D - 30, y + 4, {align: "right"}); doc.text(brl(pago), D - 1.5, y + 4, {align: "right"});
@@ -788,7 +884,8 @@ async function gerarPDF() {
   if (y + 14 > 287) { doc.addPage(); y = 12; }
   doc.setFont("helvetica", "bold"); doc.setFontSize(18);
   doc.text("Valor Total: " + brl(pago), D - 1.5, y + 10, {align: "right"});
-  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("À vista: " + brl(t.vista) + " · no cartão em " + COT.parc + "x com acréscimo de " + String(ac).replace(".", ",") + "%", D - 1.5, y + 15, {align: "right"}); }
+  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); // TI, 11/12/2026: no PDF nada de percentual: só o valor à vista e o parcelado
+    doc.text("À vista: " + brl(t.vista) + " · Parcelado em " + COT.parc + "x de " + brl(pago / COT.parc), D - 1.5, y + 15, {align: "right"}); }
   const nomeArq = "Cotacao_" + semAcento(COT.cliente).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) + "_" + criado.toISOString().slice(0, 10) + ".pdf";
   doc.save(nomeArq);
 }
