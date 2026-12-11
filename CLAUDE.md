@@ -574,6 +574,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
+- **Agendamento do Kommo só vale para o televendas** (TI, 11/12/2026; `usa_kommo` no `ligacoes_lojas.py`): cotação da loja e ligação não
+  atendida NÃO saem da lista nem viram "Agendou" pelo Kommo (nem a data da visita); só o "Agendou" que o próprio vendedor marcar. As que o robô
+  do Kommo já tinha marcado voltam para Pendente (passo 1a, `status_por` "Robô (Kommo)" → "Robô (Sistema)", histórico; 7 em 11/12/2026).
 - **🅱️ Plano B quando o BI não atualiza** (TI, 11/12/2026: o BI 782403 parou e as cotações de 09 e 10/12 não entraram; `cotacoes_movere.py`,
   chamado pelo `ligacoes_lojas.py`, sem SQL novo): nos dias fechados (D+1 6h) de seg–sáb em que o BI trouxe menos de 400 cotações das lojas
   (`LIMIAR_BI`), o robô conta as cotações na **API do Movere** (`ConsultaOrcamentos` **status 5 = cotação**, as 8 lojas); se a API tiver mais
