@@ -53,6 +53,8 @@ th.c,td.c{text-align:center}
 td.tot{font-weight:800;white-space:nowrap}
 .bo{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
+.cot-ult{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#713f12);border-radius:8px;padding:8px 12px;margin:8px 0 2px;font-size:14px}
+.cot-ult button{margin-left:auto;background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}
 .orc{margin-top:16px;background:var(--fx-s1,#fff);border:2px solid var(--fx-ac,#CC1F1F);border-radius:10px;padding:12px}
 .orc-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.orc-cab span{font-size:13px;color:var(--fx-tx3,#64748b)}
 .orc-bt{margin-left:auto;display:flex;gap:6px}.orc-bt button{border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
@@ -101,6 +103,7 @@ td.tot{font-weight:800;white-space:nowrap}
       <button class="bt-n" id="bt-cot-nova">Nova cotação</button>
       <input type="text" id="q-cot" placeholder="Buscar cotação já feita: nome do cliente, telefone ou nº" autocomplete="off">
       <button class="bt-b" id="bt-cot-buscar">🔎 Buscar cotação</button>
+      <div id="cot-ult-faixa" style="flex-basis:100%"></div>
     </div>
     <div class="busca">
       <input type="text" id="q" placeholder="Medida, nome do produto ou CBA" autocomplete="off" inputmode="text">
@@ -155,6 +158,7 @@ async function entrar(sessao) {
   let todas = ehAdmin;
   if (!todas) { const r = await sb.rpc("ve_todas_ligacoes"); todas = !r.error && r.data === true; }
   if (!todas && $("f-loja").dataset.minha) $("f-loja").dataset.fixa = "1";
+  carregarUltCot(p.id);
   carregar();
 }
 $("l-entrar").onclick = async () => {
@@ -164,6 +168,32 @@ $("l-entrar").onclick = async () => {
   if (error) { $("l-erro").style.display = "block"; $("l-erro").textContent = error.mensagem || "E-mail ou senha incorretos."; return; }
   entrar(data.session);
 };
+// Cotação já criada (TI, 11/12/2026): nome, telefone e nº do cliente + botão para abrir a cotação.
+// Vale a cotação aberta neste navegador na /cotacao; sem ela, a última que a pessoa mexeu no banco.
+let ULT_COT = null;
+const foneP = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : String(t || ""); };
+async function carregarUltCot(id) {
+  try { const c = JSON.parse(localStorage.getItem("cotacao_rapida_" + id) || "null"); if (c && c.cliente) ULT_COT = {numero: c.numero || null, cliente: c.cliente, telefone: c.telefone}; } catch (e) {}
+  if (!ULT_COT) {
+    try {
+      const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone").or("atualizado_por.eq." + id + ",vendedor_id.eq." + id).order("atualizado_em", {ascending: false}).limit(1);
+      if (data && data[0]) ULT_COT = data[0];
+    } catch (e) {}
+  }
+  desenharUltCot();
+}
+function linhaUltCot() {
+  if (!ULT_COT) return "";
+  return '<div class="cot-ult">👤 <span><b>' + esc(ULT_COT.cliente) + '</b>' + (ULT_COT.telefone ? ' · ' + esc(foneP(ULT_COT.telefone)) : '') + (ULT_COT.numero ? ' · Cotação nº <b>' + esc(ULT_COT.numero) + '</b>' : '') + '</span><button class="bt-abrir-cot">Abrir cotação ➜</button></div>';
+}
+function desenharUltCot() {
+  const f = $("cot-ult-faixa"); if (f) f.innerHTML = ORC.itens.length ? "" : linhaUltCot().replace("👤", "Última cotação: 👤");
+  if (ORC.itens.length) desenharOrc();
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest(".bt-abrir-cot")) return;
+  location.href = "/cotacao" + (ULT_COT && ULT_COT.numero ? "?abrir=" + encodeURIComponent(ULT_COT.numero) : "");
+});
 $("bt-cot-nova").onclick = () => { location.href = "/cotacao?nova=1"; };
 $("bt-cot-buscar").onclick = () => { location.href = "/cotacao?buscar=" + encodeURIComponent($("q-cot").value.trim()); };
 $("q-cot").addEventListener("keydown", e => { if (e.key === "Enter") $("bt-cot-buscar").click(); });
@@ -308,11 +338,13 @@ function contasOrc() {
 }
 function desenharOrc() {
   const el = $("orc");
+  const fx = $("cot-ult-faixa"); if (fx) fx.innerHTML = ORC.itens.length ? "" : linhaUltCot().replace("👤", "Última cotação: 👤");
   if (!ORC.itens.length) { el.style.display = "none"; el.innerHTML = ""; return; }
   const c = contasOrc(), lojas = new Set(ORC.itens.map(i => i.loja));
   el.style.display = "";
   el.innerHTML = '<div class="orc-cab"><b>🧾 Orçamento</b> <span>' + ORC.itens.length + ' produto(s)' + (lojas.size > 1 ? ' · ⚠️ de ' + lojas.size + ' lojas diferentes' : ' · ' + esc(nomeLoja([...lojas][0]))) + '</span>'
     + '<span class="orc-bt"><button id="orc-copiar">📋 Copiar</button><button id="orc-limpar">🗑️ Limpar</button></span></div>'
+    + linhaUltCot()
     + '<div class="tab-wrap" style="margin-top:6px"><table class="mov"><thead><tr><th>Loja</th><th>Cód</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.</th><th class="n">Preço Total</th><th></th></tr></thead><tbody>'
     + ORC.itens.map((i, n) => '<tr data-n="' + n + '"><td class="loja">' + esc(nomeLoja(i.loja)) + '</td><td>' + esc(i.cod) + '</td><td class="desc">' + esc(i.desc_txt) + '</td><td>' + esc(i.marca) + '</td>'
       + '<td class="c qtd"><button class="bq m" data-oq="-1">−</button><input class="iq oq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-oq="1">+</button></td>'

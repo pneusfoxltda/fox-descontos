@@ -298,6 +298,12 @@ async function entrar(sessao) {
     if (u.has("nova")) abrirJanelaCli(false); else $("b-cot").focus();
     return;
   }
+  // Vindo da página de Preços: ?abrir=N abre a cotação nº N (TI, 11/12/2026)
+  if (u.has("abrir")) {
+    const num = u.get("abrir").replace(/\D/g, "");
+    history.replaceState(null, "", location.pathname);
+    if (num && (!COT || String(COT.numero) !== num)) { $("b-cot").value = num; mostrarInicio(); await listarCot(); const k = LISTA.findIndex(c => String(c.numero) === num), tr = document.querySelector('#lista-cot tr[data-i="' + k + '"]'); if (tr) tr.click(); return; }
+  }
   COT ? abrirCot() : mostrarInicio();
 }
 $("l-entrar").onclick = async () => {
