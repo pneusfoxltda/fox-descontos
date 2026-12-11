@@ -54,6 +54,8 @@ td.tot{font-weight:800;white-space:nowrap}
 .bo{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
 .cot-ult{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#713f12);border-radius:8px;padding:8px 12px;margin:8px 0 2px;font-size:14px}
+.cot-abertos{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e5e7eb);border-radius:10px;padding:10px 12px;margin:10px 0}
+.cot-abertos h3{margin:0 0 4px;font-size:15px}
 .cot-ult button{margin-left:auto;background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}
 .orc{margin-top:16px;background:var(--fx-s1,#fff);border:2px solid var(--fx-ac,#CC1F1F);border-radius:10px;padding:12px}
 .orc-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.orc-cab span{font-size:13px;color:var(--fx-tx3,#64748b)}
@@ -103,7 +105,6 @@ td.tot{font-weight:800;white-space:nowrap}
       <button class="bt-n" id="bt-cot-nova">Nova cotação</button>
       <input type="text" id="q-cot" placeholder="Buscar cotação já feita: nome do cliente, telefone ou nº" autocomplete="off">
       <button class="bt-b" id="bt-cot-buscar">🔎 Buscar cotação</button>
-      <div id="cot-ult-faixa" style="flex-basis:100%"></div>
     </div>
     <div class="busca">
       <input type="text" id="q" placeholder="Medida, nome do produto ou CBA" autocomplete="off" inputmode="text">
@@ -111,6 +112,8 @@ td.tot{font-weight:800;white-space:nowrap}
       <label><input type="checkbox" id="f-est" checked> Só com estoque</label>
     </div>
     <div class="dica">Pneus: 185/65R15, 185 65 15 ou 1856515 (pode juntar a marca: Pirelli 185/65). Outros produtos: pelo nome (ex.: óleo 5w30, pastilha) ou pelo CBA (só o número). Preço = valor bruto da tabela <b>VAREJO</b> (sem desconto).</div>
+    <!-- TI, 11/12/2026: "Orçamentos abertos" logo abaixo da busca, uma linha amarela por cotação -->
+    <div id="cot-abertos" class="cot-abertos" style="display:none"></div>
     <div class="aviso" id="aviso"></div>
     <div id="orc" class="orc" style="display:none"></div>
     <div id="res"></div>
@@ -170,34 +173,40 @@ $("l-entrar").onclick = async () => {
 };
 // Cotação já criada (TI, 11/12/2026): nome, telefone e nº do cliente + botão para abrir a cotação.
 // Vale a cotação aberta neste navegador na /cotacao; sem ela, a última que a pessoa mexeu no banco.
-let ULT_COT = null;
+let ULT_COT = null, ABERTOS = [];
 const foneP = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : String(t || ""); };
+// Orçamentos abertos (TI, 11/12/2026): as cotações mais recentes da loja (a regra do banco já mostra só a loja da pessoa;
+// admin e gerente de todas veem todas), a aberta neste navegador primeiro.
 async function carregarUltCot(id) {
   try { const c = JSON.parse(localStorage.getItem("cotacao_rapida_" + id) || "null"); if (c && c.cliente) ULT_COT = {numero: c.numero || null, cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, itens: c.itens || []}; } catch (e) {}
-  if (!ULT_COT) {
-    try {
-      const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone,criado_em,dados").or("atualizado_por.eq." + id + ",vendedor_id.eq." + id).order("atualizado_em", {ascending: false}).limit(1);
-      if (data && data[0]) ULT_COT = Object.assign({}, data[0], {itens: ((data[0].dados || {}).itens) || []});
-    } catch (e) {}
-  }
+  let lista = [];
+  try {
+    const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone,criado_em,dados").order("atualizado_em", {ascending: false}).limit(10);
+    lista = (data || []).map(c => Object.assign({}, c, {itens: ((c.dados || {}).itens) || []}));
+  } catch (e) {}
+  if (ULT_COT) lista = [ULT_COT].concat(lista.filter(c => !ULT_COT.numero || String(c.numero) !== String(ULT_COT.numero)));
+  ABERTOS = lista.slice(0, 10);
   desenharUltCot();
 }
-function linhaUltCot() {
-  if (!ULT_COT) return "";
+function linhaCot(c, n) {
   // TI, 11/12/2026: só data e hora, nome e telefone do cliente, medida do pneu cotado e o botão
-  const dt = ULT_COT.criado_em ? new Date(ULT_COT.criado_em) : null;
+  const dt = c.criado_em ? new Date(c.criado_em) : null;
   const quando = dt && !isNaN(dt) ? dt.toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}).replace(",", "") : "";
-  const meds = [...new Set((ULT_COT.itens || []).map(i => (String(i.desc || i.desc_txt || "").toUpperCase().match(/\d{2,3}\/\d{2}Z?R\d{2}(?:[.,]\d)?/) || [""])[0]).filter(Boolean))];
-  return '<div class="cot-ult">' + (quando ? '<span>🕒 ' + esc(quando) + '</span>' : '') + '<span>👤 <b>' + esc(ULT_COT.cliente) + '</b>' + (ULT_COT.telefone ? ' · ' + esc(foneP(ULT_COT.telefone)) : '') + '</span>'
-    + (meds.length ? '<span>Medida: <b>' + esc(meds.join(", ")) + '</b></span>' : '') + '<button class="bt-abrir-cot">Abrir cotação ➜</button></div>';
+  const meds = [...new Set((c.itens || []).map(i => (String(i.desc || i.desc_txt || "").toUpperCase().match(/\d{2,3}\/\d{2}Z?R\d{2}(?:[.,]\d)?/) || [""])[0]).filter(Boolean))];
+  return '<div class="cot-ult">' + (quando ? '<span>🕒 ' + esc(quando) + '</span>' : '') + '<span>👤 <b>' + esc(c.cliente) + '</b>' + (c.telefone ? ' · ' + esc(foneP(c.telefone)) : '') + '</span>'
+    + (meds.length ? '<span>Medida: <b>' + esc(meds.join(", ")) + '</b></span>' : '') + '<button class="bt-abrir-cot" data-n="' + n + '">Abrir cotação ➜</button></div>';
 }
+function linhaUltCot() { return ""; }
 function desenharUltCot() {
-  const f = $("cot-ult-faixa"); if (f) f.innerHTML = ORC.itens.length ? "" : linhaUltCot();
-  if (ORC.itens.length) desenharOrc();
+  const el = $("cot-abertos"); if (!el) return;
+  if (!ABERTOS.length) { el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "";
+  el.innerHTML = '<h3>🧾 Orçamentos abertos</h3>' + ABERTOS.map(linhaCot).join("");
 }
 document.addEventListener("click", e => {
-  if (!e.target.closest(".bt-abrir-cot")) return;
-  location.href = "/cotacao" + (ULT_COT && ULT_COT.numero ? "?abrir=" + encodeURIComponent(ULT_COT.numero) : "");
+  const b = e.target.closest(".bt-abrir-cot"); if (!b) return;
+  const c = ABERTOS[+b.dataset.n];
+  location.href = "/cotacao" + (c && c.numero ? "?abrir=" + encodeURIComponent(c.numero) : "");
 });
 $("bt-cot-nova").onclick = () => { location.href = "/cotacao?nova=1"; };
 $("bt-cot-buscar").onclick = () => { location.href = "/cotacao?buscar=" + encodeURIComponent($("q-cot").value.trim()); };
@@ -343,7 +352,6 @@ function contasOrc() {
 }
 function desenharOrc() {
   const el = $("orc");
-  const fx = $("cot-ult-faixa"); if (fx) fx.innerHTML = ORC.itens.length ? "" : linhaUltCot();
   if (!ORC.itens.length) { el.style.display = "none"; el.innerHTML = ""; return; }
   const c = contasOrc(), lojas = new Set(ORC.itens.map(i => i.loja));
   el.style.display = "";
