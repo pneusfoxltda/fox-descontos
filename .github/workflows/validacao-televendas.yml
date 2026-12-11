@@ -18,6 +18,10 @@ on:
         description: 'Depois da validação, lançar na rotina 348 as vendas sem operador (robô pela tela do Movere)'
         type: boolean
         default: true
+      kommo_venda:
+        description: 'Venda ganha no Kommo: teste (só mostra) · um (só 1 cartão) · sim (todos)'
+        type: string
+        default: 'teste'
       vendas_desde:
         description: 'Conferir vendas desde (dd/mm/aaaa; vazio = os últimos 7 dias)'
         type: string
@@ -62,6 +66,7 @@ jobs:
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
           VENDAS_DESDE: ${{ inputs.vendas_desde }}
+          KOMMO_VENDA: ${{ inputs.kommo_venda || 'teste' }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
         run: python validacao_televendas.py
 
