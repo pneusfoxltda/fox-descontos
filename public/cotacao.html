@@ -307,17 +307,26 @@ $("c-loja-sel").onchange = e => {
   COT.loja = e.target.value; COT.itens = []; salvarCot(); desenharGrade(); desenharPag(); RES = {};
 };
 
+// TI, 11/12/2026 (print do Movere em 10x): com acréscimo do cartão a grade mostra o preço unitário JÁ com o acréscimo
+// (436,67 em 10x → 493,43; com 10% de desconto o total fica 444,09). À vista (1x a 4x, dinheiro etc.) fica o preço da tabela.
+function itemNaForma(i, n) {
+  const f = 1 + ACRESC(n == null ? (COT.parc || 1) : n) / 100;
+  const liqV = r2(i.preco * i.qtd * (1 - i.desc_pct / 100));
+  const unit = Math.floor(i.preco * f * 100 + 1e-6) / 100, bruto = r2(i.preco * i.qtd * f), liq = r2(liqV * f);
+  return {unit, bruto, liq, liqVista: liqV};
+}
 function totais() {
-  const bruto = COT.itens.reduce((s, i) => s + r2(i.preco * i.qtd), 0);
-  const total = COT.itens.reduce((s, i) => s + r2(i.preco * i.qtd * (1 - i.desc_pct / 100)), 0);
-  return {bruto, total, desconto: r2(bruto - total)};
+  const its = COT.itens.map(i => itemNaForma(i));
+  const bruto = its.reduce((s, x) => s + x.bruto, 0), total = its.reduce((s, x) => s + x.liq, 0);
+  const vista = its.reduce((s, x) => s + x.liqVista, 0);
+  return {bruto: r2(bruto), total: r2(total), desconto: r2(bruto - total), vista: r2(vista)};
 }
 function desenharGrade() {
   $("grade").innerHTML = COT.itens.length ? COT.itens.map((i, n) => '<tr data-n="' + n + '"><td class="n">' + esc(i.cod) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.marca) + '</td><td>' + esc(i.fab) + '</td>'
       + '<td class="c qtd"><button class="bq m" data-g="-1">−</button><input class="iq gq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-g="1">+</button></td>'
-      + '<td class="n">' + dec(i.preco) + '</td>'
+      + '<td class="n">' + dec(itemNaForma(i).unit) + '</td>'
       + '<td class="c"><input class="id gd" type="number" min="0" max="100" step="0.01" value="' + (i.desc_pct ? i.desc_pct : "0") + '"></td>'
-      + '<td class="n tot">' + brl(i.preco * i.qtd * (1 - i.desc_pct / 100)) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
+      + '<td class="n tot">' + brl(itemNaForma(i).liq) + '</td><td class="c"><button class="bx" title="Tirar da cotação">✕</button></td></tr>').join("")
     : '<tr><td colspan="9" class="vazio">Nenhum item ainda. Clique em <b>+ Itens</b> para buscar os produtos.</td></tr>';
   const t = totais();
   $("t-total").textContent = brl(t.total);
@@ -328,7 +337,7 @@ function desenharGrade() {
 function mostrarTotalPago() {
   const n = COT.parc || 1, ac = ACRESC(n);
   $("p-valor").textContent = dec(totalPago(n));
-  $("t-pago").textContent = ac && COT.itens.length ? "No cartão em " + n + "x (+" + String(ac).replace(".", ",") + "%): " + brl(totalPago(n)) : "";
+  $("t-pago").textContent = ac && COT.itens.length ? "Cartão em " + n + "x (+" + String(ac).replace(".", ",") + "% nos preços) · à vista: " + brl(totais().vista) : "";
 }
 $("grade").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
@@ -361,8 +370,8 @@ function desenharPag() {
   $("p-forma").innerHTML = FORMAS.map(f => '<option' + (f === COT.forma ? " selected" : "") + '>' + f + '</option>').join("");
   $("p-parc").innerHTML = Array.from({length: MAX_PARC(COT.forma)}, (_, k) => k + 1).map(n => '<option value="' + n + '"' + (n === COT.parc ? " selected" : "") + '>' + n + 'X de R$ ' + dec(totalPago(n) / n) + (ACRESC(n) ? ' (+' + String(ACRESC(n)).replace(".", ",") + '%)' : '') + '</option>').join("");
 }
-$("p-forma").onchange = e => { COT.forma = e.target.value; COT.parc = 1; salvarCot(); desenharPag(); mostrarTotalPago(); };
-$("p-parc").onchange = e => { COT.parc = +e.target.value; salvarCot(); mostrarTotalPago(); };
+$("p-forma").onchange = e => { COT.forma = e.target.value; COT.parc = 1; salvarCot(); desenharGrade(); };
+$("p-parc").onchange = e => { COT.parc = +e.target.value; salvarCot(); desenharGrade(); };
 
 // ── + Itens: busca ──
 function abrirItens() {
@@ -553,10 +562,10 @@ async function gerarPDF() {
   COT.itens.forEach(i => {
     const ds = doc.splitTextToSize(i.desc, C.fab - C.desc - 2), h = Math.max(1, ds.length) * 3.8 + 1.4;
     if (y + h > 280) { doc.addPage(); y = 12; cabItens(y); y += 5; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); }
-    const bruto = r2(i.preco * i.qtd), liq = r2(i.preco * i.qtd * (1 - i.desc_pct / 100));
+    const {unit, bruto, liq} = itemNaForma(i);
     doc.text(String(i.cod), C.cod, y + 3.6, {align: "right"}); doc.text(ds, C.desc, y + 3.6);
     doc.text(doc.splitTextToSize(i.fab || "", C.marca - C.fab - 2)[0] || "", C.fab, y + 3.6); doc.text(doc.splitTextToSize(i.marca || "", C.qtd - C.marca - 8)[0] || "", C.marca, y + 3.6);
-    doc.text(String(i.qtd), C.qtd, y + 3.6, {align: "right"}); doc.text(dec(i.preco), C.unit, y + 3.6, {align: "right"});
+    doc.text(String(i.qtd), C.qtd, y + 3.6, {align: "right"}); doc.text(dec(unit), C.unit, y + 3.6, {align: "right"});
     doc.text(dec(bruto - liq), C.dsc, y + 3.6, {align: "right"}); doc.text(dec(liq), C.tot, y + 3.6, {align: "right"});
     y += h;
   });
@@ -565,7 +574,7 @@ async function gerarPDF() {
   if (y + 14 > 287) { doc.addPage(); y = 12; }
   doc.setFont("helvetica", "bold"); doc.setFontSize(18);
   doc.text("Valor Total: " + brl(pago), D - 1.5, y + 10, {align: "right"});
-  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("À vista: " + brl(t.total) + " · no cartão em " + COT.parc + "x com acréscimo de " + String(ac).replace(".", ",") + "%", D - 1.5, y + 15, {align: "right"}); }
+  if (ac) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("À vista: " + brl(t.vista) + " · no cartão em " + COT.parc + "x com acréscimo de " + String(ac).replace(".", ",") + "%", D - 1.5, y + 15, {align: "right"}); }
   const nomeArq = "Cotacao_" + semAcento(COT.cliente).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) + "_" + criado.toISOString().slice(0, 10) + ".pdf";
   doc.save(nomeArq);
 }
