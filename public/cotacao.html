@@ -817,27 +817,24 @@ $("bt-pdf").onclick = e => { e.stopPropagation(); const m = $("menu-pdf"); m.sty
 document.addEventListener("click", () => { $("menu-pdf").style.display = "none"; });
 $("bt-pdf-gerar").onclick = () => { $("menu-pdf").style.display = "none"; gerarPDF(); };
 // TI, 11/12/2026: no Movere o botão da tela de parcelas é "Gerar O.S Aberta"; aqui é "Gerar cotação rápida" (gera o PDF, nada vai para o Movere).
-// ── WhatsApp (TI, 11/12/2026): abre a conversa com o cliente com a cotação pronta (todos os produtos, à vista e o parcelamento escolhido).
-// Texto provisório: o TI vai mandar o modelo. Nunca prometer pneu separado nem horário reservado (regra da Fox).
+// ── WhatsApp (TI, 11/12/2026): abre a conversa com o cliente com a cotação pronta, no modelo do TI
+// (Top de Linha / Custo-Benefício / Melhor Preço pelo preço; valores unitários "de ~cheio~ por *com desconto*").
 function textoWhats() {
-  const prim = s => String(s || "").trim().split(/\s+/)[0] || "";
-  const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
-  const cli = cap(prim(COT.cliente)), vend = cap(prim(vendCot())), L = LOJA_INFO[lojaCot()] || {};
-  const cidade = (String(L.nome || "").split(" - ")[1] || "").trim();
-  const n = COT.parc || 1, cart = COT.forma === "CARTAO CREDITO", t = totais();
-  const val = new Date(new Date(COT.criado_em).getTime() + 3 * 864e5).toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"});
-  const linhas = COT.itens.map(i => {
-    const x = itemNaForma(i, 1), cheio = r2(i.preco * i.qtd);
-    return "⦿ " + i.desc + (i.marca ? " - " + i.marca : "") + "\n   " + i.qtd + (i.qtd === 1 ? " unidade" : " unidades") + ": "
-      + (x.liqVista < cheio - 0.004 ? "de ~" + brl(cheio) + "~ por *" + brl(x.liqVista) + "*" : "*" + brl(x.liqVista) + "*");
-  });
-  const pag = cart && n > 1 ? "💳 Ou no cartão em *" + n + "x de " + brl(totalPago(n) / n) + "*" + (ACRESC(n) ? "" : " sem juros") : "💳 Ou em até *4x de " + brl(t.vista / 4) + "* sem juros no cartão";
-  return "Olá, " + cli + "! 👋 Aqui é " + (vend ? vend + ", " : "") + "da Fox Pneus" + (cidade ? " " + cidade : "") + ".\n\n"
-    + "Segue a sua cotação" + (COT.numero ? " nº " + COT.numero : "") + ":\n\n" + linhas.join("\n\n") + "\n\n"
-    + "💰 *Total à vista: " + brl(t.vista) + "*\n" + pag + "\n\n"
-    + "✅ Montagem gratuita\n✅ Checklist preventivo completo gratuito\n"
-    + "📅 Preço garantido até " + val + "\n\n"
-    + "Qual o melhor dia para você passar na loja? 😊";
+  const cap = s => String(s || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
+  const cli = cap(String(COT.cliente || "").trim().split(/\s+/)[0]);
+  const its = COT.itens.map(i => ({i, unit: r2(i.preco * (1 - i.desc_pct / 100))})).sort((a, b) => b.unit - a.unit);
+  const rot = (k, n) => n < 2 ? "" : k === 0 ? "Top de Linha: " : k === n - 1 ? "Melhor Preço: " : "Custo-Benefício: ";
+  const linhas = its.map(({i, unit}, k) => "⦿ " + rot(k, its.length) + i.desc + (i.marca ? " - " + i.marca : "") + " → "
+    + (unit < i.preco - 0.004 ? "de ~" + brl(i.preco) + "~ por *" + brl(unit) + "*" : "*" + brl(unit) + "*"));
+  const temDesc = its.some(x => x.unit < x.i.preco - 0.004);
+  const nomeOp = ({i}) => { const m = String(i.marca || "").trim(); return (m.length <= 4 ? m.toUpperCase() : cap(m)) + (/A\/T/.test(i.desc) ? " A/T" : ""); };
+  const ops = [...new Set(its.map(nomeOp).filter(x => x.trim()))];
+  const pergunta = ops.length > 1 ? "Qual opção você prefere: " + ops.slice(0, -1).join(", ") + " ou " + ops[ops.length - 1] + "?" : "Qual o melhor dia para você passar na loja?";
+  return "Olá " + cli + ", segue seu orçamento Fox Pneus:\n\n" + linhas.join("\n") + "\n\n"
+    + "✅ Garantia de 5 anos contra defeitos de fabricação\n✅ Montagem gratuita\n✅ Pneus, peças e serviços: parcelamento em até 21x\n"
+    + "✅ A validade deste orçamento é de *7 dias* a partir da emissão\n\n"
+    + "⚠ Os valores são unitários" + (temDesc ? " e já incluem 10% de desconto e o desconto da campanha *SEU USADO VALE DINHEIRO*" : "")
+    + ". Aproveite a melhor condição em até 4x no cartão.\n\n" + pergunta;
 }
 $("bt-wa").onclick = () => {
   if (!COT || !COT.itens.length) { alert("Coloque pelo menos um item na cotação (+ Itens)."); return; }
