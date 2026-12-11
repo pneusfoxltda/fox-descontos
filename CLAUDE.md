@@ -729,6 +729,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   loja com "Todas as lojas" **só para o admin e o gerente de todas (Jonathan, `ve_todas_ligacoes()`)**; os outros veem só a própria loja
   (seletor travado). Hoje a página é só do admin (SQL 56): quando abrir para os vendedores, a regra do banco por loja ainda precisa ser feita
   (a cotação rápida mostra o estoque das outras lojas de Rondônia, então o banco precisa liberar essas lojas para quem é de Rondônia).
+  **Cotação já criada no resumo do /precos** (TI, 11/12/2026): o quadro "🧾 Orçamento" (ou, sem produtos, uma faixa embaixo da busca de
+  cotações) mostra a cotação da pessoa: nº, nome e telefone do cliente e o botão **"Entrar na cotação →"** (`/cotacao?abrir=N`, que abre a
+  cotação nº N do banco, `abrirDoBanco`). Vale a cotação aberta neste navegador (`cotacao_rapida_<id>`); senão a última criada por ela no banco.
 - **+ Itens**: busca com lupa/Enter, **Exibir Todos** × **Apenas Com Estoque** (padrão), até 50 itens. O termo vira partes e TODAS precisam
   bater (`partesDaBusca`/`aplicarPartes`): medida inteira (175/70R14, 1757014) · "70 R14" = perfil+aro de qualquer largura · "175/70" ·
   "R14" · "175" (começo da medida, ou o código 175) · "pneu" (tem medida) · palavras no nome, marca, cód. fabricação ou código. Ordem: com

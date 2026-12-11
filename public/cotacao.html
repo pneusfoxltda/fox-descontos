@@ -288,8 +288,18 @@ async function entrar(sessao) {
   LOJA = LOJA_INFO[p.loja] ? p.loja : "";
   $("tela-login").style.display = "none"; $("bt-sair").style.display = "";
   carregarCot();
-  // Vindo da página de Preços: ?nova=1 abre a cotação nova; ?buscar=texto abre a busca (TI, 11/12/2026)
+  // Vindo da página de Preços: ?nova=1 abre a cotação nova; ?buscar=texto abre a busca; ?abrir=N abre a cotação nº N (TI, 11/12/2026)
   const u = new URLSearchParams(location.search);
+  if (u.has("abrir")) {
+    const n = String(u.get("abrir") || "").replace(/\D/g, "");
+    history.replaceState(null, "", location.pathname);
+    if (COT && String(COT.numero || "") === n) { abrirCot(); return; }
+    if (n) {
+      const { data } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone,loja,total,criado_em,atualizado_em,dados,vendedor_nome").eq("numero", n).limit(1);
+      if (data && data[0]) { abrirDoBanco(data[0]); return; }
+    }
+    $("b-cot").value = n; mostrarInicio(); return;
+  }
   if (u.has("nova") || u.has("buscar")) {
     history.replaceState(null, "", location.pathname);
     COT = null; try { localStorage.removeItem(chaveCot()); } catch (e) {}
@@ -401,15 +411,18 @@ $("bt-b-cot").onclick = listarCot;
 $("b-cot").addEventListener("keydown", e => { if (e.key === "Enter") listarCot(); });
 $("lista-cot").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+  abrirDoBanco(LISTA[+tr.dataset.i]);
+});
+function abrirDoBanco(c) {
   salvarAgora();
-  const c = LISTA[+tr.dataset.i], d = c.dados || {}, pend = pendentes()[c.numero];
+  const d = c.dados || {}, pend = pendentes()[c.numero];
   COT = {numero: c.numero, vendedor_nome: c.vendedor_nome || "", cliente: c.cliente, telefone: c.telefone, criado_em: c.criado_em, loja: c.loja || LOJA || "", itens: Array.isArray(d.itens) ? d.itens : [], forma: d.forma || "DINHEIRO", parc: d.parc || 1};
   // Mudança feita aqui que não chegou ao banco: vale a cópia deste computador (e grava de novo)
   if (pend && Array.isArray(pend.itens)) { delete pend._pend; COT = Object.assign(COT, pend); }
   try { localStorage.setItem(chaveCot(), JSON.stringify(COT)); } catch (e) {}
   TENTATIVA = 0; abrirCot();
   if (pend) salvarCot(); else mostrarSalvo("✔ Salva");
-});
+}
 
 function mostrarInicio() {
   $("tela-cot").style.display = "none"; $("tela-inicio").style.display = "";

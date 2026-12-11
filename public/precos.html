@@ -53,6 +53,9 @@ th.c,td.c{text-align:center}
 td.tot{font-weight:800;white-space:nowrap}
 .bo{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .bx{background:none;border:1px solid var(--fx-bd,#cbd5e1);border-radius:4px;color:#b91c1c;cursor:pointer;padding:2px 7px}
+.cot-atual{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;font-size:14px;background:var(--fx-acbg,#fef2f2);border:1px solid var(--fx-bd,#fecaca);border-radius:8px;padding:8px 12px}
+.cot-atual .ca-t{font-size:12px;color:var(--fx-tx3,#64748b)}.cot-atual a{margin-left:auto;background:var(--fx-ac,#CC1F1F);color:#fff;text-decoration:none;border-radius:7px;padding:7px 14px;font-weight:700;font-size:13px}
+#cot-atual{margin:0 0 10px}.orc .cot-atual{margin:8px 0 2px}
 .orc{margin-top:16px;background:var(--fx-s1,#fff);border:2px solid var(--fx-ac,#CC1F1F);border-radius:10px;padding:12px}
 .orc-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.orc-cab span{font-size:13px;color:var(--fx-tx3,#64748b)}
 .orc-bt{margin-left:auto;display:flex;gap:6px}.orc-bt button{border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
@@ -109,6 +112,7 @@ td.tot{font-weight:800;white-space:nowrap}
     </div>
     <div class="dica">Pneus: 185/65R15, 185 65 15 ou 1856515 (pode juntar a marca: Pirelli 185/65). Outros produtos: pelo nome (ex.: óleo 5w30, pastilha) ou pelo CBA (só o número). Preço = valor bruto da tabela <b>VAREJO</b> (sem desconto).</div>
     <div class="aviso" id="aviso"></div>
+    <div id="cot-atual" class="cot-atual" style="display:none"></div>
     <div id="orc" class="orc" style="display:none"></div>
     <div id="res"></div>
   </div>
@@ -126,7 +130,7 @@ const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America
 const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
 const nomeLoja = l => ({"C.AUTO PVH": "Cauto Pvh", "C.AUTO VLH": "Cauto Vlh", "JI-PARANA": "Ji-Paraná", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"}[l] || (l.charAt(0) + l.slice(1).toLowerCase()));
 const SO_ADMIN = true;
-let ITENS = [], SEM_EST = {}, ITEM = {}, EH_ADMIN = false;
+let ITENS = [], SEM_EST = {}, ITEM = {}, EH_ADMIN = false, MEU_ID = "", COT_ATUAL = null;
 const CAMPOS_BASE = "loja,codigo_item,descricao,medida,estoque,preco_varejo,atualizado_em";
 let CAMPOS = CAMPOS_BASE + ",marca,cod_fabricacao";
 
@@ -150,6 +154,7 @@ async function entrar(sessao) {
   // TI, 10/12/2026: em teste, só o admin (o banco também só responde ao admin: SQL 56). Para liberar: SO_ADMIN = false + regra do SQL 55.
   if (SO_ADMIN && !ehAdmin) { $("tela-login").style.display = ""; $("l-erro").style.display = "block"; $("l-erro").textContent = "Esta página ainda está em teste. Em breve ela será liberada."; return; }
   $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
+  MEU_ID = p.id; carregarCotAtual();
   if (p.loja && ORDEM.includes(p.loja)) $("f-loja").dataset.minha = p.loja;
   // Escolher a loja: só o admin e o gerente de todas as lojas (Jonathan). Os outros veem só a própria loja (TI, 11/12/2026).
   let todas = ehAdmin;
@@ -306,13 +311,43 @@ function contasOrc() {
   const ac = ACRESC(ORC.parc), comAc = ORC.itens.reduce((s, i) => s + r2(r2(i.preco * i.qtd * (1 - i.desc / 100)) * (1 + ac / 100)), 0);
   return {bruto, liquido, ac, comAc, parcela: comAc / ORC.parc};
 }
+// Cotação que a pessoa já criou (TI, 11/12/2026): nome e telefone do cliente no resumo, com o botão para entrar nela.
+// 1º a cotação aberta neste navegador (a mesma que a página /cotacao guarda); senão a última que ela criou no banco.
+const foneCot = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : String(t || ""); };
+async function carregarCotAtual() {
+  COT_ATUAL = null;
+  try { const c = JSON.parse(localStorage.getItem("cotacao_rapida_" + MEU_ID) || "null"); if (c && c.cliente) COT_ATUAL = {numero: c.numero || null, cliente: c.cliente, telefone: c.telefone}; } catch (e) {}
+  if (!COT_ATUAL) {
+    try {
+      const { data, error } = await sb.from("cotacoes_rapidas").select("numero,cliente,telefone").eq("vendedor_id", MEU_ID).order("atualizado_em", {ascending: false}).limit(1);
+      if (!error && data && data[0] && data[0].cliente) COT_ATUAL = data[0];
+    } catch (e) {}
+  }
+  desenharOrc();
+}
+// Outra aba abriu/trocou a cotação, ou a pessoa voltou para esta aba: atualiza a linha
+window.addEventListener("storage", e => { if (MEU_ID && e.key === "cotacao_rapida_" + MEU_ID) carregarCotAtual(); });
+document.addEventListener("visibilitychange", () => { if (MEU_ID && document.visibilityState === "visible") carregarCotAtual(); });
+function linhaCot() {
+  if (!COT_ATUAL) return "";
+  const c = COT_ATUAL;
+  return '<span class="ca-t">🧾 Cotação' + (c.numero ? " nº " + esc(c.numero) : "") + '</span><span>👤 <b>' + esc(c.cliente) + '</b></span>'
+    + (c.telefone ? '<span>📞 ' + esc(foneCot(c.telefone)) + '</span>' : "")
+    + '<a href="/cotacao' + (c.numero ? "?abrir=" + encodeURIComponent(c.numero) : "") + '">Entrar na cotação →</a>';
+}
+function desenharCotAtual(dentroDoOrc) {
+  const el = $("cot-atual"), h = linhaCot();
+  el.style.display = h && !dentroDoOrc ? "" : "none"; el.innerHTML = dentroDoOrc ? "" : h;
+}
 function desenharOrc() {
   const el = $("orc");
-  if (!ORC.itens.length) { el.style.display = "none"; el.innerHTML = ""; return; }
+  if (!ORC.itens.length) { el.style.display = "none"; el.innerHTML = ""; desenharCotAtual(false); return; }
+  desenharCotAtual(true);
   const c = contasOrc(), lojas = new Set(ORC.itens.map(i => i.loja));
   el.style.display = "";
   el.innerHTML = '<div class="orc-cab"><b>🧾 Orçamento</b> <span>' + ORC.itens.length + ' produto(s)' + (lojas.size > 1 ? ' · ⚠️ de ' + lojas.size + ' lojas diferentes' : ' · ' + esc(nomeLoja([...lojas][0]))) + '</span>'
     + '<span class="orc-bt"><button id="orc-copiar">📋 Copiar</button><button id="orc-limpar">🗑️ Limpar</button></span></div>'
+    + (COT_ATUAL ? '<div class="cot-atual">' + linhaCot() + '</div>' : "")
     + '<div class="tab-wrap" style="margin-top:6px"><table class="mov"><thead><tr><th>Loja</th><th>Cód</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="n">Preço Unit.</th><th class="c">%Desc.</th><th class="n">Preço Total</th><th></th></tr></thead><tbody>'
     + ORC.itens.map((i, n) => '<tr data-n="' + n + '"><td class="loja">' + esc(nomeLoja(i.loja)) + '</td><td>' + esc(i.cod) + '</td><td class="desc">' + esc(i.desc_txt) + '</td><td>' + esc(i.marca) + '</td>'
       + '<td class="c qtd"><button class="bq m" data-oq="-1">−</button><input class="iq oq" type="number" min="1" value="' + i.qtd + '"><button class="bq p" data-oq="1">+</button></td>'
