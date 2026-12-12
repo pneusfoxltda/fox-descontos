@@ -364,6 +364,18 @@ def completar_cliente(cli, chave, linhas):
     print(f"👤 Nome do cliente preenchido em {n} venda(s) da lista")
 
 
+def venda_ganha_kommo(cli, chave, tels_por_os, modo):
+    """🟢 A venda que já recebeu a operadora vai para o Kommo como VENDA GANHA (TI, 11/12/2026; kommo_venda_ganha.py, SQL 62)."""
+    tok = os.environ.get("KOMMO_TOKEN", "").strip()
+    if not tok:
+        return
+    try:
+        import kommo_venda_ganha as kv
+        kv.processar(cli, chave, tok, tels_por_os, modo)
+    except Exception as e:
+        print(f"⚠️ Kommo venda ganha: {type(e).__name__}: {str(e)[:150]} (a validação já está gravada)")
+
+
 def main() -> int:
     import televendas_config as tc
     hoje = datetime.now(cv.TZ_LOJA).date()
@@ -423,9 +435,13 @@ def main() -> int:
         if c3.get("duas_operadoras"):
             print(f"   💬 duas operadoras no mesmo cliente: {c3['duas_operadoras']} (resolvido pelo orçamento: {c3.get('desempate_orcamento', 0)},"
                   f" o resto pela entrada mais antiga)")
+        tels_por_os = {k: set(v["tels"]) for k, v in _juntar_notas(notas, ini_v, fim_v).items()}
         if DRY:
-            print("TESTE: nada foi gravado."); return 0
+            print("TESTE: nada foi gravado.")
+            venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, "teste")
+            return 0
         gravar(cli, seg["SUPABASE_SERVICE_KEY"], pend, resol)
+        venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, os.environ.get("KOMMO_VENDA", "teste"))
     return 0
 
 
