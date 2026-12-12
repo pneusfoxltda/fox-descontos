@@ -19,9 +19,9 @@ on:
         type: boolean
         default: true
       kommo_venda:
-        description: 'Venda ganha no Kommo: teste (só mostra) · um (só 1 cartão) · sim (todos)'
+        description: 'Venda ganha no Kommo: sim (todos) · teste (só mostra) · um (só 1 cartão)'
         type: string
-        default: 'teste'
+        default: 'sim'
       vendas_desde:
         description: 'Conferir vendas desde (dd/mm/aaaa; vazio = os últimos 7 dias)'
         type: string
@@ -67,7 +67,7 @@ jobs:
           KOMMO_TOKEN: ${{ secrets.KOMMO_TOKEN }}
           KOMMO_TOKEN_CHATS: ${{ secrets.KOMMO_TOKEN_CHATS }}
           VENDAS_DESDE: ${{ inputs.vendas_desde }}
-          KOMMO_VENDA: ${{ inputs.kommo_venda || 'teste' }}
+          KOMMO_VENDA: ${{ inputs.kommo_venda || 'sim' }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
         run: python validacao_televendas.py
 

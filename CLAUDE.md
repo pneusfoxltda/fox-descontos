@@ -953,7 +953,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   ÚLTIMA compra sem centavos** (1200,50 → 1200). Outro funil: não mexe (aviso). **⏳ Cliente sem resposta** (TI: fechar tira o cliente da tela da
   operadora): última mensagem da conversa do cartão é do cliente (os `/events` do cartão NÃO trazem o chat, conferido 11/12/2026: lê `/talks` dos últimos 7 dias → cartão e `/talks/{id}/messages`, `KOMMO_TOKEN_CHATS`; sem conseguir ler = não fecha) → grava data e valor, NÃO fecha, cria **tarefa no
   Kommo** para a operadora responsável e marca "aguardando"; fecha quando responderem ou **2 dias** depois da compra (`PRAZO_DIAS`). Modo pela entrada
-  `kommo_venda` do workflow (env `KOMMO_VENDA`): **teste** (padrão, só mostra) · um · sim. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
+  `kommo_venda` do workflow (env `KOMMO_VENDA`): **sim** (padrão desde 12/12/2026, depois do TI conferir o cartão 24906119) · teste (só mostra) · um. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
   lista dos ⏳ sem resposta com cliente, operadora, 🔗 cartão e "fecha sozinho em dd/mm", e os avisos) e a linha do Kommo na Situação de cada venda.
   Testes: `python tests/test_kommo_venda_ganha.py`.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
