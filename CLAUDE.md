@@ -945,6 +945,17 @@ vendas para o televendas; `apps-script/` tem o do painel).
   via sistema Kommo (atendimento → venda concluída na loja)" com "Entrou no Kommo" e **🔗 cartão Nº** (abre o atendimento); nas outras abas o link
   aparece embaixo da referência. Segredo `KOMMO_TOKEN` no validacao-televendas.yml. 1º teste (11/12/2026): 28.722 cartões desde 06/10 (28.701 com
   operadora responsável), 209 vendas batem, 172 já com operador, **30 para validar (R$ 35.548,88)**, 7 proibidas.
+  **🟢 Venda ganha no Kommo** (TI, 11/12/2026; `kommo_venda_ganha.py`, chamado no fim do `validacao_televendas.py`; SQL **`62_validacao_kommo_venda.sql`**:
+  `kommo_em`, `kommo_lead`, `kommo_erro`, `kommo_situacao`, `kommo_visto_em`): cada venda da Validação com a operadora (lancado/resolvido, as 3 abas;
+  proibido nunca) vai UMA vez para o Kommo: cartão = o da validação via Kommo ou, pelo telefone da nota, o do Funil Principal que entrou por
+  último até a venda (`/contacts?query=` → leads); etapa **🟢VENDA GANHA** (142) com `closed_at` = dia da venda; data no 1º campo vazio de
+  **1ª … 6ª Venda** (813604, 813606, 813608, 813610, 813612, 813614; a data já estar = não repete; as 6 cheias = aviso); **"Venda" (price) = valor da
+  ÚLTIMA compra sem centavos** (1200,50 → 1200). Outro funil: não mexe (aviso). **⏳ Cliente sem resposta** (TI: fechar tira o cliente da tela da
+  operadora): última mensagem da conversa do cartão é do cliente (os `/events` do cartão NÃO trazem o chat, conferido 11/12/2026: lê `/talks` dos últimos 7 dias → cartão e `/talks/{id}/messages`, `KOMMO_TOKEN_CHATS`; sem conseguir ler = não fecha) → grava data e valor, NÃO fecha, cria **tarefa no
+  Kommo** para a operadora responsável e marca "aguardando"; fecha quando responderem ou **2 dias** depois da compra (`PRAZO_DIAS`). Modo pela entrada
+  `kommo_venda` do workflow (env `KOMMO_VENDA`): **sim** (padrão desde 12/12/2026, depois do TI conferir o cartão 24906119) · teste (só mostra) · um. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
+  lista dos ⏳ sem resposta com cliente, operadora, 🔗 cartão e "fecha sozinho em dd/mm", e os avisos) e a linha do Kommo na Situação de cada venda.
+  Testes: `python tests/test_kommo_venda_ganha.py`.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
