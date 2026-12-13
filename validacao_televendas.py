@@ -476,6 +476,10 @@ def main() -> int:
         if c3.get("duas_operadoras"):
             print(f"   💬 duas operadoras no mesmo cliente: {c3['duas_operadoras']} (resolvido pelo orçamento: {c3.get('desempate_orcamento', 0)},"
                   f" o resto pela entrada mais antiga)")
+        if DRY:   # teste: lista as vendas que a regra do Kommo acharia (só números e nomes das operadoras)
+            for p in sorted((p for p in p3 if p.get("situacao") != "proibido"), key=lambda p: p["dia"]):
+                print(f"   💬 KOMMO nota {p.get('nota')} · loja {p.get('loja')} · O.S. {p['os']} · {p['dia']} · R$ {p['valor']:,.2f} · "
+                      f"{p['operador_nome']} · cartão {p.get('lead_id')} · entrou/voltou em {p.get('lead_dia')}")
         tels_por_os = {k: set(v["tels"]) for k, v in _juntar_notas(notas, ini_v, fim_v).items()}
         if DRY:
             print("TESTE: nada foi gravado.")
