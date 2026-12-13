@@ -125,14 +125,21 @@ def cruzar_kommo(leads: list, os_info: dict, notas: list, ini_v: date, fim_v: da
                 cot_tel[t].append(c)
     por_tel = defaultdict(list)
     for l in leads:
-        if l.get("op") and l.get("entrou"):
+        if l.get("op") and (l.get("entradas") or l.get("entrou")):
             for t in l["tels"]:
                 por_tel[t].append(l)
     cont = defaultdict(int)
     vendas = _juntar_notas(notas, ini_v, fim_v)
     pend, resol = [], []
     for k, v in vendas.items():
-        cands = [l for t in v["tels"] for l in por_tel.get(t, []) if l["entrou"] <= v["dia"] <= l["entrou"] + timedelta(days=DIAS_KOMMO)]
+        # entrada que vale = a última vez que o cliente entrou (cartão novo) ou voltou a conversar até o dia da venda, nos 60 dias
+        cands, vistos = [], set()
+        for t in v["tels"]:
+            for l in por_tel.get(t, []):
+                ents = [e for e in (l.get("entradas") or [l["entrou"]]) if e <= v["dia"] <= e + timedelta(days=DIAS_KOMMO)]
+                if ents and l["lead_id"] not in vistos:
+                    vistos.add(l["lead_id"])
+                    cands.append(dict(l, entrou=max(ents)))
         if not cands:
             continue
         cont["batem"] += 1
@@ -301,6 +308,22 @@ def ler_kommo(cli, token: str, desde: date, operadores: list) -> list:
     users = {u["id"]: u.get("name") or "" for u in k.todas("/users", "users")}
     brutos = [l for l in k.todas(f"/leads?filter%5Bcreated_at%5D%5Bfrom%5D={im._ts(desde)}&filter%5Bpipeline_id%5D={ll.FUNIL}&with=contacts", "leads")
               if l.get("pipeline_id") == ll.FUNIL and l.get("status_id") not in ft.DISPARO]
+    # Cliente antigo que VOLTOU a conversar (TI, 13/12/2026: cartão de julho, voltou em 11/12 e comprou em 12/12): o dia em que ele abriu
+    # uma conversa nova também vale como "entrou" para os 60 dias. Os cartões dessas conversas que não foram criados no período entram também.
+    voltas = {}
+    tok_chats = os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
+    if tok_chats:
+        try:
+            import kommo_venda_ganha as kv
+            voltas = {lid: [d for d in ds if d >= desde] for lid, ds in kv.voltas_por_cartao(tok_chats).items()}
+            voltas = {lid: ds for lid, ds in voltas.items() if ds}
+            ja = {l["id"] for l in brutos}
+            extra = [l for l in kv.buscar_cartoes(k, {lid for lid in voltas if lid not in ja}, contatos=True)
+                     if l.get("pipeline_id") == ll.FUNIL and l.get("status_id") not in ft.DISPARO]
+            brutos += extra
+            print(f"💬 Clientes que voltaram a conversar desde {desde:%d/%m}: {len(voltas)} cartões · {len(extra)} cartões antigos entram pela volta")
+        except Exception as e:
+            print(f"⚠️ Não li as voltas dos clientes no Kommo ({type(e).__name__}): sigo só com a data de criação do cartão")
     ops = {uid: operador_da_cotacao(n, operadores) for uid, n in users.items()}
     leads, sem_op = [], 0
     for l in brutos:
@@ -308,7 +331,9 @@ def ler_kommo(cli, token: str, desde: date, operadores: list) -> list:
         if not op:
             sem_op += 1
             continue
-        leads.append({"lead_id": l["id"], "entrou": im._dia(l.get("created_at")), "op": op,
+        criado = im._dia(l.get("created_at"))
+        entradas = sorted({d for d in [criado] + voltas.get(l["id"], []) if d})
+        leads.append({"lead_id": l["id"], "entrou": criado, "entradas": entradas, "op": op,
                       "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
     tel = im.telefones(k, {c for l in leads for c in l["_cids"]})
     for l in leads:
@@ -364,16 +389,32 @@ def completar_cliente(cli, chave, linhas):
     print(f"👤 Nome do cliente preenchido em {n} venda(s) da lista")
 
 
-def venda_ganha_kommo(cli, chave, tels_por_os, modo):
-    """🟢 A venda que já recebeu a operadora vai para o Kommo como VENDA GANHA (TI, 11/12/2026; kommo_venda_ganha.py, SQL 62)."""
+def vendas_televendas(notas, os_info, ini_v, fim_v, operadores) -> list:
+    """As vendas (loja, O.S.) do período cuja O.S. JÁ tem operadora do televendas (a loja usou a cotação do televendas): vão para o
+    Kommo como venda ganha mesmo sem passar pela Validação (TI, 13/12/2026)."""
+    ops = {o["codigo"]: o["nome"] for o in operadores}
+    out = []
+    for k, v in _juntar_notas(notas, ini_v, fim_v).items():
+        op = str((os_info.get(k) or {}).get("op") or "")
+        if op in ops and v["valor"] > 0:
+            out.append({"loja_cod": k[0], "os": k[1], "nota": v.get("nota"), "dia": v["dia"].isoformat(), "valor": round(v["valor"], 2),
+                        "operador_nome": ops[op]})
+    return out
+
+
+def venda_ganha_kommo(cli, chave, tels_por_os, modo, vendas_tv=()):
+    """🟢 A venda que já recebeu a operadora vai para o Kommo como VENDA GANHA (TI, 11/12/2026; kommo_venda_ganha.py, SQL 62) e, desde
+    13/12/2026, também toda venda com operadora do televendas (a loja usou a cotação; SQL 63)."""
     tok = os.environ.get("KOMMO_TOKEN", "").strip()
     if not tok:
         return
-    try:
-        import kommo_venda_ganha as kv
-        kv.processar(cli, chave, tok, tels_por_os, modo)
-    except Exception as e:
-        print(f"⚠️ Kommo venda ganha: {type(e).__name__}: {str(e)[:150]} (a validação já está gravada)")
+    import kommo_venda_ganha as kv
+    for nome, fn in (("Validação", lambda: kv.processar(cli, chave, tok, tels_por_os, modo)),
+                     ("vendas do televendas", lambda: kv.processar_televendas(cli, chave, tok, list(vendas_tv), tels_por_os, modo))):
+        try:
+            fn()
+        except Exception as e:
+            print(f"⚠️ Kommo venda ganha ({nome}): {type(e).__name__}: {str(e)[:150]} (a validação já está gravada)")
 
 
 def main() -> int:
@@ -438,10 +479,11 @@ def main() -> int:
         tels_por_os = {k: set(v["tels"]) for k, v in _juntar_notas(notas, ini_v, fim_v).items()}
         if DRY:
             print("TESTE: nada foi gravado.")
-            venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, "teste")
+            venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, "teste", vendas_televendas(notas, os_info, ini_v, fim_v, tc.OPERADORES))
             return 0
         gravar(cli, seg["SUPABASE_SERVICE_KEY"], pend, resol)
-        venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, os.environ.get("KOMMO_VENDA", "teste"))
+        venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, os.environ.get("KOMMO_VENDA", "teste"),
+                          vendas_televendas(notas, os_info, ini_v, fim_v, tc.OPERADORES))
     return 0
 
 
