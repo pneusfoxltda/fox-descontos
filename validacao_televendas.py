@@ -418,7 +418,8 @@ def trocados(lancadas: list, os_info: dict, operadores: list) -> list:
 
 
 def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = False):
-    """Confere as vendas lançadas pelo robô e grava quem está agora (SQL 64): aparece em vermelho na tela da Validação (TI: sem aviso no celular)."""
+    """Confere as vendas lançadas pelo robô e grava quem está agora (SQL 64): aparece em vermelho na tela da Validação até o admin dar OK
+    (TI, 13/12/2026: sem aviso no celular; ele corrige à mão na 348, o robô nunca mexe)."""
     try:
         r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,loja,operador_cod,operador_nome"
                     "&situacao=eq.lancado&limit=5000", headers=cv._sb_headers(chave))
@@ -441,7 +442,7 @@ def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = F
     if r.status_code == 404:
         print("ℹ️ Falta rodar o SQL 64 no Supabase: o aviso de operador trocado não foi gravado"); return
     r.raise_for_status()
-    print(f"   gravado na Validação: {len(r.json() or [])} troca(s) nova(s)")
+    print(f"   gravado na Validação: {r.json() or 0} troca(s) nova(s) (fica em vermelho até o admin dar OK)")
 
 
 def venda_ganha_kommo(cli, chave, tels_por_os, modo, vendas_tv=()):

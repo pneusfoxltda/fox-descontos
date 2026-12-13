@@ -966,11 +966,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vendas de 01 a 12/12): 689 vendas com operadora, 182 já na Validação, 507 conferidas → 196 gravariam (145 VENDA GANHA, 137 na 1ª e 59 na 2ª Venda),
   237 a data já estava, 2 cliente sem resposta (inclusive o 22643526), 4 em outro funil, 67 cliente não achado; a volta do cliente achou mais 21
   vendas sem operador pela regra do Kommo (R$ 29.608,51).
-  **⚠️ Operador trocado depois** (TI, 13/12/2026; SQL **`64_validacao_trocado.sql`**: `trocado_cod`, `trocado_nome`, `trocado_em`, RPC
-  `validacao_trocado`): em toda rodada o robô confere as vendas que ELE lançou na 348 (`lancado`) contra a O.S. da API (`trocados`); se alguém
+  **⚠️ Operador trocado depois** (TI, 13/12/2026; SQL **`64_validacao_trocado.sql`**: `trocado_cod`, `trocado_nome`, `trocado_em`,
+  `trocado_voltou_em`, `trocado_ok_em`, `trocado_ok_por`, RPCs `validacao_trocado` (robô) e `validacao_trocado_ok` (só admin)): em toda rodada o robô confere as vendas que ELE lançou na 348 (`lancado`) contra a O.S. da API (`trocados`); se alguém
   trocou ou tirou o operador (caso que NÃO é para acontecer, ex.: Graziele → Kessya na O.S. 105771 de PARINTINS em 12/12), grava quem está agora
   e a Validação mostra o quadro vermelho "⚠️ Operador trocado depois que o robô lançou" + a linha na Situação. **Sem aviso no celular** (TI: "basta
-  aparecer na aba Validação em vermelho"). Voltou ao certo → some. O robô NÃO desfaz a troca. 1º teste: 183 conferidas, 1 trocada.
+  aparecer na aba Validação em vermelho"). **Fica até o admin clicar em "✔ OK"** (TI: ele corrige à mão na 348; o robô NÃO desfaz): voltou para a
+  operadora certa → "✅ voltou para …" mas continua até o OK; troca NOVA depois do OK aparece de novo. 1º teste: 183 conferidas, 1 trocada.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
