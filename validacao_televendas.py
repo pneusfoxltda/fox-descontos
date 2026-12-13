@@ -433,7 +433,7 @@ def aviso_trocado(novas: list) -> dict:
 def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = False):
     """Confere as vendas lançadas pelo robô, grava quem está agora (SQL 64) e avisa o admin UMA vez por troca (celular + raposa)."""
     try:
-        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,loja,operador_cod,operador_nome,trocado_cod"
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,loja,operador_cod,operador_nome"
                     "&situacao=eq.lancado&limit=5000", headers=cv._sb_headers(chave))
         r.raise_for_status()
         lancadas = r.json()
