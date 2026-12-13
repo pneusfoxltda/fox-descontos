@@ -1066,6 +1066,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
    o TI decide se desliga as planilhas.
 6. Opcional: e-mail da empresa (SMTP) no Supabase para "esqueci minha senha".
 
+## 💡 Ideias guardadas (só fazer quando o TI pedir)
+
+- **"Relatório teste gil"** (TI, 13/12/2026: "guarda esse modelo… quando eu pedir a gente vê se faz sentido"): modelo do painel de LEADS do
+  Kommo (print do TI, tema escuro azul-marinho). Em cima: gráfico de linha com 2 séries (leads entrando, em azul, e vendas ganhas, em verde) com
+  abas **Dia · Semana · Último mês** e uma bolinha em cada ponto. Embaixo, 3 colunas: à esquerda os **estágios do funil** (% grande, nome
+  com bolinha colorida, "N leads, R$ valor"; "Mostrar tudo" no fim); no meio um **anel** com o total de leads grande e o valor total em
+  cima, colorido pela parte de cada estágio; à direita os **leads por usuário** (% grande, nome, "N leads, R$ valor"). Os números do print
+  NÃO ficam aqui (repositório público). Quando o TI pedir, ver onde encaixa (Funil do televendas, Validação, Dashboard das Ligações…).
+
 ## Pendências de informação do TI
 
 - Significado das cores amarelo/vermelho nas cidades; gerente de cada loja; CNPJ,
