@@ -149,6 +149,23 @@ def t_vendas_televendas():
     assert v == [{"loja_cod": "8", "os": "108712", "nota": "88595", "dia": "2026-12-12", "valor": 1498, "operador_nome": "Ana Clara"}]
 
 
+def t_operador_trocado():
+    """TI 13/12/2026: o robô lançou a Graziele e alguém trocou para a Kessya (ou tirou) → aviso; O.S. não lida nesta rodada → não confere."""
+    lanc = [{"loja_cod": "201", "os": "105771", "nota": "398532", "loja": "PARINTINS", "operador_cod": "294862", "operador_nome": "Graziele Garcia"},
+            {"loja_cod": "8", "os": "1", "nota": "10", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"},
+            {"loja_cod": "8", "os": "2", "nota": "11", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"},
+            {"loja_cod": "8", "os": "3", "nota": "12", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"}]
+    os_info = {("201", "105771"): {"op": "299497"}, ("8", "1"): {"op": "298172"}, ("8", "2"): {"op": ""}}
+    l = {x["os"]: x for x in vt.trocados(lanc, os_info, OPS)}
+    assert set(l) == {"105771", "1", "2"}
+    assert l["105771"]["atual_cod"] == "299497" and l["105771"]["atual_nome"] == "Kessya Marques"
+    assert l["1"]["atual_cod"] == "298172" and l["2"]["atual_cod"] == "" and l["2"]["atual_nome"] is None
+    a = vt.aviso_trocado([{"nota": "398532", "loja": "PARINTINS", "operador_nome": "Graziele Garcia", "trocado_nome": "Kessya Marques"}])
+    assert "398532" in a["corpo"] and "Graziele Garcia" in a["corpo"] and "Kessya Marques" in a["corpo"] and "validacao=1" in a["url"]
+    a2 = vt.aviso_trocado([{"nota": "1", "loja": "X", "operador_nome": "Ana Clara", "trocado_nome": None}] * 2)
+    assert a2["corpo"].startswith("2 vendas") and "SEM operador" in a2["corpo"]
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

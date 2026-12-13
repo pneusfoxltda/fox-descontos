@@ -76,6 +76,17 @@
       ${tab(ag, "⏳ Clientes sem resposta (o cartão ainda não foi fechado)")}${tab(av, "🔴 Avisos do Kommo")}</div>`;
   }
 
+  // ⚠️ Operador trocado depois (TI, 13/12/2026; SQL 64): o robô colocou a operadora na 348 e depois alguém trocou ou tirou o operador da
+  // O.S. no Movere. Não é para acontecer: aparece aqui em vermelho (e o admin recebe aviso no celular) até voltar ao certo.
+  function trocadosResumo(R) {
+    const T = R.filter(x => x.trocado_em).sort((a, b) => (b.trocado_em || "").localeCompare(a.trocado_em || ""));
+    if (!T.length) return "";
+    return `<div class="ft-sec" style="border:2px solid #dc2626;background:rgba(220,38,38,.06)"><h3 style="color:#b91c1c">⚠️ Operador trocado depois que o robô lançou (${T.length})</h3>
+      <div class="ex">O robô colocou a operadora na rotina 348 e, depois, alguém <b>trocou ou tirou</b> o operador dessa venda no Movere. Isso não era para acontecer: confira quem mudou e por quê. Se voltar para a operadora certa, o aviso some sozinho.</div>
+      <div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Cliente</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">O robô colocou</th><th style="text-align:left">Está agora</th><th>Visto em</th></tr>
+      ${T.map(x => `<tr><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td><td style="text-align:left"><b>${E(x.operador_nome)}</b></td><td style="text-align:left;color:#b91c1c;font-weight:700">${E(x.trocado_nome || "SEM operador")}</td><td style="white-space:nowrap">${E(dh(x.trocado_em))}</td></tr>`).join("")}</table></div></div>`;
+  }
+
   function html() {
     let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo <b>do mês</b> (ou dos últimos 7 dias, no começo do mês; todas as lojas) que saíram <b>sem operador</b>, de clientes
       do televendas desde o dia 1º de dois meses atrás (ou que entraram no Kommo até 60 dias antes da compra). Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
@@ -85,6 +96,7 @@
     const naAba = (x, k) => (x.validacao === "ambos" && k !== "kommo") || (x.validacao || "telefone") === k;
     const R = L.filter(x => (x.dia || "") >= ini && naAba(x, aba));
     const qt = k => L.filter(x => (x.dia || "") >= ini && naAba(x, k)).length;
+    h += trocadosResumo(L);
     h += kommoResumo(L.filter(x => (x.dia || "") >= ini));
     h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
       <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
@@ -112,7 +124,7 @@
         return `<tr${pr ? ` style="opacity:.6;background:var(--fx-s2,#f1f5f9)"` : ""}><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td>
           <td style="text-align:left">${pr ? `<s>${E(x.operador_nome)}</s> <small>não incluir</small>` : `<b>${E(x.operador_nome)}</b> <small style="color:#64748b">${E(x.operador_cod)}</small>`}</td>
           ${ref(x)}
-          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}${kommoCel(x)}</td>
+          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}${x.trocado_em ? `<br><small style="color:#b91c1c;font-weight:700">⚠️ trocado depois: agora ${E(x.trocado_nome || "SEM operador")}</small>` : ""}${kommoCel(x)}</td>
           <td style="white-space:nowrap">${E(dh(x.achado_em))}</td><td style="white-space:nowrap">${["lancado", "resolvido"].includes(x.situacao) ? E(dh(x.atualizado_em)) : ""}</td></tr>`;
       }).join("") + `</table></div>`;
     h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Na rotina 348: Estabelecimento + nota → <b>Destino Op. Pré-Venda</b> = código da operadora → Adicionar → salvar. Depois disso a venda entra no painel do Televendas na próxima atualização e aqui aparece "Já com operador".</div>`;
@@ -150,7 +162,8 @@
     const linha = document.createElement("div"); linha.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
     ref.parentNode.insertBefore(linha, ref); linha.appendChild(ref); linha.appendChild(bot);
     const adm = () => { const a = typeof isAdmin === "function" && isAdmin(); bot.hidden = !a; if (!a) box.hidden = true; return a; };
-    let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) clearInterval(iv); }, 1000); adm();
+    const doAviso = new URLSearchParams(location.search).get("validacao") === "1";   // tocou no aviso do celular
+    let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) { clearInterval(iv); if (doAviso && adm() && box.hidden) bot.click(); } }, 1000); adm();
     bot.onclick = () => {
       if (!adm()) return;
       const abrir = box.hidden;
