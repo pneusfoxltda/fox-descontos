@@ -77,7 +77,7 @@
   }
 
   // ⚠️ Operador trocado depois (TI, 13/12/2026; SQL 64): o robô colocou a operadora na 348 e depois alguém trocou ou tirou o operador da
-  // O.S. no Movere. Não é para acontecer: aparece aqui em vermelho (e o admin recebe aviso no celular) até voltar ao certo.
+  // O.S. no Movere. Não é para acontecer: aparece aqui em vermelho até voltar ao certo.
   function trocadosResumo(R) {
     const T = R.filter(x => x.trocado_em).sort((a, b) => (b.trocado_em || "").localeCompare(a.trocado_em || ""));
     if (!T.length) return "";
@@ -162,8 +162,7 @@
     const linha = document.createElement("div"); linha.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
     ref.parentNode.insertBefore(linha, ref); linha.appendChild(ref); linha.appendChild(bot);
     const adm = () => { const a = typeof isAdmin === "function" && isAdmin(); bot.hidden = !a; if (!a) box.hidden = true; return a; };
-    const doAviso = new URLSearchParams(location.search).get("validacao") === "1";   // tocou no aviso do celular
-    let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) { clearInterval(iv); if (doAviso && adm() && box.hidden) bot.click(); } }, 1000); adm();
+    let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) clearInterval(iv); }, 1000); adm();
     bot.onclick = () => {
       if (!adm()) return;
       const abrir = box.hidden;

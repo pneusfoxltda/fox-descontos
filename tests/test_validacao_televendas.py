@@ -160,11 +160,6 @@ def t_operador_trocado():
     assert set(l) == {"105771", "1", "2"}
     assert l["105771"]["atual_cod"] == "299497" and l["105771"]["atual_nome"] == "Kessya Marques"
     assert l["1"]["atual_cod"] == "298172" and l["2"]["atual_cod"] == "" and l["2"]["atual_nome"] is None
-    a = vt.aviso_trocado([{"nota": "398532", "loja": "PARINTINS", "operador_nome": "Graziele Garcia", "trocado_nome": "Kessya Marques"}])
-    assert "398532" in a["corpo"] and "Graziele Garcia" in a["corpo"] and "Kessya Marques" in a["corpo"] and "validacao=1" in a["url"]
-    a2 = vt.aviso_trocado([{"nota": "1", "loja": "X", "operador_nome": "Ana Clara", "trocado_nome": None}] * 2)
-    assert a2["corpo"].startswith("2 vendas") and "SEM operador" in a2["corpo"]
-
 
 if __name__ == "__main__":
     n = 0

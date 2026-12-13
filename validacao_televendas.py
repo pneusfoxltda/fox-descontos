@@ -417,21 +417,8 @@ def trocados(lancadas: list, os_info: dict, operadores: list) -> list:
     return out
 
 
-def aviso_trocado(novas: list) -> dict:
-    """O aviso no celular do admin. Sem nome nem telefone do cliente: nota, loja e as operadoras."""
-    x = novas[0]
-    agora = x.get("trocado_nome") or "SEM operador"
-    if len(novas) == 1:
-        corpo = (f"Nota {x.get('nota')} ({x.get('loja')}): o robô colocou {x.get('operador_nome')} na 348 e agora está {agora}. "
-                 "Isso não era para acontecer. Toque para ver na Validação.")
-    else:
-        corpo = (f"{len(novas)} vendas que o robô lançou na 348 estão com outro operador agora (ex.: nota {x.get('nota')}, "
-                 f"{x.get('operador_nome')} → {agora}). Toque para ver na Validação.")
-    return {"titulo": "⚠️ Operador trocado depois do robô", "corpo": corpo, "url": "/televendas.html?validacao=1", "tag": "fox-op-trocado"}
-
-
 def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = False):
-    """Confere as vendas lançadas pelo robô, grava quem está agora (SQL 64) e avisa o admin UMA vez por troca (celular + raposa)."""
+    """Confere as vendas lançadas pelo robô e grava quem está agora (SQL 64): aparece em vermelho na tela da Validação (TI: sem aviso no celular)."""
     try:
         r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,loja,operador_cod,operador_nome"
                     "&situacao=eq.lancado&limit=5000", headers=cv._sb_headers(chave))
@@ -454,22 +441,7 @@ def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = F
     if r.status_code == 404:
         print("ℹ️ Falta rodar o SQL 64 no Supabase: o aviso de operador trocado não foi gravado"); return
     r.raise_for_status()
-    novas = r.json() or []
-    if not novas:
-        return
-    try:
-        import avisos_ligacoes as al
-        adm = al.sb_get(cli, chave, "perfis?select=id&ativo=eq.true&funcoes=cs.%7Badmin%7D")
-        a = aviso_trocado(novas)
-        hoje = datetime.now(cv.TZ_LOJA).date().isoformat()
-        cli.post(f"{cv.SUPABASE_URL}/rest/v1/avisos_fernanda?on_conflict=perfil_id,dia,turno",
-                 headers=cv._sb_headers(chave) | {"Prefer": "resolution=merge-duplicates,return=minimal"},
-                 json=[{"perfil_id": p["id"], "dia": hoje, "turno": f"trocado-{int(time.time())}", "titulo": a["titulo"], "texto": a["corpo"]}
-                       for p in adm])
-        out = al.mandar_avisos(cli, chave, {p["id"]: a for p in adm})
-        print(f"📲 Aviso de operador trocado: {len(novas)} venda(s) nova(s) · enviado para {out.get('enviados', 0)} aparelho(s) do admin")
-    except Exception as e:
-        print(f"⚠️ Não consegui mandar o aviso de operador trocado ({type(e).__name__}); ele está na tela da Validação")
+    print(f"   gravado na Validação: {len(r.json() or [])} troca(s) nova(s)")
 
 
 def venda_ganha_kommo(cli, chave, tels_por_os, modo, vendas_tv=()):
