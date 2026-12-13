@@ -8,7 +8,8 @@ with httpx.Client(timeout=60) as cli:
                 headers=cv._sb_headers(ch))
     L = r.json()
 print("RESUMO", dict(Counter((x["situacao"], x.get("kommo_situacao")) for x in L)))
+print("POR DIA", dict(Counter((x["dia"], x["situacao"], x.get("kommo_situacao")) for x in L if x["dia"] >= "2026-12-10")))
 for x in L:
-    if x["situacao"] == "resolvido":
+    if x["dia"] == "2026-12-11":
         print(f"RESOLVIDO dia {x['dia']} · {x['loja']} · nota {x['nota']} · O.S. {x['os']} · R$ {float(x['valor']):,.2f} · {x['operador_nome']} · regra {x['validacao']} · "
               f"Kommo {x.get('kommo_situacao')} em {str(x.get('kommo_em') or '')[:16]} · cartão {x.get('kommo_lead')} {x.get('kommo_erro') or ''}")
