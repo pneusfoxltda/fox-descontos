@@ -1,9 +1,14 @@
-"""Diagnóstico (só leitura): a linha da Validação da O.S. 105771 (PARINTINS) e as cotações do televendas desse cliente. Sem nome nem telefone."""
+"""Diagnóstico (só leitura): vendas da Validação que JÁ estavam com operador (resolvido) e foram para o Kommo. Só números (cartão, nota, O.S.)."""
 import os, httpx
+from collections import Counter
 import conferir_vendas_movere as cv
 ch = os.environ["SUPABASE_SERVICE_KEY"]
 with httpx.Client(timeout=60) as cli:
-    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,valor,operador_cod,operador_nome,cotacao,cotacao_dia,cotacao_os,validacao,ref_os,ref_dia,lead_id,lead_dia,situacao,tentativas,achado_em,atualizado_em,kommo_situacao,kommo_lead&os=eq.105771",
+    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja,os,nota,dia,valor,operador_nome,validacao,situacao,kommo_situacao,kommo_lead,kommo_em,kommo_erro&order=dia.asc&limit=5000",
                 headers=cv._sb_headers(ch))
-    for x in r.json():
-        print("LINHA", {k: v for k, v in x.items()})
+    L = r.json()
+print("RESUMO", dict(Counter((x["situacao"], x.get("kommo_situacao")) for x in L)))
+for x in L:
+    if x["situacao"] == "resolvido":
+        print(f"RESOLVIDO dia {x['dia']} · {x['loja']} · nota {x['nota']} · O.S. {x['os']} · R$ {float(x['valor']):,.2f} · {x['operador_nome']} · regra {x['validacao']} · "
+              f"Kommo {x.get('kommo_situacao')} em {str(x.get('kommo_em') or '')[:16]} · cartão {x.get('kommo_lead')} {x.get('kommo_erro') or ''}")
