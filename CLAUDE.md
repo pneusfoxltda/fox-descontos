@@ -956,6 +956,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `kommo_venda` do workflow (env `KOMMO_VENDA`): **sim** (padrão desde 12/12/2026, depois do TI conferir o cartão 24906119) · teste (só mostra) · um. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
   lista dos ⏳ sem resposta com cliente, operadora, 🔗 cartão e "fecha sozinho em dd/mm", e os avisos) e a linha do Kommo na Situação de cada venda.
   Testes: `python tests/test_kommo_venda_ganha.py`.
+  **Toda venda com operadora do televendas → Kommo** (TI, 13/12/2026: cartão 22643526, nota 88595 de 12/12, a loja usou a cotação da Ana Clara e
+  o cartão não fechou): `vendas_televendas` (validacao_televendas.py) pega as (loja, O.S.) do período cuja O.S. JÁ tem operadora de `OPERADORES` e
+  `kv.processar_televendas` faz o mesmo (VENDA GANHA, data na próxima ª Venda, valor sem centavos, cliente sem resposta não fecha); a venda que está
+  na Validação fica com o passo de lá. Controle em `kommo_vendas_tv` (SQL **`63_kommo_vendas_tv.sql`**, só o admin lê). **Regra Kommo 60 dias com
+  as DUAS datas** (TI): a criação do cartão OU cada dia em que o cliente voltou a conversar (`voltas_por_cartao`: data de abertura das conversas
+  `/talks` dos últimos 70 dias, `listar_conversas`, lida uma vez por rodada e usada também no "sem resposta"); cartão antigo que voltou entra
+  (`buscar_cartoes(..., contatos=True)`); vale a entrada mais recente até a venda. Sem ler as conversas, só a data do cartão. 1º teste (13/12/2026,
+  vendas de 01 a 12/12): 689 vendas com operadora, 182 já na Validação, 507 conferidas → 196 gravariam (145 VENDA GANHA, 137 na 1ª e 59 na 2ª Venda),
+  237 a data já estava, 2 cliente sem resposta (inclusive o 22643526), 4 em outro funil, 67 cliente não achado; a volta do cliente achou mais 21
+  vendas sem operador pela regra do Kommo (R$ 29.608,51).
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
