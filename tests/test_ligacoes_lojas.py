@@ -443,6 +443,33 @@ def test_sem_televendas_desde_01_12():
     assert not ll.entra_na_lista(tv5, date(2026, 12, 6), None)
 
 
+def test_tenta_de_novo_quando_o_servidor_cai():
+    """TI, 14/12/2026: "Server disconnected" no meio → espera e roda de novo (até 3x); outro erro não repete."""
+    import httpx
+    chamadas, reg = [], []
+    orig = (ll.main, ll.registrar_rodada, ll.ESPERA_QUEDA)
+    ll.ESPERA_QUEDA = 0
+    ll.registrar_rodada = lambda ok, msg, teste=False: reg.append(ok)
+    try:
+        def cai_duas():
+            chamadas.append(1)
+            if len(chamadas) < 3:
+                raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+            return 0
+        ll.main = cai_duas
+        assert ll.rodar() == 0 and len(chamadas) == 3 and reg == []
+        chamadas.clear()
+        ll.main = lambda: (_ for _ in ()).throw(httpx.RemoteProtocolError("x"))
+        assert ll.rodar() == 1 and reg == [False]
+        reg.clear(); n = []
+        def outro():
+            n.append(1); raise ValueError("erro de dado")
+        ll.main = outro
+        assert ll.rodar() == 1 and len(n) == 1 and reg == [False]
+    finally:
+        ll.main, ll.registrar_rodada, ll.ESPERA_QUEDA = orig
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

@@ -14,4 +14,15 @@ assert json.load(open(rv.CACHE_CAD))["dia"] == "2026-12-08"
 # API funcionando: lê da API e grava o dia de hoje
 rv._cadastro_api = lambda c, t: set(list(rv.cadastro_reserva())[:50])
 assert len(rv.cadastro_carro(None, None)) == 50 and json.load(open(rv.CACHE_CAD))["dia"] != "2026-12-08"
+# 14/12/2026: a API devolve o cadastro inteiro com a família → ficam as famílias de pneu de carro + a lista guardada
+res = rv.cadastro_reserva()
+inteiro = {c: "33" for c in res} | {f"9{i:05d}": "31" for i in range(len(res) * 3)} | {"880001": "32", "880002": "36"}
+json.dump({"dia": "2026-12-08", "itens": ["1"]}, open(rv.CACHE_CAD, "w"))
+rv._cadastro_api = lambda c, t: inteiro
+r = rv.cadastro_carro(None, None)
+assert r == res | {"880001", "880002"}, len(r)          # caminhão (família 31) fora, os 2 pneus de carro novos entram
+# sem a família (cadastro inteiro sem o campo): usa a lista guardada, como antes
+json.dump({"dia": "2026-12-08", "itens": ["1"]}, open(rv.CACHE_CAD, "w"))
+rv._cadastro_api = lambda c, t: {c: "" for c in inteiro}
+assert rv.cadastro_carro(None, None) == res
 print("✅ test_cadastro_reserva: tudo certo")

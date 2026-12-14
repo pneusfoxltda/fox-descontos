@@ -350,6 +350,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
     tiver (`operadores_das_os`, ConsultaOrcamentos status 2 só das lojas dessas notas; a tela mostra "📞 operador do televendas na O.S."). Ex.: nota
     69751 (Camila Ramos, XAPURI, R$ 924, 02/12): O.S. 85289 sem operador, não conta no Televendas. Teste sem gravar: diag-api-varejo parte 26.
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
+    **Cadastro de pneus de carro pelas FAMÍLIAS** (TI, 14/12/2026; diag parte 74): desde 01/12 o `/api/Itens` devolve o cadastro inteiro (~50 mil
+    itens) e o robô usava a lista congelada de 01/12 (`varejo_cadastro_carro.json`, 3.123). Agora `pelo_cadastro` (resultados_varejo.py) fica com os
+    itens das famílias de pneu de carro `FAMILIAS_CARRO` = 30, 32, 33, 34, 36 (`codigoFamiliaDeItens`; as 3.123 da lista estão todas nelas) + a lista
+    guardada; caminhão/agrícola = famílias 31, 35 e 17. Sem a família → a lista guardada, como antes. Conferido 01–13/12: os 31 pneus vendidos fora da
+    lista eram todos de caminhão/agrícola, rodas e câmaras (R$ 156 mil, certo ficarem fora); 6 pneus de carro novos (famílias 32/33) passam a entrar.
+    **Tentar de novo** (TI, 14/12/2026): `ligacoes_lojas.rodar` repete a rodada (até 3x, 1 min) quando a conexão cai (`httpx.TransportError`); o
+    `lancar_348` tenta abrir o Movere até 3x (1 min) e, se não abrir, deixa as vendas para a 2ª volta (antes a rodada parava). O `varejo-extra.yml`
+    de domingo acorda o `ligacoes-lojas.yml` (job `ligacoes-domingo`): o agendado do GitHub pulou o domingo 13/12 inteiro.
   · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
     `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
     **ontem** (o BI só tem até ontem; no dia 1º o mês anterior inteiro), cliente × dia. Motivos: Cancelada no Movere e ainda no BI · Venda no
@@ -402,6 +410,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "Colocar de férias" o gerente escolhe o dia da volta (ou "Ainda não sei"). Na hora os clientes em
   aberto passam para os outros vendedores ativos e ele não recebe novos; no dia da volta
   `voltar_das_ferias()` (chamada pela divisão, o robô das 7h) o reativa sozinho. "Voltou: ativar" ativa antes.
+  **Só os clientes DO DIA vão para os colegas** (TI, 15/12/2026; SQL **`67_ferias_so_clientes_do_dia.sql`**): antes as férias tiravam todos os
+  clientes em aberto e a divisão só repassava os dos últimos 7 dias, então os antigos ficavam SEM DONO (CACOAL 12/12: 4 do Matheus, devolvidos pelo
+  SQL 66). Agora só sai a lista do dia (cotações do dia útil anterior em diante; na segunda, sábado e domingo); os mais antigos ficam com o vendedor e
+  estão lá quando ele voltar. **Folga de 1–2 dias: não usar "Colocar de férias"** (TI).
 - **Robô nunca dá ponto ao vendedor**: o que o robô muda (venda achada no Movere, agendado no Kommo)
   aparece como "🤖 Sistema (Movere)" / "🤖 Sistema (Kommo)", é atualizado na própria linha (não exclui),
   e no Dashboard fica na coluna "🤖 Venda pelo sistema" (fora das "Vendas ganhas" do vendedor).
@@ -1038,6 +1050,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vão depois, na largura toda.
 - **Clicar em "🔴 com erro" ou "🟡 atenção"** (os quadros do topo) rola até o item e ele pisca; cada clique vai para o
   próximo (`irPara` no monitor.html; cada item tem a classe `st-vm`/`st-am`/`st-vd`). Pedido do TI, 26/11/2026.
+- **Sem os clientes fora da lista** (TI, 14/12/2026; SQL **`66_monitor_sem_fora_da_lista.sql`**, mesmo jeito do SQL 20: troca trechos da função
+  que está no banco): "Clientes sem vendedor responsável" e a tabela das lojas (abertos, sem responsável) não contam `fora_controle` (antes 31 no
+  aviso e só 3 eram de verdade). O mesmo SQL devolveu ao Matheus (CACOAL, voltou da folga) os 3 clientes de 02/12 que ficaram sem responsável.
 - Robôs que gravam detalhes: `ligacoes_lojas.py` (`DETALHES`) e `avisos_ligacoes.py` (`rodar()`).
   Se o SQL 18 não rodou, gravam sem os detalhes (não quebram). Só contagens: nada de cliente.
 - Seção **🏆 Resultados Fox Pneus (rotina 553)**: última rodada dos robôs do Varejo e do Atacado (detalhes, erros, bolinhas) e
