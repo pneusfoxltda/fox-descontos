@@ -49,5 +49,17 @@ def t_montar():
     assert cont == {"fora_atacado": 1, "fora_tipo_preco": 1, "sem_pneu": 1}, cont
 
 
-for f in (t_segmento, t_montar):
+def t_modo():
+    from datetime import datetime
+    m = lambda d, h, mi: cc.decidir_modo(datetime(2026, 12, d, h, mi))
+    assert m(14, 6, 45) == "completo"            # segunda 6h40
+    assert m(14, 10, 50) == "hoje"
+    assert m(14, 18, 35) == "hoje"               # 18h25
+    assert m(14, 18, 58) == "completo"           # 18h55 = a última (fechamento)
+    assert m(19, 12, 35) == "hoje"               # sábado 12h25
+    assert m(19, 12, 58) == "completo"           # sábado 12h55 = a última
+    assert m(19, 11, 50) == "hoje"
+
+
+for f in (t_segmento, t_montar, t_modo):
     f(); print("ok", f.__name__)

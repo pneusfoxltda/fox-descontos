@@ -818,7 +818,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;
   175/75R14 + 175/70R14 = 2). Conversão sempre por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.
 - Robô **`conversao_cotacoes.py`** (workflow `conversao-cotacoes.yml`, acordado pelo Sync em toda rodada de resultados; modo `hoje` = ontem e hoje,
-  `completo` às 6h40/21h+ = últimos 62 dias e apaga o que sumiu): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
+  `completo` = últimos 62 dias e apaga o que sumiu, na rodada das 6h40 e na ÚLTIMA do dia, seg–sex 18h55 / sáb 12h55 = "fechamento", TI 14/12/2026: a cotação antiga que virou O.S. no dia entra como venda no fim do dia; ~3 min): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
   O.S.) e **status 2/1 com `idcotacao`** = virou O.S. (com `dtcriacaocotacao`, tipo de preço e operador). Entram as 8 lojas do Varejo, cotação da loja
   OU do televendas (TI), sem a equipe do Atacado, e a O.S. só com tipo de preço VAREJO 1/11 (a cotação aberta NÃO traz o tipo de preço: diag 75).
   Só pneus de carro (famílias 30/32/33/34/36, grupo pelo `/api/Itens` `codigoGrupoDeItens`, lido 1x por dia em `.cache`). Medida e segmento pelo nome
