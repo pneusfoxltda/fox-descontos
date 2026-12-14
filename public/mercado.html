@@ -121,7 +121,8 @@ details.como li{margin:4px 0 4px 18px}
           <li><b>Cotação criada</b>: cada cotação conta <b>1</b> (é um cliente), não importa quantos pneus, opções ou medidas ela tenha. No BI "Itens Cotações Pneus Kaio" cada produto contava, por isso lá o aproveitamento passava de 100%.</li>
           <li><b>Por medida</b>: a cotação conta 1 vez em cada medida que tem (ex.: uma cotação com 175/70R14 e 175/75R14 aparece nas duas linhas, e 1 vez só no total).</li>
           <li><b>Virou venda</b>: a cotação virou O.S. no Movere (O.S. aberta ou já com nota; mesma regra do funil). <b>Pendente</b>: a cotação ainda está aberta. As duas continuam contando nas cotações criadas.</li>
-          <li><b>Conversão</b> = viraram venda ÷ cotações criadas.</li>
+          <li><b>Conversão</b> = viraram venda ÷ cotações criadas, por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.</li>
+          <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
           <li><b>Data</b>: o dia em que a cotação foi criada. Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
@@ -292,14 +293,15 @@ function desenhar() {
   // cotações que passam por todos os filtros (conta 1 por cotação)
   const filtradas = daLoja.filter(c => (c.itens || []).some(itemMedOk));
   const t = contar(filtradas);
-  const pneus = filtradas.reduce((s, c) => s + (c.itens || []).filter(itemMedOk).reduce((a, i) => a + Number(i.q || 0), 0), 0);
+  // Medidas cotadas (TI, 14/12/2026): por cotação, cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1; 175/75R14 + 175/70R14 = 2)
+  const medidas = filtradas.reduce((s, c) => s + new Set((c.itens || []).filter(itemMedOk).map(i => i.m)).size, 0);
   const p = pct(t.v, t.n);
   $("kpis").innerHTML = `
     <div class="kpi"><small>Cotações criadas</small><b>${num(t.n)}</b><span>cada cotação conta 1 (por cliente)</span></div>
     <div class="kpi ok"><small>Viraram O.S. / venda</small><b>${num(t.v)}</b><span>${brl(t.valor)} vendidos</span></div>
     <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>cotação ainda aberta</span></div>
     <div class="kpi"><small>Conversão</small><b><span class="pc ${classe(p)}" style="font-size:22px">${p.toFixed(1).replace(".", ",")}%</span></b><span>viraram venda ÷ cotações criadas</span></div>
-    <div class="kpi"><small>Pneus cotados</small><b>${num(pneus)}</b><span>soma das quantidades (só informação)</span></div>`;
+    <div class="kpi"><small>Medidas cotadas</small><b>${num(medidas)}</b><span>em cada cotação, cada medida diferente conta 1</span></div>`;
 
   // por medida + segmento
   const pm = {};
@@ -307,15 +309,14 @@ function desenhar() {
     const ja = new Set();
     (c.itens || []).filter(itemMedOk).forEach(i => {
       const k = i.m + "|" + i.s;
-      if (!pm[k]) pm[k] = {m: i.m, s: i.s, lista: [], q: 0};
-      pm[k].q += Number(i.q || 0);
+      if (!pm[k]) pm[k] = {m: i.m, s: i.s, lista: []};
       if (!ja.has(k)) { ja.add(k); pm[k].lista.push(c); }
     });
   });
   const linhasM = Object.values(pm).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m));
-  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n">Pneus cotados</th><th class="n">Valor vendido</th></tr></thead><tbody>`
-    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x, `<td class="n">${num(x.q)}</td>`)}</tr>`).join("")
-    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t, `<td class="n">${num(pneus)}</td>`)}</tr></tbody></table>`
+  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x)}</tr>`).join("")
+    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
   $("t-med").querySelectorAll("[data-m]").forEach(tr => tr.onclick = () => { const m = tr.dataset.m; if (F.meds.has(m)) F.meds.delete(m); else F.meds.add(m); desenhar(); });
 

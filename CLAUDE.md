@@ -815,6 +815,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Ontem**; Hoje, 7 dias, Este mês, Mês passado; aplica no "Ver"), **loja**, **grupo** (padrão = os 2 do BI: 1-MULTIMARCAS CAR 20084 e 1-PNEUS
   IMPORTADOS CAR 20088; os outros grupos de carro e "Todos" à escolha), **segmento** (LISO, MISTO A/T, MISTO T/A, MUD, CARGA…) e **medida** (uma ou mais,
   pela lista ou procurando; clicar na linha da tabela também filtra). Quadros por medida, por loja e por dia.
+  **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;
+  175/75R14 + 175/70R14 = 2). Conversão sempre por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.
 - Robô **`conversao_cotacoes.py`** (workflow `conversao-cotacoes.yml`, acordado pelo Sync em toda rodada de resultados; modo `hoje` = ontem e hoje,
   `completo` às 6h40/21h+ = últimos 62 dias e apaga o que sumiu): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
   O.S.) e **status 2/1 com `idcotacao`** = virou O.S. (com `dtcriacaocotacao`, tipo de preço e operador). Entram as 8 lojas do Varejo, cotação da loja
