@@ -1046,6 +1046,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vão depois, na largura toda.
 - **Clicar em "🔴 com erro" ou "🟡 atenção"** (os quadros do topo) rola até o item e ele pisca; cada clique vai para o
   próximo (`irPara` no monitor.html; cada item tem a classe `st-vm`/`st-am`/`st-vd`). Pedido do TI, 26/11/2026.
+- **Sem os clientes fora da lista** (TI, 14/12/2026; SQL **`66_monitor_sem_fora_da_lista.sql`**, mesmo jeito do SQL 20: troca trechos da função
+  que está no banco): "Clientes sem vendedor responsável" e a tabela das lojas (abertos, sem responsável) não contam `fora_controle` (antes 31 no
+  aviso e só 3 eram de verdade). O mesmo SQL devolveu ao Matheus (CACOAL, voltou da folga) os 3 clientes de 02/12 que ficaram sem responsável.
 - Robôs que gravam detalhes: `ligacoes_lojas.py` (`DETALHES`) e `avisos_ligacoes.py` (`rodar()`).
   Se o SQL 18 não rodou, gravam sem os detalhes (não quebram). Só contagens: nada de cliente.
 - Seção **🏆 Resultados Fox Pneus (rotina 553)**: última rodada dos robôs do Varejo e do Atacado (detalhes, erros, bolinhas) e
