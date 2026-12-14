@@ -812,7 +812,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **1º bloco: 🔄 Conversão por Cotação criada / O.S. / Venda / Medidas** (`#conv`): substitui o BI "Itens Cotações Pneus Kaio" (que conta os PRODUTOS
   e dá aproveitamento acima de 100%). Regra do TI: **cada cotação conta 1** (é um cliente); na tabela por medida conta 1 vez em cada medida que tem.
   **Cotação que virou O.S. (aberta ou com nota) = venda**; pendentes continuam contando. Conversão = viraram ÷ criadas. Filtros: **data** (abre em
-  **Ontem**; Hoje, 7 dias, Este mês, Mês passado; aplica no "Ver"), **loja**, **grupo** (padrão = os 2 do BI: 1-MULTIMARCAS CAR 20084 e 1-PNEUS
+  **Este mês**, já marcado (TI, 14/12/2026); Hoje, Ontem, 7 dias, Mês passado; o atalho escolhido fica vermelho; aplica no "Ver"), **loja**, **grupo** (padrão = os 2 do BI: 1-MULTIMARCAS CAR 20084 e 1-PNEUS
   IMPORTADOS CAR 20088; os outros grupos de carro e "Todos" à escolha), **segmento** (LISO, MISTO A/T, MISTO T/A, MUD, CARGA…) e **medida** (uma ou mais,
   pela lista ou procurando; clicar na linha da tabela também filtra). Quadros por medida, por loja e por dia.
   **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;

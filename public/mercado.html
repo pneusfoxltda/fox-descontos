@@ -125,7 +125,7 @@ details.como li{margin:4px 0 4px 18px}
           <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
-          <li><b>Data</b>: o dia em que a cotação foi criada. Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
+          <li><b>Data</b>: o dia em que a cotação foi criada (a tela abre no mês atual). Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
           <li><b>Valor vendido</b>: valor da O.S./nota inteira das cotações que viraram venda.</li>
           <li>Atualiza de hora em hora, junto com os Resultados (às 6h40 relê os últimos 62 dias).</li>
         </ul>
@@ -214,17 +214,19 @@ function atalho(nome) {
   if (nome === "mespas") return [iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)), iso(new Date(h.getFullYear(), h.getMonth(), 0))];
 }
 const ATALHOS = [["hoje", "Hoje"], ["ontem", "Ontem"], ["7", "Últimos 7 dias"], ["mes", "Este mês"], ["mespas", "Mês passado"]];
+function marcarAtalho(k) { $("atalhos").querySelectorAll("[data-a]").forEach(b => b.classList.toggle("on", b.dataset.a === k)); }
 function iniciarConv() {
-  [F.de, F.ate] = atalho("ontem");
+  // TI, 14/12/2026: abre no mês atual (Este mês já marcado)
+  [F.de, F.ate] = atalho("mes");
   $("f-de").value = F.de; $("f-ate").value = F.ate;
-  $("atalhos").innerHTML = ATALHOS.map(([k, t]) => `<button class="chip" data-a="${k}">${t}</button>`).join(" ");
-  $("atalhos").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { [F.de, F.ate] = atalho(b.dataset.a); $("f-de").value = F.de; $("f-ate").value = F.ate; carregar(); });
+  $("atalhos").innerHTML = ATALHOS.map(([k, t]) => `<button class="chip${k === "mes" ? " on" : ""}" data-a="${k}">${t}</button>`).join(" ");
+  $("atalhos").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { marcarAtalho(b.dataset.a); [F.de, F.ate] = atalho(b.dataset.a); $("f-de").value = F.de; $("f-ate").value = F.ate; carregar(); });
   $("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + ORDEM.map(l => `<option value="${l}">${esc(NOME_LOJA[l])}</option>`).join("");
   $("f-loja").onchange = () => { F.loja = $("f-loja").value; desenhar(); };
   $("bt-ver").onclick = () => {
     const de = $("f-de").value, ate = $("f-ate").value;
     if (!de || !ate || de > ate) { $("meta").textContent = "⚠️ Confira as datas: a data início precisa ser antes da data fim."; return; }
-    F.de = de; F.ate = ate; carregar();
+    F.de = de; F.ate = ate; marcarAtalho(""); carregar();
   };
   $("f-med-busca").oninput = () => { F.busca = $("f-med-busca").value; desenharMedidas(); };
   $("bt-med-todas").onclick = () => { F.meds.clear(); desenhar(); };
