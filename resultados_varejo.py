@@ -326,9 +326,17 @@ def cadastro_carro(cli, tok) -> set:
     # 01/12/2026: a API passou a devolver 49.912 itens (eram ~3.100): com isso tudo virava "pneu de carro". Se vier muito
     # maior que a lista guardada, usa a guardada (varejo_cadastro_carro.json) e avisa.
     if reserva and len(cods) > 2 * len(reserva):
-        print(f"⚠️ Cadastro de pneus de carro da API com {len(cods)} itens (o normal é ~{len(reserva)}): uso a lista guardada. "
-              "Confira os Itens Participantes da R1210.")
-        cods = reserva
+        carro = pelo_cadastro(cods, reserva)
+        if carro is not None:
+            novos = len(carro - reserva)
+            print(f"🛞 Cadastro de pneus de carro: a API devolveu {len(cods)} itens; pelas famílias de pneu de carro ficam {len(carro)} "
+                  f"({novos} novo(s) desde a lista de 01/12)")
+            cods = carro
+        else:
+            print(f"⚠️ Cadastro de pneus de carro da API com {len(cods)} itens (o normal é ~{len(reserva)}): uso a lista guardada. "
+                  "Confira os Itens Participantes da R1210.")
+            cods = reserva
+    cods = set(cods)
     try:
         os.makedirs(".cache", exist_ok=True)
         with open(CACHE_CAD, "w") as f:
@@ -348,16 +356,34 @@ def cadastro_reserva() -> set:
         return set()
 
 
-def _cadastro_api(cli, tok) -> set:
+def _cadastro_api(cli, tok) -> dict:
+    """{código do item: código da família} de todo o cadastro que a API devolve."""
     import movere_api as ma
-    cods = set()
+    cods = {}
     for p in range(1, 3000):
         l = ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": p, "somenteModificados": "false"}))
         antes = len(cods)
-        cods |= {str(x.get("codigoItem")) for x in l}
+        cods.update({str(x.get("codigoItem")): str(x.get("codigoFamiliaDeItens") or "") for x in l})
         if not l or len(cods) == antes:
             break
     return cods
+
+
+# As 5 famílias de pneu de carro do Varejo (= os "Itens Participantes" da R1210): conferido em 14/12/2026 no /api/Itens, as 3.123 da
+# lista de 01/12 estão TODAS nelas (33: 1.505 · 32: 849 · 30: 461 · 34: 214 · 36: 94); caminhão/agrícola/importado de caminhão ficam nas
+# famílias 31, 35 e 17. Não mexer na R1210: aqui só se lê.
+FAMILIAS_CARRO = {"30", "32", "33", "34", "36"}
+
+
+def pelo_cadastro(cods, reserva: set):
+    """A API devolve o cadastro inteiro (~50 mil itens, desde 01/12/2026): fica com os das famílias de pneu de carro + a lista guardada
+    (nunca perde um item que já era de carro). Sem a família (ou poucos itens) → None (usar a lista guardada)."""
+    if not isinstance(cods, dict):
+        return None
+    carro = {c for c, f in cods.items() if f in FAMILIAS_CARRO}
+    if len(carro) < 0.9 * len(reserva):
+        return None
+    return carro | reserva
 
 
 def montar_varejo(notas: list, cad: set, ini: date, fim: date) -> tuple:

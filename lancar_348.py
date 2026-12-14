@@ -117,12 +117,27 @@ async def rodada(itens: list) -> dict:
         b = await p.chromium.launch()
 
         async def janela_nova():
-            # janela nova do zero, com login (TI, 08/12/2026: depois de uma falha a mesma janela ficou travada e as 5 seguintes falharam)
-            pg = await (await b.new_context()).new_page()
-            await st.login(pg)
-            return pg
+            # janela nova do zero, com login (TI, 08/12/2026: depois de uma falha a mesma janela ficou travada e as 5 seguintes falharam).
+            # A tela do Movere às vezes demora (11/12/2026: passou de 30 s e a rodada parou): espera 1 min e tenta de novo, até 3 vezes.
+            for t in range(1, 4):
+                ctx = await b.new_context()
+                try:
+                    pg = await ctx.new_page()
+                    await st.login(pg)
+                    return pg
+                except Exception as e:
+                    await ctx.close()
+                    if t == 3:
+                        raise
+                    print(f"   ⚠️ a tela do Movere não abriu ({type(e).__name__}): tento de novo em 1 min")
+                    await asyncio.sleep(60)
 
-        page = await janela_nova()
+        try:
+            page = await janela_nova()
+        except Exception as e:
+            print(f"   ⚠️ o Movere não abriu nesta volta ({type(e).__name__}): as vendas ficam para a próxima volta")
+            await b.close()
+            return {(y["loja_cod"], y["os"]): ("falhou", "a tela do Movere não abriu") for y in itens}
         for x in itens:
             k = (x["loja_cod"], x["os"])
             try:
