@@ -184,6 +184,9 @@ async function entrar(sessao) {
   // Metas do Varejo: admin e "Gerente de todas as lojas" (Jonathan), igual ao banco (SQL 29, edita_metas_varejo)
   podeMetas = ehAdmin || ((p.papel_ligacoes === "gerente" || !!p.dash_ligacoes) && !p.loja);
   if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  // Aba "📊 Análise de mercado": só o Jonathan e o admin (TI, 14/12/2026)
+  try { if (podeMetas) localStorage.setItem("fox_mercado", "1"); else localStorage.removeItem("fox_mercado"); } catch (e) {}
+  if (window.FoxAbas) FoxAbas.desenhar();
   $("login").style.display = "none"; $("app").style.display = "block";
   rota();
 }

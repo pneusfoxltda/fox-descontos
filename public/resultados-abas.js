@@ -10,6 +10,9 @@
     {id: "varejo", t: "🏪 Resultado Varejo · Geral", href: "/resultados#varejo"},
     {id: "atacado", t: "📦 Resultado Atacado", href: "/atacado"},
     {id: "truck", t: "🚚 Resultado Truck", breve: true},
+    // Análise de mercado (TI, 14/12/2026): só o Jonathan (gerente de todas as lojas) e o admin. A marca "fox_mercado" é posta
+    // pelo /resultados e pelo /mercado quando a pessoa logada pode ver (o banco também só responde a eles: SQL 68).
+    {id: "mercado", t: "📊 Análise de mercado", href: "/mercado", gestao: true},
   ];
   const css = `
   #abas-resultados{position:sticky;top:0;z-index:30;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;margin-bottom:6px;
@@ -26,6 +29,7 @@
     const p = location.pathname.replace(/\.html$/, "");
     if (p === "/atacado") return "atacado";
     if (p === "/televendas") return "televendas";
+    if (p === "/mercado") return "mercado";
     if (p === "/resultados") return location.hash === "#varejo" ? "varejo" : "inicio";
     return "";
   }
@@ -35,7 +39,9 @@
     const sob = el.dataset.sob && document.querySelector(el.dataset.sob);   // fica logo abaixo de um cabeçalho que já é fixo
     if (sob) el.style.top = sob.offsetHeight + "px";
     const ag = atual(), naPagina = location.pathname.replace(/\.html$/, "") === "/resultados";
-    el.innerHTML = ABAS.map(a => a.breve
+    let gestao = false;
+    try { gestao = localStorage.getItem("fox_mercado") === "1"; } catch (e) {}
+    el.innerHTML = ABAS.filter(a => !a.gestao || gestao).map(a => a.breve
       ? `<span title="Será feito no futuro">${a.t}<small>em breve</small></span>`
       : `<a class="${a.id === ag ? "on" : ""}" href="${naPagina && a.href.startsWith("/resultados") ? (a.href.split("#")[1] ? "#" + a.href.split("#")[1] : "#") : a.href}">${a.t}</a>`).join("");
   }
