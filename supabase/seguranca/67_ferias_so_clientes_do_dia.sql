@@ -10,11 +10,13 @@ declare def text; novo text;
 begin
   select pg_get_functiondef('public.vendedor_ferias(uuid, boolean, date)'::regprocedure) into def;
   if position('clientes do dia' in def) = 0 then
-    novo := replace(def,
-      E'where responsavel_id = p_vendedor\n         and status in (',
-      E'where responsavel_id = p_vendedor\n         -- clientes do dia (TI, 15/12/2026): os mais antigos ficam com o vendedor\n'
-      || E'         and data_cotacao >= (case when extract(isodow from v_hoje) = 1 then v_hoje - 2 else v_hoje - 1 end)\n'
-      || E'         and status in (');
+    -- procura o trecho sem depender de espaços e quebras de linha (o banco pode ter guardado a função de outro jeito)
+    novo := regexp_replace(def,
+      '(where\s+responsavel_id\s*=\s*p_vendedor)(\s+and\s+status\s+in\s*\()',
+      E'\\1\n         -- clientes do dia (TI, 15/12/2026): os mais antigos ficam com o vendedor\n'
+      || E'         and data_cotacao >= (case when extract(isodow from (now() at time zone ''America/Porto_Velho'')::date) = 1\n'
+      || E'              then (now() at time zone ''America/Porto_Velho'')::date - 2\n'
+      || E'              else (now() at time zone ''America/Porto_Velho'')::date - 1 end)\\2');
     if novo = def then raise exception 'não achei o trecho da função de férias para mudar (nada foi alterado)'; end if;
     execute novo;
   end if;
