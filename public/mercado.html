@@ -102,7 +102,9 @@ details.como li{margin:4px 0 4px 18px}
           <button class="bt-ver" id="bt-ver">Ver</button>
           <span id="atalhos"></span>
         </div>
-        <div class="linha"><b>Loja</b><select id="f-loja"><option value="">Todas as lojas</option></select></div>
+        <!-- Várias lojas (pedido do Jonathan, 14/12/2026): escolhe na lista, a loja vira um chip vermelho com ✕; sem nenhuma = todas -->
+        <div class="linha"><b>Loja</b><select id="f-loja"><option value="">+ Adicionar loja…</option></select>
+          <button class="chip" id="bt-loja-todas">Todas as lojas</button><span id="f-loja-sel" style="display:contents"></span></div>
         <div class="linha"><b>Grupo</b><span id="f-grupo" style="display:contents"></span></div>
         <div class="linha"><b>Segmento</b><span id="f-seg" style="display:contents"></span></div>
         <div class="linha"><b>Medida</b>
@@ -114,7 +116,7 @@ details.como li{margin:4px 0 4px 18px}
       </div>
       <div class="kpis" id="kpis"></div>
       <div class="quadro"><h3>📏 Por medida <small>clique na linha para filtrar só a medida · uma cotação com 2 medidas conta 1 vez em cada</small></h3><div class="rolar" id="t-med"></div></div>
-      <div class="quadro"><h3>🏪 Por loja <small>clique na loja para ver só ela</small></h3><div class="rolar" id="t-loja"></div></div>
+      <div class="quadro"><h3>🏪 Por loja <small>clique na loja para incluir ou tirar do filtro</small></h3><div class="rolar" id="t-loja"></div></div>
       <div class="quadro"><h3>📅 Por dia da cotação</h3><div class="rolar" id="t-dia"></div></div>
       <details class="como"><summary>ℹ️ Como é calculado</summary>
         <ul>
@@ -164,7 +166,7 @@ const BLOCOS = [
   {id: "", t: "➕ Novas análises", d: "Em breve: novos filtros e quadros para substituir o BI.", breve: true},
 ];
 
-let DADOS = [], F = {de: "", ate: "", loja: "", grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
+let DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
 
 async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
@@ -221,8 +223,8 @@ function iniciarConv() {
   $("f-de").value = F.de; $("f-ate").value = F.ate;
   $("atalhos").innerHTML = ATALHOS.map(([k, t]) => `<button class="chip${k === "mes" ? " on" : ""}" data-a="${k}">${t}</button>`).join(" ");
   $("atalhos").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { marcarAtalho(b.dataset.a); [F.de, F.ate] = atalho(b.dataset.a); $("f-de").value = F.de; $("f-ate").value = F.ate; carregar(); });
-  $("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + ORDEM.map(l => `<option value="${l}">${esc(NOME_LOJA[l])}</option>`).join("");
-  $("f-loja").onchange = () => { F.loja = $("f-loja").value; desenhar(); };
+  $("f-loja").onchange = () => { const l = $("f-loja").value; if (l) F.lojas.add(l); desenhar(); };
+  $("bt-loja-todas").onclick = () => { F.lojas.clear(); desenhar(); };
   $("bt-ver").onclick = () => {
     const de = $("f-de").value, ate = $("f-ate").value;
     if (!de || !ate || de > ate) { $("meta").textContent = "⚠️ Confira as datas: a data início precisa ser antes da data fim."; return; }
@@ -252,6 +254,17 @@ async function carregar() {
   const ult = dados.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
   $("meta").textContent = `Cotações criadas de ${br(F.de)} a ${br(F.ate)}` + (ult ? " · atualizado em " + new Date(ult).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "") + " · fonte: API do Movere";
   desenhar();
+}
+
+// Lojas escolhidas (nenhuma = todas)
+const lojaOk = c => !F.lojas.size || F.lojas.has(c.loja);
+function desenharLojas() {
+  $("f-loja").innerHTML = '<option value="">+ Adicionar loja…</option>' + ORDEM.filter(l => !F.lojas.has(l)).map(l => `<option value="${l}">${esc(NOME_LOJA[l])}</option>`).join("");
+  $("f-loja").value = "";
+  $("f-loja").style.display = F.lojas.size === ORDEM.length ? "none" : "";
+  $("bt-loja-todas").classList.toggle("on", !F.lojas.size);
+  $("f-loja-sel").innerHTML = ORDEM.filter(l => F.lojas.has(l)).map(l => `<button class="chip on" data-xl="${l}" title="Tirar esta loja">${esc(NOME_LOJA[l])} ✕</button>`).join(" ");
+  $("f-loja-sel").querySelectorAll("[data-xl]").forEach(b => b.onclick = () => { F.lojas.delete(b.dataset.xl); desenhar(); });
 }
 
 // Item passa pelos filtros de grupo e segmento (a medida é tratada à parte, para a tabela por medida)
@@ -291,7 +304,8 @@ function desenhar() {
     desenhar();
   });
 
-  const daLoja = DADOS.filter(c => !F.loja || c.loja === F.loja);
+  desenharLojas();
+  const daLoja = DADOS.filter(lojaOk);
   // cotações que passam por todos os filtros (conta 1 por cotação)
   const filtradas = daLoja.filter(c => (c.itens || []).some(itemMedOk));
   const t = contar(filtradas);
@@ -328,9 +342,9 @@ function desenhar() {
   const tl = contar(Object.values(pl).flat());
   $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
     + ORDEM.map(l => ({l, c: contar(pl[l] || [])})).sort((a, b) => pct(b.c.v, b.c.n) - pct(a.c.v, a.c.n) || b.c.n - a.c.n)
-      .map(x => `<tr class="clic${F.loja === x.l ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c)}</tr>`).join("")
+      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c)}</tr>`).join("")
     + `<tr class="tot"><td>Total</td>${celulas(tl)}</tr></tbody></table>`;
-  $("t-loja").querySelectorAll("[data-l]").forEach(tr => tr.onclick = () => { F.loja = F.loja === tr.dataset.l ? "" : tr.dataset.l; $("f-loja").value = F.loja; desenhar(); });
+  $("t-loja").querySelectorAll("[data-l]").forEach(tr => tr.onclick = () => { const l = tr.dataset.l; if (F.lojas.has(l)) F.lojas.delete(l); else F.lojas.add(l); desenhar(); });
 
   // por dia
   const pd = {};
@@ -345,7 +359,7 @@ function desenhar() {
 // Lista de medidas para escolher (uma ou mais): as do período, da que mais aparece para a que menos
 function desenharMedidas() {
   const cont = {};
-  DADOS.filter(c => !F.loja || c.loja === F.loja).forEach(c => new Set((c.itens || []).filter(itemOk).map(i => i.m)).forEach(m => cont[m] = (cont[m] || 0) + 1));
+  DADOS.filter(lojaOk).forEach(c => new Set((c.itens || []).filter(itemOk).map(i => i.m)).forEach(m => cont[m] = (cont[m] || 0) + 1));
   const b = normMed(F.busca);
   const lista = Object.keys(cont).filter(m => !b || normMed(m).includes(b)).sort((x, y) => cont[y] - cont[x] || x.localeCompare(y));
   $("bt-med-todas").classList.toggle("on", !F.meds.size);
