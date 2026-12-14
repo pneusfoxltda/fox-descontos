@@ -350,6 +350,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
     tiver (`operadores_das_os`, ConsultaOrcamentos status 2 só das lojas dessas notas; a tela mostra "📞 operador do televendas na O.S."). Ex.: nota
     69751 (Camila Ramos, XAPURI, R$ 924, 02/12): O.S. 85289 sem operador, não conta no Televendas. Teste sem gravar: diag-api-varejo parte 26.
     **R1210 → Itens Participantes / Preços e Descontos: NÃO mexer** (é o que a IA das cotações usa, TI 29/11/2026).
+    **Cadastro de pneus de carro pelas FAMÍLIAS** (TI, 14/12/2026; diag parte 74): desde 01/12 o `/api/Itens` devolve o cadastro inteiro (~50 mil
+    itens) e o robô usava a lista congelada de 01/12 (`varejo_cadastro_carro.json`, 3.123). Agora `pelo_cadastro` (resultados_varejo.py) fica com os
+    itens das famílias de pneu de carro `FAMILIAS_CARRO` = 30, 32, 33, 34, 36 (`codigoFamiliaDeItens`; as 3.123 da lista estão todas nelas) + a lista
+    guardada; caminhão/agrícola = famílias 31, 35 e 17. Sem a família → a lista guardada, como antes. Conferido 01–13/12: os 31 pneus vendidos fora da
+    lista eram todos de caminhão/agrícola, rodas e câmaras (R$ 156 mil, certo ficarem fora); 6 pneus de carro novos (famílias 32/33) passam a entrar.
+    **Tentar de novo** (TI, 14/12/2026): `ligacoes_lojas.rodar` repete a rodada (até 3x, 1 min) quando a conexão cai (`httpx.TransportError`); o
+    `lancar_348` tenta abrir o Movere até 3x (1 min) e, se não abrir, deixa as vendas para a 2ª volta (antes a rodada parava). O `varejo-extra.yml`
+    de domingo acorda o `ligacoes-lojas.yml` (job `ligacoes-domingo`): o agendado do GitHub pulou o domingo 13/12 inteiro.
   · **Conferência API × BI com os motivos** (TI, 29/11/2026; SQL **`36_conferencia_bi.sql`**, tabela `conferencia_bi`, só login ativo lê;
     `conferencia_bi.py`; tela `public/conferencia-bi.js` "🔎 Por que a API não bate com o BI?" no fim da página): sempre do dia 1º até
     **ontem** (o BI só tem até ontem; no dia 1º o mês anterior inteiro), cliente × dia. Motivos: Cancelada no Movere e ainda no BI · Venda no
