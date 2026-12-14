@@ -59,8 +59,14 @@ def test_montar():
                  "comercial": {"nomevendedor": "JOAO"}, "produtos": [{"descricao": "OLEO", "valortotalitem": 80}]},
         "1003": {"_loja": "MATRIZ", "cliente": {}, "comercial": {}, "produtos": []},      # sem telefone: fica de fora
         "1004": {"_loja": "MATRIZ", "cliente": {}, "comercial": {}, "produtos": []},      # já está no BI
+        # do televendas (TI, 14/12/2026): com operador, a Fernanda (IA) ou uma operadora do televendas → fora
+        "1005": {"_loja": "MATRIZ", "cliente": {}, "comercial": {"idoperador": 298172, "nomevendedor": "FERNANDA"}, "produtos": []},
+        "1006": {"_loja": "ARIQUEMES", "cliente": {}, "comercial": {"nomevendedor": "FERNANDA"}, "produtos": []},
+        "1007": {"_loja": "C.AUTO PVH", "cliente": {}, "comercial": {"nomevendedor": "GRAZIELE MACHADO GARCIA"}, "produtos": []},
+        "1008": {"_loja": "CACOAL", "cliente": {}, "comercial": {"idoperador": "286240", "nomevendedor": "JOAO"}, "produtos": []},
     }}
-    r11 = {"1001": "FULANO DE TAL 69999990001", "1002": "445566", "1003": "SEM FONE", "1004": "X 69999990004"}
+    r11 = {"1001": "FULANO DE TAL 69999990001", "1002": "445566", "1003": "SEM FONE", "1004": "X 69999990004",
+           "1005": "A 69999990005", "1006": "B 69999990006", "1007": "C 69999990007", "1008": "D 69999990008"}
     cots, cont = cm.montar(api, r11, {"1004"}, ll.medida_de)
     assert [c["cotacao"] for c in cots] == ["1001", "1002"]
     a, b = cots
@@ -68,7 +74,10 @@ def test_montar():
                  "operador": "", "vendedor": "EDILEIA DA SILVA", "valor": 500.5, "medida": "185/65R15", "origem": "loja",
                  "fonte": "movere"}
     assert b["cliente"] == "MARIA CADASTRADA" and b["telefone"] == "69999990003" and b["valor"] == 80 and b["medida"] is None
-    assert cont == {"api": 4, "no_bi": 1, "tel_rotina11": 1, "tel_cadastro": 1, "sem_telefone": 1, "fora_rotina11": 0}
+    assert cont == {"api": 8, "no_bi": 1, "televendas": 4, "tel_rotina11": 1, "tel_cadastro": 1, "sem_telefone": 1, "fora_rotina11": 0}
+    # vendedor da loja que só tem nome parecido não sai (a outra Sabrina, Fernanda com sobrenome)
+    assert not cm.do_televendas({"comercial": {"nomevendedor": "SABRINA DUARTE MOREIRA"}})
+    assert not cm.do_televendas({"comercial": {"nomevendedor": "FERNANDA SOUZA LIMA", "idoperador": 0}})
     # Toda cotação do plano B entra na lista (origem loja), como as do BI
     assert all(ll.entra_na_lista(c, date(2026, 12, 11)) for c in cots)
 

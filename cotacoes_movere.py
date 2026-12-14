@@ -10,6 +10,10 @@ das lojas vêm direto do Movere.
 
 Só é usado nos dias em que o BI tem bem menos cotações das lojas que a API (`dias_incompletos`). O BI continua sendo o
 caminho principal. Nada de nome ou telefone de cliente no registro (só contagens).
+· Cotação do TELEVENDAS fica de fora (TI, 14/12/2026): no BI ela vem no relatório do televendas e o robô separa; na API ela vem junto
+  com as das lojas, então a que tem operador (`comercial.idoperador`) ou foi feita pela Fernanda (a IA do televendas) ou por uma
+  operadora do televendas (`televendas_config.OPERADORES`) NÃO entra como cotação da loja (antes, em 09 e 10/12, elas apareciam no
+  /admin como "vendedores que o sistema não reconheceu"). Elas só vão para as Ligações pelo botão "Sim" do /admin (regra do BI).
 """
 import asyncio
 import json
@@ -144,15 +148,42 @@ def telefone_cadastro(cliente: dict) -> str:
     return ""
 
 
+IA_TELEVENDAS = {"FERNANDA"}     # a IA do televendas que cria orçamento (o operador vai junto)
+
+
+def _norm(t: str) -> str:
+    import unicodedata
+    return " ".join(unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().upper().split())
+
+
+def do_televendas(o: dict) -> bool:
+    """A cotação é do televendas: tem operador, ou o vendedor é a Fernanda (IA) ou uma operadora do televendas."""
+    cm = o.get("comercial") or {}
+    op = str(cm.get("idoperador") or "").strip()
+    if op and op != "0":
+        return True
+    nome = _norm(cm.get("nomevendedor"))
+    if not nome:
+        return False
+    if nome in IA_TELEVENDAS:
+        return True
+    import televendas_config as tc
+    pal = set(nome.split())
+    return any(set(_norm(x["nome"]).split()) <= pal for x in tc.OPERADORES)
+
+
 def montar(api_dias: dict, r11: dict, ja_no_bi: set, medida_de) -> tuple:
     """Cotações do plano B no formato de `ligacoes_lojas.cotacoes` (origem 'loja'). Fica de fora a que já está no BI e a
     que não tem telefone. Devolve (cotações, contagens)."""
-    out, cont = [], {"api": 0, "no_bi": 0, "tel_rotina11": 0, "tel_cadastro": 0, "sem_telefone": 0, "fora_rotina11": 0}
+    out, cont = [], {"api": 0, "no_bi": 0, "televendas": 0, "tel_rotina11": 0, "tel_cadastro": 0, "sem_telefone": 0, "fora_rotina11": 0}
     for d, cots in api_dias.items():
         for num, o in cots.items():
             cont["api"] += 1
             if num in ja_no_bi:
                 cont["no_bi"] += 1
+                continue
+            if do_televendas(o):              # cotação do televendas: não é da loja
+                cont["televendas"] += 1
                 continue
             txt = r11.get(num)
             if txt is None:
@@ -270,7 +301,7 @@ def plano_b(dias, cots_bi_loja: list, medida_de, log=print) -> tuple:
         ESTADO.update(erro_rotina11=type(e).__name__)
         r11 = {}
     cots, cont = montar({d: api[d] for d in usar}, r11, {c["cotacao"] for c in cots_bi_loja}, medida_de)
-    log(f"   dias pelo Movere: {', '.join(d.strftime('%d/%m') for d in usar)} · cotações {cont['api']} · já no BI {cont['no_bi']}"
+    log(f"   dias pelo Movere: {', '.join(d.strftime('%d/%m') for d in usar)} · cotações {cont['api']} · já no BI {cont['no_bi']} · do televendas (fora) {cont['televendas']}"
         f" · telefone da cotação {cont['tel_rotina11']} · do cadastro {cont['tel_cadastro']} · sem telefone (fora) {cont['sem_telefone']}")
     ESTADO.update(dias_usados=[d.isoformat() for d in usar], cotacoes=len(cots), **cont)
     return cots, usar
