@@ -76,6 +76,38 @@
       ${tab(ag, "⏳ Clientes sem resposta (o cartão ainda não foi fechado)")}${tab(av, "🔴 Avisos do Kommo")}</div>`;
   }
 
+  // ⚠️ Operador trocado depois (TI, 13/12/2026; SQL 64): o robô colocou a operadora na 348 e depois alguém trocou ou tirou o operador da
+  // O.S. no Movere. Não é para acontecer: fica aqui em vermelho ATÉ O ADMIN DAR "OK" (ele corrige à mão na 348; o robô nunca mexe).
+  // Se voltou para a operadora certa, mostra "✅ voltou", mas continua até o OK.
+  const trocado = x => x.trocado_em && !x.trocado_ok_em;
+  function trocadosResumo(R) {
+    const T = R.filter(trocado).sort((a, b) => (b.trocado_em || "").localeCompare(a.trocado_em || ""));
+    if (!T.length) return "";
+    const agora = x => x.trocado_voltou_em
+      ? `<span style="color:#15803d;font-weight:700">✅ voltou para ${E(x.operador_nome)}</span><br><small>era ${E(x.trocado_nome || "SEM operador")}</small>`
+      : `<span style="color:#b91c1c;font-weight:700">${E(x.trocado_nome || "SEM operador")}</span>`;
+    return `<div class="ft-sec" style="border:2px solid #dc2626;background:rgba(220,38,38,.06)"><h3 style="color:#b91c1c">⚠️ Operador trocado depois que o robô lançou (${T.length})</h3>
+      <div class="ex">O robô colocou a operadora na rotina 348 e, depois, alguém <b>trocou ou tirou</b> o operador dessa venda no Movere. Isso não era para acontecer.
+      Confira de quem é a venda e, se precisar, corrija na 348. A venda fica aqui até você clicar em <b>✔ OK</b>. O robô não mexe no operador.</div>
+      <div class="ft-tw"><table><tr><th>Dia da venda</th><th style="text-align:left">Cliente</th><th style="text-align:left">Loja</th><th>Nota</th><th>O.S.</th><th>Valor</th><th style="text-align:left">O robô colocou</th><th style="text-align:left">Está agora</th><th>Visto em</th><th></th></tr>
+      ${T.map(x => `<tr><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td><td style="text-align:left"><b>${E(x.operador_nome)}</b></td><td style="text-align:left">${agora(x)}</td><td style="white-space:nowrap">${E(dh(x.trocado_em))}</td>
+        <td><button type="button" class="ft-botao" data-tok="${E(x.loja_cod)}|${E(x.os)}" title="Já conferi / já corrigi na 348: tirar daqui">✔ OK</button></td></tr>`).join("")}</table></div></div>`;
+  }
+  async function darOk(chave, bot) {
+    const [lj, os] = chave.split("|");
+    bot.disabled = true; bot.textContent = "…";
+    try {
+      await renovarTokenTV();
+      const r = await fetch(`${SB_URL}/rest/v1/rpc/validacao_trocado_ok`, {method: "POST",
+        headers: {apikey: SB_KEY, Authorization: `Bearer ${tokTV()}`, "Content-Type": "application/json"},
+        body: JSON.stringify({p_loja_cod: lj, p_os: os})});
+      if (!r.ok) throw new Error(r.status === 404 ? "falta rodar o passo 64 no Supabase" : "erro " + r.status);
+      const x = (L || []).find(y => y.loja_cod === lj && y.os === os);
+      if (x) x.trocado_ok_em = new Date().toISOString();
+      return true;
+    } catch (e) { alert("Não consegui marcar o OK: " + e.message); bot.disabled = false; bot.textContent = "✔ OK"; return false; }
+  }
+
   function html() {
     let h = `<h2>✅ Validação do televendas</h2><div class="sub">Vendas do Varejo <b>do mês</b> (ou dos últimos 7 dias, no começo do mês; todas as lojas) que saíram <b>sem operador</b>, de clientes
       do televendas desde o dia 1º de dois meses atrás (ou que entraram no Kommo até 60 dias antes da compra). Mostra a operadora a colocar na rotina 348. Venda que já tem operador fica como está. Atualiza 3 vezes por dia (6h, 12h e 17h45, de segunda a sábado). "Achado em" = quando o robô viu a venda sem operador · "Incluído em" = quando o operador foi colocado (pelo robô ou por alguém).</div>`;
@@ -85,6 +117,7 @@
     const naAba = (x, k) => (x.validacao === "ambos" && k !== "kommo") || (x.validacao || "telefone") === k;
     const R = L.filter(x => (x.dia || "") >= ini && naAba(x, aba));
     const qt = k => L.filter(x => (x.dia || "") >= ini && naAba(x, k)).length;
+    h += trocadosResumo(L);
     h += kommoResumo(L.filter(x => (x.dia || "") >= ini));
     h += `<div class="ft-bar" style="margin-bottom:6px">${Object.entries(ABAS).map(([k, [t]]) => `<button type="button" data-vaba="${k}" class="ft-botao ${aba === k ? "on" : ""}" style="margin:0 8px 6px 0;font-weight:800">${t} (${qt(k)})</button>`).join("")}</div>
       <div style="font-size:12px;color:var(--fx-tx2,#475569);margin-bottom:8px">${E(ABAS[aba][1])}</div>`;
@@ -112,7 +145,7 @@
         return `<tr${pr ? ` style="opacity:.6;background:var(--fx-s2,#f1f5f9)"` : ""}><td>${dm(x.dia)}</td><td style="text-align:left">${E(x.cliente || "")}</td><td style="text-align:left">${E(x.loja)}</td><td>${E(x.nota)}</td><td>${E(x.os)}</td><td>${brl(x.valor)}</td>
           <td style="text-align:left">${pr ? `<s>${E(x.operador_nome)}</s> <small>não incluir</small>` : `<b>${E(x.operador_nome)}</b> <small style="color:#64748b">${E(x.operador_cod)}</small>`}</td>
           ${ref(x)}
-          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}${kommoCel(x)}</td>
+          <td style="text-align:left;color:${cor};font-weight:700">${E(t)}${x.situacao === "erro" && x.erro ? `<br><small style="font-weight:400">${E(x.erro)} · ${x.tentativas} tentativa(s)</small>` : ""}${pr && x.motivo_proibido ? `<br><small style="font-weight:400">${E(x.motivo_proibido)}: não conta no Varejo do Jonathan</small>` : ""}${trocado(x) ? `<br><small style="color:#b91c1c;font-weight:700">⚠️ trocado depois: ${x.trocado_voltou_em ? "já voltou, falta o OK" : "agora " + E(x.trocado_nome || "SEM operador")}</small>` : ""}${kommoCel(x)}</td>
           <td style="white-space:nowrap">${E(dh(x.achado_em))}</td><td style="white-space:nowrap">${["lancado", "resolvido"].includes(x.situacao) ? E(dh(x.atualizado_em)) : ""}</td></tr>`;
       }).join("") + `</table></div>`;
     h += `<div style="font-size:11px;color:var(--fx-tx3,#7a8ba0);margin-top:6px">Na rotina 348: Estabelecimento + nota → <b>Destino Op. Pré-Venda</b> = código da operadora → Adicionar → salvar. Depois disso a venda entra no painel do Televendas na próxima atualização e aqui aparece "Já com operador".</div>`;
@@ -123,7 +156,8 @@
     const corpo = box.querySelector(".vt-corpo");
     const pinta = () => { corpo.innerHTML = html(); corpo.querySelectorAll("[data-vsit]").forEach(b => b.onclick = () => { filtro = b.dataset.vsit; pinta(); });
       corpo.querySelectorAll("[data-vaba]").forEach(b => b.onclick = () => { aba = b.dataset.vaba; filtro = ""; pinta(); });
-      corpo.querySelectorAll("[data-vdia]").forEach(b => b.onclick = () => { diaF = b.dataset.vdia; pinta(); }); };
+      corpo.querySelectorAll("[data-vdia]").forEach(b => b.onclick = () => { diaF = b.dataset.vdia; pinta(); });
+      corpo.querySelectorAll("[data-tok]").forEach(b => b.onclick = async () => { if (await darOk(b.dataset.tok, b)) pinta(); }); };
     L = null; pinta();
     try {
       const desde = inicioLista();

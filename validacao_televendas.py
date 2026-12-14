@@ -402,6 +402,49 @@ def vendas_televendas(notas, os_info, ini_v, fim_v, operadores) -> list:
     return out
 
 
+def trocados(lancadas: list, os_info: dict, operadores: list) -> list:
+    """⚠️ Operador trocado depois (TI, 13/12/2026): as vendas em que o robô da 348 colocou a operadora ('lancado') e que AGORA, na O.S. do
+    Movere, estão com outro operador ou sem operador. Só confere as O.S. que a API leu nesta rodada (as outras ficam como estavam)."""
+    nomes = {o["codigo"]: o["nome"] for o in operadores}
+    out = []
+    for x in lancadas:
+        info = os_info.get((str(x.get("loja_cod")), str(x.get("os"))))
+        if info is None:
+            continue
+        atual = str(info.get("op") or "")
+        out.append({"loja_cod": str(x["loja_cod"]), "os": str(x["os"]), "atual_cod": atual,
+                    "atual_nome": nomes.get(atual) or (f"código {atual}" if atual else None)})
+    return out
+
+
+def conferir_trocados(cli, chave, os_info: dict, operadores: list, dry: bool = False):
+    """Confere as vendas lançadas pelo robô e grava quem está agora (SQL 64): aparece em vermelho na tela da Validação até o admin dar OK
+    (TI, 13/12/2026: sem aviso no celular; ele corrige à mão na 348, o robô nunca mexe)."""
+    try:
+        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,loja,operador_cod,operador_nome"
+                    "&situacao=eq.lancado&limit=5000", headers=cv._sb_headers(chave))
+        r.raise_for_status()
+        lancadas = r.json()
+    except Exception as e:
+        print(f"ℹ️ Não conferi o operador das vendas lançadas ({type(e).__name__})"); return
+    linhas = trocados(lancadas, os_info, operadores)
+    agora = {(l["loja_cod"], l["os"]): l for l in linhas}
+    errados = [x for x in lancadas if (str(x["loja_cod"]), str(x["os"])) in agora
+               and agora[(str(x["loja_cod"]), str(x["os"]))]["atual_cod"] != str(x["operador_cod"])]
+    print(f"🔒 Operador das vendas lançadas pelo robô: {len(linhas)} conferidas · {len(errados)} com outro operador agora")
+    for x in errados:
+        a = agora[(str(x["loja_cod"]), str(x["os"]))]
+        print(f"   ⚠️ nota {x.get('nota')} · loja {x.get('loja')} · O.S. {x['os']}: o robô colocou {x.get('operador_nome')}, agora "
+              f"{a['atual_nome'] or 'SEM operador'}")
+    if dry or not linhas:
+        return
+    r = cli.post(f"{cv.SUPABASE_URL}/rest/v1/rpc/validacao_trocado", headers=cv._sb_headers(chave), json={"p_linhas": linhas})
+    if r.status_code == 404:
+        print("ℹ️ Falta rodar o SQL 64 no Supabase: o aviso de operador trocado não foi gravado"); return
+    r.raise_for_status()
+    print(f"   gravado na Validação: {r.json() or 0} troca(s) nova(s) (fica em vermelho até o admin dar OK)")
+
+
 def venda_ganha_kommo(cli, chave, tels_por_os, modo, vendas_tv=()):
     """🟢 A venda que já recebeu a operadora vai para o Kommo como VENDA GANHA (TI, 11/12/2026; kommo_venda_ganha.py, SQL 62) e, desde
     13/12/2026, também toda venda com operadora do televendas (a loja usou a cotação; SQL 63)."""
@@ -483,9 +526,11 @@ def main() -> int:
         tels_por_os = {k: set(v["tels"]) for k, v in _juntar_notas(notas, ini_v, fim_v).items()}
         if DRY:
             print("TESTE: nada foi gravado.")
+            conferir_trocados(cli, seg["SUPABASE_SERVICE_KEY"], os_info, tc.OPERADORES, dry=True)
             venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, "teste", vendas_televendas(notas, os_info, ini_v, fim_v, tc.OPERADORES))
             return 0
         gravar(cli, seg["SUPABASE_SERVICE_KEY"], pend, resol)
+        conferir_trocados(cli, seg["SUPABASE_SERVICE_KEY"], os_info, tc.OPERADORES)
         venda_ganha_kommo(cli, seg["SUPABASE_SERVICE_KEY"], tels_por_os, os.environ.get("KOMMO_VENDA", "teste"),
                           vendas_televendas(notas, os_info, ini_v, fim_v, tc.OPERADORES))
     return 0
