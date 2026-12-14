@@ -410,6 +410,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "Colocar de férias" o gerente escolhe o dia da volta (ou "Ainda não sei"). Na hora os clientes em
   aberto passam para os outros vendedores ativos e ele não recebe novos; no dia da volta
   `voltar_das_ferias()` (chamada pela divisão, o robô das 7h) o reativa sozinho. "Voltou: ativar" ativa antes.
+  **Só os clientes DO DIA vão para os colegas** (TI, 15/12/2026; SQL **`67_ferias_so_clientes_do_dia.sql`**): antes as férias tiravam todos os
+  clientes em aberto e a divisão só repassava os dos últimos 7 dias, então os antigos ficavam SEM DONO (CACOAL 12/12: 4 do Matheus, devolvidos pelo
+  SQL 66). Agora só sai a lista do dia (cotações do dia útil anterior em diante; na segunda, sábado e domingo); os mais antigos ficam com o vendedor e
+  estão lá quando ele voltar. **Folga de 1–2 dias: não usar "Colocar de férias"** (TI).
 - **Robô nunca dá ponto ao vendedor**: o que o robô muda (venda achada no Movere, agendado no Kommo)
   aparece como "🤖 Sistema (Movere)" / "🤖 Sistema (Kommo)", é atualizado na própria linha (não exclui),
   e no Dashboard fica na coluna "🤖 Venda pelo sistema" (fora das "Vendas ganhas" do vendedor).
