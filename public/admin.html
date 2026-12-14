@@ -581,7 +581,10 @@ function renderMovere() {
   document.querySelectorAll(".s-desfaz").forEach(b => b.onclick = () => marcarNaoVai(b.dataset.loja, b.dataset.nome, false));
 }
 async function marcarNaoVai(loja, nome, valor, quieto) {
-  const { error } = await sb.from("ligacoes_nomes_movere").update({ ignorar: valor }).eq("loja", loja).eq("nome", nome);
+  // SQL 65: pela função (só o admin); sem ela, como antes (update direto na tabela, SQL 44)
+  let { error } = await sb.rpc("admin_nome_nao_vai", { p_loja: loja, p_nome: nome, p_valor: valor });
+  if (error && /admin_nome_nao_vai|function|PGRST202/i.test(error.message + " " + (error.code || "")))
+    ({ error } = await sb.from("ligacoes_nomes_movere").update({ ignorar: valor }).eq("loja", loja).eq("nome", nome));
   if (error) { toast("Não salvei: " + error.message, false); renderMovere(); return; }
   nomesMovere.forEach(n => { if (n.loja === loja && n.nome === nome) n.ignorar = valor; });
   if (!quieto) toast(valor ? `"${nome}" não vai para os vendedores (saiu do aviso)` : `"${nome}" voltou para o aviso: escolha quem é`);

@@ -587,6 +587,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   lugar), o telefone do cadastro na API. Sem telefone fica fora. Depois segue igual ao BI (quem cotou, divisão, comprou, Kommo). Conferido em
   08/12/2026: 761 cotações das 8 lojas na API = Rotina 11; das 714 também no BI, telefone igual em 618 + 88 pelo cadastro, vendedor igual em 711.
   Se a API ou a Rotina 11 falharem, segue só com o BI. O navegador só é instalado quando o plano B precisa. Monitor: `detalhes.plano_b`.
+  **Cotação do televendas fica FORA do plano B** (TI, 14/12/2026: em 09–10/12 a Fernanda, IA do televendas, e as operadoras apareceram no /admin
+  como "vendedores não reconhecidos"): na API as cotações do televendas vêm junto com as das lojas; `do_televendas` (cotacoes_movere.py) tira a
+  que tem `comercial.idoperador`, ou vendedor "FERNANDA" (IA) ou operadora de `televendas_config.OPERADORES` (todas as palavras do nome). Cotação
+  do televendas só vai para as Ligações pelo botão "Sim" do /admin. SQL **`65_nomes_movere_sem_televendas.sql`** tirou esses nomes da lista e criou
+  `admin_nome_nao_vai(loja, nome, valor)` (só admin): o "🚫 Não vai para os vendedores" do /admin salva por ela (sem ela, update direto como antes).
   Testes: `python tests/test_cotacoes_movere.py`.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
