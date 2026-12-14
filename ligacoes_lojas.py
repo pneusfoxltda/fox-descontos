@@ -38,6 +38,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import re as _re
 
+import time
 import httpx
 from urllib.parse import quote
 
@@ -755,12 +756,23 @@ def main() -> int:
     return 0
 
 
+TENTATIVAS_QUEDA, ESPERA_QUEDA = 3, 60     # servidor caiu no meio ("Server disconnected"): espera 1 min e tenta de novo (TI, 14/12/2026)
+
+
 def rodar() -> int:
-    try:
-        return main()
-    except Exception as e:   # mensagem curta, sem dados de clientes
-        print(f"❌ Erro: {e}")
-        registrar_rodada(False, str(e), teste=os.environ.get("DRY_RUN", "") == "1")
+    for t in range(1, TENTATIVAS_QUEDA + 1):
+        try:
+            return main()
+        except httpx.TransportError as e:    # queda de conexão (Analytics, Supabase, Kommo, API): a rodada toda é segura de repetir
+            if t < TENTATIVAS_QUEDA:
+                print(f"⚠️ O servidor caiu no meio ({type(e).__name__}): tento de novo em {ESPERA_QUEDA} s ({t + 1}ª tentativa)")
+                time.sleep(ESPERA_QUEDA)
+                continue
+            erro = e
+        except Exception as e:   # mensagem curta, sem dados de clientes
+            erro = e
+        print(f"❌ Erro: {erro}")
+        registrar_rodada(False, str(erro), teste=os.environ.get("DRY_RUN", "") == "1")
         return 1
 
 

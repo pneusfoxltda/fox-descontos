@@ -3,6 +3,7 @@ name: Varejo (horários extras)
 # Varejo sozinho (TI, 09/12/2026). Seg a sáb o Varejo roda junto com o Sync (16h30 e 17h30 também são do Sync agora).
 # Este robô fica só para o DOMINGO 6h40: rodada completa (mês até ontem, "ontem" = sábado, hoje e a conferência com o BI), pronta às 7h,
 # disparado pelo cron-job.org (o cron abaixo é a reserva). À mão: entrada "modo" (e "esperar" para começar numa hora).
+# No domingo ele também acorda o robô das Ligações das lojas (TI, 14/12/2026: o horário agendado do GitHub pulou as 4 rodadas de 13/12).
 on:
   schedule:
     - cron: '40 10 * * 0'        # domingo 6h40
@@ -24,6 +25,7 @@ jobs:
     outputs:
       modo: ${{ steps.h.outputs.modo }}
       fechar: ${{ steps.h.outputs.fechar }}
+      dow: ${{ steps.h.outputs.dow }}
     steps:
       - name: Horário desta rodada (Porto Velho)
         id: h
@@ -48,8 +50,22 @@ jobs:
           if [ "$DOW" = "7" ]; then MODO=completo; fi
           if [ "$DOW" -le 5 ] && { [ "$H" -gt 18 ] || { [ "$H" = "18" ] && [ "$M" -ge 15 ]; }; }; then FE=true; fi
           if [ -n "$MODO_MAO" ]; then MODO="$MODO_MAO"; FE=false; fi
-          echo "modo=$MODO" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT
+          echo "modo=$MODO" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT; echo "dow=$DOW" >> $GITHUB_OUTPUT
           echo "Porto Velho: dia $DOW, ${H}h${M} · Varejo: $MODO · fechamento depois: $FE"
+
+  # Domingo: acorda o robô das Ligações das lojas (as cotações de sábado entram; o agendado do GitHub às vezes pula o domingo inteiro)
+  ligacoes-domingo:
+    needs: hora
+    if: needs.hora.outputs.dow == '7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Acordar as Ligações das lojas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ligacoes-lojas.yml --repo "${{ github.repository }}" --ref main || echo "⚠️ não consegui acordar ligacoes-lojas.yml"
 
   varejo:
     needs: hora
