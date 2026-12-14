@@ -107,10 +107,11 @@ def _tels_contato(c) -> set:
             for v in f.get("values") or [] for kk in im.tels_validos(v.get("value"))}
 
 
-def buscar_cartoes(k, ids) -> list:
+def buscar_cartoes(k, ids, contatos: bool = False) -> list:
     ids, out = sorted(ids), []
     for i in range(0, len(ids), 50):
-        d = k.pedir("GET", "/leads?" + "&".join(f"filter%5Bid%5D%5B%5D={x}" for x in ids[i:i + 50]) + "&limit=250")
+        d = k.pedir("GET", "/leads?" + "&".join(f"filter%5Bid%5D%5B%5D={x}" for x in ids[i:i + 50]) + "&limit=250"
+                    + ("&with=contacts" if contatos else ""))
         out += (d or {}).get("_embedded", {}).get("leads", [])
     return out
 
@@ -123,22 +124,61 @@ def escolher(cartoes: list, dia: date):
     return max(lista, key=lambda l: l.get("created_at") or 0) if lista else (cartoes[0] if cartoes else None)
 
 
+DIAS_CONVERSAS = 70        # conversas lidas: os 60 dias da regra do Kommo + folga (uma leitura só por rodada, usada nas duas coisas)
+_TALKS = {}
+
+
+def listar_conversas(token: str, dias: int = DIAS_CONVERSAS):
+    """Conversas do Kommo mexidas nos últimos `dias` → (cliente de chats, [{tid, lid, criado, mexido}]). Lida UMA vez por rodada.
+    Cada vez que o cliente volta a escrever, o Kommo abre uma conversa nova: `criado` é o dia em que ele voltou (TI, 13/12/2026)."""
+    if token in _TALKS:
+        return _TALKS[token]
+    import time as _t
+    import mercado_conversas as mc
+    ch, out, vistos, desde = mc.Chats(token), [], set(), int(_t.time()) - dias * 86400
+    for pg in range(1, 4000):
+        d = ch.get("/talks", {"limit": 250, "page": pg})
+        ts = ((d or {}).get("_embedded") or {}).get("talks") or []
+        novos = [t for t in ts if t.get("talk_id") not in vistos]
+        if not novos:
+            break
+        for t in novos:
+            vistos.add(t.get("talk_id"))
+            leads = (t.get("_embedded") or {}).get("leads") or []
+            lid = (leads[0].get("id") if leads else None) or (t.get("entity_id") if t.get("entity_type") == "lead" else None)
+            if lid and int(t.get("updated_at") or 0) >= desde:
+                out.append({"tid": int(t["talk_id"]), "lid": int(lid), "criado": int(t.get("created_at") or 0),
+                            "mexido": int(t.get("updated_at") or 0)})
+        if len(ts) < 250 or max(int(t.get("updated_at") or 0) for t in ts) < desde:
+            break
+    _TALKS[token] = (ch, out)
+    return ch, out
+
+
+def voltas_por_cartao(token: str) -> dict:
+    """{cartão: [dias em que o cliente abriu conversa]} (as voltas do cliente nos últimos DIAS_CONVERSAS dias)."""
+    out = {}
+    for t in listar_conversas(token)[1]:
+        d = _dia(t["criado"])
+        if d:
+            out.setdefault(t["lid"], set()).add(d)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 class Conversas:
     """Quem falou por último na conversa do cartão (TI, 11/12/2026). Os eventos do cartão NÃO trazem as mensagens do chat (conferido
-    11/12/2026), então lê pelo histórico de conversas (KOMMO_TOKEN_CHATS, o mesmo da Seção 12): as conversas mexidas nos últimos 7 dias
-    → {cartão: [conversas]} e, só para os cartões das vendas, as mensagens. Sem o segredo ou se der erro: "não deu para conferir"."""
-    def __init__(self, token: str, dias: int = 7):
+    11/12/2026), então lê pelo histórico de conversas (KOMMO_TOKEN_CHATS, o mesmo da Seção 12). Sem o segredo ou se der erro: "não deu
+    para conferir" (e aí não fecha ninguém)."""
+    def __init__(self, token: str, dias: int = DIAS_CONVERSAS):
         self.ok, self.por_lead, self.ch = False, {}, None
         if not token:
             return
         try:
-            import time as _t
-            import mercado_conversas as mc
-            self.ch = mc.Chats(token)
-            for tid, lid, _ in self.ch.conversas(int(_t.time()) - dias * 86400):
-                self.por_lead.setdefault(lid, []).append(tid)
+            self.ch, lista = listar_conversas(token, dias)
+            for t in lista:
+                self.por_lead.setdefault(t["lid"], []).append(t["tid"])
             self.ok = True
-            print(f"💬 Conversas do Kommo dos últimos {dias} dias: {sum(len(v) for v in self.por_lead.values())} (de {len(self.por_lead)} cartões)")
+            print(f"💬 Conversas do Kommo dos últimos {dias} dias: {len(lista)} (de {len(self.por_lead)} cartões)")
         except Exception as e:
             print(f"⚠️ Não li as conversas do Kommo ({type(e).__name__}): cliente com mensagem não é conferido (não fecho ninguém sem ver)")
 
@@ -188,16 +228,30 @@ def marcar(cli, chave, linha, lead_id, erro=None, situacao=None):
               headers=cv._sb_headers(chave, {"Prefer": "return=minimal"}), json=corpo).raise_for_status()
 
 
+_CONV = {}
+
+
+def conversas() -> "Conversas":
+    import os as _os
+    tok = _os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
+    if tok not in _CONV:
+        _CONV[tok] = Conversas(tok)
+    return _CONV[tok]
+
+
 def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") -> dict:
-    """tels_por_os = {(loja_cod, os): {8 dígitos}} das vendas lidas nesta rodada."""
+    """As vendas da ✅ Validação com operadora (lancado/resolvido) → Kommo. tels_por_os = {(loja_cod, os): {8 dígitos}} desta rodada."""
     import inteligencia_mercado as im
-    modo = (modo or "teste").strip().lower()
     linhas = pendentes(cli, chave)
     if linhas is None:
         return {}
-    k = im.Kommo(cli, token)
-    import os as _os
-    conv = Conversas(_os.environ.get("KOMMO_TOKEN_CHATS", "").strip()) if linhas else None
+    return _rodar(im.Kommo(cli, token), linhas, tels_por_os, modo,
+                  lambda l, lid, erro=None, sit=None: marcar(cli, chave, l, lid, erro, sit), "Validação")
+
+
+def _rodar(k, linhas, tels_por_os, modo, marcar_fn, rotulo) -> dict:
+    modo = (modo or "teste").strip().lower()
+    conv = conversas() if linhas else None
     cont = {"vendas": len(linhas), "ok": 0, "ja_tinha": 0, "aguardando": 0, "aviso": 0, "sem_cartao": 0, "sem_telefone": 0}
     feitos, sim = 0, {}
     for l in linhas:
@@ -219,7 +273,7 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
         if not lead:
             cont["sem_cartao"] += 1
             if modo != "teste":
-                marcar(cli, chave, l, None, "cliente não encontrado no Kommo")
+                marcar_fn(l, None, "cliente não encontrado no Kommo")
             continue
         # ⏳ cliente esperando resposta: não fecha (só depois da resposta ou do prazo)
         pend = conv.sem_resposta(lead["id"]) if lead.get("status_id") != GANHA else None
@@ -235,7 +289,7 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
             cont["aviso"] += 1
             print(f"   ⚠️ cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']}: {sit}")
             if modo != "teste":
-                marcar(cli, chave, l, lead["id"], sit)
+                marcar_fn(l, lead["id"], sit)
             continue
         cont["aguardando" if not fechar else sit] += 1
         print(f"   {'TESTE ' if modo == 'teste' else ''}cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']} · {dia:%d/%m}: {acao}")
@@ -251,10 +305,52 @@ def processar(cli, chave, token: str, tels_por_os: dict, modo: str = "teste") ->
         if not fechar:
             if l.get("kommo_situacao") != "aguardando":                       # a tarefa sai uma vez só
                 tarefa(k, lead, dia, l.get("nota"))
-            marcar(cli, chave, l, lead["id"], None, "aguardando")
+            marcar_fn(l, lead["id"], None, "aguardando")
         else:
-            marcar(cli, chave, l, lead["id"])
+            marcar_fn(l, lead["id"])
         feitos += 1
-    print(f"🟢 Kommo venda ganha ({modo}): vendas {cont['vendas']} · gravadas {cont['ok']} · a data já estava {cont['ja_tinha']} · "
+    print(f"🟢 Kommo venda ganha · {rotulo} ({modo}): vendas {cont['vendas']} · gravadas {cont['ok']} · a data já estava {cont['ja_tinha']} · "
           f"⏳ aguardando resposta ao cliente {cont['aguardando']} · avisos {cont['aviso']} · cliente não achado {cont['sem_cartao']} · fora desta rodada {cont['sem_telefone']}")
     return cont
+
+
+# ── Toda venda com operadora do televendas (TI, 13/12/2026) ────────────────────────────────────────────────────────
+# A loja USOU a cotação do televendas: a O.S. já sai com a operadora, a Validação não precisa corrigir nada e não lista a venda. Mesmo
+# assim o cliente comprou: o cartão vai para VENDA GANHA com a data e o valor (ex.: cartão 22643526, nota 88595 de 12/12, Ana Clara).
+# Controle de "já foi" em kommo_vendas_tv (SQL 63). A venda que está na Validação fica com o passo de cima (não repete).
+def processar_televendas(cli, chave, token: str, vendas: list, tels_por_os: dict, modo: str = "teste") -> dict:
+    """vendas = [{loja_cod, os, nota, dia, valor, operador_nome}] das O.S. com operadora do televendas lidas nesta rodada."""
+    import inteligencia_mercado as im
+    H = cv._sb_headers(chave)
+    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os&limit=10000", headers=H)
+    na_validacao = {(x["loja_cod"], x["os"]) for x in (r.json() if r.status_code == 200 else [])}
+    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/kommo_vendas_tv?select=loja_cod,os,kommo_em,kommo_lead,kommo_situacao&limit=20000", headers=H)
+    tem_tabela = r.status_code == 200
+    feitas = {(x["loja_cod"], x["os"]): x for x in (r.json() if tem_tabela else [])}
+    modo = (modo or "teste").strip().lower()
+    if not tem_tabela and modo != "teste":
+        print("ℹ️ Falta rodar o SQL 63 (kommo_vendas_tv): as vendas do televendas só são mostradas (teste), nada vai para o Kommo")
+        modo = "teste"
+    linhas = []
+    for v in sorted(vendas, key=lambda v: (v["dia"], v["os"])):
+        kk = (v["loja_cod"], v["os"])
+        if kk in na_validacao or (feitas.get(kk) or {}).get("kommo_em"):
+            continue
+        f = feitas.get(kk) or {}
+        linhas.append(dict(v, kommo_lead=f.get("kommo_lead"), kommo_situacao=f.get("kommo_situacao")))
+    print(f"📞 Vendas com operadora do televendas lidas: {len(vendas)} · já tratadas pela Validação "
+          f"{sum(1 for v in vendas if (v['loja_cod'], v['os']) in na_validacao)} · já no Kommo "
+          f"{sum(1 for v in vendas if (feitas.get((v['loja_cod'], v['os'])) or {}).get('kommo_em'))} · para conferir agora {len(linhas)}")
+
+    def marcar_tv(l, lead_id, erro=None, sit=None):
+        agora = datetime.now().astimezone().isoformat()
+        sit = sit or ("aviso" if erro else "ganha")
+        corpo = {"loja_cod": l["loja_cod"], "os": l["os"], "nota": l.get("nota"), "dia": l["dia"], "valor": l.get("valor"),
+                 "operador_nome": l.get("operador_nome"), "kommo_lead": lead_id, "kommo_erro": erro, "kommo_situacao": sit,
+                 "kommo_visto_em": agora}
+        if sit == "ganha":
+            corpo["kommo_em"] = agora
+        cli.post(f"{cv.SUPABASE_URL}/rest/v1/kommo_vendas_tv?on_conflict=loja_cod,os",
+                 headers=cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"}), json=[corpo]).raise_for_status()
+
+    return _rodar(im.Kommo(cli, token), linhas, tels_por_os, modo, marcar_tv, "vendas do televendas")

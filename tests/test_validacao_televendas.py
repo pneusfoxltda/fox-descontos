@@ -128,6 +128,39 @@ def t_kommo():
     assert j["4"]["validacao"] == "kommo" and j["4"]["situacao"] == "proibido"
 
 
+def t_kommo_cliente_voltou():
+    """TI 13/12/2026: cartão de julho, cliente voltou a conversar em 11/12 e comprou em 12/12 → conta pela volta (60 dias a partir dela)."""
+    A = OPS[3]
+    leads = [{"lead_id": 22643526, "entrou": D(2026, 7, 13), "entradas": [D(2026, 7, 13), D(2026, 12, 11)], "op": A, "tels": {"92916554"}}]
+    notas = [{"loja": "8", "loja_nome": "C.AUTO PVH", "os": "108712", "nota": "88595", "dia": D(2026, 12, 12), "valor": 1498, "tels": {"92916554"}, "tipo": 1}]
+    pend, _, cont = vt.cruzar_kommo(leads, {}, notas, D(2026, 12, 1), D(2026, 12, 13))
+    assert len(pend) == 1 and pend[0]["operador_cod"] == A["codigo"] and pend[0]["lead_dia"] == "2026-12-11"
+    # sem a volta, o cartão de julho não conta (mais de 60 dias)
+    sem = [dict(leads[0], entradas=[D(2026, 7, 13)])]
+    assert vt.cruzar_kommo(sem, {}, notas, D(2026, 12, 1), D(2026, 12, 13))[0] == []
+
+
+def t_vendas_televendas():
+    """TI 13/12/2026: a venda que JÁ tem operadora do televendas (a loja usou a cotação) vai para o Kommo como venda ganha."""
+    notas = [{"loja": "8", "os": "108712", "nota": "88595", "dia": D(2026, 12, 12), "valor": 1498, "tels": {"1"}, "tipo": 1},
+             {"loja": "8", "os": "108713", "nota": "88596", "dia": D(2026, 12, 12), "valor": 100, "tels": {"2"}, "tipo": 1}]
+    os_info = {("8", "108712"): {"op": "298172"}, ("8", "108713"): {"op": ""}}
+    v = vt.vendas_televendas(notas, os_info, D(2026, 12, 1), D(2026, 12, 13), OPS)
+    assert v == [{"loja_cod": "8", "os": "108712", "nota": "88595", "dia": "2026-12-12", "valor": 1498, "operador_nome": "Ana Clara"}]
+
+
+def t_operador_trocado():
+    """TI 13/12/2026: o robô lançou a Graziele e alguém trocou para a Kessya (ou tirou) → aviso; O.S. não lida nesta rodada → não confere."""
+    lanc = [{"loja_cod": "201", "os": "105771", "nota": "398532", "loja": "PARINTINS", "operador_cod": "294862", "operador_nome": "Graziele Garcia"},
+            {"loja_cod": "8", "os": "1", "nota": "10", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"},
+            {"loja_cod": "8", "os": "2", "nota": "11", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"},
+            {"loja_cod": "8", "os": "3", "nota": "12", "loja": "C.AUTO PVH", "operador_cod": "298172", "operador_nome": "Ana Clara"}]
+    os_info = {("201", "105771"): {"op": "299497"}, ("8", "1"): {"op": "298172"}, ("8", "2"): {"op": ""}}
+    l = {x["os"]: x for x in vt.trocados(lanc, os_info, OPS)}
+    assert set(l) == {"105771", "1", "2"}
+    assert l["105771"]["atual_cod"] == "299497" and l["105771"]["atual_nome"] == "Kessya Marques"
+    assert l["1"]["atual_cod"] == "298172" and l["2"]["atual_cod"] == "" and l["2"]["atual_nome"] is None
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

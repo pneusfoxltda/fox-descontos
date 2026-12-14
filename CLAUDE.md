@@ -587,6 +587,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   lugar), o telefone do cadastro na API. Sem telefone fica fora. Depois segue igual ao BI (quem cotou, divisão, comprou, Kommo). Conferido em
   08/12/2026: 761 cotações das 8 lojas na API = Rotina 11; das 714 também no BI, telefone igual em 618 + 88 pelo cadastro, vendedor igual em 711.
   Se a API ou a Rotina 11 falharem, segue só com o BI. O navegador só é instalado quando o plano B precisa. Monitor: `detalhes.plano_b`.
+  **Cotação do televendas fica FORA do plano B** (TI, 14/12/2026: em 09–10/12 a Fernanda, IA do televendas, e as operadoras apareceram no /admin
+  como "vendedores não reconhecidos"): na API as cotações do televendas vêm junto com as das lojas; `do_televendas` (cotacoes_movere.py) tira a
+  que tem `comercial.idoperador`, ou vendedor "FERNANDA" (IA) ou operadora de `televendas_config.OPERADORES` (todas as palavras do nome). Cotação
+  do televendas só vai para as Ligações pelo botão "Sim" do /admin. SQL **`65_nomes_movere_sem_televendas.sql`** tirou esses nomes da lista e criou
+  `admin_nome_nao_vai(loja, nome, valor)` (só admin): o "🚫 Não vai para os vendedores" do /admin salva por ela (sem ela, update direto como antes).
   Testes: `python tests/test_cotacoes_movere.py`.
 - **Aviso amarelo "o robô das ligações não roda há N h"** (`avisoRobo`): só aparece se faltou uma rodada que já devia ter acontecido
   (≈ 7h, 10h, 15h, 18h de Porto Velho, 1 h de folga). Antes, com 7 h sem rodar, aparecia toda noite e de manhã cedo sem problema.
@@ -956,6 +961,22 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `kommo_venda` do workflow (env `KOMMO_VENDA`): **sim** (padrão desde 12/12/2026, depois do TI conferir o cartão 24906119) · teste (só mostra) · um. Tela: quadro "🟢 Vendas no Kommo" em cima das abas (contagens,
   lista dos ⏳ sem resposta com cliente, operadora, 🔗 cartão e "fecha sozinho em dd/mm", e os avisos) e a linha do Kommo na Situação de cada venda.
   Testes: `python tests/test_kommo_venda_ganha.py`.
+  **Toda venda com operadora do televendas → Kommo** (TI, 13/12/2026: cartão 22643526, nota 88595 de 12/12, a loja usou a cotação da Ana Clara e
+  o cartão não fechou): `vendas_televendas` (validacao_televendas.py) pega as (loja, O.S.) do período cuja O.S. JÁ tem operadora de `OPERADORES` e
+  `kv.processar_televendas` faz o mesmo (VENDA GANHA, data na próxima ª Venda, valor sem centavos, cliente sem resposta não fecha); a venda que está
+  na Validação fica com o passo de lá. Controle em `kommo_vendas_tv` (SQL **`63_kommo_vendas_tv.sql`**, só o admin lê). **Regra Kommo 60 dias com
+  as DUAS datas** (TI): a criação do cartão OU cada dia em que o cliente voltou a conversar (`voltas_por_cartao`: data de abertura das conversas
+  `/talks` dos últimos 70 dias, `listar_conversas`, lida uma vez por rodada e usada também no "sem resposta"); cartão antigo que voltou entra
+  (`buscar_cartoes(..., contatos=True)`); vale a entrada mais recente até a venda. Sem ler as conversas, só a data do cartão. 1º teste (13/12/2026,
+  vendas de 01 a 12/12): 689 vendas com operadora, 182 já na Validação, 507 conferidas → 196 gravariam (145 VENDA GANHA, 137 na 1ª e 59 na 2ª Venda),
+  237 a data já estava, 2 cliente sem resposta (inclusive o 22643526), 4 em outro funil, 67 cliente não achado; a volta do cliente achou mais 21
+  vendas sem operador pela regra do Kommo (R$ 29.608,51).
+  **⚠️ Operador trocado depois** (TI, 13/12/2026; SQL **`64_validacao_trocado.sql`**: `trocado_cod`, `trocado_nome`, `trocado_em`,
+  `trocado_voltou_em`, `trocado_ok_em`, `trocado_ok_por`, RPCs `validacao_trocado` (robô) e `validacao_trocado_ok` (só admin)): em toda rodada o robô confere as vendas que ELE lançou na 348 (`lancado`) contra a O.S. da API (`trocados`); se alguém
+  trocou ou tirou o operador (caso que NÃO é para acontecer, ex.: Graziele → Kessya na O.S. 105771 de PARINTINS em 12/12), grava quem está agora
+  e a Validação mostra o quadro vermelho "⚠️ Operador trocado depois que o robô lançou" + a linha na Situação. **Sem aviso no celular** (TI: "basta
+  aparecer na aba Validação em vermelho"). **Fica até o admin clicar em "✔ OK"** (TI: ele corrige à mão na 348; o robô NÃO desfaz): voltou para a
+  operadora certa → "✅ voltou para …" mas continua até o OK; troca NOVA depois do OK aparece de novo. 1º teste: 183 conferidas, 1 trocada.
   **🚫 Proibido incluir** (TI, 08/12/2026; SQL **`53_validacao_proibido.sql`**, coluna `motivo_proibido`, situação `proibido`): NUNCA operador em venda
   que não conta no Varejo do Jonathan (`motivo_proibido`: loja fora das 8 do Varejo, ex. RECAP-PVH 7 · RECAP-VLH 3 · FOX-GM 10 · ATACADO; tipo de
   preço não é 1/11; equipe do Atacado; nenhum item conta no Varejo pelo cadastro de pneus de carro). Aparece no FIM da lista, riscada, fora dos totais;
@@ -1055,6 +1076,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
 5. **Ligações das lojas** no FOXNET — feito (ver seção acima). Depois de um tempo em paralelo,
    o TI decide se desliga as planilhas.
 6. Opcional: e-mail da empresa (SMTP) no Supabase para "esqueci minha senha".
+
+## 💡 Ideias guardadas (só fazer quando o TI pedir)
+
+- **"Relatório teste gil"** (TI, 13/12/2026: "guarda esse modelo… quando eu pedir a gente vê se faz sentido"): modelo do painel de LEADS do
+  Kommo (print do TI, tema escuro azul-marinho). Em cima: gráfico de linha com 2 séries (leads entrando, em azul, e vendas ganhas, em verde) com
+  abas **Dia · Semana · Último mês** e uma bolinha em cada ponto. Embaixo, 3 colunas: à esquerda os **estágios do funil** (% grande, nome
+  com bolinha colorida, "N leads, R$ valor"; "Mostrar tudo" no fim); no meio um **anel** com o total de leads grande e o valor total em
+  cima, colorido pela parte de cada estágio; à direita os **leads por usuário** (% grande, nome, "N leads, R$ valor"). Os números do print
+  NÃO ficam aqui (repositório público). Quando o TI pedir, ver onde encaixa (Funil do televendas, Validação, Dashboard das Ligações…).
 
 ## Pendências de informação do TI
 
