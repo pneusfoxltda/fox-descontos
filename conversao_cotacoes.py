@@ -237,7 +237,12 @@ def decidir_modo(agora: datetime) -> str:
     m = (os.environ.get("MODO") or "").strip().lower()
     if m in ("hoje", "completo"):
         return m
-    return "completo" if agora.hour < 8 or agora.hour >= 21 else "hoje"
+    # Completo (últimos 62 dias): a rodada das 6h40 e a ÚLTIMA do dia (TI, 14/12/2026: "fechamento", como os outros sistemas):
+    # seg–sex a das 18h55 (o robô começa depois das 18h50), sábado a das 12h55. Assim a cotação antiga que virou O.S. no dia
+    # já aparece como venda no fim do dia (as rodadas de hora em hora só leem ontem e hoje). A completa leva ~3 min.
+    hm = (agora.hour, agora.minute)
+    ultima = (agora.isoweekday() <= 5 and hm >= (18, 50)) or (agora.isoweekday() == 6 and hm >= (12, 50))
+    return "completo" if agora.hour < 8 or agora.hour >= 21 or ultima else "hoje"
 
 
 def main():

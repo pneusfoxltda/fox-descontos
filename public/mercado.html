@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Análise de mercado · Fox Pneus</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!-- Análise de mercado (TI, 14/12/2026): área do Jonathan (gerente de todas as lojas) e do admin, com blocos de análise.
+     1º bloco: Conversão por Cotação criada / O.S. / Venda / Medidas (dados do robô conversao_cotacoes.py, SQL 68).
+     Bloco novo no futuro: acrescentar em BLOCOS e uma função que desenha. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Inter',sans-serif;min-height:100vh}
+.header{background:var(--fx-hd,#0f1f3d);padding:14px 24px;display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--fx-s1,#fff)}
+.brand{color:#fff;font-weight:800;font-size:15px}.brand small{display:block;font-weight:400;font-size:11px;color:#8fb3ff}
+.header-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--fx-hd2,#1e3a6e);border:none;color:#8fb3ff;font-size:12px;border-radius:6px;padding:7px 12px;cursor:pointer}
+.container{max-width:1400px;margin:0 auto;padding:12px 16px 40px}
+.page-title{font-size:22px;font-weight:800;color:var(--fx-tx,#0f1f3d);margin-top:6px}.page-title span{color:var(--fx-ac,#CC1F1F)}
+.page-meta{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin:4px 0 14px}
+.blocos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.bloco{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:16px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.bloco:hover{border-color:var(--fx-ac,#CC1F1F)}
+.bloco b{display:block;font-size:16px;margin-bottom:6px}.bloco span{font-size:13px;color:var(--fx-tx3,#64748b)}
+.bloco.breve{opacity:.55;cursor:default}
+.voltar{background:none;border:none;color:var(--fx-ac,#CC1F1F);font-weight:700;cursor:pointer;font-size:13px;margin-bottom:6px}
+.filtros{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.linha>b{font-size:12px;text-transform:uppercase;color:var(--fx-tx3,#64748b);min-width:72px}
+.filtros input[type=date],.filtros select,.filtros input[type=text]{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;background:var(--fx-bg,#fff);color:var(--fx-tx,#1a2332)}
+.chip{font:inherit;font-size:13px;border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx2,#374151);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff}
+.chip small{opacity:.75;margin-left:4px}
+.bt-ver{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;font-size:14px}
+.meds{display:flex;gap:6px;flex-wrap:wrap;max-height:120px;overflow:auto;padding:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:12px 14px}
+.kpi small{font-size:12px;color:var(--fx-tx3,#64748b)}.kpi b{display:block;font-size:24px;margin-top:4px}.kpi span{font-size:12px;color:var(--fx-tx3,#64748b)}
+.kpi.ok b{color:var(--fx-oktx,#166534)}
+.quadro{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;margin-top:12px;overflow:hidden}
+.quadro h3{font-size:15px;padding:12px 14px;border-bottom:1px solid var(--fx-bd,#e2e8f0);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.quadro h3 small{font-weight:400;font-size:12px;color:var(--fx-tx3,#64748b)}
+.rolar{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--fx-tx3,#64748b);padding:8px 12px;border-bottom:1px solid var(--fx-bd,#e2e8f0);white-space:nowrap;background:var(--fx-s2,#f8fafc)}
+td{padding:8px 12px;border-bottom:1px solid var(--fx-bd,#eef2f7);white-space:nowrap}
+th.n,td.n{text-align:right}
+tr.clic{cursor:pointer}tr.clic:hover td{background:var(--fx-s2,#f8fafc)}
+tr.sel td{background:var(--fx-acbg,#fee2e2)}
+tr.tot td{font-weight:800;border-top:2px solid var(--fx-bd,#cbd5e1)}
+.pc{display:inline-block;min-width:54px;text-align:center;border-radius:10px;padding:2px 8px;font-weight:700;font-size:13px;background:var(--fx-s2,#f1f5f9)}
+.pc.a{background:var(--fx-okbg,#dcfce7);color:var(--fx-oktx,#166534)}.pc.m{background:var(--fx-avbg,#fef9c3);color:var(--fx-avtx,#854d0e)}.pc.b{background:var(--fx-erbg,#fee2e2);color:var(--fx-ertx,#991b1b)}
+.vazio{padding:30px;text-align:center;color:var(--fx-tx3,#7a8ba0)}
+details.como{margin-top:14px;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55}
+details.como summary{cursor:pointer;font-weight:700}
+details.como li{margin:4px 0 4px 18px}
+.login-box{max-width:340px;margin:60px auto;background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.login-input{padding:10px;border:1px solid var(--fx-bd,#cbd5e1);border-radius:8px;font-size:14px}
+.btn-login{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:700;cursor:pointer}
+.login-erro{color:#b91c1c;font-size:12px;display:none}
+@media(max-width:640px){td,th{padding:7px 8px}.header{padding:12px}.linha>b{min-width:0;width:100%}}
+</style>
+<script src="/tema-comum.js"></script>
+<script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
+</head>
+<body>
+<header class="header">
+  <div class="logo"><img src="/logo-fox.png" alt="Fox Pneus" style="width:34px;height:34px;object-fit:contain"></div>
+  <div class="brand">Resultados Fox Pneus <small>Análise de mercado</small></div>
+  <div class="header-right">
+    <button class="btn" id="bt-sair" style="display:none" onclick="sb.auth.signOut().then(() => location.reload())">Sair</button>
+  </div>
+</header>
+<div class="container">
+  <div id="abas-resultados"></div>
+  <div id="tela-login" style="display:none">
+    <div class="login-box">
+      <img src="/logo-fox.png" alt="" style="width:52px;margin:0 auto">
+      <div class="page-title" style="font-size:18px">Análise de <span>mercado</span></div>
+      <p style="font-size:12px;color:var(--fx-tx3,#7a8ba0)">Entre com o mesmo login das Ligações e do App.</p>
+      <input class="login-input" id="l-email" type="email" placeholder="E-mail" autocomplete="username">
+      <input class="login-input" id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+      <p class="login-erro" id="l-erro"></p>
+      <button class="btn-login" id="l-entrar">Entrar</button>
+    </div>
+  </div>
+  <div id="app" style="display:none">
+    <div id="inicio">
+      <div class="page-title">📊 Análise de <span>mercado</span></div>
+      <div class="page-meta">Escolha uma análise.</div>
+      <div class="blocos" id="blocos"></div>
+    </div>
+    <div id="conv" style="display:none">
+      <button class="voltar" id="bt-voltar">← Análise de mercado</button>
+      <div class="page-title">🔄 Conversão por <span>Cotação criada / O.S. / Venda / Medidas</span></div>
+      <div class="page-meta" id="meta">Carregando…</div>
+      <div class="filtros">
+        <div class="linha"><b>Data</b>
+          <input type="date" id="f-de"> até <input type="date" id="f-ate">
+          <button class="bt-ver" id="bt-ver">Ver</button>
+          <span id="atalhos"></span>
+        </div>
+        <!-- Várias lojas (pedido do Jonathan, 14/12/2026): escolhe na lista, a loja vira um chip vermelho com ✕; sem nenhuma = todas -->
+        <div class="linha"><b>Loja</b><select id="f-loja"><option value="">+ Adicionar loja…</option></select>
+          <button class="chip" id="bt-loja-todas">Todas as lojas</button><span id="f-loja-sel" style="display:contents"></span></div>
+        <div class="linha"><b>Grupo</b><span id="f-grupo" style="display:contents"></span></div>
+        <div class="linha"><b>Segmento</b><span id="f-seg" style="display:contents"></span></div>
+        <div class="linha"><b>Medida</b>
+          <input type="text" id="f-med-busca" placeholder="Procurar medida (ex.: 175/70R14 ou 1757014)" autocomplete="off" style="min-width:240px">
+          <button class="chip" id="bt-med-todas">Todas as medidas</button>
+          <span id="f-med-sel" style="display:contents"></span>
+        </div>
+        <div class="meds" id="f-med"></div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="quadro"><h3>📏 Por medida <small>clique na linha para filtrar só a medida · uma cotação com 2 medidas conta 1 vez em cada</small></h3><div class="rolar" id="t-med"></div></div>
+      <div class="quadro"><h3>🏪 Por loja <small>clique na loja para incluir ou tirar do filtro</small></h3><div class="rolar" id="t-loja"></div></div>
+      <div class="quadro"><h3>📅 Por dia da cotação</h3><div class="rolar" id="t-dia"></div></div>
+      <details class="como"><summary>ℹ️ Como é calculado</summary>
+        <ul>
+          <li><b>Cotação criada</b>: cada cotação conta <b>1</b> (é um cliente), não importa quantos pneus, opções ou medidas ela tenha. No BI "Itens Cotações Pneus Kaio" cada produto contava, por isso lá o aproveitamento passava de 100%.</li>
+          <li><b>Por medida</b>: a cotação conta 1 vez em cada medida que tem (ex.: uma cotação com 175/70R14 e 175/75R14 aparece nas duas linhas, e 1 vez só no total).</li>
+          <li><b>Virou venda</b>: a cotação virou O.S. no Movere (O.S. aberta ou já com nota; mesma regra do funil). <b>Pendente</b>: a cotação ainda está aberta. As duas continuam contando nas cotações criadas.</li>
+          <li><b>Conversão</b> = viraram venda ÷ cotações criadas, por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.</li>
+          <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
+          <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
+          <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
+          <li><b>Data</b>: o dia em que a cotação foi criada (a tela abre no mês atual). Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
+          <li><b>Valor vendido</b>: valor da O.S./nota inteira das cotações que viraram venda.</li>
+          <li>Atualiza de hora em hora, junto com os Resultados (cotações de ontem e de hoje). Na rodada das 6h40 e na última do dia (seg a sex 18h55, sáb 12h55) relê os últimos 62 dias: a cotação antiga que virou O.S. no dia entra como venda no fim do dia.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPA_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxnet-auth", persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const num = v => Number(v || 0).toLocaleString("pt-BR", {maximumFractionDigits: 0});
+const brl = v => "R$ " + Number(v || 0).toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (a, b) => b ? a / b * 100 : 0;
+const ORDEM = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "XAPURI", "PARINTINS"];
+const NOME_LOJA = {"MATRIZ": "Matriz", "C.AUTO PVH": "C. Automotivo PVH", "ARIQUEMES": "Ariquemes", "JI-PARANA": "Ji-Paraná", "CACOAL": "Cacoal",
+  "C.AUTO VLH": "C. Automotivo Vilhena", "XAPURI": "Xapuri (Rio Branco)", "PARINTINS": "Parintins (Manaus)"};
+// Grupos dos pneus de carro no Movere (EstruturasDeItens, 14/12/2026). Os 2 do BI do Kaio vêm marcados.
+const GRUPOS = {"20084": "1-MULTIMARCAS CAR", "20088": "1-PNEUS IMPORTADOS CAR", "20165": "DUNLOP SUMITOMO",
+  "6": "1-PIRELLI FDL", "10076": "1-PROMOCIONAIS FDL CAR", "10020": "1-PASSEIO 17+ (Pirelli)", "4": "1-CAMIONETA RADIAL SUV (Pirelli)", "10035": "1-PASSEIO MARCA ASSOCIADA (Pirelli)",
+  "20151": "Bridgestone PS 14", "20152": "Bridgestone PS 15-16", "20154": "Bridgestone PS 17-18", "20153": "Bridgestone PS 19+",
+  "20155": "Bridgestone LT 14", "20156": "Bridgestone LT 15", "20157": "Bridgestone LT 16", "20158": "Bridgestone LT 17-18", "20164": "Bridgestone LT 19+"};
+const GRUPOS_PADRAO = ["20084", "20088"];
+const nomeGrupo = g => GRUPOS[g] || ("Grupo " + g);
+const hojePVH = () => new Date(new Date().toLocaleString("en-US", {timeZone: "America/Porto_Velho"}));
+const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const br = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "";
+const diaSem = s => ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][new Date(s + "T12:00").getDay()];
+const normMed = t => String(t || "").toUpperCase().replace(/[^0-9X.]/g, "");
+
+const BLOCOS = [
+  {id: "conv", t: "🔄 Conversão por Cotação criada / O.S. / Venda / Medidas", d: "Quantas cotações viraram O.S./venda, por loja, dia, medida e segmento. Cada cotação conta 1 (por cliente)."},
+  {id: "", t: "➕ Novas análises", d: "Em breve: novos filtros e quadros para substituir o BI.", breve: true},
+];
+
+let DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
+
+async function entrar(sessao) {
+  if (!sessao) { $("tela-login").style.display = ""; return; }
+  const { data: p } = await sb.from("perfis").select("*").eq("id", sessao.user.id).maybeSingle();
+  if (!p || !p.ativo) { await sb.auth.signOut(); $("tela-login").style.display = ""; erro("Seu acesso está desativado ou não existe. Fale com o TI."); return; }
+  const ehAdmin = (p.funcoes || []).includes("admin");
+  if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
+  let pode = ehAdmin;
+  if (!pode) { const r = await sb.rpc("ve_todas_ligacoes"); pode = !r.error && r.data === true; }
+  try { if (pode) localStorage.setItem("fox_mercado", "1"); else localStorage.removeItem("fox_mercado"); } catch (e) {}
+  if (window.FoxAbas) FoxAbas.desenhar();
+  if (!pode) { $("tela-login").style.display = ""; erro("A Análise de mercado é do gerente de todas as lojas e do admin."); return; }
+  $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";
+  desenharBlocos();
+  rota();
+}
+function erro(t) { $("l-erro").style.display = "block"; $("l-erro").textContent = t; }
+$("l-entrar").onclick = async () => {
+  $("l-erro").style.display = "none";
+  const cred = {email: $("l-email").value.trim().toLowerCase(), password: $("l-senha").value};
+  const { data, error } = await (window.FoxLogin ? FoxLogin.entrar(sb, cred) : sb.auth.signInWithPassword(cred));
+  if (error) { erro(error.mensagem || "E-mail ou senha incorretos."); return; }
+  entrar(data.session);
+};
+$("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entrar").click(); });
+
+function desenharBlocos() {
+  $("blocos").innerHTML = BLOCOS.map(b => `<button class="bloco${b.breve ? " breve" : ""}" ${b.id ? `data-b="${b.id}"` : "disabled"}><b>${esc(b.t)}</b><span>${esc(b.d)}</span></button>`).join("");
+  $("blocos").querySelectorAll("[data-b]").forEach(el => el.onclick = () => { location.hash = el.dataset.b; });
+}
+function rota() {
+  const h = location.hash.replace("#", "");
+  $("inicio").style.display = h ? "none" : "";
+  $("conv").style.display = h === "conv" ? "" : "none";
+  if (h === "conv" && !F.de) iniciarConv();
+}
+window.addEventListener("hashchange", rota);
+$("bt-voltar").onclick = () => { location.hash = ""; };
+
+// ── Conversão por cotação ──
+function atalho(nome) {
+  const h = hojePVH(), d = new Date(h);
+  if (nome === "hoje") return [iso(h), iso(h)];
+  if (nome === "ontem") { d.setDate(d.getDate() - 1); return [iso(d), iso(d)]; }
+  if (nome === "7") { d.setDate(d.getDate() - 6); return [iso(d), iso(h)]; }
+  if (nome === "mes") return [iso(new Date(h.getFullYear(), h.getMonth(), 1)), iso(h)];
+  if (nome === "mespas") return [iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)), iso(new Date(h.getFullYear(), h.getMonth(), 0))];
+}
+const ATALHOS = [["hoje", "Hoje"], ["ontem", "Ontem"], ["7", "Últimos 7 dias"], ["mes", "Este mês"], ["mespas", "Mês passado"]];
+function marcarAtalho(k) { $("atalhos").querySelectorAll("[data-a]").forEach(b => b.classList.toggle("on", b.dataset.a === k)); }
+function iniciarConv() {
+  // TI, 14/12/2026: abre no mês atual (Este mês já marcado)
+  [F.de, F.ate] = atalho("mes");
+  $("f-de").value = F.de; $("f-ate").value = F.ate;
+  $("atalhos").innerHTML = ATALHOS.map(([k, t]) => `<button class="chip${k === "mes" ? " on" : ""}" data-a="${k}">${t}</button>`).join(" ");
+  $("atalhos").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { marcarAtalho(b.dataset.a); [F.de, F.ate] = atalho(b.dataset.a); $("f-de").value = F.de; $("f-ate").value = F.ate; carregar(); });
+  $("f-loja").onchange = () => { const l = $("f-loja").value; if (l) F.lojas.add(l); desenhar(); };
+  $("bt-loja-todas").onclick = () => { F.lojas.clear(); desenhar(); };
+  $("bt-ver").onclick = () => {
+    const de = $("f-de").value, ate = $("f-ate").value;
+    if (!de || !ate || de > ate) { $("meta").textContent = "⚠️ Confira as datas: a data início precisa ser antes da data fim."; return; }
+    F.de = de; F.ate = ate; marcarAtalho(""); carregar();
+  };
+  $("f-med-busca").oninput = () => { F.busca = $("f-med-busca").value; desenharMedidas(); };
+  $("bt-med-todas").onclick = () => { F.meds.clear(); desenhar(); };
+  carregar();
+}
+
+async function carregar() {
+  $("meta").textContent = "Carregando…";
+  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em";
+  const q = (a, b) => sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined).gte("dia", F.de).lte("dia", F.ate).order("cotacao").range(a, b);
+  const r0 = await q(0, 999);
+  if (r0.error) {
+    $("meta").textContent = /conversao_cotacoes/.test(r0.error.message || "") ? "⚠️ Falta rodar o SQL 68 no Supabase." : "⚠️ Não consegui buscar: " + (r0.error.message || "");
+    DADOS = []; desenhar(); return;
+  }
+  let dados = r0.data || [];
+  const total = r0.count || dados.length;
+  for (let a = 1000; a < total; a += 4000) {
+    const partes = await Promise.all([0, 1, 2, 3].map(i => a + i * 1000).filter(x => x < total).map(x => q(x, x + 999)));
+    partes.forEach(p => { dados = dados.concat(p.data || []); });
+  }
+  DADOS = dados;
+  const ult = dados.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
+  $("meta").textContent = `Cotações criadas de ${br(F.de)} a ${br(F.ate)}` + (ult ? " · atualizado em " + new Date(ult).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "") + " · fonte: API do Movere";
+  desenhar();
+}
+
+// Lojas escolhidas (nenhuma = todas)
+const lojaOk = c => !F.lojas.size || F.lojas.has(c.loja);
+function desenharLojas() {
+  $("f-loja").innerHTML = '<option value="">+ Adicionar loja…</option>' + ORDEM.filter(l => !F.lojas.has(l)).map(l => `<option value="${l}">${esc(NOME_LOJA[l])}</option>`).join("");
+  $("f-loja").value = "";
+  $("f-loja").style.display = F.lojas.size === ORDEM.length ? "none" : "";
+  $("bt-loja-todas").classList.toggle("on", !F.lojas.size);
+  $("f-loja-sel").innerHTML = ORDEM.filter(l => F.lojas.has(l)).map(l => `<button class="chip on" data-xl="${l}" title="Tirar esta loja">${esc(NOME_LOJA[l])} ✕</button>`).join(" ");
+  $("f-loja-sel").querySelectorAll("[data-xl]").forEach(b => b.onclick = () => { F.lojas.delete(b.dataset.xl); desenhar(); });
+}
+
+// Item passa pelos filtros de grupo e segmento (a medida é tratada à parte, para a tabela por medida)
+const itemOk = i => (!F.grupos.size || F.grupos.has(i.g)) && (!F.segs.size || F.segs.has(i.s));
+const itemMedOk = i => itemOk(i) && (!F.meds.size || F.meds.has(i.m));
+const vendeu = c => c.situacao === "os" || c.situacao === "venda";
+
+function contar(lista) {
+  const n = lista.length, v = lista.filter(vendeu);
+  return {n, v: v.length, p: n - v.length, valor: v.reduce((s, c) => s + Number(c.valor_venda || 0), 0)};
+}
+function classe(p) { return p >= 30 ? "a" : p >= 15 ? "m" : "b"; }
+function celulas(c, extra = "") {
+  const p = pct(c.v, c.n);
+  return `<td class="n">${num(c.n)}</td><td class="n">${num(c.v)}</td><td class="n">${num(c.p)}</td><td class="n"><span class="pc ${classe(p)}">${p.toFixed(1).replace(".", ",")}%</span></td>${extra}<td class="n">${brl(c.valor)}</td>`;
+}
+const CAB = `<th class="n">Cotações criadas</th><th class="n">Viraram venda</th><th class="n">Pendentes</th><th class="n">Conversão</th>`;
+
+function desenhar() {
+  // filtros de chips (grupo e segmento): a partir do que veio no período
+  const grupos = {}, segs = {};
+  DADOS.forEach(c => (c.itens || []).forEach(i => { grupos[i.g] = 1; segs[i.s] = 1; }));
+  GRUPOS_PADRAO.forEach(g => grupos[g] = 1);
+  const ordG = Object.keys(grupos).sort((a, b) => (GRUPOS_PADRAO.includes(b) - GRUPOS_PADRAO.includes(a)) || nomeGrupo(a).localeCompare(nomeGrupo(b)));
+  $("f-grupo").innerHTML = ordG.map(g => `<button class="chip${F.grupos.has(g) ? " on" : ""}" data-g="${esc(g)}">${esc(nomeGrupo(g))}</button>`).join(" ")
+    + ` <button class="chip${F.grupos.size ? "" : " on"}" data-g="*">Todos os grupos de carro</button>`;
+  $("f-grupo").querySelectorAll("[data-g]").forEach(b => b.onclick = () => {
+    const g = b.dataset.g;
+    if (g === "*") F.grupos.clear(); else if (F.grupos.has(g)) F.grupos.delete(g); else F.grupos.add(g);
+    desenhar();
+  });
+  const ordS = Object.keys(segs).sort((a, b) => (a === "OUTRO") - (b === "OUTRO") || a.localeCompare(b));
+  $("f-seg").innerHTML = `<button class="chip${F.segs.size ? "" : " on"}" data-s="*">Todos</button> ` + ordS.map(s => `<button class="chip${F.segs.has(s) ? " on" : ""}" data-s="${esc(s)}">${esc(s === "OUTRO" ? "Outro" : s)}</button>`).join(" ");
+  $("f-seg").querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+    const s = b.dataset.s;
+    if (s === "*") F.segs.clear(); else if (F.segs.has(s)) F.segs.delete(s); else F.segs.add(s);
+    desenhar();
+  });
+
+  desenharLojas();
+  const daLoja = DADOS.filter(lojaOk);
+  // cotações que passam por todos os filtros (conta 1 por cotação)
+  const filtradas = daLoja.filter(c => (c.itens || []).some(itemMedOk));
+  const t = contar(filtradas);
+  // Medidas cotadas (TI, 14/12/2026): por cotação, cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1; 175/75R14 + 175/70R14 = 2)
+  const medidas = filtradas.reduce((s, c) => s + new Set((c.itens || []).filter(itemMedOk).map(i => i.m)).size, 0);
+  const p = pct(t.v, t.n);
+  $("kpis").innerHTML = `
+    <div class="kpi"><small>Cotações criadas</small><b>${num(t.n)}</b><span>cada cotação conta 1 (por cliente)</span></div>
+    <div class="kpi ok"><small>Viraram O.S. / venda</small><b>${num(t.v)}</b><span>${brl(t.valor)} vendidos</span></div>
+    <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>cotação ainda aberta</span></div>
+    <div class="kpi"><small>Conversão</small><b><span class="pc ${classe(p)}" style="font-size:22px">${p.toFixed(1).replace(".", ",")}%</span></b><span>viraram venda ÷ cotações criadas</span></div>
+    <div class="kpi"><small>Medidas cotadas</small><b>${num(medidas)}</b><span>em cada cotação, cada medida diferente conta 1</span></div>`;
+
+  // por medida + segmento
+  const pm = {};
+  daLoja.forEach(c => {
+    const ja = new Set();
+    (c.itens || []).filter(itemMedOk).forEach(i => {
+      const k = i.m + "|" + i.s;
+      if (!pm[k]) pm[k] = {m: i.m, s: i.s, lista: []};
+      if (!ja.has(k)) { ja.add(k); pm[k].lista.push(c); }
+    });
+  });
+  const linhasM = Object.values(pm).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m));
+  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x)}</tr>`).join("")
+    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t)}</tr></tbody></table>`
+    : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
+  $("t-med").querySelectorAll("[data-m]").forEach(tr => tr.onclick = () => { const m = tr.dataset.m; if (F.meds.has(m)) F.meds.delete(m); else F.meds.add(m); desenhar(); });
+
+  // por loja (sem o filtro de loja, para comparar; a loja escolhida fica marcada)
+  const pl = {};
+  DADOS.filter(c => (c.itens || []).some(itemMedOk)).forEach(c => { (pl[c.loja] = pl[c.loja] || []).push(c); });
+  const tl = contar(Object.values(pl).flat());
+  $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+    + ORDEM.map(l => ({l, c: contar(pl[l] || [])})).sort((a, b) => pct(b.c.v, b.c.n) - pct(a.c.v, a.c.n) || b.c.n - a.c.n)
+      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c)}</tr>`).join("")
+    + `<tr class="tot"><td>Total</td>${celulas(tl)}</tr></tbody></table>`;
+  $("t-loja").querySelectorAll("[data-l]").forEach(tr => tr.onclick = () => { const l = tr.dataset.l; if (F.lojas.has(l)) F.lojas.delete(l); else F.lojas.add(l); desenhar(); });
+
+  // por dia
+  const pd = {};
+  filtradas.forEach(c => { (pd[c.dia] = pd[c.dia] || []).push(c); });
+  const dias = Object.keys(pd).sort();
+  $("t-dia").innerHTML = dias.length ? `<table><thead><tr><th>Dia</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+    + dias.map(d => `<tr><td>${diaSem(d)} ${br(d)}</td>${celulas(contar(pd[d]))}</tr>`).join("") + `<tr class="tot"><td>Total</td>${celulas(t)}</tr></tbody></table>`
+    : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
+  desenharMedidas();
+}
+
+// Lista de medidas para escolher (uma ou mais): as do período, da que mais aparece para a que menos
+function desenharMedidas() {
+  const cont = {};
+  DADOS.filter(lojaOk).forEach(c => new Set((c.itens || []).filter(itemOk).map(i => i.m)).forEach(m => cont[m] = (cont[m] || 0) + 1));
+  const b = normMed(F.busca);
+  const lista = Object.keys(cont).filter(m => !b || normMed(m).includes(b)).sort((x, y) => cont[y] - cont[x] || x.localeCompare(y));
+  $("bt-med-todas").classList.toggle("on", !F.meds.size);
+  $("f-med-sel").innerHTML = [...F.meds].map(m => `<button class="chip on" data-x="${esc(m)}">${esc(m)} ✕</button>`).join(" ");
+  $("f-med").innerHTML = lista.filter(m => !F.meds.has(m)).slice(0, 200).map(m => `<button class="chip" data-m="${esc(m)}">${esc(m)}<small>${cont[m]}</small></button>`).join("")
+    || '<span style="font-size:13px;color:var(--fx-tx3,#64748b)">Nenhuma medida.</span>';
+  $("f-med-sel").querySelectorAll("[data-x]").forEach(el => el.onclick = () => { F.meds.delete(el.dataset.x); desenhar(); });
+  $("f-med").querySelectorAll("[data-m]").forEach(el => el.onclick = () => { F.meds.add(el.dataset.m); desenhar(); });
+}
+
+sb.auth.getSession().then(({data}) => entrar(data.session));
+</script>
+<script src="/resultados-abas.js"></script>
+<script src="/fernanda.js" defer></script>
+</body>
+</html>

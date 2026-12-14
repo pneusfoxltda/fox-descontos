@@ -804,6 +804,28 @@ vendas para o televendas; `apps-script/` tem o do painel).
   código), Canal de Venda INTRANET, Campanha NÃO INFORMADO, Condição Pagamento/Parcelas/Total, itens com o preço unitário CHEIO, o desconto
   em R$ e o total, e o Valor Total (com acréscimo do cartão, quando tiver, e a linha "À vista: R$ X · Parcelado em 5x de R$ Y"; TI 11/12/2026: o PDF NÃO mostra o percentual de acréscimo).
 
+## 📊 Análise de mercado — branch `conversao-cotacoes`
+
+- Pedido do TI (14/12/2026): aba **"📊 Análise de mercado"** nos Resultados (só aparece para o **Jonathan** (gerente de todas) e o **admin**: marca
+  `localStorage fox_mercado` posta pelo /resultados e pelo /mercado; o banco também só responde a eles). Página **`/mercado`** (`public/mercado.html`,
+  rewrite no `middleware.js`) com **blocos**; bloco novo no futuro: acrescentar em `BLOCOS`. Hoje o Jonathan usa o BI.
+- **1º bloco: 🔄 Conversão por Cotação criada / O.S. / Venda / Medidas** (`#conv`): substitui o BI "Itens Cotações Pneus Kaio" (que conta os PRODUTOS
+  e dá aproveitamento acima de 100%). Regra do TI: **cada cotação conta 1** (é um cliente); na tabela por medida conta 1 vez em cada medida que tem.
+  **Cotação que virou O.S. (aberta ou com nota) = venda**; pendentes continuam contando. Conversão = viraram ÷ criadas. Filtros: **data** (abre em
+  **Este mês**, já marcado (TI, 14/12/2026); Hoje, Ontem, 7 dias, Mês passado; o atalho escolhido fica vermelho; aplica no "Ver"), **lojas** (várias: pedido do Jonathan 14/12/2026, "+ Adicionar loja…" e cada uma vira um chip vermelho com ✕; nenhuma = todas; clicar na linha da tabela Por loja inclui/tira; `F.lojas`), **grupo** (padrão = os 2 do BI: 1-MULTIMARCAS CAR 20084 e 1-PNEUS
+  IMPORTADOS CAR 20088; os outros grupos de carro e "Todos" à escolha), **segmento** (LISO, MISTO A/T, MISTO T/A, MUD, CARGA…) e **medida** (uma ou mais,
+  pela lista ou procurando; clicar na linha da tabela também filtra). Quadros por medida, por loja e por dia.
+  **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;
+  175/75R14 + 175/70R14 = 2). Conversão sempre por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.
+- Robô **`conversao_cotacoes.py`** (workflow `conversao-cotacoes.yml`, acordado pelo Sync em toda rodada de resultados; modo `hoje` = ontem e hoje,
+  `completo` = últimos 62 dias e apaga o que sumiu, na rodada das 6h40 e na ÚLTIMA do dia, seg–sex 18h55 / sáb 12h55 = "fechamento", TI 14/12/2026: a cotação antiga que virou O.S. no dia entra como venda no fim do dia; ~3 min): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
+  O.S.) e **status 2/1 com `idcotacao`** = virou O.S. (com `dtcriacaocotacao`, tipo de preço e operador). Entram as 8 lojas do Varejo, cotação da loja
+  OU do televendas (TI), sem a equipe do Atacado, e a O.S. só com tipo de preço VAREJO 1/11 (a cotação aberta NÃO traz o tipo de preço: diag 75).
+  Só pneus de carro (famílias 30/32/33/34/36, grupo pelo `/api/Itens` `codigoGrupoDeItens`, lido 1x por dia em `.cache`). Medida e segmento pelo nome
+  do produto (`medida_segmento`); na O.S. valem os pneus da O.S. SQL **`68_conversao_cotacoes.sql`** (tabela `conversao_cotacoes`, só o admin e
+  `ve_todas_ligacoes()` leem). 1º teste sem gravar (13/10 a 14/12/2026): 35.902 cotações com pneu de carro, 7.166 viraram O.S./venda (~20%).
+  Testes: `python tests/test_conversao_cotacoes.py`.
+
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
 - Página **`/atacado`** (`public/atacado.html`; aba e cartão "Resultado Atacado" em /resultados). **Visual copiado do painel

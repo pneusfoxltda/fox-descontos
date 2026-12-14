@@ -1,0 +1,65 @@
+"""Testes da conversão por cotação (sem rede): python tests/test_conversao_cotacoes.py"""
+import os, sys
+from datetime import date
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import conversao_cotacoes as cc
+
+
+def t_segmento():
+    assert cc.medida_segmento("195/65R15 LISO BC100 SUMITOMO 91H") == ("195/65R15", "LISO")
+    assert cc.medida_segmento("205/65R15 MISTO A/T+ X-TREK A/T 94H") == ("205/65R15", "MISTO A/T")
+    assert cc.medida_segmento("175/75R14 MISTO T/A SCORPION") == ("175/75R14", "MISTO T/A")
+    assert cc.medida_segmento("LT265/70R16 MUD MT2") == ("265/70R16", "MUD")
+    assert cc.medida_segmento("195/75R16C CARGA R660") == ("195/75R16", "CARGA")
+    assert cc.medida_segmento("31X10.50R15 MUD") == ("31X10.50R15", "MUD")
+    assert cc.medida_segmento("185/60R15 ECOPIA EP150") == ("185/60R15", "OUTRO")
+    assert cc.medida_segmento("VALVULA 14") == (None, None)
+
+
+def t_montar():
+    cad = {"1": "20084", "2": "20088", "3": "20084"}
+    nada = lambda n, c: n == "CAMILA RAMOS"
+    p = lambda cod, d, q=4: {"codigo": cod, "descricao": d, "quantidade": q}
+    abertas = [
+        {"idcotacao": 10, "_loja": "1", "_status": 5, "dtcriacaocotacao": "2026-12-08T10:00", "comercial": {"nomevendedor": "WAGNER"},
+         "valortotalorcamento": 1000, "produtos": [p("1", "195/65R15 LISO A"), p("2", "195/65R15 LISO B"), p("3", "185/65R15 LISO C"), p("9", "VALVULA")]},
+        {"idcotacao": 11, "_loja": "1", "_status": 5, "dtcriacaocotacao": "2026-12-08", "comercial": {}, "produtos": [p("9", "VALVULA")]},
+        {"idcotacao": 12, "_loja": "4", "_status": 5, "dtcriacaocotacao": "2026-12-08", "comercial": {}, "produtos": [p("1", "195/65R15 LISO")]},
+        {"idcotacao": 13, "_loja": "5", "_status": 5, "dtcriacaocotacao": "2026-12-08", "comercial": {"nomevendedor": "CAMILA RAMOS"}, "produtos": [p("1", "195/65R15 LISO")]},
+    ]
+    oss = [
+        {"idcotacao": 20, "idorcamento": 500, "_loja": "5", "_status": 1, "dtcriacaocotacao": "2026-12-08", "datacricaoos": "2026-12-09",
+         "descricaoentradaesaida": "VENDA", "comercial": {"tipopreco": 1}, "valortotalorcamento": 800, "produtos": [p("1", "175/70R14 LISO", 2)]},
+        {"idcotacao": 20, "idorcamento": 500, "_loja": "5", "_status": 2, "dtcriacaocotacao": "2026-12-08", "dataemissaonf": "2026-12-10",
+         "descricaoentradaesaida": "VENDA", "comercial": {"tipopreco": 1, "valortotalnota": 790, "nomeoperador": "KESSYA"}, "valortotalorcamento": 800, "produtos": [p("1", "175/70R14 LISO", 2)]},
+        {"idcotacao": 21, "idorcamento": 501, "_loja": "5", "_status": 2, "dtcriacaocotacao": "2026-12-08", "descricaoentradaesaida": "VENDA",
+         "comercial": {"tipopreco": 4}, "produtos": [p("1", "175/70R14 LISO")]},
+        {"idcotacao": 22, "idorcamento": 502, "_loja": "5", "_status": 1, "dtcriacaocotacao": "2026-11-01", "descricaoentradaesaida": "VENDA",
+         "comercial": {"tipopreco": 1}, "produtos": [p("1", "175/70R14 LISO")]},
+        {"idcotacao": None, "idorcamento": 503, "_loja": "5", "_status": 2, "descricaoentradaesaida": "VENDA", "comercial": {"tipopreco": 1}, "produtos": []},
+    ]
+    cont = {"fora_atacado": 0, "fora_tipo_preco": 0, "sem_pneu": 0}
+    out = cc.montar(abertas, oss, cad, date(2026, 12, 1), cont, nada)
+    assert set(out) == {"10", "20"}, out.keys()
+    a = out["10"]
+    assert a["situacao"] == "pendente" and a["pneus"] == 12 and a["loja"] == "MATRIZ"
+    assert [(i["m"], i["g"]) for i in a["itens"]] == [("185/65R15", "20084"), ("195/65R15", "20084"), ("195/65R15", "20088")]
+    v = out["20"]
+    assert v["situacao"] == "venda" and v["dia_venda"] == "2026-12-10" and v["valor_venda"] == 790 and v["operador"] == "KESSYA" and v["os"] == "500"
+    assert cont == {"fora_atacado": 1, "fora_tipo_preco": 1, "sem_pneu": 1}, cont
+
+
+def t_modo():
+    from datetime import datetime
+    m = lambda d, h, mi: cc.decidir_modo(datetime(2026, 12, d, h, mi))
+    assert m(14, 6, 45) == "completo"            # segunda 6h40
+    assert m(14, 10, 50) == "hoje"
+    assert m(14, 18, 35) == "hoje"               # 18h25
+    assert m(14, 18, 58) == "completo"           # 18h55 = a última (fechamento)
+    assert m(19, 12, 35) == "hoje"               # sábado 12h25
+    assert m(19, 12, 58) == "completo"           # sábado 12h55 = a última
+    assert m(19, 11, 50) == "hoje"
+
+
+for f in (t_segmento, t_montar, t_modo):
+    f(); print("ok", f.__name__)

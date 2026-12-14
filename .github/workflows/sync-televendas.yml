@@ -509,3 +509,6 @@ jobs:
           # Preços e estoque (página /precos): em TODA rodada de resultados (TI, 11/12/2026: "de hora em hora"; a cópia leva ~2 min
           # com a API normal, as marcas são lidas 1x por dia). O grupo de concorrência do robô não deixa duas cópias ao mesmo tempo.
           if [ "$RES" = "true" ]; then acordar precos-estoque.yml; fi
+          # Análise de mercado · Conversão por cotação (TI, 14/12/2026): em toda rodada de resultados (ontem e hoje); na das 6h40 o robô
+          # relê os últimos 62 dias inteiros (modo completo, decidido pela hora no próprio robô).
+          if [ "$RES" = "true" ]; then acordar conversao-cotacoes.yml; fi
