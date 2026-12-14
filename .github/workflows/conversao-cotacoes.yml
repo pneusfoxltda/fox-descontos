@@ -1,0 +1,53 @@
+name: Conversão por cotação (Análise de mercado)
+
+# Página /mercado → "Conversão por Cotação criada / O.S. / Venda / Medidas" (TI, 14/12/2026; SQL 68): cada cotação de pneu de carro das
+# 8 lojas do Varejo (loja ou televendas) e se virou O.S./venda, pela API do Movere. Acordado pelo Sync em toda rodada de resultados
+# (ontem e hoje); na rodada das 6h40 relê os últimos 62 dias (modo completo). Só contagens no registro (nada de cliente).
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'hoje (ontem e hoje) ou completo (últimos 62 dias); vazio = pela hora'
+        required: false
+        default: ''
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+
+concurrency:
+  group: conversao-cotacoes
+  cancel-in-progress: false
+
+jobs:
+  conversao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx
+
+      # Cadastro dos pneus de carro (/api/Itens, ~10 min): lido 1x por dia e guardado aqui
+      - name: Cadastro guardado
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: conversao-itens-${{ github.run_id }}
+          restore-keys: conversao-itens-
+
+      - name: API do Movere → conversão por cotação
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          MODO: ${{ inputs.modo }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+        run: python conversao_cotacoes.py
