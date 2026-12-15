@@ -153,8 +153,9 @@ const NOME_LOJA = {"MATRIZ": "Matriz", "C.AUTO PVH": "C. Automotivo PVH", "ARIQU
 // Grupos dos pneus de carro no Movere (EstruturasDeItens, 14/12/2026). Os 2 do BI do Kaio vêm marcados.
 const GRUPOS = {"20084": "1-MULTIMARCAS CAR", "20088": "1-PNEUS IMPORTADOS CAR", "20165": "DUNLOP SUMITOMO",
   "6": "1-PIRELLI FDL", "10076": "1-PROMOCIONAIS FDL CAR", "10020": "1-PASSEIO 17+ (Pirelli)", "4": "1-CAMIONETA RADIAL SUV (Pirelli)", "10035": "1-PASSEIO MARCA ASSOCIADA (Pirelli)",
-  "20151": "Bridgestone PS 14", "20152": "Bridgestone PS 15-16", "20154": "Bridgestone PS 17-18", "20153": "Bridgestone PS 19+",
-  "20155": "Bridgestone LT 14", "20156": "Bridgestone LT 15", "20157": "Bridgestone LT 16", "20158": "Bridgestone LT 17-18", "20164": "Bridgestone LT 19+"};
+  // Família PASSEIO BRIDGESTONE (34) no Movere: os grupos PS (passeio) e LT (caminhonete/SUV) misturam as marcas (cadastro /api/Itens, 15/12/2026)
+  "20151": "PS 14 (Firestone/Bridgestone)", "20152": "PS 15-16 (Firestone/Bridgestone)", "20154": "PS 17-18 (Bridgestone/Firestone)", "20153": "PS 19+ (Bridgestone)",
+  "20155": "LT 14 (Firestone/Bridgestone)", "20156": "LT 15 (Firestone/Bridgestone)", "20157": "LT 16 (Firestone/Bridgestone)", "20158": "LT 17-18 (Bridgestone/Firestone)", "20164": "LT 19+ (Bridgestone)"};
 const GRUPOS_PADRAO = ["20084", "20088"];
 const nomeGrupo = g => GRUPOS[g] || ("Grupo " + g);
 const hojePVH = () => new Date(new Date().toLocaleString("en-US", {timeZone: "America/Porto_Velho"}));
