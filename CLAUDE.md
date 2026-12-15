@@ -817,6 +817,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   pela lista ou procurando; clicar na linha da tabela também filtra). Quadros por medida, por loja e por dia.
   **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;
   175/75R14 + 175/70R14 = 2). Conversão sempre por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.
+  **🧾 Vendidos no período** (TI, 15/12/2026, aprovado pela prévia; em verde): cartão no topo + coluna nas tabelas Por medida e Por loja = vendas
+  **com nota** (`situacao = 'venda'`) pela **data da venda** (`dia_venda`), como o BI, mesmo de cotação de antes do período (ex.: cliente 237504 cotou
+  em 30/11 e comprou em 01/12 → conta em dezembro; "Viraram venda" e a conversão continuam pela data da cotação). A página faz 2 buscas (`tudo()`:
+  cotações pelo `dia` e vendas pelo `dia_venda`); `VEND` segue os mesmos filtros. Só os últimos 62 dias de cotações estão na tabela.
 - Robô **`conversao_cotacoes.py`** (workflow `conversao-cotacoes.yml`, acordado pelo Sync em toda rodada de resultados; modo `hoje` = ontem e hoje,
   `completo` = últimos 62 dias e apaga o que sumiu, na rodada das 6h40 e na ÚLTIMA do dia, seg–sex 18h55 / sáb 12h55 = "fechamento", TI 14/12/2026: a cotação antiga que virou O.S. no dia entra como venda no fim do dia; ~3 min): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
   O.S.) e **status 2/1 com `idcotacao`** = virou O.S. (com `dtcriacaocotacao`, tipo de preço e operador). Entram as 8 lojas do Varejo, cotação da loja

@@ -38,6 +38,7 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
 .kpi{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:12px 14px}
 .kpi small{font-size:12px;color:var(--fx-tx3,#64748b)}.kpi b{display:block;font-size:24px;margin-top:4px}.kpi span{font-size:12px;color:var(--fx-tx3,#64748b)}
+.kpi.vend{border:2px solid #16a34a;background:var(--fx-okbg,#f0fdf4)}td.vend,th.vend{background:var(--fx-okbg,#ecfdf5);font-weight:700}th.vend small{font-weight:400;text-transform:none}
 .kpi.ok b{color:var(--fx-oktx,#166534)}
 .quadro{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;margin-top:12px;overflow:hidden}
 .quadro h3{font-size:15px;padding:12px 14px;border-bottom:1px solid var(--fx-bd,#e2e8f0);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -124,6 +125,7 @@ details.como li{margin:4px 0 4px 18px}
           <li><b>Por medida</b>: a cotação conta 1 vez em cada medida que tem (ex.: uma cotação com 175/70R14 e 175/75R14 aparece nas duas linhas, e 1 vez só no total).</li>
           <li><b>Virou venda</b>: a cotação virou O.S. no Movere (O.S. aberta ou já com nota; mesma regra do funil). <b>Pendente</b>: a cotação ainda está aberta. As duas continuam contando nas cotações criadas.</li>
           <li><b>Conversão</b> = viraram venda ÷ cotações criadas, por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.</li>
+          <li><b>🧾 Vendidos no período</b> (em verde): vendas com nota feitas no período, pela <b>data da venda</b>, como o BI. Entra também a venda de cotação feita antes do período (ex.: cotou em 30/11 e comprou em 01/12 conta em dezembro). Já "Viraram venda" e a conversão contam pela data da cotação. O robô guarda as cotações dos últimos 62 dias: venda de cotação mais antiga que isso não aparece aqui.</li>
           <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
@@ -166,7 +168,7 @@ const BLOCOS = [
   {id: "", t: "➕ Novas análises", d: "Em breve: novos filtros e quadros para substituir o BI.", breve: true},
 ];
 
-let DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
+let VEND = [], DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
 
 async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
@@ -237,21 +239,31 @@ function iniciarConv() {
 
 async function carregar() {
   $("meta").textContent = "Carregando…";
-  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em";
-  const q = (a, b) => sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined).gte("dia", F.de).lte("dia", F.ate).order("cotacao").range(a, b);
-  const r0 = await q(0, 999);
-  if (r0.error) {
-    $("meta").textContent = /conversao_cotacoes/.test(r0.error.message || "") ? "⚠️ Falta rodar o SQL 68 no Supabase." : "⚠️ Não consegui buscar: " + (r0.error.message || "");
-    DADOS = []; desenhar(); return;
+  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em,dia_venda";
+  // Busca em partes de 1000 (4 ao mesmo tempo): as cotações criadas no período e, à parte, as vendas com nota feitas no período
+  async function tudo(filtro) {
+    const q = (a, b) => filtro(sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined)).order("cotacao").range(a, b);
+    const r0 = await q(0, 999);
+    if (r0.error) return {erro: r0.error};
+    let dados = r0.data || [];
+    const total = r0.count || dados.length;
+    for (let a = 1000; a < total; a += 4000) {
+      const partes = await Promise.all([0, 1, 2, 3].map(i => a + i * 1000).filter(x => x < total).map(x => q(x, x + 999)));
+      partes.forEach(p => { dados = dados.concat(p.data || []); });
+    }
+    return {dados};
   }
-  let dados = r0.data || [];
-  const total = r0.count || dados.length;
-  for (let a = 1000; a < total; a += 4000) {
-    const partes = await Promise.all([0, 1, 2, 3].map(i => a + i * 1000).filter(x => x < total).map(x => q(x, x + 999)));
-    partes.forEach(p => { dados = dados.concat(p.data || []); });
+  const [r1, r2] = await Promise.all([
+    tudo(q => q.gte("dia", F.de).lte("dia", F.ate)),
+    // Vendidos no período (TI, 15/12/2026): venda com NOTA pela data da venda, mesmo de cotação de antes do período (como o BI)
+    tudo(q => q.eq("situacao", "venda").gte("dia_venda", F.de).lte("dia_venda", F.ate)),
+  ]);
+  if (r1.erro) {
+    $("meta").textContent = /conversao_cotacoes/.test(r1.erro.message || "") ? "⚠️ Falta rodar o SQL 68 no Supabase." : "⚠️ Não consegui buscar: " + (r1.erro.message || "");
+    DADOS = []; VEND = []; desenhar(); return;
   }
-  DADOS = dados;
-  const ult = dados.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
+  DADOS = r1.dados; VEND = r2.erro ? [] : r2.dados;
+  const ult = DADOS.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
   $("meta").textContent = `Cotações criadas de ${br(F.de)} a ${br(F.ate)}` + (ult ? " · atualizado em " + new Date(ult).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "") + " · fonte: API do Movere";
   desenhar();
 }
@@ -311,12 +323,15 @@ function desenhar() {
   const t = contar(filtradas);
   // Medidas cotadas (TI, 14/12/2026): por cotação, cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1; 175/75R14 + 175/70R14 = 2)
   const medidas = filtradas.reduce((s, c) => s + new Set((c.itens || []).filter(itemMedOk).map(i => i.m)).size, 0);
+  // Vendidos no período: vendas com nota no período (mesmos filtros de loja, grupo, segmento e medida)
+  const vp = VEND.filter(lojaOk).filter(c => (c.itens || []).some(itemMedOk));
   const p = pct(t.v, t.n);
   $("kpis").innerHTML = `
     <div class="kpi"><small>Cotações criadas</small><b>${num(t.n)}</b><span>cada cotação conta 1 (por cliente)</span></div>
     <div class="kpi ok"><small>Viraram O.S. / venda</small><b>${num(t.v)}</b><span>${brl(t.valor)} vendidos</span></div>
     <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>cotação ainda aberta</span></div>
     <div class="kpi"><small>Conversão</small><b><span class="pc ${classe(p)}" style="font-size:22px">${p.toFixed(1).replace(".", ",")}%</span></b><span>viraram venda ÷ cotações criadas</span></div>
+    <div class="kpi vend"><small>🧾 Vendidos no período</small><b>${num(vp.length)}</b><span>pela data da venda (nota) · ${num(vp.filter(c => c.dia < F.de).length)} de cotações de antes do período</span></div>
     <div class="kpi"><small>Medidas cotadas</small><b>${num(medidas)}</b><span>em cada cotação, cada medida diferente conta 1</span></div>`;
 
   // por medida + segmento
@@ -330,9 +345,9 @@ function desenhar() {
     });
   });
   const linhasM = Object.values(pm).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m));
-  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
-    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x)}</tr>`).join("")
-    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t)}</tr></tbody></table>`
+  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x, `<td class="n vend">${num(vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && i.m === x.m && i.s === x.s)).length)}</td>`)}</tr>`).join("")
+    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t, `<td class="n vend">${num(vp.length)}</td>`)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
   $("t-med").querySelectorAll("[data-m]").forEach(tr => tr.onclick = () => { const m = tr.dataset.m; if (F.meds.has(m)) F.meds.delete(m); else F.meds.add(m); desenhar(); });
 
@@ -340,10 +355,10 @@ function desenhar() {
   const pl = {};
   DADOS.filter(c => (c.itens || []).some(itemMedOk)).forEach(c => { (pl[c.loja] = pl[c.loja] || []).push(c); });
   const tl = contar(Object.values(pl).flat());
-  $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+  $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
     + ORDEM.map(l => ({l, c: contar(pl[l] || [])})).sort((a, b) => pct(b.c.v, b.c.n) - pct(a.c.v, a.c.n) || b.c.n - a.c.n)
-      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c)}</tr>`).join("")
-    + `<tr class="tot"><td>Total</td>${celulas(tl)}</tr></tbody></table>`;
+      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c, `<td class="n vend">${num(VEND.filter(c => c.loja === x.l && (c.itens || []).some(itemMedOk)).length)}</td>`)}</tr>`).join("")
+    + `<tr class="tot"><td>Total</td>${celulas(tl, `<td class="n vend">${num(VEND.filter(c => (c.itens || []).some(itemMedOk)).length)}</td>`)}</tr></tbody></table>`;
   $("t-loja").querySelectorAll("[data-l]").forEach(tr => tr.onclick = () => { const l = tr.dataset.l; if (F.lojas.has(l)) F.lojas.delete(l); else F.lojas.add(l); desenhar(); });
 
   // por dia
