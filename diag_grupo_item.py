@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import movere_api as ma
 import conversao_cotacoes as cc
 
-ITENS = {x.strip() for x in os.environ.get("ITENS", "71081").split(",") if x.strip()}
+ITENS = {x.strip() for x in os.environ.get("ITENS", "71081,71829,71828").split(",") if x.strip()}
 
 
 def main():
