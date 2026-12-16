@@ -33,6 +33,13 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .chip{font:inherit;font-size:13px;border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx2,#374151);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff}
 .chip small{opacity:.75;margin-left:4px}
+/* Exportar para Excel (TI, 16/12/2026: botão como o modelo, cinza escuro + seta verde) */
+.exp-linha{display:flex;justify-content:flex-end;margin:12px 0 0}
+.bt-exp{display:inline-flex;align-items:stretch;border:0;padding:0;border-radius:6px;overflow:hidden;cursor:pointer;font:inherit;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.bt-exp span{background:#3a3a3a;color:#fff;font-weight:800;font-size:14px;letter-spacing:.5px;padding:9px 16px;text-transform:uppercase}
+.bt-exp b{background:#22a722;color:#fff;font-size:18px;padding:6px 14px;display:flex;align-items:center}
+.bt-exp:hover span{background:#262626}.bt-exp:hover b{background:#1b8f1b}
+.bt-exp:disabled{opacity:.6;cursor:wait}
 .aviso-mc{font-size:13px;background:#fef9c3;color:#713f12;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin:4px 0}
 .bt-ver{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;font-size:14px}
 .meds{display:flex;gap:6px;flex-wrap:wrap;max-height:120px;overflow:auto;padding:2px}
@@ -124,6 +131,7 @@ details.como li{margin:4px 0 4px 18px}
         </div>
         <div class="meds" id="f-med"></div>
       </div>
+      <div class="exp-linha"><button class="bt-exp" id="bt-exportar" title="Baixa uma planilha do Excel com os quadros e as cotações, com os filtros escolhidos"><span>Exportar para Excel</span><b>⬇</b></button></div>
       <div class="kpis" id="kpis"></div>
       <div class="quadro"><h3>📏 Por medida <small>clique na linha para filtrar só a medida · uma cotação com 2 medidas conta 1 vez em cada</small></h3><div class="rolar" id="t-med"></div></div>
       <div class="quadro"><h3>🏷️ Por marca <small>clique na marca para filtrar · uma cotação com 2 marcas conta 1 vez em cada</small></h3><div class="rolar" id="t-marca"></div></div>
@@ -140,6 +148,7 @@ details.como li{margin:4px 0 4px 18px}
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
           <li><b>Marca e código</b>: a marca do produto no cadastro do Movere e o código do item (ex.: 71081 FUZION e 71828 DAYTON estão no mesmo grupo "Bridgestone PS 14"; pela marca ou pelo código dá para ver cada um). Ao escolher uma marca ou um código, o filtro de grupo passa para "Todos os grupos de carro", para o produto aparecer qualquer que seja o grupo. A contagem continua 1 por cotação.</li>
+          <li><b>⬇ Exportar para Excel</b>: baixa uma planilha (.xlsx) com os filtros escolhidos, o resumo, os quadros Por medida, Por marca, Por loja e Por dia e a lista das cotações (uma por linha, com loja, vendedor, situação, O.S., valor, medidas, marcas e códigos). Nenhum dado de cliente.</li>
           <li><b>Data</b>: o dia em que a cotação foi criada (a tela abre no mês atual). Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
           <li><b>Valor vendido</b>: valor da O.S./nota inteira das cotações que viraram venda.</li>
           <li>Atualiza de hora em hora, junto com os Resultados (cotações de ontem e de hoje). Na rodada das 6h40 e na última do dia (seg a sex 18h55, sáb 12h55) relê os últimos 62 dias: a cotação antiga que virou O.S. no dia entra como venda no fim do dia.</li>
@@ -261,7 +270,7 @@ function iniciarConv() {
 
 async function carregar() {
   $("meta").textContent = "Carregando…";
-  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em,dia_venda";
+  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em,dia_venda,os,vendedor";
   // Busca em partes de 1000 (4 ao mesmo tempo): as cotações criadas no período e, à parte, as vendas com nota feitas no período
   async function tudo(filtro) {
     const q = (a, b) => filtro(sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined)).order("cotacao").range(a, b);
@@ -433,8 +442,83 @@ function desenhar() {
   $("t-dia").innerHTML = dias.length ? `<table><thead><tr><th>Dia</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
     + dias.map(d => `<tr><td>${diaSem(d)} ${br(d)}</td>${celulas(contar(pd[d]))}</tr>`).join("") + `<tr class="tot"><td>Total</td>${celulas(t)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
+  ULT = {t, medidas, vp, linhasM, linhasB, pl, tl, pd, dias, filtradas};
   desenharMedidas();
 }
+
+// ── Exportar para Excel (TI, 16/12/2026): uma planilha com os filtros, os 4 quadros e as cotações (uma por linha) ──
+let ULT = null;
+function carregarXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, falhou) => {
+    const sc = document.createElement("script");
+    sc.src = "/vendor/xlsx.mini.min.js"; sc.onload = ok; sc.onerror = () => falhou(new Error("não carregou o gerador de planilha"));
+    document.head.appendChild(sc);
+  });
+}
+const SITUACAO = {pendente: "Pendente (cotação aberta)", os: "Virou O.S. (aberta)", venda: "Venda com nota"};
+const dataXL = s => s ? new Date(s + "T12:00:00") : "";
+const pctXL = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+function linhaConv(c) { return [c.n, c.v, c.p, pctXL(c.v, c.n), Math.round(c.valor * 100) / 100]; }
+const CAB_XL = ["Cotações criadas", "Viraram venda", "Pendentes", "Conversão (%)", "Valor vendido (R$)"];
+function folha(aoa, larg) {
+  const ws = XLSX.utils.aoa_to_sheet(aoa, {cellDates: true, dateNF: "dd/mm/yyyy"});
+  ws["!cols"] = larg.map(w => ({wch: w}));
+  return ws;
+}
+async function exportar() {
+  if (!ULT) return;
+  const bt = $("bt-exportar"); bt.disabled = true;
+  try {
+    await carregarXLSX();
+    const U = ULT, wb = XLSX.utils.book_new();
+    const lista = (set, f, todos = "Todos") => set.size ? [...set].map(f).join(", ") : todos;
+    XLSX.utils.book_append_sheet(wb, folha([
+      ["Análise de mercado · Conversão por cotação"],
+      ["Exportado em", new Date().toLocaleString("pt-BR", {timeZone: "America/Porto_Velho"})],
+      ["Cotações criadas de", dataXL(F.de), "até", dataXL(F.ate)],
+      ["Lojas", F.lojas.size ? [...F.lojas].map(l => NOME_LOJA[l] || l).join(", ") : "Todas"],
+      ["Grupo", lista(F.grupos, nomeGrupo)],
+      ["Segmento", lista(F.segs, s => s === "OUTRO" ? "Outro" : s)],
+      ["Marca", lista(F.marcas, nomeMarca, "Todas")],
+      ["Código", lista(F.codigos, c => c)],
+      ["Medida", lista(F.meds, m => m, "Todas")],
+      [],
+      ["Resumo"], CAB_XL.concat(["Vendidos no período (pela data da venda)", "Medidas cotadas"]),
+      linhaConv(U.t).concat([U.vp.length, U.medidas]),
+      [],
+      ["Cada cotação conta 1 (é um cliente). Virou venda = virou O.S. (aberta ou com nota). Fonte: API do Movere."],
+    ], [26, 22, 12, 14, 18, 22, 16]), "Filtros e resumo");
+    const vendM = x => U.vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && i.m === x.m && i.s === x.s)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Medida", "Segmento"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(U.linhasM.map(x => [x.m, x.s === "OUTRO" ? "Outro" : x.s].concat(linhaConv(x), [vendM(x)])))
+      .concat([["Total (cada cotação 1 vez)", ""].concat(linhaConv(U.t), [U.vp.length])]), [14, 12, 16, 14, 11, 14, 18, 18]), "Por medida");
+    const vendB = x => U.vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && (i.b || "") === x.b && i.c !== undefined)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Marca", "Produtos (códigos)", "Códigos"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(U.linhasB.map(x => [nomeMarca(x.b), x.cods.size, [...x.cods].sort().join(", ")].concat(linhaConv(x), [vendB(x)]))),
+      [18, 10, 30, 16, 14, 11, 14, 18, 18]), "Por marca");
+    const vendL = l => VEND.filter(c => c.loja === l && (c.itens || []).some(itemMedOk)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Loja"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(ORDEM.map(l => [NOME_LOJA[l]].concat(linhaConv(contar(U.pl[l] || [])), [vendL(l)])))
+      .concat([["Total"].concat(linhaConv(U.tl), [VEND.filter(c => (c.itens || []).some(itemMedOk)).length])]), [24, 16, 14, 11, 14, 18, 18]), "Por loja");
+    XLSX.utils.book_append_sheet(wb, folha([["Dia da cotação"].concat(CAB_XL)]
+      .concat(U.dias.map(d => [dataXL(d)].concat(linhaConv(contar(U.pd[d])))))
+      .concat([["Total"].concat(linhaConv(U.t))]), [14, 16, 14, 11, 14, 18]), "Por dia");
+    const unicos = (its, f) => [...new Set(its.map(f).filter(Boolean))].join(", ");
+    XLSX.utils.book_append_sheet(wb, folha([["Cotação", "Loja", "Dia da cotação", "Vendedor", "Situação", "O.S.", "Dia da venda", "Valor vendido (R$)",
+      "Pneus", "Medidas", "Segmentos", "Marcas", "Códigos"]]
+      .concat(U.filtradas.slice().sort((a, b) => a.dia.localeCompare(b.dia) || String(a.cotacao).localeCompare(String(b.cotacao))).map(c => {
+        const its = (c.itens || []).filter(itemMedOk), vend = c.situacao === "os" || c.situacao === "venda";
+        return [String(c.cotacao), NOME_LOJA[c.loja] || c.loja, dataXL(c.dia), c.vendedor || "", SITUACAO[c.situacao] || c.situacao, c.os || "",
+          dataXL(c.dia_venda), vend ? Number(c.valor_venda || 0) : "", Number(c.pneus || 0), unicos(its, i => i.m),
+          unicos(its, i => i.s === "OUTRO" ? "Outro" : i.s), unicos(its, i => i.b), unicos(its, i => i.c)];
+      })), [10, 20, 13, 26, 22, 9, 13, 16, 7, 24, 14, 20, 20]), "Cotações");
+    XLSX.writeFile(wb, `analise-mercado_${F.de}_a_${F.ate}.xlsx`);
+  } catch (e) {
+    alert("Não consegui gerar a planilha: " + (e.message || e));
+  } finally { bt.disabled = false; }
+}
+$("bt-exportar").onclick = exportar;
 
 // Lista de medidas para escolher (uma ou mais): as do período, da que mais aparece para a que menos
 function desenharMedidas() {

@@ -833,6 +833,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `.cache/conversao_itens2.json` ({código: {g, b}}). Na tela, linhas **Marca** (chips) e **Código** (digita, vários com vírgula) e o quadro
   **🏷️ Por marca**; escolher marca ou código põe o Grupo em "Todos". Cotação gravada antes (sem `c`) fica fora do filtro até a releitura
   completa (aviso amarelo). A contagem continua 1 por cotação. Sem SQL novo (itens é jsonb).
+  **⬇ Exportar para Excel** (TI, 16/12/2026; botão cinza escuro com a seta verde, acima dos cartões): SheetJS 0.18.5 (Apache 2.0) copiado em
+  `public/vendor/xlsx.mini.min.js`, carregado só no clique (`exportar`, usa `ULT` guardado no `desenhar`). Abas: Filtros e resumo · Por medida ·
+  Por marca · Por loja · Por dia · Cotações (uma por linha: loja, dia, vendedor, situação, O.S., dia da venda, valor, pneus, medidas, segmentos,
+  marcas, códigos). Segue os filtros da tela. Nada de cliente.
   Testes: `python tests/test_conversao_cotacoes.py`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
