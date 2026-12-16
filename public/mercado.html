@@ -33,6 +33,7 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .chip{font:inherit;font-size:13px;border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx2,#374151);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff}
 .chip small{opacity:.75;margin-left:4px}
+.aviso-mc{font-size:13px;background:#fef9c3;color:#713f12;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin:4px 0}
 .bt-ver{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;font-size:14px}
 .meds{display:flex;gap:6px;flex-wrap:wrap;max-height:120px;overflow:auto;padding:2px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
@@ -108,6 +109,14 @@ details.como li{margin:4px 0 4px 18px}
           <button class="chip" id="bt-loja-todas">Todas as lojas</button><span id="f-loja-sel" style="display:contents"></span></div>
         <div class="linha"><b>Grupo</b><span id="f-grupo" style="display:contents"></span></div>
         <div class="linha"><b>Segmento</b><span id="f-seg" style="display:contents"></span></div>
+        <!-- Marca e código do produto (TI, 16/12/2026: separar FUZION e DAYTON, que estão no mesmo grupo "Bridgestone PS 14") -->
+        <div class="linha"><b>Marca</b><span id="f-marca" style="display:contents"></span></div>
+        <div class="linha"><b>Código</b>
+          <input type="text" id="f-cod-in" placeholder="Código do produto (ex.: 71081; vários com vírgula)" autocomplete="off" inputmode="numeric" style="min-width:260px">
+          <button class="chip" id="bt-cod-add">Filtrar código</button>
+          <span id="f-cod-sel" style="display:contents"></span>
+        </div>
+        <div class="aviso-mc" id="aviso-mc" style="display:none"></div>
         <div class="linha"><b>Medida</b>
           <input type="text" id="f-med-busca" placeholder="Procurar medida (ex.: 175/70R14 ou 1757014)" autocomplete="off" style="min-width:240px">
           <button class="chip" id="bt-med-todas">Todas as medidas</button>
@@ -117,6 +126,7 @@ details.como li{margin:4px 0 4px 18px}
       </div>
       <div class="kpis" id="kpis"></div>
       <div class="quadro"><h3>📏 Por medida <small>clique na linha para filtrar só a medida · uma cotação com 2 medidas conta 1 vez em cada</small></h3><div class="rolar" id="t-med"></div></div>
+      <div class="quadro"><h3>🏷️ Por marca <small>clique na marca para filtrar · uma cotação com 2 marcas conta 1 vez em cada</small></h3><div class="rolar" id="t-marca"></div></div>
       <div class="quadro"><h3>🏪 Por loja <small>clique na loja para incluir ou tirar do filtro</small></h3><div class="rolar" id="t-loja"></div></div>
       <div class="quadro"><h3>📅 Por dia da cotação</h3><div class="rolar" id="t-dia"></div></div>
       <details class="como"><summary>ℹ️ Como é calculado</summary>
@@ -129,6 +139,7 @@ details.como li{margin:4px 0 4px 18px}
           <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
+          <li><b>Marca e código</b>: a marca do produto no cadastro do Movere e o código do item (ex.: 71081 FUZION e 71828 DAYTON estão no mesmo grupo "Bridgestone PS 14"; pela marca ou pelo código dá para ver cada um). Ao escolher uma marca ou um código, o filtro de grupo passa para "Todos os grupos de carro", para o produto aparecer qualquer que seja o grupo. A contagem continua 1 por cotação.</li>
           <li><b>Data</b>: o dia em que a cotação foi criada (a tela abre no mês atual). Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
           <li><b>Valor vendido</b>: valor da O.S./nota inteira das cotações que viraram venda.</li>
           <li>Atualiza de hora em hora, junto com os Resultados (cotações de ontem e de hoje). Na rodada das 6h40 e na última do dia (seg a sex 18h55, sáb 12h55) relê os últimos 62 dias: a cotação antiga que virou O.S. no dia entra como venda no fim do dia.</li>
@@ -168,7 +179,9 @@ const BLOCOS = [
   {id: "", t: "➕ Novas análises", d: "Em breve: novos filtros e quadros para substituir o BI.", breve: true},
 ];
 
-let VEND = [], DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
+let VEND = [], DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: "",
+  marcas: new Set(), codigos: new Set()};
+const nomeMarca = b => b ? b : "Sem marca";
 
 async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
@@ -234,6 +247,15 @@ function iniciarConv() {
   };
   $("f-med-busca").oninput = () => { F.busca = $("f-med-busca").value; desenharMedidas(); };
   $("bt-med-todas").onclick = () => { F.meds.clear(); desenhar(); };
+  const addCod = () => {
+    const cods = ($("f-cod-in").value.match(/\d+/g) || []);
+    if (!cods.length) return;
+    cods.forEach(c => F.codigos.add(String(Number(c))));
+    F.grupos.clear();                       // o código aparece qualquer que seja o grupo
+    $("f-cod-in").value = ""; desenhar();
+  };
+  $("bt-cod-add").onclick = addCod;
+  $("f-cod-in").addEventListener("keydown", e => { if (e.key === "Enter") addCod(); });
   carregar();
 }
 
@@ -280,7 +302,8 @@ function desenharLojas() {
 }
 
 // Item passa pelos filtros de grupo e segmento (a medida é tratada à parte, para a tabela por medida)
-const itemOk = i => (!F.grupos.size || F.grupos.has(i.g)) && (!F.segs.size || F.segs.has(i.s));
+const itemOk = i => (!F.grupos.size || F.grupos.has(i.g)) && (!F.segs.size || F.segs.has(i.s))
+  && (!F.marcas.size || F.marcas.has(i.b || "")) && (!F.codigos.size || F.codigos.has(String(i.c ?? "")));
 const itemMedOk = i => itemOk(i) && (!F.meds.size || F.meds.has(i.m));
 const vendeu = c => c.situacao === "os" || c.situacao === "venda";
 
@@ -316,6 +339,26 @@ function desenhar() {
     desenhar();
   });
 
+  // Marca: as do período em todos os grupos (FUZION e DAYTON não estão nos 2 grupos que vêm marcados)
+  const marcas = {};
+  DADOS.forEach(c => (c.itens || []).forEach(i => { if (i.c !== undefined) marcas[i.b || ""] = (marcas[i.b || ""] || 0) + 1; }));
+  const ordB = Object.keys(marcas).sort((a, b) => (a === "") - (b === "") || marcas[b] - marcas[a] || a.localeCompare(b));
+  $("f-marca").innerHTML = `<button class="chip${F.marcas.size ? "" : " on"}" data-b="*">Todas</button> `
+    + ordB.map(b => `<button class="chip${F.marcas.has(b) ? " on" : ""}" data-b="${esc(b)}">${esc(nomeMarca(b))}</button>`).join(" ");
+  $("f-marca").querySelectorAll("[data-b]").forEach(el => el.onclick = () => {
+    const b = el.dataset.b;
+    if (b === "*") F.marcas.clear();
+    else if (F.marcas.has(b)) F.marcas.delete(b);
+    else { F.marcas.add(b); F.grupos.clear(); }   // a marca aparece qualquer que seja o grupo
+    desenhar();
+  });
+  $("f-cod-sel").innerHTML = [...F.codigos].map(c => `<button class="chip on" data-xc="${esc(c)}" title="Tirar este código">${esc(c)} ✕</button>`).join(" ");
+  $("f-cod-sel").querySelectorAll("[data-xc]").forEach(b => b.onclick = () => { F.codigos.delete(b.dataset.xc); desenhar(); });
+  // Cotações gravadas antes do filtro não têm marca/código: somem do filtro até a rodada completa reler os 62 dias
+  const semMarca = DADOS.filter(c => (c.itens || []).some(i => i.c === undefined)).length;
+  $("aviso-mc").style.display = (F.marcas.size || F.codigos.size) && semMarca ? "" : "none";
+  $("aviso-mc").textContent = `⚠️ ${num(semMarca)} cotação(ões) deste período ainda não têm marca e código (gravadas antes do filtro) e ficam fora quando você filtra por marca ou código. Elas ganham a marca na próxima releitura completa (6h40 e a última rodada do dia).`;
+
   desenharLojas();
   const daLoja = DADOS.filter(lojaOk);
   // cotações que passam por todos os filtros (conta 1 por cotação)
@@ -350,6 +393,28 @@ function desenhar() {
     + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t, `<td class="n vend">${num(vp.length)}</td>`)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
   $("t-med").querySelectorAll("[data-m]").forEach(tr => tr.onclick = () => { const m = tr.dataset.m; if (F.meds.has(m)) F.meds.delete(m); else F.meds.add(m); desenhar(); });
+
+  // por marca (cada cotação conta 1 vez em cada marca que tem)
+  const pb = {};
+  daLoja.forEach(c => {
+    const ja = new Set();
+    (c.itens || []).filter(i => itemMedOk(i) && i.c !== undefined).forEach(i => {
+      const k = i.b || "";
+      if (!pb[k]) pb[k] = {b: k, lista: [], cods: new Set()};
+      pb[k].cods.add(i.c);
+      if (!ja.has(k)) { ja.add(k); pb[k].lista.push(c); }
+    });
+  });
+  const linhasB = Object.values(pb).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.b.localeCompare(b.b));
+  $("t-marca").innerHTML = linhasB.length ? `<table><thead><tr><th>#</th><th>Marca</th><th class="n">Produtos</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasB.map((x, i) => `<tr class="clic${F.marcas.has(x.b) ? " sel" : ""}" data-b="${esc(x.b)}"><td>${i + 1}</td><td><b>${esc(nomeMarca(x.b))}</b></td><td class="n" title="${esc([...x.cods].sort().join(", "))}">${num(x.cods.size)}</td>${celulas(x, `<td class="n vend">${num(vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && (i.b || "") === x.b && i.c !== undefined)).length)}</td>`)}</tr>`).join("")
+      + "</tbody></table>"
+    : '<div class="vazio">Nenhuma cotação com marca nesses filtros.</div>';
+  $("t-marca").querySelectorAll("[data-b]").forEach(tr => tr.onclick = () => {
+    const b = tr.dataset.b;
+    if (F.marcas.has(b)) F.marcas.delete(b); else { F.marcas.add(b); F.grupos.clear(); }
+    desenhar();
+  });
 
   // por loja (sem o filtro de loja, para comparar; a loja escolhida fica marcada)
   const pl = {};
