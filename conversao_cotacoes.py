@@ -157,6 +157,9 @@ def itens_de(produtos, cad: dict) -> list:
     juntos, marca = {}, {}
     for p in produtos or []:
         cod = str(p.get("codigo") or "")
+        qtd = float(p.get("quantidade") or 0)
+        if qtd <= 0:      # item tirado da O.S./cotação fica na lista com quantidade 0 (TI, 16/12/2026: O.S. 105836, FUZION 0 → MIRAGE 2)
+            continue
         v = cad.get(cod)
         if v is None:
             continue
@@ -165,7 +168,7 @@ def itens_de(produtos, cad: dict) -> list:
         if not m:
             continue
         k = (m, s, g, cod)
-        juntos[k] = juntos.get(k, 0) + float(p.get("quantidade") or 0)
+        juntos[k] = juntos.get(k, 0) + qtd
         marca[k] = b
     return [{"m": m, "s": s, "g": g, "b": marca[(m, s, g, c)], "c": c, "q": round(q, 2)} for (m, s, g, c), q in sorted(juntos.items())]
 

@@ -56,6 +56,11 @@ def t_marca():
     its = cc.itens_de([p("71081", "175/70R14 LISO FUZION 84T", 2), p("71828", "175/70R14 LISO DT45 84T"), p("71081", "175/70R14 LISO FUZION 84T", 2)], cad)
     assert its == [{"m": "175/70R14", "s": "LISO", "g": "20151", "b": "FUZION", "c": "71081", "q": 4.0},
                    {"m": "175/70R14", "s": "LISO", "g": "20151", "b": "DAYTON", "c": "71828", "q": 4.0}], its
+    # O.S. 105836 (Parintins): FUZION tirado fica com quantidade 0, vendeu o MIRAGE
+    cad["69196"] = {"g": "20151", "b": "MIRAGE"}
+    its = cc.itens_de([p("71081", "175/70R14 LISO FUZION 84T - PROMOÇÃO 25%", 0.0), p("69196", "175/70R14 LISO MR-163 TL 84T", 2.0)], cad)
+    assert [i["c"] for i in its] == ["69196"] and its[0]["q"] == 2.0, its
+    assert cc.itens_de([p("71081", "175/70R14 LISO FUZION 84T", 0)], cad) == []
     assert cc.grupo_marca("20084") == ("20084", "") and cc.grupo_marca({"g": "1", "b": " pirelli "}) == ("1", "PIRELLI")
 
 
