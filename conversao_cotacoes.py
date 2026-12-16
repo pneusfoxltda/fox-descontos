@@ -30,7 +30,7 @@ SUPABASE_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co"
 JANELA = int(os.environ.get("JANELA") or 62)
 FAMILIAS_CARRO = {"30", "32", "33", "34", "36"}
 TIPOS_VAREJO = {"1", "11"}
-CACHE = ".cache/conversao_itens.json"
+CACHE = ".cache/conversao_itens2.json"   # 2 = com a marca (TI, 16/12/2026: filtro por marca e código)
 DRY = os.environ.get("DRY_RUN") == "1"
 PVH = timezone(timedelta(hours=-4))
 
@@ -72,8 +72,15 @@ def grupos_carro(cli, tok) -> dict:
     return out
 
 
+def grupo_marca(v):
+    """Valor do cadastro → (grupo, marca). Aceita o formato antigo (só o grupo)."""
+    if isinstance(v, dict):
+        return str(v.get("g") or ""), str(v.get("b") or "").strip().upper()
+    return str(v or ""), ""
+
+
 def cadastro(cli, tok) -> dict:
-    """{código do item: código do grupo} dos itens das famílias de pneu de carro. /api/Itens (~500 páginas) lido 1x por dia."""
+    """{código do item: {g: grupo, b: marca}} dos itens das famílias de pneu de carro. /api/Itens (~500 páginas) lido 1x por dia."""
     hoje = datetime.now(PVH).date().isoformat()
     guardado = {}
     try:
@@ -100,7 +107,8 @@ def cadastro(cli, tok) -> dict:
                 for l in lotes:
                     for x in l:
                         if str(x.get("codigoFamiliaDeItens")) in FAMILIAS_CARRO and x.get("codigoItem") is not None:
-                            out[str(x["codigoItem"])] = str(x.get("codigoGrupoDeItens") or "")
+                            out[str(x["codigoItem"])] = {"g": str(x.get("codigoGrupoDeItens") or ""),
+                                                         "b": str(x.get("marca") or "").strip().upper()[:40]}
                 if any(not l for l in lotes):
                     break
                 p += 8
@@ -144,18 +152,22 @@ def buscar(cli, tok, lojas, status_ini_fim: list) -> list:
 
 
 def itens_de(produtos, cad: dict) -> list:
-    """Só os pneus de carro: [{m, s, g, q}] (mesma medida+segmento+grupo somados)."""
-    juntos = {}
+    """Só os pneus de carro: [{m, s, g, b, c, q}] (medida, segmento, grupo, marca, código do item, quantidade; o mesmo código somado).
+    O código e a marca servem ao filtro da tela (TI, 16/12/2026); a contagem continua 1 por cotação (e 1 por medida)."""
+    juntos, marca = {}, {}
     for p in produtos or []:
-        g = cad.get(str(p.get("codigo") or ""))
-        if g is None:
+        cod = str(p.get("codigo") or "")
+        v = cad.get(cod)
+        if v is None:
             continue
+        g, b = grupo_marca(v)
         m, s = medida_segmento(p.get("descricao"))
         if not m:
             continue
-        k = (m, s, g)
+        k = (m, s, g, cod)
         juntos[k] = juntos.get(k, 0) + float(p.get("quantidade") or 0)
-    return [{"m": m, "s": s, "g": g, "q": round(q, 2)} for (m, s, g), q in sorted(juntos.items())]
+        marca[k] = b
+    return [{"m": m, "s": s, "g": g, "b": marca[(m, s, g, c)], "c": c, "q": round(q, 2)} for (m, s, g, c), q in sorted(juntos.items())]
 
 
 def montar(abertas: list, oss: list, cad: dict, ini: date, cont: dict, eh_atacado) -> dict:

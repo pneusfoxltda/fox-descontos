@@ -828,6 +828,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Só pneus de carro (famílias 30/32/33/34/36, grupo pelo `/api/Itens` `codigoGrupoDeItens`, lido 1x por dia em `.cache`). Medida e segmento pelo nome
   do produto (`medida_segmento`); na O.S. valem os pneus da O.S. SQL **`68_conversao_cotacoes.sql`** (tabela `conversao_cotacoes`, só o admin e
   `ve_todas_ligacoes()` leem). 1º teste sem gravar (13/10 a 14/12/2026): 35.902 cotações com pneu de carro, 7.166 viraram O.S./venda (~20%).
+  **Filtro por marca e código** (TI, 16/12/2026: 71081 FUZION e 71828 DAYTON, os dois 175/70R14 LISO no mesmo grupo "Bridgestone PS 14",
+  apareciam somados): cada item de `itens` ganhou `b` (marca do `/api/Itens`) e `c` (código do item); o cadastro guardado passou a
+  `.cache/conversao_itens2.json` ({código: {g, b}}). Na tela, linhas **Marca** (chips) e **Código** (digita, vários com vírgula) e o quadro
+  **🏷️ Por marca**; escolher marca ou código põe o Grupo em "Todos". Cotação gravada antes (sem `c`) fica fora do filtro até a releitura
+  completa (aviso amarelo). A contagem continua 1 por cotação. Sem SQL novo (itens é jsonb).
   Testes: `python tests/test_conversao_cotacoes.py`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`

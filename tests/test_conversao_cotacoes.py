@@ -44,9 +44,19 @@ def t_montar():
     a = out["10"]
     assert a["situacao"] == "pendente" and a["pneus"] == 12 and a["loja"] == "MATRIZ"
     assert [(i["m"], i["g"]) for i in a["itens"]] == [("185/65R15", "20084"), ("195/65R15", "20084"), ("195/65R15", "20088")]
+    assert [i["c"] for i in a["itens"]] == ["3", "1", "2"] and all(i["b"] == "" for i in a["itens"])
     v = out["20"]
     assert v["situacao"] == "venda" and v["dia_venda"] == "2026-12-10" and v["valor_venda"] == 790 and v["operador"] == "KESSYA" and v["os"] == "500"
     assert cont == {"fora_atacado": 1, "fora_tipo_preco": 1, "sem_pneu": 1}, cont
+
+
+def t_marca():
+    cad = {"71081": {"g": "20151", "b": "FUZION"}, "71828": {"g": "20151", "b": "DAYTON"}}
+    p = lambda cod, d, q=4: {"codigo": cod, "descricao": d, "quantidade": q}
+    its = cc.itens_de([p("71081", "175/70R14 LISO FUZION 84T", 2), p("71828", "175/70R14 LISO DT45 84T"), p("71081", "175/70R14 LISO FUZION 84T", 2)], cad)
+    assert its == [{"m": "175/70R14", "s": "LISO", "g": "20151", "b": "FUZION", "c": "71081", "q": 4.0},
+                   {"m": "175/70R14", "s": "LISO", "g": "20151", "b": "DAYTON", "c": "71828", "q": 4.0}], its
+    assert cc.grupo_marca("20084") == ("20084", "") and cc.grupo_marca({"g": "1", "b": " pirelli "}) == ("1", "PIRELLI")
 
 
 def t_modo():
@@ -61,5 +71,5 @@ def t_modo():
     assert m(19, 11, 50) == "hoje"
 
 
-for f in (t_segmento, t_montar, t_modo):
+for f in (t_segmento, t_montar, t_marca, t_modo):
     f(); print("ok", f.__name__)
