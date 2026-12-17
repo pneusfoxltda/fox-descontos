@@ -7,11 +7,19 @@
 2. Distribui (segunda a sexta, 1x por dia, só depois da 1ª leitura completa): cada vendedor recebe a carteira dele ÷ dias úteis
    do mês (seg–sex; feriado conta), os que estão há mais tempo sem contato primeiro. Cliente já trabalhado neste mês e agendado
    para frente não entram. Quem entra fica "Pendente de contato" e ganha no histórico "📥 Entrou na lista de DD/MM/AAAA".
+3. Compras e orçamentos (etapa 2, SQL 70; só depois da 1ª leitura completa): notas de VENDA de TODAS as lojas dos clientes da
+   carteira (NotasFiscaisEmitidas, Cliente.idclifor; canceladas fora) → carteira_truck_compras, com os itens (código, descrição,
+   medida, quantidade, total). Em cada rodada os últimos dias; e, aos poucos, 1 mês para trás por rodada até 12 meses.
+   Orçamentos (ConsultaOrcamentos status 5 = cotação aberta, de TODAS as lojas) → carteira_truck_orcamentos; 1x por dia os
+   últimos 90 dias (o que sumiu da lista virou O.S. = fechado); nas outras rodadas os últimos 2 dias e as O.S. novas (status 2/1
+   com idcotacao = a cotação fechou). Marca pelo código do item na tabela precos_estoque. O custo NUNCA é guardado.
+   No fim, carteira_truck_recalcular: última compra, Cont. (meses sem compra), orçamento não fechado, movimentação e "Comprou".
 
 O registro do GitHub Actions é PÚBLICO: só contagens, códigos e nomes de vendedores. Nunca nome, telefone ou documento de cliente.
 DRY_RUN=1 mostra o que faria sem gravar. MINUTOS = tempo de leitura por rodada (padrão 45)."""
 import math
 import os
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -231,12 +239,18 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     return not completa
 
 
-def lojas_dos_vendedores(cli, tok, sb: Supa, vendedores: dict):
+def nomes_lojas(cli, tok) -> dict:
+    """{código do estabelecimento: nome} de todas as lojas ativas."""
+    nomes = {}
+    for x in ma._lista(ma._get(cli, tok, "/api/Estabelecimentos")):
+        if x.get("codigoEstabelecimento") is not None and x.get("ativo") is not False:
+            nomes[str(x.get("codigoEstabelecimento"))] = str(x.get("nomeFantasia") or x.get("nome") or x.get("razaoSocial") or "").strip()
+    return nomes
+
+
+def lojas_dos_vendedores(cli, tok, sb: Supa, vendedores: dict, nomes: dict):
     """Loja de cada vendedor do Truck (/api/Vendedores → /api/Estabelecimentos), para a coluna Loja da gerente."""
     try:
-        nomes = {}
-        for x in ma._lista(ma._get(cli, tok, "/api/Estabelecimentos")):
-            nomes[str(x.get("codigoEstabelecimento"))] = str(x.get("nomeFantasia") or x.get("nome") or x.get("razaoSocial") or "").strip()
         linhas = []
         for p in range(1, 30):
             lote = ma._lista(ma._get(cli, tok, "/api/Vendedores", {"pagina": p, "somenteModificados": "false"}))
@@ -251,6 +265,211 @@ def lojas_dos_vendedores(cli, tok, sb: Supa, vendedores: dict):
         print("🏪 Lojas dos vendedores: " + ", ".join(sorted({f"{vendedores[l['cod']]} = {l['loja']}" for l in linhas})))
     except Exception as e:
         print(f"⚠️ Não li as lojas dos vendedores ({type(e).__name__}); sigo sem")
+
+
+# ------------------------------- Etapa 2: compras e orçamentos -------------------------------
+RX_MEDIDAS = (re.compile(r"(\d{3})\s*/\s*(\d{2,3})\s*Z?R\s*-?\s*(\d{2}(?:[.,]5)?)\b", re.I),     # 295/80R22.5 · 215/75R17,5
+              re.compile(r"\b(\d{1,2})[.,]?(00)\s*[-R]\s*(\d{2})\b", re.I),                    # 11.00R22 · 1000R20 · 9.00-20
+              re.compile(r"\b(\d{2})[.,](5)\s*[-]\s*(\d{2})\b", re.I))                         # 12.5-80 (agrícola)
+
+
+def medida(desc: str) -> str:
+    """Medida do pneu no nome do produto, num formato só (295/80R22.5, 11.00R22, 12.5-80). Sem medida → ''."""
+    d = str(desc or "").upper()
+    m = RX_MEDIDAS[0].search(d)
+    if m:
+        return f"{m.group(1)}/{m.group(2)}R{m.group(3).replace(',', '.')}"
+    m = RX_MEDIDAS[1].search(d)
+    if m and "PNEU" in d or (m and re.search(r"\bR\b|R\d", d[m.start():m.end()])):
+        return f"{int(m.group(1))}.00R{m.group(3)}"
+    m = RX_MEDIDAS[2].search(d)
+    if m and "PNEU" in d:
+        return f"{m.group(1)}.5-{m.group(3)}"
+    return ""
+
+
+def eh_caminhao(med: str) -> bool:
+    """Medida de caminhão/ônibus/agrícola (para o 🛞): aro 17,5 / 19,5 / 22,5, aro 20 ou mais, ou 11.00R22 / 12.5-80."""
+    if not med:
+        return False
+    if "/" not in med:
+        return True
+    aro = med.split("R")[-1]
+    return aro.endswith(".5") or (aro.isdigit() and int(aro) >= 20)
+
+
+def _cod_cliente(bloco: dict):
+    cl = bloco.get("Cliente") or bloco.get("cliente") or {}
+    v = str(cl.get("idclifor") or "").strip()
+    return int(v) if v.isdigit() else None
+
+
+def compra_de(x: dict, carteira: set):
+    """Nota da API → linha de carteira_truck_compras (só VENDA, não cancelada, de cliente da carteira)."""
+    nf = x.get("NF") or x.get("nf") or x
+    if ma.tipo_nota(nf) != "venda":
+        return None
+    cod = _cod_cliente(nf)
+    if cod not in carteira:
+        return None
+    dia = ma._dia(nf.get("dtaemissao"))
+    cm = nf.get("Comercial") or {}
+    numero_nf = str(nf.get("idnotafiscal") or "").strip()
+    if not dia or not numero_nf:
+        return None
+    itens = []
+    for p in nf.get("Produtos") or nf.get("produtos") or []:
+        q = numero(p.get("quantidade")) or 0
+        if q <= 0:
+            continue
+        desc = str(p.get("descricao") or "").strip()[:120]
+        itens.append({"c": str(p.get("codigo") or ""), "d": desc, "m": medida(desc), "q": q,
+                      "t": round(numero(p.get("valortotalitem")) or 0, 2)})
+    return {"loja": str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or ""), "nota": numero_nf, "cod_cliente": cod,
+            "dia": dia.isoformat(), "valor": round(numero(nf.get("valortotalnota")) or numero(cm.get("valortotalnota")) or 0, 2),
+            "itens": itens}
+
+
+def orcamento_de(o: dict, carteira: set, nomes: dict):
+    """Cotação aberta (ConsultaOrcamentos status 5) → linha de carteira_truck_orcamentos (sem o custo)."""
+    cod = _cod_cliente(o)
+    num = str(o.get("idcotacao") or "").strip()
+    if cod not in carteira or not num:
+        return None
+    loja = str(o.get("_loja") or (o.get("emissor") or {}).get("idestab") or "")
+    criado = str(o.get("dtcriacaocotacao") or "")
+    dia = ma._dia(criado)
+    itens = []
+    for p in o.get("produtos") or []:
+        q = numero(p.get("quantidade")) or 0
+        if q <= 0:
+            continue
+        itens.append({"c": str(p.get("codigo") or ""), "d": str(p.get("descricao") or "").strip()[:120],
+                      "f": str(p.get("codFabricacao") or "").strip()[:40], "q": q,
+                      "u": round(numero(p.get("precotabela")) or 0, 2), "p": round(numero(p.get("precounitario")) or 0, 2),
+                      "t": round(numero(p.get("valortotalitem")) or 0, 2)})
+    cm = o.get("comercial") or {}
+    em = None
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})", criado)
+    if m:
+        em = f"{m.group(1)}T{m.group(2)}:00-04:00"
+    return {"numero": num, "cod_cliente": cod, "loja": loja, "loja_nome": nomes.get(loja) or loja,
+            "dia": dia.isoformat() if dia else None, "criado_em": em, "valor": round(numero(o.get("valortotalorcamento")) or 0, 2),
+            "situacao": "aberto", "vendedor": str(cm.get("nomevendedor") or "").strip()[:80] or None, "pagamento": None,
+            "itens": itens, "atualizado_em": datetime.now(timezone.utc).isoformat()}
+
+
+def por_marca(sb: Supa, orcs: list):
+    """Põe a marca (b) nos itens dos orçamentos, pelo código do item na tabela precos_estoque."""
+    cods = sorted({i["c"] for o in orcs for i in o["itens"] if i["c"] and "b" not in i})
+    marcas = {}
+    for k in range(0, len(cods), 150):
+        try:
+            for r in sb.get("precos_estoque", f"select=codigo_item,marca&marca=not.is.null&codigo_item=in.({','.join(cods[k:k + 150])})"):
+                marcas.setdefault(r["codigo_item"], r["marca"])
+        except Exception:
+            return
+    for o in orcs:
+        for i in o["itens"]:
+            if i["c"] in marcas:
+                i["b"] = marcas[i["c"]]
+
+
+def ler_compras(cli, tok, sb: Supa, carteira: set, lojas: list, ini: date, fim: date) -> int:
+    t0 = time.time()
+    brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas, dias_por_parte=3, trabalhadores=8)
+    linhas = {}
+    for x in brutas:
+        ln = compra_de(x, carteira)
+        if ln:
+            linhas[(ln["loja"], ln["nota"])] = ln
+    sb.upsert("carteira_truck_compras", list(linhas.values()), "loja,nota")
+    print(f"🛒 Compras de {ini:%d/%m/%Y} a {fim:%d/%m/%Y}: {len(brutas)} notas lidas · {len(linhas)} vendas de clientes da carteira"
+          f" · {time.time() - t0:.0f}s", flush=True)
+    return len(linhas)
+
+
+def compras(cli, tok, sb: Supa, carteira: set, lojas: list, hoje: date, minutos: float) -> bool:
+    """Últimos dias em toda rodada + 1 mês para trás por rodada (até 12 meses). Devolve True quando os 12 meses já foram lidos."""
+    est = sb.estado("compras") or {}
+    recente = date.fromisoformat(est["ate"]) - timedelta(days=2) if est.get("ate") else hoje - timedelta(days=3)
+    ler_compras(cli, tok, sb, carteira, lojas, max(recente, hoje - timedelta(days=10)), hoje)
+    alvo = date(hoje.year - 1, hoje.month, 1)
+    desde = date.fromisoformat(est["desde"]) if est.get("desde") else hoje - timedelta(days=3)
+    t0 = time.time()
+    while desde > alvo and time.time() - t0 < minutos * 60:
+        ini = max(alvo, (desde - timedelta(days=1)).replace(day=1))
+        ler_compras(cli, tok, sb, carteira, lojas, ini, desde - timedelta(days=1))
+        desde = ini
+        sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
+    sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
+    print(f"🛒 Histórico de compras lido desde {desde:%d/%m/%Y}" + (" (12 meses ✅)" if desde <= alvo else " (continua na próxima rodada)"))
+    return desde <= alvo
+
+
+def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje: date):
+    """Cotações abertas dos clientes da carteira. 1x por dia, 90 dias (e fecha o que sumiu); senão, 2 dias + O.S. novas."""
+    import conversao_cotacoes as cc
+    est = sb.estado("orcamentos") or {}
+    completo = est.get("dia") != hoje.isoformat()
+    ini = hoje - timedelta(days=90 if completo else 2)
+    t0 = time.time()
+    abertas = cc.buscar(cli, tok, lojas, [(5, ini, hoje)])
+    linhas = {}
+    for o in abertas:
+        ln = orcamento_de(o, carteira, nomes)
+        if ln:
+            linhas[ln["numero"]] = ln
+    por_marca(sb, list(linhas.values()))
+    sb.upsert("carteira_truck_orcamentos", list(linhas.values()), "numero")
+    fechadas = set()
+    if completo:   # o que estava aberto nesse período e sumiu da lista virou O.S. (ou foi apagado)
+        antes = sb.get("carteira_truck_orcamentos", f"select=numero&situacao=eq.aberto&dia=gte.{ini.isoformat()}")
+        fechadas = {a["numero"] for a in antes} - set(linhas)
+    else:
+        for o in cc.buscar(cli, tok, lojas, [(2, ini, hoje), (1, ini, hoje)]):
+            if o.get("idcotacao"):
+                fechadas.add(str(o["idcotacao"]).strip())
+    fechadas = sorted(fechadas)
+    for k in range(0, len(fechadas), 200):
+        sb.mudar("carteira_truck_orcamentos", f"situacao=eq.aberto&numero=in.({','.join(fechadas[k:k + 200])})",
+                 {"situacao": "fechado", "atualizado_em": datetime.now(timezone.utc).isoformat()})
+    if completo:
+        sb.guardar("orcamentos", {"dia": hoje.isoformat()})
+    print(f"🧾 Orçamentos {'(90 dias)' if completo else '(2 dias)'}: {len(abertas)} cotações abertas lidas · {len(linhas)} de clientes"
+          f" da carteira · {len(fechadas)} conferidas como fechadas · {time.time() - t0:.0f}s", flush=True)
+
+
+def recalcular(sb: Supa, hoje: date, doze: bool):
+    if sb.dry:
+        return
+    r = sb.cli.post(f"{SUPABASE_URL}/rest/v1/rpc/carteira_truck_recalcular", json={"p_hoje": hoje.isoformat(), "p_12_meses": doze},
+                    headers=_h(sb.chave))
+    if r.status_code >= 300:
+        raise RuntimeError(f"recalcular: {r.status_code} {r.text[:200]}")
+    print(f"🔁 Última compra, Cont. e orçamento não fechado recalculados ({r.json()} clientes com compra)")
+
+
+def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
+    """Compras + orçamentos + recálculo. Sem o SQL 70, avisa e segue."""
+    try:
+        sb.get("carteira_truck_compras", "select=nota&limit=1")
+    except httpx.HTTPStatusError:
+        print("⚠️ Etapa 2 (compras e orçamentos) parada: falta rodar o SQL 70 no Supabase")
+        return
+    carteira = {c["cod_cliente"] for c in sb.get("carteira_truck", "select=cod_cliente&na_carteira=is.true")}
+    lojas = list(nomes)
+    print(f"🏬 {len(lojas)} lojas · {len(carteira)} clientes na carteira")
+    doze = False
+    try:
+        doze = compras(cli, tok, sb, carteira, lojas, hoje, minutos)
+    except Exception as e:
+        print(f"⚠️ Compras: {type(e).__name__}; continuo na próxima rodada")
+    try:
+        orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
+    except Exception as e:
+        print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
+    recalcular(sb, hoje, doze)
 
 
 def main():
@@ -275,8 +494,12 @@ def main():
         else:
             print("📅 Distribuição: espera a 1ª leitura completa do cadastro")
         tok = ma.login(cli)
-        lojas_dos_vendedores(cli, tok, sb, vendedores)
-        falta = varrer(cli, tok, sb, vendedores, minutos)
+        nomes = nomes_lojas(cli, tok)
+        lojas_dos_vendedores(cli, tok, sb, vendedores, nomes)
+        t0 = time.time()
+        if sb.estado("varredura").get("completa"):
+            etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
+        falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
     if falta and not dry:

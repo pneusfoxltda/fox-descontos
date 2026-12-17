@@ -39,7 +39,43 @@ def t_escolher():
     assert cods == [6, 7], cods                              # nunca trabalhados primeiro (4 recebeu em novembro)
 
 
+def t_medida():
+    assert ct.medida("PNEU 295/80R22.5 XZE2 MICHELIN") == "295/80R22.5"
+    assert ct.medida("PNEU 275/80 R 22,5 X") == "275/80R22.5"
+    assert ct.medida("PNEU 1000R20 RODOVIARIO") == "10.00R20"
+    assert ct.medida("PNEU 11.00-22 LISO") == "11.00R22"
+    assert ct.medida("CAMARA 1000-20") == "" and ct.medida("OLEO 15W40") == ""
+    assert ct.eh_caminhao("295/80R22.5") and ct.eh_caminhao("215/75R17.5") and not ct.eh_caminhao("185/65R15")
+
+
+def t_compra():
+    nf = {"NF": {"idnotafiscal": "5501", "dtaemissao": "2026-12-10T00:00:00", "valortotalnota": "3200.5",
+                 "descricaoentradaesaida": "VENDA DE MERCADORIA", "Cliente": {"idclifor": "200240"},
+                 "Comercial": {"idorcamento": "77"},
+                 "Produtos": [{"codigo": "1", "descricao": "PNEU 295/80R22.5", "quantidade": "2", "valortotalitem": "3000",
+                               "custocompra": "999"},
+                              {"codigo": "2", "descricao": "TIRADO", "quantidade": "0", "valortotalitem": "0"}]}, "_loja": "9"}
+    ln = ct.compra_de(nf, {200240})
+    assert ln["nota"] == "5501" and ln["loja"] == "9" and ln["valor"] == 3200.5 and ln["dia"] == "2026-12-10"
+    assert ln["itens"] == [{"c": "1", "d": "PNEU 295/80R22.5", "m": "295/80R22.5", "q": 2.0, "t": 3000.0}]   # sem custo
+    assert ct.compra_de(nf, {1}) is None                                      # não é da carteira
+    nf["NF"]["Cancelamento"] = {"dtacancelamento": "2026-12-11"}
+    assert ct.compra_de(nf, {200240}) is None                                 # cancelada
+
+
+def t_orcamento():
+    o = {"idcotacao": "976880", "dtcriacaocotacao": "2026-12-16T14:35:10", "valortotalorcamento": "1200",
+         "cliente": {"idclifor": "200240"}, "comercial": {"nomevendedor": "JERILEE"}, "_loja": "3",
+         "produtos": [{"codigo": "1", "descricao": "PNEU 295/80R22.5", "codFabricacao": "X1", "quantidade": "1",
+                       "precotabela": "1300", "precounitario": "1200", "valortotalitem": "1200", "custocompra": "800"}]}
+    ln = ct.orcamento_de(o, {200240}, {"3": "RECAP-PVH"})
+    assert ln["numero"] == "976880" and ln["loja_nome"] == "RECAP-PVH" and ln["dia"] == "2026-12-16"
+    assert ln["criado_em"] == "2026-12-16T14:35:00-04:00" and ln["vendedor"] == "JERILEE"
+    assert "800" not in str(ln) and ln["itens"][0]["u"] == 1300 and ln["itens"][0]["p"] == 1200
+    assert ct.orcamento_de(dict(o, cliente={}), {200240}, {}) is None         # cotação sem cliente cadastrado
+
+
 if __name__ == "__main__":
-    for t in (t_linha, t_dias, t_escolher):
+    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento):
         t()
         print("ok", t.__name__)
