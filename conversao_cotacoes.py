@@ -151,14 +151,20 @@ def buscar(cli, tok, lojas, status_ini_fim: list) -> list:
         return [x for r in ex.map(um, tarefas) for x in r]
 
 
-def itens_de(produtos, cad: dict) -> list:
+def itens_de(produtos, cad: dict, zerados: bool = False) -> list:
     """Só os pneus de carro: [{m, s, g, b, c, q}] (medida, segmento, grupo, marca, código do item, quantidade; o mesmo código somado).
     O código e a marca servem ao filtro da tela (TI, 16/12/2026); a contagem continua 1 por cotação (e 1 por medida)."""
     juntos, marca = {}, {}
     for p in produtos or []:
         cod = str(p.get("codigo") or "")
         qtd = float(p.get("quantidade") or 0)
+<<<<<<< HEAD
         if qtd <= 0:      # item tirado da O.S./cotação fica na lista com quantidade 0 (TI, 16/12/2026: O.S. 105836, FUZION 0 → MIRAGE 2)
+=======
+        # item tirado da O.S./cotação fica na lista com quantidade 0 (TI, 16/12/2026: O.S. 105836, FUZION 0 → MIRAGE 2): não conta.
+        # zerados=True devolve SÓ esses (o que o cliente cotou e não levou), com quantidade 0.
+        if (qtd > 0) == zerados:
+>>>>>>> origin/main
             continue
         v = cad.get(cod)
         if v is None:
@@ -200,7 +206,7 @@ def montar(abertas: list, oss: list, cad: dict, ini: date, cont: dict, eh_atacad
         dia = ma._dia(o.get("dtcriacaocotacao"))
         if not cot or loja not in LOJAS_VAREJO or not dia or dia < ini:
             continue
-        if cot in out and out[cot]["situacao"] != "pendente":
+        if cot in out and out[cot]["situacao"] not in ("pendente", "sem_pneu"):
             continue
         if "VENDA" not in str(o.get("descricaoentradaesaida") or "VENDA").upper():
             continue
@@ -215,8 +221,20 @@ def montar(abertas: list, oss: list, cad: dict, ini: date, cont: dict, eh_atacad
             continue
         its = itens_de(o.get("produtos"), cad)
         if not its:
-            cont["sem_pneu"] += 1
-            out.pop(cot, None)
+            # Virou O.S. mas o cliente NÃO levou pneu (os pneus da cotação ficaram com quantidade 0, TI 17/12/2026):
+            # a cotação conta como criada e NÃO fechada, nas medidas que ele cotou.
+            zer = itens_de(o.get("produtos"), cad, zerados=True)
+            if zer:
+                cont["os_sem_pneu"] = cont.get("os_sem_pneu", 0) + 1
+                out[cot] = {"cotacao": cot, "loja_cod": loja, "loja": LOJAS_VAREJO[loja], "dia": dia.isoformat(),
+                            "vendedor": str(com.get("nomevendedor") or "").strip()[:80] or None,
+                            "operador": str(com.get("nomeoperador") or "").strip()[:80] or None,
+                            "valor_cotacao": round(float(o.get("valortotalorcamento") or 0), 2), "pneus": 0, "itens": zer, "situacao": "sem_pneu",
+                            "os": str(o.get("idorcamento") or "") or None, "dia_venda": None, "valor_venda": None,
+                            "tipo_preco": str(com.get("tipopreco") or ""), "atualizado_em": agora}
+            else:
+                cont["sem_pneu"] += 1
+                out.pop(cot, None)
             continue
         valor = round(float(o.get("valortotalorcamento") or 0), 2)
         nota = o["_status"] == 2
@@ -280,8 +298,8 @@ def main():
         print(f"🛰️ API: {len(abertas)} cotações abertas · {len(oss)} O.S. ({sum(1 for o in oss if o.get('idcotacao'))} vieram de cotação)")
         cont = {"fora_atacado": 0, "fora_tipo_preco": 0, "sem_pneu": 0}
         linhas = list(montar(abertas, oss, cad, ini, cont, eh_atacado).values())
-        n = {s: sum(1 for l in linhas if l["situacao"] == s) for s in ("pendente", "os", "venda")}
-        print(f"🛞 Cotações com pneu de carro: {len(linhas)} · pendentes {n['pendente']} · viraram O.S. {n['os']} · viraram venda {n['venda']}")
+        n = {s: sum(1 for l in linhas if l["situacao"] == s) for s in ("pendente", "os", "venda", "sem_pneu")}
+        print(f"🛞 Cotações com pneu de carro: {len(linhas)} · pendentes {n['pendente']} · viraram O.S. {n['os']} · viraram venda {n['venda']} · O.S. sem pneu {n['sem_pneu']}")
         print(f"   fora: {cont['sem_pneu']} sem pneu de carro · {cont['fora_tipo_preco']} O.S. com tipo de preço fora do Varejo · {cont['fora_atacado']} da equipe do Atacado")
         if DRY:
             print("🧪 Teste: nada gravado")
