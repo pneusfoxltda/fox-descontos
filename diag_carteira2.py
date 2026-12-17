@@ -31,7 +31,7 @@ def main():
                 for m, op in ops.items():
                     print(f"🔎 {m.upper()} {c} · parâmetros: {', '.join(str(p.get('name')) for p in op.get('parameters') or [])}")
         tok = ma.login(cli)
-        j = ma._get(cli, tok, "/api/Clientes", {"pagina": 1})
+        j = ma._get(cli, tok, "/api/Clientes", {"pagina": 1, "somenteModificados": "false"})
         if isinstance(j, dict):
             print("📦 resposta (fora a lista):", {k: v for k, v in j.items() if not isinstance(v, list)})
         pg1 = ma._lista(j)
@@ -39,13 +39,13 @@ def main():
 
         def pag(p):
             try:
-                return ma._lista(ma._get(cli, tok, "/api/Clientes", {"pagina": p}))
+                return ma._lista(ma._get(cli, tok, "/api/Clientes", {"pagina": p, "somenteModificados": "false"}))
             except Exception as e:
                 print(f"   ⚠️ página {p}: {type(e).__name__}")
                 return []
         todos, p = list(pg1), 2
         with ThreadPoolExecutor(8) as ex:
-            while p < 4000:
+            while p < 6000:
                 lote = list(ex.map(pag, range(p, p + 40)))
                 for l in lote:
                     todos += l
@@ -67,16 +67,24 @@ def main():
         for k, cnt in sorted(valores.items()):
             if len(cnt) > 1:
                 print(f"   {k}: {len(cnt)} valores · {cnt.most_common(12)}")
-        vends = ma._lista(ma._get(cli, tok, "/api/Vendedores"))
+        vends = []
+        for pv in range(1, 60):
+            lv = ma._lista(ma._get(cli, tok, "/api/Vendedores", {"pagina": pv, "somenteModificados": "false"}))
+            vends += lv
+            if not lv:
+                break
+        if vends:
+            print("👔 exemplo de campos do vendedor:", {k: (v if not isinstance(v, (dict, list)) else "…") for k, v in vends[0].items() if not re.search(r"cpf|email|fone|celul|ender", k, re.I)})
         print(f"\n👔 /api/Vendedores: {len(vends)} · campos: {sorted({k for v in vends[:50] for k in v})}")
         vk = [k for k in cheio if re.search(r"vend", k, re.I)]
         for k in vk:
             n = Counter(str(dict(achatar(c)).get(k)) for c in todos)
             print(f"\n📋 Clientes por {k} (top 60):")
-            nome = {str(v.get("codigoVendedor") or v.get("codigo") or v.get("id")): v for v in vends}
-            for cod, q in n.most_common(60):
+            ck = next((k for k in (vends[0] if vends else {}) if re.search(r"^codigo(vendedor|funcionario)?$|^id$|codigoVendedor", k, re.I)), None)
+            nome = {str(v.get(ck)): v for v in vends}
+            for cod, q in n.most_common(150):
                 v = nome.get(cod) or {}
-                print(f"   {cod:>8} · {q:>6} clientes · {str(v.get('nome') or v.get('nomeVendedor') or '')[:40]} · loja {v.get('codigoEstabelecimento') or v.get('estabelecimento')} · grupo {v.get('grupo') or v.get('grupoVendedor') or ''}")
+                print(f"   {cod:>8} · {q:>6} clientes · { {k: x for k, x in v.items() if not isinstance(x, (dict, list)) and not re.search(r'cpf|email|fone|celul|ender|cep|bairro|numero|nasc', k, re.I)} }")
 
 
 if __name__ == "__main__":
