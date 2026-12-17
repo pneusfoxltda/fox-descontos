@@ -11,7 +11,7 @@ with httpx.Client(timeout=300) as cli:
     tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
     dfs = [df_de(cli, tt, a) for a in (1513, 4576, 4578)]
     c = {"format": "grid", "filters": [], "grid": {"columns": [], "metrics": [], "sort": {"columns": [], "rows": []},
-         "columnWidths": [], "rows": [{"attribute": {"uri": u, "totals": [[], [], []]}} for u in dfs]}}
+         "columnWidths": [], "rows": [{"attribute": {"uri": u, "alias": "", "totals": []}} for u in dfs]}}
     t0 = time.time()
     r = cli.post(f"{cv.GD}/gdc/app/projects/{cv.PID}/execute/raw",
                  headers={"Accept": "application/json", "X-GDC-AuthTT": tt},
@@ -19,7 +19,7 @@ with httpx.Client(timeout=300) as cli:
                      "content": {"reportDefinition": {"content": c, "meta": {"title": "auto"}}},
                      "projectMetadata": cv._md()}}})
     print("execute:", r.status_code)
-    r.raise_for_status()
+    if r.status_code >= 300: print(r.text[:500]); raise SystemExit(1)
     uri = r.json()["uri"]; linhas = None
     for _ in range(200):
         g = cli.get(cv._abs(uri), headers={"X-GDC-AuthTT": tt}, follow_redirects=False)
