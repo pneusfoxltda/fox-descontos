@@ -158,13 +158,9 @@ def itens_de(produtos, cad: dict, zerados: bool = False) -> list:
     for p in produtos or []:
         cod = str(p.get("codigo") or "")
         qtd = float(p.get("quantidade") or 0)
-<<<<<<< HEAD
-        if qtd <= 0:      # item tirado da O.S./cotação fica na lista com quantidade 0 (TI, 16/12/2026: O.S. 105836, FUZION 0 → MIRAGE 2)
-=======
         # item tirado da O.S./cotação fica na lista com quantidade 0 (TI, 16/12/2026: O.S. 105836, FUZION 0 → MIRAGE 2): não conta.
         # zerados=True devolve SÓ esses (o que o cliente cotou e não levou), com quantidade 0.
         if (qtd > 0) == zerados:
->>>>>>> origin/main
             continue
         v = cad.get(cod)
         if v is None:
