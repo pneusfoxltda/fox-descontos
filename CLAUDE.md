@@ -863,8 +863,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (quem entra na lista) · Orçamento enviado · Cliente não tem interesse agora · Aguardando retorno do WhatsApp · Retornar depois · Não consegui
   contato · Agendou (exige a data) · Comprou. Dia da lista: os 5 últimos dias de distribuição, "Os 5 dias" e "Toda a carteira".
   **Só pisca o agendado do dia** (no topo até o vendedor dar o retorno; atrasado também); quem entrou hoje e ninguém mexeu: fundo amarelo fixo.
-  Clicar no nome = **histórico** (filtro pelas datas com movimentação); com uma data escolhida, **só a gerente/admin** vê o "📋 Resumo do dia"
-  (o que foi feito e o que deixou de ser feito).
+  Clicar no nome = **histórico** (filtro pelas datas com movimentação); (o "📋 Resumo do dia" saiu, ver abaixo)
 - Robô **`carteira_truck.py`** (workflow `carteira-truck.yml`, de hora em hora seg–sáb + à mão): a API entrega ~10 clientes/s e não filtra por
   vendedor, então lê o cadastro inteiro (`somenteModificados=false`; sem ele a API só devolve os alterados) **em partes de 45 min**, continuando da
   página guardada em `carteira_truck_estado`; na 1ª leitura o workflow se chama de novo até terminar. Depois recomeça (pega Vendedor 1 que mudou:
@@ -902,7 +901,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   preenche e "Criar acesso de todos os preenchidos" (`truckCriar`, um por vez); linha sem e-mail é avisada. Os e-mails NÃO ficam no repositório.
   **Quadros no topo** (TI, 17/12/2026, acima dos dias da lista): 💰 Faturamento no mês (soma das compras do mês dos clientes da carteira, de
   qualquer loja, `carteira_truck_compras`) · ✅ Positivados (clientes que compraram no mês) · 💤 Inativos (Cont. ≥ 4) · 👥 Total de clientes. O
-  vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O botão 📜 da linha saiu (TI): o histórico (com o "📋 Resumo do dia" da gerente) abre clicando no nome do cliente.
+  vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O botão 📜 da linha saiu e o "📋 Resumo do dia" também (TI): clicar no nome do cliente abre só o histórico normal, por data.
   Botões no fim da linha só com o símbolo: ✏️ · 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
