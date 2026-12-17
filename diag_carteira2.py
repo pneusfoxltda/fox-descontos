@@ -45,7 +45,7 @@ def main():
                 return []
         todos, p = list(pg1), 2
         with ThreadPoolExecutor(8) as ex:
-            while p < 6000:
+            while p < 300:
                 lote = list(ex.map(pag, range(p, p + 40)))
                 for l in lote:
                     todos += l
