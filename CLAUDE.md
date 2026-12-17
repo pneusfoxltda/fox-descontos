@@ -900,6 +900,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   com a linha destacada (`irHoje`); no "Anotar" já abre a anotação. 📜 continua abrindo o histórico.
   **Lista colada no /admin** (TI, 17/12/2026): "📋 Colar a lista de e-mails" na seção do Truck lê cada linha (código do vendedor + e-mail),
   preenche e "Criar acesso de todos os preenchidos" (`truckCriar`, um por vez); linha sem e-mail é avisada. Os e-mails NÃO ficam no repositório.
+  **Quadros no topo** (TI, 17/12/2026, acima dos dias da lista): 💰 Faturamento no mês (soma das compras do mês dos clientes da carteira, de
+  qualquer loja, `carteira_truck_compras`) · ✅ Positivados (clientes que compraram no mês) · 💤 Inativos (Cont. ≥ 4) · 👥 Total de clientes. O
+  vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O "📋 Resumo do dia" do histórico **saiu** (TI).
+  Botões no fim da linha só com o símbolo: ✏️ · 📜 · 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

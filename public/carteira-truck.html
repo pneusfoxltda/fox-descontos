@@ -34,9 +34,15 @@ td.n,th.n{text-align:center}
 .bt.vm{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff;font-weight:700}
 .wab{display:inline-flex;align-items:center;gap:5px;background:#25D366;color:#fff;border:0;border-radius:18px;padding:6px 12px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px #25d36655;white-space:nowrap;text-decoration:none}
 .wab:hover{filter:brightness(1.08)}.wab svg{width:16px;height:16px}
-.wapin{display:inline-flex;align-items:center;gap:2px;background:#fff;border:2px solid #25D366;border-radius:18px;padding:4px 9px;cursor:pointer}
-.wapin .ico-wa{color:#25D366;width:15px;height:15px}.wapin .ico-pin{width:15px;height:15px}
-.tel{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);text-decoration:none}
+.wapin{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:30px;background:#0F3D24;border:0;border-radius:7px;padding:0 8px;cursor:pointer}.wapin:hover{filter:brightness(1.25)}
+.wapin .ico-wa{color:#86EFAC;width:15px;height:15px}.wapin .ico-pin{width:15px;height:15px}
+.tel,.wai{display:inline-flex;align-items:center;justify-content:center;height:30px;min-width:34px;padding:0 8px;border-radius:7px;background:#0F3D24;color:#86EFAC;border:0;text-decoration:none;cursor:pointer}
+.tel:hover,.wai:hover{filter:brightness(1.25)}.tel svg,.wai svg{width:17px;height:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
+.kpi{background:var(--fx-s1,#171a21);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 14px}
+.kpi small{display:block;color:var(--fx-tx3,#9aa1ae);font-size:12.5px}.kpi b{display:block;font-size:24px;margin-top:2px}.kpi .sub{font-size:11.5px}
+.kpi.fat b{color:#4ade80}.kpi.pos b{color:#60a5fa}.kpi.ina b{color:#f87171}
+@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
 .acoes{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
 @keyframes pv{0%,100%{background:#7f1d1d66}50%{background:transparent}}
 tr.agHoje td{animation:pv 1.2s infinite}
@@ -50,8 +56,6 @@ tr.semMov td{background:#78350f33}
 .ev{position:relative;margin-bottom:14px}.ev:before{content:"";position:absolute;left:-23px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--fx-ac,#CC1F1F)}
 .ev.robo:before{background:#64748b}
 .ev .d{color:var(--fx-tx3,#9aa1ae);font-size:12px}.ev .t{font-weight:600}.ev .o{background:var(--fx-s2,#1f232c);border-radius:8px;padding:6px 10px;margin-top:4px;white-space:pre-wrap}
-.resumo{border:2px solid #f5b301;border-radius:10px;padding:10px 14px;margin-top:14px}
-.resumo h3{margin:0 0 6px;font-size:15px}.resumo li{margin:3px 0}
 .lojas button{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:6px 0;padding:10px 12px;background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;color:var(--fx-tx,#e8eaf0);cursor:pointer;text-align:left;font:inherit}
 .lojas button:hover{border-color:#25D366}.lojas button small{color:var(--fx-tx3,#9aa1ae)}.lojas .rec{border-color:#25D36688;background:#0f2a1a}
 .lojas h4{margin:12px 0 4px;color:var(--fx-tx3,#9aa1ae);font-weight:600;font-size:12.5px}
@@ -108,6 +112,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 
 <div class="wrap" id="app" style="display:none">
   <div id="aviso" class="aviso" style="display:none"></div>
+  <div class="kpis" id="kpis"></div>
   <div class="linha" id="dias"></div>
   <div class="linha"><div class="linha" id="abas" style="margin:0"></div><span style="flex:1"></span>
     <input class="busca" id="busca" placeholder="🔎 Buscar cliente, código, cidade…"></div>
@@ -122,7 +127,6 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
   <div id="h-mes"></div>
   <div class="linha"><span class="sub">Filtrar por data (só os dias com movimentação):</span><select id="h-dia"></select></div>
   <div class="tl" id="h-lista"></div>
-  <div id="h-resumo"></div>
 </div></div>
 
 <!-- Agendar -->
@@ -201,6 +205,7 @@ const diaDe = iso => iso ? new Date(iso).toLocaleDateString("sv-SE", {timeZone: 
 const horaDe = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}).replace(",", "");
 const fone = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d; };
 const primeiro = s => { const p = String(s || "").trim().split(/\s+/)[0] || ""; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); };
+const ICONE_TEL = '<svg class="ico-tel" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
 const ICONE_WA = '<svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 const ICONE_PIN = '<svg class="ico-pin" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#EF4444" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 const waUrl = (num, texto) => "https://api.whatsapp.com/send?phone=55" + num + "&text=" + encodeURIComponent(texto);
@@ -221,7 +226,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
   ["Fox Pneus Rio Branco", "Via Chico Mendes, nº 1473 - Vila do DNER", "https://maps.app.goo.gl/gDpSa2qPz4VSDRxk7"],
   ["Fox Pneus Manaus", "Av. Tarumã, nº 700 - Praça 14", "https://maps.app.goo.gl/um4ZbD6pmZmKV8Jj7"]];
 
-let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null;
+let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 const IDX = {};
 
 function toast(t, erro) { const e = $("toast"); e.textContent = t; e.className = "toast" + (erro ? " er" : ""); e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 4000); }
@@ -281,6 +286,7 @@ async function carregar() {
     for (const k in IDX) delete IDX[k];
     CLI.forEach(c => IDX[c.cod_cliente] = c);
     CARREGADO_EM = new Date();
+    COMPRAS_MES = await comprasDoMes();
   } catch (e) {
     $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_truck/.test(e.message || "") ? " (rodou o SQL 69?)" : "") + '</td></tr>';
     return;
@@ -301,6 +307,34 @@ async function carregar() {
   pedirRetorno();
 }
 
+// Compras do mês (faturamento e positivados no topo). Sem o SQL 70: null (os quadros usam o Cont.)
+async function comprasDoMes() {
+  const ini = hojePVH().slice(0, 8) + "01";
+  let out = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, de + 999);
+    if (r.error) return null;
+    out = out.concat(r.data || []);
+    if ((r.data || []).length < 1000) return out;
+  }
+}
+function desenharKpis(base) {
+  const meus = new Set(base.map(c => c.cod_cliente)), mes = hojePVH().slice(5, 7) + "/" + hojePVH().slice(0, 4);
+  let fat = null, pos;
+  if (COMPRAS_MES) {
+    const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
+    fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+    pos = new Set(cmp.map(x => x.cod_cliente)).size;
+  } else pos = base.filter(c => c.cont === 0).length;
+  const ina = base.filter(c => c.cont != null && c.cont >= 4).length;
+  const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
+  $("kpis").innerHTML = `
+    <div class="kpi fat"><small>💰 Faturamento no mês</small><b>${fat == null ? "…" : brl(fat)}</b><span class="sub">${fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
+    <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
+    <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4)</span></div>
+    <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>`;
+}
+
 // ---------- tela ----------
 const doVend = () => { const v = $("f-vend").value; return v ? CLI.filter(c => c.vendedor_cod === v) : CLI; };
 const agHoje = c => c.status === "agendou" && c.agendado_para && c.agendado_para <= hojePVH();
@@ -313,6 +347,7 @@ function noDia(c, dias) {
 }
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
+  desenharKpis(base);
   const dias = [...new Set(base.map(c => c.dist_dia).filter(Boolean))].sort().reverse().slice(0, 5);
   const chipDia = (v, rot, n) => `<button class="chip${DIA === v ? " on" : ""}" data-dia="${v}">${rot}${n != null ? " <small>" + n + "</small>" : ""}</button>`;
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), base.filter(c => c.dist_dia === d).length)).join("")
@@ -348,8 +383,7 @@ function linha(c) {
     <td><select style="max-width:220px" data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select></td>
     <td>${c.orc_aberto ? `<button class="orc-lk" data-orc="${esc(c.orc_numero || "")}" title="Ver o orçamento"><b>${brl(c.orc_aberto)}</b></button>${c.orc_numero ? `<div class="sub">nº ${esc(c.orc_numero)}${c.orc_dia ? " · " + diaCurto(c.orc_dia) : ""}</div>` : ""}` : ""}</td>
     ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
-    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">📞</a><button class="wab" data-wa="${c.cod_cliente}" title="Mensagem pronta para o status">${ICONE_WA}WhatsApp</button><button class="wapin" data-loja="${c.cod_cliente}" title="Mandar o endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}
-      <button class="bt" data-anot="${c.cod_cliente}" title="Anotação">✏️</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button></div></td></tr>`;
+    <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Anotação">✏️</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; desenhar(); } };
 $("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } };
@@ -398,7 +432,7 @@ const qtd = q => Number(q || 0).toLocaleString("pt-BR", {maximumFractionDigits: 
 const itensTxt = (its, n) => (its || []).slice(0, n || 6).map(i => qtd(i.q) + "× " + i.d + (i.b ? " · " + i.b : "")).join(" · ") + ((its || []).length > (n || 6) ? " · +" + ((its || []).length - (n || 6)) + " itens" : "");
 async function historico(cod) {
   HC = IDX[cod]; $("h-nome").textContent = (HC.fantasia || HC.nome) + " · cód. " + cod;
-  $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-resumo").innerHTML = ""; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
+  $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
   abrir("j-hist");
   const desde = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
   const [h, co, orc] = await Promise.all([
@@ -438,18 +472,6 @@ function desenharHist() {
     const t = h.tipo === "orc" ? `<span class="lk" data-orc="${esc(h.numero)}">${esc(textoEv(h))}</span>` : esc(textoEv(h));
     return `<div class="ev${h.tipo === "compra" ? " cmp" : h.tipo === "orc" ? " orc" : ROBO(h) ? " robo" : ""}"><div class="d">${quando}${h.por_nome ? " · " + esc(h.por_nome) : ""}</div><div class="t">${t}</div>${h.itens && h.itens.length ? `<div class="itens">${esc(itensTxt(h.itens))}</div>` : ""}${obs}</div>`;
   }).join("") || '<div class="sub">Nenhuma movimentação ainda.</div>';
-  // Resumo do dia: só a gerente do Truck (Bel) e o admin (TI, 17/12/2026)
-  if (!TUDO || !d) { $("h-resumo").innerHTML = TUDO ? '<p class="sub">📋 Escolha uma data para ver o resumo do dia deste cliente.</p>' : ""; return; }
-  const pessoas = l.filter(h => !ROBO(h)), feito = [], faltou = [];
-  pessoas.slice().reverse().forEach(h => feito.push(`${new Date(h.em).toLocaleTimeString("pt-BR", {timeZone: "America/Porto_Velho", hour: "2-digit", minute: "2-digit"})} · ${esc(h.por_nome || "")}: ${esc(textoEv(h))}${h.texto && h.tipo !== "distribuicao" ? " (" + esc(h.texto) + ")" : ""}`));
-  l.filter(h => h.tipo === "orc" || h.tipo === "compra").forEach(h => feito.push(esc(h.texto)));
-  if (l.some(h => h.tipo === "distribuicao") && !pessoas.length) faltou.push("Entrou na lista neste dia e ninguém entrou em contato (sem status nem anotação).");
-  const agendadoPara = HIST.some(h => h.status === "agendou" && (h.dados || {}).agendado_para === d);
-  if (agendadoPara && !pessoas.length) faltou.push("Estava agendado para este dia e não teve retorno do vendedor.");
-  if (pessoas.length && !pessoas.some(h => h.tipo === "anotacao" || h.texto)) faltou.push("Mudou o status, mas não escreveu nenhuma anotação do que conversou.");
-  $("h-resumo").innerHTML = `<div class="resumo"><h3>📋 Resumo de ${diaBR(d)} (só a gerente vê)</h3>
-    <b>✅ O que foi feito</b><ul>${feito.map(x => "<li>" + x + "</li>").join("") || "<li>Nada feito neste dia.</li>"}</ul>
-    <b>⚠️ O que deixou de ser feito</b><ul>${faltou.map(x => "<li>" + esc(x) + "</li>").join("") || "<li>Nada pendente.</li>"}</ul></div>`;
 }
 
 // ---------- imagem do orçamento (como na cotação do Movere) ----------
@@ -592,7 +614,7 @@ async function porMedida(med) {
       return `<tr><td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.fantasia || c.nome)}</div><div class="sub">${esc(c.cidade || "")}</div></td>
         <td class="n"><b>${qtd(r.pneus)}</b></td><td class="n">${r.compras}</td><td>${diaBR(r.ult)} <span class="sub">(${dias(r.ult)} dias)</span></td>
         <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
-        <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Anotar e levar para a movimentação de hoje">✏️ Anotar</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button>${cel ? `<button class="wab" data-wamed="${c.cod_cliente}">${ICONE_WA}WhatsApp</button>` : ""}</div></td></tr>`; }).join("")
+        <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Anotar e levar para a movimentação de hoje">✏️ Anotar</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button>${cel ? `<button class="wai" data-wamed="${c.cod_cliente}" title="WhatsApp">${ICONE_WA}</button>` : ""}</div></td></tr>`; }).join("")
       || '<tr><td colspan="9" class="vazio">Nenhum cliente.</td></tr>'}</tbody></table></div>`;
 }
 // Clicar no nome ou em "✏️ Anotar": o cliente entra na movimentação de HOJE (SQL 71) e a lista abre nele.
