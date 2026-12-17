@@ -894,6 +894,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   sem 105. Na tela, selo colorido (AT roxo, G verde, M amarelo, P cinza).
   **Visual** (TI, 17/12/2026): linhas mais marcadas entre os clientes (borda + fundo alternado), botões 📞/WhatsApp/📍 numa linha só, e o selo
   azul **"📥 distribuído hoje"** em quem entrou na lista hoje (além do "agendado hoje" e "sem movimentação").
+  **Da busca 🛞 Medidas para a lista de hoje** (TI, 17/12/2026; SQL **`71_carteira_truck_trazer_hoje.sql`**): clicar no nome do cliente ou em
+  "✏️ Anotar" chama `carteira_truck_trazer_hoje(cod)` (dist_dia = hoje de Porto Velho; agendado continua agendado, os outros voltam a Pendente;
+  histórico "📥 Entrou na lista de DD/MM/AAAA pela busca 🛞 Medidas"; só o vendedor do cliente, a gerente e o admin) e a tela abre no dia de hoje
+  com a linha destacada (`irHoje`); no "Anotar" já abre a anotação. 📜 continua abrindo o histórico.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

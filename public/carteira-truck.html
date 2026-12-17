@@ -83,6 +83,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 #tb>tr.semMov>td{background:#78350f33}
 .pot{display:inline-block;min-width:30px;padding:3px 7px;border-radius:7px;font-weight:800;font-size:13px;background:#334155;color:#e2e8f0}
 .pot.p-AT{background:#7c3aed;color:#fff}.pot.p-G{background:#16a34a;color:#fff}.pot.p-M{background:#ca8a04;color:#fff}.pot.p-P{background:#475569;color:#fff}
+#tb>tr.trouxe>td{background:#0891b244;transition:background .4s}
 </style>
 </head>
 <body>
@@ -588,13 +589,32 @@ async function porMedida(med) {
   $("md-res").innerHTML = `<h3 style="margin:10px 0 6px">${esc(med)} · ${l.length} clientes${$("md-parou").checked ? " que pararam" : ""}</h3>
     <div class="tab"><table><thead><tr><th>Cód.</th><th>Cliente</th><th class="n">Pneus em 12 meses</th><th class="n">Compras</th><th>Última compra da medida</th><th class="n">Cont.</th><th>Status</th>${TUDO ? "<th>Vendedor</th>" : ""}<th></th></tr></thead><tbody>
     ${l.map(r => { const c = IDX[r.cod_cliente], v = VEND[c.vendedor_cod] || {}, cel = c.celular || c.telefone;
-      return `<tr><td>${c.cod_cliente}</td><td><div class="cli" data-hist="${c.cod_cliente}">${esc(c.fantasia || c.nome)}</div><div class="sub">${esc(c.cidade || "")}</div></td>
+      return `<tr><td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.fantasia || c.nome)}</div><div class="sub">${esc(c.cidade || "")}</div></td>
         <td class="n"><b>${qtd(r.pneus)}</b></td><td class="n">${r.compras}</td><td>${diaBR(r.ult)} <span class="sub">(${dias(r.ult)} dias)</span></td>
         <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
-        <td>${cel ? `<button class="wab" data-wamed="${c.cod_cliente}">${ICONE_WA}WhatsApp</button>` : ""}</td></tr>`; }).join("")
+        <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Anotar e levar para a movimentação de hoje">✏️ Anotar</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button>${cel ? `<button class="wab" data-wamed="${c.cod_cliente}">${ICONE_WA}WhatsApp</button>` : ""}</div></td></tr>`; }).join("")
       || '<tr><td colspan="9" class="vazio">Nenhum cliente.</td></tr>'}</tbody></table></div>`;
 }
+// Clicar no nome ou em "✏️ Anotar": o cliente entra na movimentação de HOJE (SQL 71) e a lista abre nele.
+async function irHoje(cod, comAnotacao) {
+  const c = IDX[cod]; if (!c) return;
+  if (c.dist_dia !== hojePVH()) {
+    const { data, error } = await sb.rpc("carteira_truck_trazer_hoje", {p_cod: cod});
+    if (error) { toast("Não consegui trazer para hoje: " + error.message + (/trazer_hoje/.test(error.message) ? " (rodou o SQL 71?)" : ""), true); return; }
+    Object.assign(c, data || {dist_dia: hojePVH()});
+    toast("📥 " + (c.fantasia || c.nome) + " entrou na movimentação de hoje");
+  }
+  fechar();
+  if (TUDO && $("f-vend").value && $("f-vend").value !== c.vendedor_cod) $("f-vend").value = "";
+  DIA = hojePVH(); ABA = "todos"; $("busca").value = "";
+  desenhar();
+  const tr = document.querySelector(`#tb .cli[data-hist="${cod}"]`)?.closest("tr");
+  if (tr) { tr.scrollIntoView({block: "center", behavior: "smooth"}); tr.classList.add("trouxe"); setTimeout(() => tr.classList.remove("trouxe"), 4000); }
+  if (comAnotacao) anotar(cod);
+}
 $("md-res").onclick = e => {
+  const ho = e.target.closest("[data-hoje],[data-anothoje]");
+  if (ho) { irHoje(+(ho.dataset.hoje || ho.dataset.anothoje), !!ho.dataset.anothoje); return; }
   const h = e.target.closest("[data-hist]"); if (h) { historico(+h.dataset.hist); return; }
   const w = e.target.closest("[data-wamed]"); if (!w) return;
   const c = IDX[w.dataset.wamed], eu = meuNome(), emp = empresa(c);
