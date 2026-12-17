@@ -42,7 +42,7 @@ def main():
     cods = {str(v) for v in CODIGO_553.values()}
     eh_at = lambda n, c: da_equipe(n or "") or (c not in (None, "") and str(c).strip() in cods)
     hoje = datetime.now(cc.PVH).date()
-    ini = hoje - timedelta(days=14)
+    ini = hoje - timedelta(days=cc.JANELA)
     with httpx.Client(timeout=300) as cli:
         tok = ma.login(cli)
         cad = cc.cadastro(cli, tok)
@@ -62,13 +62,14 @@ def main():
         tir = {m for _, _, q, m in ls if q <= 0} - lev
         if cot == "973125":
             alvo = (o, r)
-        if r["situacao"] in ("venda", "os") and len(lev) == 1 and len(tir) >= 2:
+        if r["situacao"] in ("venda", "os") and len(lev) >= 1 and len(tir) >= 1:
             varias.append((o, r))
         elif r["situacao"] == "sem_pneu":
             sem.append((o, r))
-    print(f"   cotações com 3+ medidas que levaram só 1 medida: {len(varias)} · O.S. sem pneu: {len(sem)}")
+    print(f"   O.S. com medida levada E outra medida tirada (qtd 0): {len(varias)} · O.S. sem pneu: {len(sem)}")
+    varias.sort(key=lambda x: -len({m for *_, m in linhas(x[0], cad)}))
     for n, (o, r) in enumerate(varias[:3], 1):
-        mostrar(f"🅰️ Exemplo {n}: cotou várias medidas, levou uma", o, cad, r)
+        mostrar(f"🅰️ Exemplo {n}: cotou mais de uma medida, levou uma", o, cad, r)
     for n, (o, r) in enumerate(sem[:2], 1):
         mostrar(f"🅱️ Exemplo {n}: virou O.S. sem levar pneu", o, cad, r)
     if alvo:
