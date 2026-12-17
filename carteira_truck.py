@@ -264,10 +264,11 @@ def lojas_dos_vendedores(cli, tok, sb: Supa, vendedores: dict, nomes: dict):
                                    "atualizado_em": datetime.now(timezone.utc).isoformat()})
             if not lote:
                 break
-        sb.upsert("carteira_truck_vendedores", linhas, "cod")
+        for l in linhas:   # PATCH (o upsert com só cod+loja esbarrava no "nome" obrigatório)
+            sb.mudar("carteira_truck_vendedores", f"cod=eq.{l['cod']}", {"loja": l["loja"], "atualizado_em": l["atualizado_em"]})
         print("🏪 Lojas dos vendedores: " + ", ".join(sorted({f"{vendedores[l['cod']]} = {l['loja']}" for l in linhas})))
     except Exception as e:
-        print(f"⚠️ Não li as lojas dos vendedores ({type(e).__name__}); sigo sem")
+        print(f"⚠️ Não li as lojas dos vendedores ({type(e).__name__} {str(e)[:80]}); sigo sem")
 
 
 # ------------------------------- Etapa 2: compras e orçamentos -------------------------------
