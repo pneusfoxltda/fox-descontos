@@ -225,7 +225,7 @@ def montar(abertas: list, oss: list, cad: dict, ini: date, cont: dict, eh_atacad
                 out[cot] = {"cotacao": cot, "loja_cod": loja, "loja": LOJAS_VAREJO[loja], "dia": dia.isoformat(),
                             "vendedor": str(com.get("nomevendedor") or "").strip()[:80] or None,
                             "operador": str(com.get("nomeoperador") or "").strip()[:80] or None,
-                            "valor_cotacao": None, "pneus": 0, "itens": zer, "situacao": "sem_pneu",
+                            "valor_cotacao": round(float(o.get("valortotalorcamento") or 0), 2), "pneus": 0, "itens": zer, "situacao": "sem_pneu",
                             "os": str(o.get("idorcamento") or "") or None, "dia_venda": None, "valor_venda": None,
                             "tipo_preco": str(com.get("tipopreco") or ""), "atualizado_em": agora}
             else:

@@ -75,6 +75,10 @@ def t_os_sem_pneu():
     cont = {"fora_atacado": 0, "fora_tipo_preco": 0, "sem_pneu": 0}
     out = cc.montar([], os_, cad, date(2026, 12, 1), cont, lambda n, c: False)
     assert out["50"]["situacao"] == "sem_pneu" and out["50"]["os"] == "900" and out["50"]["pneus"] == 0
+    # colunas obrigatórias no banco (SQL 68: not null): nada pode ir vazio
+    for l in out.values():
+        for k in ("cotacao", "loja_cod", "loja", "dia", "valor_cotacao", "pneus", "itens", "situacao"):
+            assert l[k] is not None, (k, l)
     assert [(i["m"], i["b"], i["q"]) for i in out["50"]["itens"]] == [("175/75R14", "XBRI", 0)]
     assert out["51"]["situacao"] == "venda" and [i["b"] for i in out["51"]["itens"]] == ["MIRAGE"]
 
