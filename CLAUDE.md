@@ -828,6 +828,21 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Só pneus de carro (famílias 30/32/33/34/36, grupo pelo `/api/Itens` `codigoGrupoDeItens`, lido 1x por dia em `.cache`). Medida e segmento pelo nome
   do produto (`medida_segmento`); na O.S. valem os pneus da O.S. SQL **`68_conversao_cotacoes.sql`** (tabela `conversao_cotacoes`, só o admin e
   `ve_todas_ligacoes()` leem). 1º teste sem gravar (13/10 a 14/12/2026): 35.902 cotações com pneu de carro, 7.166 viraram O.S./venda (~20%).
+  **Filtro por marca e código** (TI, 16/12/2026: 71081 FUZION e 71828 DAYTON, os dois 175/70R14 LISO no mesmo grupo "Bridgestone PS 14",
+  apareciam somados): cada item de `itens` ganhou `b` (marca do `/api/Itens`) e `c` (código do item); o cadastro guardado passou a
+  `.cache/conversao_itens2.json` ({código: {g, b}}). Na tela, linhas **Marca** (chips) e **Código** (digita, vários com vírgula) e o quadro
+  **🏷️ Por marca**; escolher marca ou código põe o Grupo em "Todos". Cotação gravada antes (sem `c`) fica fora do filtro até a releitura
+  completa (aviso amarelo). A contagem continua 1 por cotação. Sem SQL novo (itens é jsonb).
+  **Item com quantidade 0 não conta** (TI, 16/12/2026: O.S. 105836 de PARINTINS apareceu como venda do FUZION 71081; a nota 398580 tem o MIRAGE
+  69196): o produto tirado da cotação/O.S. continua na lista da API com quantidade 0; `itens_de` agora pula `quantidade <= 0`.
+  **Regra da venda** (TI, 17/12/2026): cotação que virou venda conta só o pneu vendido (as outras medidas/marcas da cotação deixam de existir,
+  nem cotação nem pendência). O.S. que ficou SEM pneu (todos com quantidade 0) = situação **`sem_pneu`** ("Virou O.S. sem o pneu"): conta como
+  criada e não fechada nas medidas cotadas (`itens_de(..., zerados=True)`). Diag (diag-api-varejo parte 83, 16/10–17/12): 170 vendas tinham pneu
+  com quantidade 0 contado errado; 38 não levaram pneu nenhum.
+  **⬇ Exportar para Excel** (TI, 16/12/2026; botão cinza escuro com a seta verde, acima dos cartões): SheetJS 0.18.5 (Apache 2.0) copiado em
+  `public/vendor/xlsx.mini.min.js`, carregado só no clique (`exportar`, usa `ULT` guardado no `desenhar`). Abas: Filtros e resumo · Por medida ·
+  Por marca · Por loja · Por dia · Cotações (uma por linha: loja, dia, vendedor, situação, O.S., dia da venda, valor, pneus, medidas, segmentos,
+  marcas, códigos). Segue os filtros da tela. Nada de cliente.
   Testes: `python tests/test_conversao_cotacoes.py`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
