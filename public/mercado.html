@@ -141,6 +141,8 @@ details.como li{margin:4px 0 4px 18px}
         <ul>
           <li><b>Cotação criada</b>: cada cotação conta <b>1</b> (é um cliente), não importa quantos pneus, opções ou medidas ela tenha. No BI "Itens Cotações Pneus Kaio" cada produto contava, por isso lá o aproveitamento passava de 100%.</li>
           <li><b>Por medida</b>: a cotação conta 1 vez em cada medida que tem (ex.: uma cotação com 175/70R14 e 175/75R14 aparece nas duas linhas, e 1 vez só no total).</li>
+          <li><b>Cotação que virou venda</b>: vale só o pneu que o cliente levou (medida, marca e código da O.S.). As outras medidas e marcas daquela cotação deixam de contar (nem cotação, nem pendência). O pneu que foi tirado da O.S. (fica no Movere com quantidade 0) não conta.</li>
+          <li><b>Virou O.S. sem o pneu</b>: o cliente foi à loja mas não levou pneu (ex.: só alinhamento). A cotação conta como criada e <b>não fechada</b>, nas medidas que ele cotou.</li>
           <li><b>Virou venda</b>: a cotação virou O.S. no Movere (O.S. aberta ou já com nota; mesma regra do funil). <b>Pendente</b>: a cotação ainda está aberta. As duas continuam contando nas cotações criadas.</li>
           <li><b>Conversão</b> = viraram venda ÷ cotações criadas, por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.</li>
           <li><b>🧾 Vendidos no período</b> (em verde): vendas com nota feitas no período, pela <b>data da venda</b>, como o BI. Entra também a venda de cotação feita antes do período (ex.: cotou em 30/11 e comprou em 01/12 conta em dezembro). Já "Viraram venda" e a conversão contam pela data da cotação. O robô guarda as cotações dos últimos 62 dias: venda de cotação mais antiga que isso não aparece aqui.</li>
@@ -381,7 +383,7 @@ function desenhar() {
   $("kpis").innerHTML = `
     <div class="kpi"><small>Cotações criadas</small><b>${num(t.n)}</b><span>cada cotação conta 1 (por cliente)</span></div>
     <div class="kpi ok"><small>Viraram O.S. / venda</small><b>${num(t.v)}</b><span>${brl(t.valor)} vendidos</span></div>
-    <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>cotação ainda aberta</span></div>
+    <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>não virou venda de pneu</span></div>
     <div class="kpi"><small>Conversão</small><b><span class="pc ${classe(p)}" style="font-size:22px">${p.toFixed(1).replace(".", ",")}%</span></b><span>viraram venda ÷ cotações criadas</span></div>
     <div class="kpi vend"><small>🧾 Vendidos no período</small><b>${num(vp.length)}</b><span>pela data da venda (nota) · ${num(vp.filter(c => c.dia < F.de).length)} de cotações de antes do período</span></div>
     <div class="kpi"><small>Medidas cotadas</small><b>${num(medidas)}</b><span>em cada cotação, cada medida diferente conta 1</span></div>`;
@@ -456,7 +458,7 @@ function carregarXLSX() {
     document.head.appendChild(sc);
   });
 }
-const SITUACAO = {pendente: "Pendente (cotação aberta)", os: "Virou O.S. (aberta)", venda: "Venda com nota"};
+const SITUACAO = {pendente: "Pendente (cotação aberta)", os: "Virou O.S. (aberta)", venda: "Venda com nota", sem_pneu: "Virou O.S. sem o pneu (não comprou o pneu)"};
 const dataXL = s => s ? new Date(s + "T12:00:00") : "";
 const pctXL = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
 function linhaConv(c) { return [c.n, c.v, c.p, pctXL(c.v, c.n), Math.round(c.valor * 100) / 100]; }
