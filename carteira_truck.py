@@ -304,7 +304,7 @@ def _cod_cliente(bloco: dict):
     return int(v) if v.isdigit() else None
 
 
-def compra_de(x: dict, carteira: set):
+def compra_de(x: dict, carteira: set, nomes: dict = None):
     """Nota da API → linha de carteira_truck_compras (só VENDA, não cancelada, de cliente da carteira)."""
     nf = x.get("NF") or x.get("nf") or x
     if ma.tipo_nota(nf) != "venda":
@@ -325,7 +325,8 @@ def compra_de(x: dict, carteira: set):
         desc = str(p.get("descricao") or "").strip()[:120]
         itens.append({"c": str(p.get("codigo") or ""), "d": desc, "m": medida(desc), "q": q,
                       "t": round(numero(p.get("valortotalitem")) or 0, 2)})
-    return {"loja": str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or ""), "nota": numero_nf, "cod_cliente": cod,
+    loja = str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or "")
+    return {"loja": loja, "loja_nome": (nomes or {}).get(loja) or loja, "nota": numero_nf, "cod_cliente": cod,
             "dia": dia.isoformat(), "valor": round(numero(nf.get("valortotalnota")) or numero(cm.get("valortotalnota")) or 0, 2),
             "itens": itens}
 
@@ -375,12 +376,12 @@ def por_marca(sb: Supa, orcs: list):
                 i["b"] = marcas[i["c"]]
 
 
-def ler_compras(cli, tok, sb: Supa, carteira: set, lojas: list, ini: date, fim: date) -> int:
+def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date) -> int:
     t0 = time.time()
-    brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=lojas, dias_por_parte=3, trabalhadores=8)
+    brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=list(nomes), dias_por_parte=3, trabalhadores=8)
     linhas = {}
     for x in brutas:
-        ln = compra_de(x, carteira)
+        ln = compra_de(x, carteira, nomes)
         if ln:
             linhas[(ln["loja"], ln["nota"])] = ln
     sb.upsert("carteira_truck_compras", list(linhas.values()), "loja,nota")
@@ -389,17 +390,17 @@ def ler_compras(cli, tok, sb: Supa, carteira: set, lojas: list, ini: date, fim: 
     return len(linhas)
 
 
-def compras(cli, tok, sb: Supa, carteira: set, lojas: list, hoje: date, minutos: float) -> bool:
+def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
     """Últimos dias em toda rodada + 1 mês para trás por rodada (até 12 meses). Devolve True quando os 12 meses já foram lidos."""
     est = sb.estado("compras") or {}
     recente = date.fromisoformat(est["ate"]) - timedelta(days=2) if est.get("ate") else hoje - timedelta(days=3)
-    ler_compras(cli, tok, sb, carteira, lojas, max(recente, hoje - timedelta(days=10)), hoje)
+    ler_compras(cli, tok, sb, carteira, nomes, max(recente, hoje - timedelta(days=10)), hoje)
     alvo = date(hoje.year - 1, hoje.month, 1)
     desde = date.fromisoformat(est["desde"]) if est.get("desde") else hoje - timedelta(days=3)
     t0 = time.time()
     while desde > alvo and time.time() - t0 < minutos * 60:
         ini = max(alvo, (desde - timedelta(days=1)).replace(day=1))
-        ler_compras(cli, tok, sb, carteira, lojas, ini, desde - timedelta(days=1))
+        ler_compras(cli, tok, sb, carteira, nomes, ini, desde - timedelta(days=1))
         desde = ini
         sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
     sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
@@ -462,7 +463,7 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
     print(f"🏬 {len(lojas)} lojas · {len(carteira)} clientes na carteira")
     doze = False
     try:
-        doze = compras(cli, tok, sb, carteira, lojas, hoje, minutos)
+        doze = compras(cli, tok, sb, carteira, nomes, hoje, minutos)
     except Exception as e:
         print(f"⚠️ Compras: {type(e).__name__}; continuo na próxima rodada")
     try:

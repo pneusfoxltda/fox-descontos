@@ -6,12 +6,15 @@
 create table if not exists public.carteira_truck_compras (
   loja        text not null,
   nota        text not null,
+  loja_nome   text,
   cod_cliente bigint not null,
   dia         date not null,
   valor       numeric,
   itens       jsonb,
   primary key (loja, nota)
 );
+alter table public.carteira_truck_compras add column if not exists loja_nome text;
+create index if not exists carteira_truck_compras_dia_idx on public.carteira_truck_compras (dia);
 create index if not exists carteira_truck_compras_cli_idx on public.carteira_truck_compras (cod_cliente, dia);
 
 -- Orçamentos (cotações) dos clientes da carteira, de qualquer loja. situacao: aberto (não virou O.S.) | fechado
@@ -31,6 +34,7 @@ create table if not exists public.carteira_truck_orcamentos (
   atualizado_em timestamptz not null default now()
 );
 create index if not exists carteira_truck_orc_cli_idx on public.carteira_truck_orcamentos (cod_cliente, dia);
+create index if not exists carteira_truck_orc_dia_idx on public.carteira_truck_orcamentos (dia);
 
 alter table public.carteira_truck_compras enable row level security;
 alter table public.carteira_truck_orcamentos enable row level security;

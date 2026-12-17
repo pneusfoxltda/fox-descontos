@@ -55,8 +55,8 @@ def t_compra():
                  "Produtos": [{"codigo": "1", "descricao": "PNEU 295/80R22.5", "quantidade": "2", "valortotalitem": "3000",
                                "custocompra": "999"},
                               {"codigo": "2", "descricao": "TIRADO", "quantidade": "0", "valortotalitem": "0"}]}, "_loja": "9"}
-    ln = ct.compra_de(nf, {200240})
-    assert ln["nota"] == "5501" and ln["loja"] == "9" and ln["valor"] == 3200.5 and ln["dia"] == "2026-12-10"
+    ln = ct.compra_de(nf, {200240}, {"9": "RECAP-PVH"})
+    assert ln["nota"] == "5501" and ln["loja"] == "9" and ln["loja_nome"] == "RECAP-PVH" and ln["valor"] == 3200.5 and ln["dia"] == "2026-12-10"
     assert ln["itens"] == [{"c": "1", "d": "PNEU 295/80R22.5", "m": "295/80R22.5", "q": 2.0, "t": 3000.0}]   # sem custo
     assert ct.compra_de(nf, {1}) is None                                      # não é da carteira
     nf["NF"]["Cancelamento"] = {"dtacancelamento": "2026-12-11"}

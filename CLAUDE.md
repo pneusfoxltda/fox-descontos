@@ -872,10 +872,24 @@ vendas para o televendas; `apps-script/` tem o do painel).
   carteira ÷ dias úteis do mês (seg–sex; feriado conta), os há mais tempo sem contato primeiro; fora quem já recebeu ou foi trabalhado neste mês e
   o agendado para frente; status volta a Pendente e o histórico ganha "📥 Entrou na lista de DD/MM/AAAA". Registro público só com contagens.
   Testes: `python tests/test_carteira_truck.py`. A API não traz o **potencial** (coluna em branco até o TI mostrar onde fica na rotina 43).
-- **Etapa 2 (combinada, ainda não feita)**: última compra e Cont. (NotasFiscaisEmitidas pelo código do cliente), orçamento não fechado (último, de
-  qualquer loja) e a imagem do orçamento como foi enviado, 🛞 por medida (quem comprava a medida e parou), tela que trava o vendedor até dar o
-  retorno dos agendados de ontem (Comprou / Fechou em outro local / Não compareceu / Mudou a data + anotação), Dashboard do admin, cliente com
-  orçamento fora da distribuição não entra na roleta do dia. **Prévia** com dados inventados: `/carteira-truck-previa.html`.
+- **Etapa 2** (TI, 17/12/2026; SQL **`70_carteira_truck_etapa2.sql`**, rodar depois do 69): o robô (só depois da 1ª leitura completa do cadastro)
+  lê as **compras** (NotasFiscaisEmitidas de TODAS as lojas, só VENDA não cancelada, pelo `NF.Cliente.idclifor`; `carteira_truck_compras`, itens com
+  código, descrição, medida, qtd. e total; em toda rodada os últimos dias e 1 mês para trás por rodada até 12 meses, estado `compras`) e os
+  **orçamentos** (ConsultaOrcamentos status 5 = cotação aberta, TODAS as lojas, `cliente.idclifor`; `carteira_truck_orcamentos`; 1x por dia os
+  últimos 90 dias e o que sumiu vira "fechado"; nas outras rodadas 2 dias + O.S. novas com `idcotacao`; marca pelo código em `precos_estoque`;
+  **custo nunca guardado**; a cotação aberta NÃO traz condição de pagamento nem parcelas: a imagem mostra "não informada na cotação").
+  `carteira_truck_recalcular` (só a chave de serviço): última compra, **Cont.** (meses sem compra; sem compra em 12 meses = 12), orçamento não
+  fechado (o último aberto, qualquer loja), orçamento/compra do mês = movimentação (sai da roleta) e "Comprou" se comprou depois de entrar na lista.
+  Tela: histórico junta movimentações + 🛒 compras + 🧾 orçamentos, com "🧾 Orçamentos deste mês" e os produtos em cima; clicar no orçamento
+  (no histórico ou no valor da coluna) abre a **imagem do orçamento** (canvas: logo, loja, nº, cliente, vendedor, itens com preço unit., desconto,
+  total, valor total de mercadorias, VALOR TOTAL DO ORÇAMENTO; "⬇ Baixar imagem"). **🛞 Medidas** (`carteira_truck_medidas` /
+  `carteira_truck_por_medida`, só medidas de caminhão): quem comprou a medida em 12 meses e parou há 60+ dias, com WhatsApp pronto.
+  **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
+  Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
+  **📊 Dashboard** (só o admin): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
+  **Potencial (Pot.)**: a "Classificação de Potencial" P/M/G/AT da rotina 43 **não vem na API** (`/api/Clientes`); a coluna fica em branco.
+  **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
+  inventados: `/carteira-truck-previa.html`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
