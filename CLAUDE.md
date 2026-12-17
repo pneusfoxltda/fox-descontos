@@ -18,6 +18,7 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | App de descontos | https://fox-descontos.vercel.app/ e `/descontos` | `src/App.jsx` (React + Vite), `src/supabase.js` |
 | Cadastrar desconto | `/cadastrardescontos.html` | `public/cadastrardescontos.html` |
 | Consulta (pública p/ lojas) | `/consulta.html` | `public/consulta.html` |
+| Carteira Ativa Truck | `/carteira-truck` | `public/carteira-truck.html`, robô `carteira_truck.py` |
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
@@ -844,6 +845,51 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Por marca · Por loja · Por dia · Cotações (uma por linha: loja, dia, vendedor, situação, O.S., dia da venda, valor, pneus, medidas, segmentos,
   marcas, códigos). Segue os filtros da tela. Nada de cliente.
   Testes: `python tests/test_conversao_cotacoes.py`.
+
+## 🚛 Carteira Ativa Truck — branch `carteira-truck`
+
+- Pedido do TI (17/12/2026): página **`/carteira-truck`** (`public/carteira-truck.html`, rewrite no `middleware.js`, bloco "Carteira Ativa Truck"
+  no FOXNET; pede login). Ideia das Ligações das lojas, sistema novo. **Carteira = clientes com um dos 17 vendedores do Truck no "Vendedor 1"**
+  (rotina 43 → Complementares; na API `/api/Clientes` = `vendedorResponsavel`). Os 17 (prints do TI, a Rafaela NÃO entra) estão em
+  `carteira_truck_vendedores` (SQL 69). A rotina 718 (Carteira de Clientes) não existe na API e não faz falta.
+- **Quem vê**: vendedor do Truck (`perfis.cod_movere` = código dele no Movere) só os clientes dele · **gerente do Truck** (`'gerente_truck'` em
+  `perfis.funcoes`; a **Bel**, Belizia, não é vendedora) e admin: tudo, com filtro por vendedor e coluna Vendedor · Loja. Acessos no **/admin →
+  "🚛 Carteira Ativa Truck: acessos"** (e-mail de cada vendedor → Criar acesso, senha inicial = e-mail; quem já tem login só é ligado; "Dar acesso
+  de gerente"). Mudança só por `carteira_truck_marcar(cod, status, agendado, anotação)`, que grava no histórico.
+- Colunas: Cód. · Cliente (fantasia, razão social, **💳 Limite disponível** em vermelho embaixo, 📝 última anotação) · Pot. · Celular · Cont. (meses
+  sem compra, meta 0) · Cidade · Status · Orçamento não fechado · ações (📞, **WhatsApp** com mensagem pronta pelo status e gatilhos mentais,
+  editável antes de abrir; **WhatsApp + 📍** abre a escolha da loja: as 2 **Recapagem e Truck Center** (Porto Velho: Rua da Beira, 9400, Aeroclube;
+  Vilhena: Av. Marechal Rondon, 7940, Setor Industrial) primeiro, depois as outras lojas; ✏️ anotação; 📜 histórico). Status: Pendente de contato
+  (quem entra na lista) · Orçamento enviado · Cliente não tem interesse agora · Aguardando retorno do WhatsApp · Retornar depois · Não consegui
+  contato · Agendou (exige a data) · Comprou. Dia da lista: os 5 últimos dias de distribuição, "Os 5 dias" e "Toda a carteira".
+  **Só pisca o agendado do dia** (no topo até o vendedor dar o retorno; atrasado também); quem entrou hoje e ninguém mexeu: fundo amarelo fixo.
+  Clicar no nome = **histórico** (filtro pelas datas com movimentação); com uma data escolhida, **só a gerente/admin** vê o "📋 Resumo do dia"
+  (o que foi feito e o que deixou de ser feito).
+- Robô **`carteira_truck.py`** (workflow `carteira-truck.yml`, de hora em hora seg–sáb + à mão): a API entrega ~10 clientes/s e não filtra por
+  vendedor, então lê o cadastro inteiro (`somenteModificados=false`; sem ele a API só devolve os alterados) **em partes de 45 min**, continuando da
+  página guardada em `carteira_truck_estado`; na 1ª leitura o workflow se chama de novo até terminar. Depois recomeça (pega Vendedor 1 que mudou:
+  histórico "Vendedor 1 mudou" / "Saiu da carteira"). **Distribuição** (seg–sex, 1x por dia, só depois da 1ª leitura completa): cada vendedor recebe
+  carteira ÷ dias úteis do mês (seg–sex; feriado conta), os há mais tempo sem contato primeiro; fora quem já recebeu ou foi trabalhado neste mês e
+  o agendado para frente; status volta a Pendente e o histórico ganha "📥 Entrou na lista de DD/MM/AAAA". Registro público só com contagens.
+  Testes: `python tests/test_carteira_truck.py`. A API não traz o **potencial** (coluna em branco até o TI mostrar onde fica na rotina 43).
+- **Etapa 2** (TI, 17/12/2026; SQL **`70_carteira_truck_etapa2.sql`**, rodar depois do 69): o robô (só depois da 1ª leitura completa do cadastro)
+  lê as **compras** (NotasFiscaisEmitidas de TODAS as lojas, só VENDA não cancelada, pelo `NF.Cliente.idclifor`; `carteira_truck_compras`, itens com
+  código, descrição, medida, qtd. e total; em toda rodada os últimos dias e 1 mês para trás por rodada até 12 meses, estado `compras`) e os
+  **orçamentos** (ConsultaOrcamentos status 5 = cotação aberta, TODAS as lojas, `cliente.idclifor`; `carteira_truck_orcamentos`; 1x por dia os
+  últimos 90 dias e o que sumiu vira "fechado"; nas outras rodadas 2 dias + O.S. novas com `idcotacao`; marca pelo código em `precos_estoque`;
+  **custo nunca guardado**; a cotação aberta NÃO traz condição de pagamento nem parcelas: a imagem mostra "não informada na cotação").
+  `carteira_truck_recalcular` (só a chave de serviço): última compra, **Cont.** (meses sem compra; sem compra em 12 meses = 12), orçamento não
+  fechado (o último aberto, qualquer loja), orçamento/compra do mês = movimentação (sai da roleta) e "Comprou" se comprou depois de entrar na lista.
+  Tela: histórico junta movimentações + 🛒 compras + 🧾 orçamentos, com "🧾 Orçamentos deste mês" e os produtos em cima; clicar no orçamento
+  (no histórico ou no valor da coluna) abre a **imagem do orçamento** (canvas: logo, loja, nº, cliente, vendedor, itens com preço unit., desconto,
+  total, valor total de mercadorias, VALOR TOTAL DO ORÇAMENTO; "⬇ Baixar imagem"). **🛞 Medidas** (`carteira_truck_medidas` /
+  `carteira_truck_por_medida`, só medidas de caminhão): quem comprou a medida em 12 meses e parou há 60+ dias, com WhatsApp pronto.
+  **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
+  Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
+  **📊 Dashboard** (só o admin): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
+  **Potencial (Pot.)**: a "Classificação de Potencial" P/M/G/AT da rotina 43 **não vem na API** (`/api/Clientes`); a coluna fica em branco.
+  **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
+  inventados: `/carteira-truck-previa.html`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 

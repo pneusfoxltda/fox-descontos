@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PRÉVIA · Carteira Ativa Truck</title>
+<style>
+:root{--bg:#0f1115;--s1:#171a21;--s2:#1f232c;--bd:#2c313c;--tx:#e8eaf0;--tx2:#9aa1ae;--ac:#e31b23;--am:#f5b301;--vd:#22c55e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 Segoe UI,Arial,sans-serif}
+.demo{background:#3b2f00;color:#ffe08a;padding:8px 14px;font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.demo b{margin-right:6px}.demo button{background:#5a4700;color:#ffe08a;border:1px solid #806600;border-radius:6px;padding:4px 9px;cursor:pointer}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--s1);border-bottom:1px solid var(--bd)}
+header img{width:38px}header h1{font-size:20px;margin:0}header .sp{flex:1}
+.chip{background:var(--s2);border:1px solid var(--bd);border-radius:20px;padding:6px 12px;cursor:pointer;color:var(--tx)}
+.chip.on{background:var(--ac);border-color:var(--ac)}
+.pneu{background:var(--s2);border:1px solid var(--bd);border-radius:50%;width:44px;height:44px;font-size:22px;cursor:pointer}
+.wrap{padding:14px 18px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.dias .chip small{color:var(--tx2);margin-left:4px}.dias .chip.on small{color:#fff}
+.abas .chip b{background:#0006;border-radius:10px;padding:0 7px;margin-left:5px}
+input.busca{background:var(--s2);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:8px 12px;min-width:260px}
+select{background:var(--s2);border:1px solid var(--bd);color:var(--tx);border-radius:6px;padding:6px}
+table{width:100%;border-collapse:collapse;background:var(--s1);border-radius:10px;overflow:hidden}
+th{background:var(--s2);color:var(--tx2);font-weight:600;text-align:left;padding:9px 8px;font-size:12.5px;white-space:nowrap}
+td{padding:9px 8px;border-top:1px solid var(--bd);vertical-align:top}
+td.n{text-align:center}.cli{font-weight:600;cursor:pointer}.cli:hover{text-decoration:underline}
+.lim{color:#ff5a5f;font-size:12.5px;font-weight:600;margin-top:2px}
+.sub{color:var(--tx2);font-size:12px}
+.cont{display:inline-block;min-width:30px;border-radius:12px;padding:2px 8px;font-weight:700;text-align:center}
+.c0{background:#14532d;color:#86efac}.c1{background:#713f12;color:#fde68a}.c2{background:#7c2d12;color:#fdba74}.c3{background:#7f1d1d;color:#fca5a5}
+.orc{color:#93c5fd;cursor:pointer;font-weight:600}.orc:hover{text-decoration:underline}
+.bt{background:var(--s2);border:1px solid var(--bd);color:var(--tx);border-radius:6px;padding:5px 9px;cursor:pointer}
+.wa{background:#128c4a;border-color:#128c4a}
+@keyframes pv{0%,100%{background:#7f1d1d66}50%{background:transparent}}
+@keyframes pa{0%,100%{background:#78350f55}50%{background:transparent}}
+tr.agHoje td{animation:pv 1.2s infinite}tr.semMov td{background:#78350f33}
+.tag{font-size:11.5px;border-radius:5px;padding:1px 6px;margin-left:6px}
+.tag.ag{background:var(--ac)}.tag.am{background:var(--am);color:#000}
+.col-loja{display:none}body.gerente .col-loja{display:table-cell}
+.fundo{position:fixed;inset:0;background:#000a;display:none;align-items:flex-start;justify-content:center;padding:30px 10px;overflow:auto;z-index:9}
+.fundo.on{display:flex}.jan{background:var(--s1);border:1px solid var(--bd);border-radius:12px;width:min(820px,100%);padding:18px 20px;position:relative}
+.jan h2{margin:0 0 12px;font-size:18px}.x{position:absolute;right:14px;top:10px;font-size:22px;cursor:pointer;color:var(--tx2)}
+.tl{border-left:3px solid var(--bd);margin-left:8px;padding-left:16px}
+.ev{position:relative;margin-bottom:14px}.ev:before{content:"";position:absolute;left:-23px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--ac)}
+.ev .d{color:var(--tx2);font-size:12px}.ev .t{font-weight:600}.ev .o{background:var(--s2);border-radius:8px;padding:6px 10px;margin-top:4px}
+.orcimg{background:#fff;color:#111;border-radius:6px;padding:14px;font-size:12.5px}
+.orcimg .cab{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:8px}
+.orcimg table{background:#fff}.orcimg th{background:#eee;color:#111}.orcimg td{border-top:1px solid #ddd}
+.orcimg .tot{text-align:right;font-weight:700}.orcimg .grande{font-size:20px;text-align:right;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:12px}.kpi b{font-size:24px;display:block}
+.barra{height:8px;background:var(--s2);border-radius:4px;overflow:hidden}.barra i{display:block;height:100%;background:var(--vd)}
+.opcoes button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;font-size:14px}
+textarea{width:100%;background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;min-height:60px}
+.aviso{background:#7f1d1d;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.oculto{display:none}
+.wab{display:inline-flex;align-items:center;gap:5px;background:#25D366;color:#fff;border:0;border-radius:18px;padding:6px 12px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px #25d36655}
+.wab:hover{filter:brightness(1.08)}.wab svg{width:16px;height:16px}
+.wapin{display:inline-flex;align-items:center;gap:2px;background:#fff;border:2px solid #25D366;border-radius:18px;padding:4px 9px;cursor:pointer}
+.wapin .ico-wa{color:#25D366;width:15px;height:15px}.wapin .ico-pin{width:15px;height:15px}
+.tel{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--s2);border:1px solid var(--bd);cursor:pointer}
+.lojas button{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:6px 0;padding:10px 12px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);cursor:pointer;text-align:left}
+.lojas button:hover{border-color:#25D366}.lojas button small{color:var(--tx2)}.lojas .rec{border-color:#25D36688;background:#0f2a1a}
+.lojas h4{margin:12px 0 4px;color:var(--tx2);font-weight:600;font-size:12.5px}
+.msg{white-space:pre-wrap;background:#0b3d2b;border-radius:10px 10px 10px 2px;padding:10px 12px;margin:8px 0;max-width:560px}
+</style></head>
+<body>
+<div class="demo"><b>PRÉVIA COM DADOS INVENTADOS.</b> Ver como:
+ <button onclick="papel('vendedor')">👤 Vendedor</button><button onclick="papel('gerente')">🏪 Gerente</button><button onclick="papel('admin')">🛠️ Admin (Dashboard)</button>
+ · Abrir: <button onclick="abrir('j-bloqueio')">🔒 Feedback do dia anterior</button><button onclick="abrir('j-medidas')">🛞 Medidas</button><button onclick="escolherLoja(0)">📍 Escolher loja</button><button onclick="whats(2)">💬 Mensagem</button></div>
+
+<header><img src="/logo-fox.png" alt=""><h1>Carteira Ativa Truck</h1>
+ <span class="sub" id="quem">Jerilee · 298 clientes na carteira</span><span class="sp"></span>
+ <button class="chip" id="bt-dash" style="display:none" onclick="verDash()">📊 Dashboard</button>
+ <button class="pneu" title="Clientes por medida de pneu" onclick="abrir('j-medidas')">🛞</button></header>
+
+<div class="wrap" id="lista">
+ <div class="linha dias"><span class="sub">Dia da distribuição:</span>
+  <span class="chip">11/12 <small>16</small></span><span class="chip">12/12 <small>16</small></span><span class="chip">15/12 <small>16</small></span><span class="chip">16/12 <small>16</small></span><span class="chip on">Hoje 17/12 <small>16</small></span><span class="chip">Os 5 dias</span></div>
+ <div class="linha abas">
+  <span class="chip on">Pendente de contato <b>9</b></span><span class="chip">📅 Agendou <b>3</b></span><span class="chip">Orçamento enviado <b>2</b></span><span class="chip">Aguardando WhatsApp <b>1</b></span><span class="chip">Retornar depois <b>1</b></span><span class="chip">Comprou <b>1</b></span><span class="chip">Todos <b>16</b></span>
+  <span style="flex:1"></span><input class="busca" placeholder="🔎 Buscar cliente, código, cidade…"></div>
+ <table><thead><tr><th>Cód.</th><th>Cliente</th><th>Pot.</th><th>Celular</th><th>Cont.</th><th>Cidade</th><th>Status</th><th>Orçamento não fechado</th><th class="col-loja">Loja</th><th></th></tr></thead>
+ <tbody id="tb"></tbody></table>
+ <p class="sub">🔴 piscando vermelho = agendado para hoje sem retorno · 🟡 fundo amarelo (sem piscar) = distribuído hoje e ninguém mexeu ainda · Cont. = meses sem compra (meta: 0)</p>
+</div>
+
+<div class="wrap oculto" id="dash">
+ <div class="linha"><button class="chip" onclick="verLista()">← Voltar para a lista</button><span class="chip on">Hoje</span><span class="chip">Esta semana</span><span class="chip">Este mês</span></div>
+ <div class="kpis">
+  <div class="kpi">Distribuídos hoje<b>272</b><span class="sub">17 vendedores · 5% da carteira (÷ 21 dias úteis)</span></div>
+  <div class="kpi">Trabalhados<b>181</b><span class="sub">66,5% · ritmo esperado agora 55%</span></div>
+  <div class="kpi">🟡 Sem movimentação<b>91</b><span class="sub">distribuídos e ninguém mexeu</span></div>
+  <div class="kpi">Orçamentos enviados<b>38</b><span class="sub">R$ 412.600,00</span></div>
+  <div class="kpi">Comprou<b>12</b><span class="sub">R$ 98.320,00</span></div>
+  <div class="kpi">Agendados hoje<b>9</b><span class="sub">2 ainda sem retorno</span></div>
+ </div>
+ <table><thead><tr><th>Vendedor</th><th>Carteira</th><th>Recebeu hoje</th><th>Trabalhou</th><th>%</th><th>Sem mexer</th><th>Orç. enviados</th><th>Comprou</th><th>Cont. médio</th></tr></thead><tbody id="tbd"></tbody></table>
+</div>
+
+<!-- HISTÓRICO -->
+<div class="fundo" id="j-hist"><div class="jan"><span class="x" onclick="fechar()">×</span>
+ <h2>📜 Histórico · <span id="h-nome"></span></h2>
+ <div class="linha"><span class="sub">Filtrar por data (só os dias com movimentação):</span><select><option>Todas</option><option>17/12/2026</option><option>15/12/2026</option><option>02/12/2026</option><option>18/11/2026</option></select></div>
+ <div class="tl">
+  <div class="ev"><div class="d">17/12/2026 08:00</div><div class="t">📥 Entrou na lista de 17/12/2026 (distribuição)</div><div class="o">Status: Pendente de contato · Responsável: Jerilee</div></div>
+  <div class="ev"><div class="d">17/12/2026 09:12 · Jerilee</div><div class="t">📞 Status: Orçamento enviado</div><div class="o">Anotação: pediu 6 pneus 295/80R22.5 para a frota, vai decidir sexta.</div></div>
+  <div class="ev"><div class="d">17/12/2026 09:15 · 🤖 Sistema (Movere)</div><div class="t">🧾 <span class="orc" onclick="abrir('j-orc')">Orçamento 976880</span> criado no cadastro do cliente · R$ 14.580,00</div><div class="o">Clique no orçamento para ver a imagem como foi enviada ao cliente.</div></div>
+  <div class="ev"><div class="d">17/12/2026 09:16 · Jerilee</div><div class="t">📅 Agendou para 19/12/2026</div>
+   <div class="o">Retorno do agendamento: <select><option>escolha o que aconteceu…</option><option>✅ Comprou</option><option>🏁 Fechou em outro local</option><option>🚫 Não compareceu</option><option>🔁 Mudou a data</option><option>⏳ Ainda negociando</option></select></div></div>
+  <div class="ev"><div class="d">15/12/2026 · 🤖 Sistema (Movere)</div><div class="t">🧾 Orçamento 975102 (fora do dia da distribuição) · R$ 3.240,00</div></div>
+  <div class="ev"><div class="d">18/11/2026 · 🤖 Sistema (Movere)</div><div class="t">🛒 Última compra: nota 397112 · R$ 21.900,00</div><div class="o">4x 295/80R22.5 · 2x 275/80R22.5</div></div>
+ </div></div></div>
+
+<!-- ORÇAMENTO (imagem) -->
+<div class="fundo" id="j-orc"><div class="jan"><span class="x" onclick="fechar()">×</span><h2>🧾 Orçamento como foi enviado ao cliente</h2>
+ <div class="orcimg"><div class="cab"><img src="/logo-fox.png" style="width:70px"><div><b>FOX PNEUS · ATACADO</b><br>Porto Velho - RO</div><div style="font-size:22px;font-weight:800">Cotação<br>976880</div></div>
+ <p><b>Condição de pagamento:</b> BOLETO 28/56 · <b>Parcelas:</b> 2x de R$ 7.290,00</p>
+ <table><thead><tr><th>Cód.</th><th>Descrição</th><th>Marca</th><th>Qtd.</th><th>Preço unit.</th><th>Desconto</th><th>Total</th></tr></thead><tbody>
+ <tr><td>70111</td><td>295/80R22.5 LISO DIRECIONAL 152/148M</td><td>MARCA A</td><td>4</td><td>2.450,00</td><td>5%</td><td>9.310,00</td></tr>
+ <tr><td>70322</td><td>275/80R22.5 BORRACHUDO TRAÇÃO 149/146L</td><td>MARCA B</td><td>2</td><td>2.775,00</td><td>5%</td><td>5.270,00</td></tr></tbody></table>
+ <p class="tot">Valor total de mercadorias: R$ 14.580,00</p><p class="grande"><b>VALOR TOTAL DO ORÇAMENTO: R$ 14.580,00</b></p></div></div></div>
+
+<!-- MEDIDAS -->
+<div class="fundo" id="j-medidas"><div class="jan"><span class="x" onclick="fechar()">×</span><h2>🛞 Quem comprava esta medida e parou</h2>
+ <div class="linha"><select id="med"><option>295/80R22.5</option><option>275/80R22.5</option><option>215/75R17.5</option><option>1000R20</option></select><span class="sub">clientes da sua carteira que mais compraram esta medida nos últimos 12 meses e estão sem comprar</span></div>
+ <table><thead><tr><th>Cliente</th><th>Pneus comprados (12 meses)</th><th>Última compra desta medida</th><th>Cont.</th><th></th></tr></thead><tbody>
+ <tr><td class="cli">TRANSPORTADORA EXEMPLO LTDA</td><td class="n">48</td><td>12/08/2026</td><td class="n"><span class="cont c3">4</span></td><td><button class="bt">📜 Histórico</button></td></tr>
+ <tr><td class="cli">LOGÍSTICA MODELO EIRELI</td><td class="n">32</td><td>03/09/2026</td><td class="n"><span class="cont c3">3</span></td><td><button class="bt">📜 Histórico</button></td></tr>
+ <tr><td class="cli">AGRO TESTE MADEIRAS</td><td class="n">20</td><td>21/10/2026</td><td class="n"><span class="cont c2">2</span></td><td><button class="bt">📜 Histórico</button></td></tr>
+ </tbody></table></div></div>
+
+<!-- ESCOLHER LOJA -->
+<div class="fundo" id="j-loja"><div class="jan"><span class="x" onclick="fechar()">×</span><h2>📍 Qual endereço mandar?</h2><div class="lojas" id="lojas"></div></div></div>
+<!-- MENSAGEM -->
+<div class="fundo" id="j-msg"><div class="jan"><span class="x" onclick="fechar()">×</span><h2 id="m-tit"></h2><div class="sub" id="m-gat"></div><div class="msg" id="m-txt"></div>
+<p style="text-align:right"><button class="wab" onclick="alert('No sistema de verdade abre o WhatsApp com esta mensagem pronta.')"><svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>Abrir no WhatsApp</button></p></div></div>
+<!-- BLOQUEIO -->
+<div class="fundo" id="j-bloqueio"><div class="jan"><h2>🔒 Antes de continuar: o que aconteceu com os agendados de ontem?</h2>
+ <div class="aviso">Você tinha 2 clientes agendados para 16/12/2026 sem retorno. A lista libera depois de responder os dois.</div>
+ <p><b>TRANSPORTES EXEMPLO LTDA</b> · agendado para 16/12</p>
+ <div class="opcoes"><button class="bt">✅ Comprou</button><button class="bt">🏁 Fechou em outro local</button><button class="bt">🚫 Não compareceu</button><button class="bt">🔁 Mudou a data</button></div>
+ <textarea placeholder="Escreva o que aconteceu (obrigatório). Ex.: achou mais barato, vai voltar em janeiro…"></textarea>
+ <p style="text-align:right"><button class="bt wa" onclick="fechar()">Salvar e ir para o próximo (1 de 2)</button></p></div></div>
+
+<script>
+const ICONE_WA='<svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>', ICONE_PIN='<svg class="ico-pin" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#EF4444" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+const C=[
+ {cod:200240,cli:"COMÉRCIO DE PNEUS EXEMPLO LTDA",pot:"A",cel:"(69) 9••••-1234",cont:0,lim:"R$ 35.000,00",cid:"PORTO VELHO",st:"📅 Agendou",orc:"R$ 14.580,00",loja:"ATACADO",ag:1,ctt:"Carlos",ult:"295/80R22.5",dag:"hoje (17/12)"},
+ {cod:188120,cli:"TRANSPORTES MODELO LTDA",pot:"A",cel:"(69) 9••••-5521",cont:1,lim:"R$ 12.400,00",cid:"ARIQUEMES",st:"Pendente de contato",orc:"",loja:"ATACADO",sm:1,ctt:"Marcos",ult:"275/80R22.5"},
+ {cod:154001,cli:"MADEIREIRA TESTE EIRELI",pot:"B",cel:"(69) 9••••-8810",cont:3,lim:"R$ 0,00",cid:"JI-PARANA",st:"Pendente de contato",orc:"R$ 54.000,00",loja:"ATACADO",sm:1,ctt:"Ana",ult:"1000R20"},
+ {cod:173322,cli:"AGRO EXEMPLO SA",pot:"A",cel:"(69) 9••••-4402",cont:2,lim:"R$ 80.000,00",cid:"VILHENA",st:"Orçamento enviado",orc:"R$ 22.300,00",loja:"ATACADO",ctt:"Paulo",ult:"295/80R22.5"},
+ {cod:199870,cli:"LOGÍSTICA MODELO EIRELI",pot:"C",cel:"(69) 9••••-7731",cont:5,lim:"R$ 5.000,00",cid:"CACOAL",st:"Aguardando retorno do WhatsApp",orc:"",loja:"ATACADO",ctt:"Rita",ult:"215/75R17.5"},
+ {cod:165540,cli:"CONSTRUTORA EXEMPLO LTDA",pot:"B",cel:"(69) 9••••-0098",cont:0,lim:"R$ 20.000,00",cid:"PORTO VELHO",st:"Pendente de contato",orc:"",loja:"ATACADO",sm:1,ctt:"José",ult:"275/80R22.5"}];
+const ST=["Pendente de contato","Orçamento enviado","Cliente não tem interesse agora","Aguardando retorno do WhatsApp","Retornar depois","Não consegui contato","📅 Agendou"];
+function cc(n){return n==0?"c0":n==1?"c1":n==2?"c2":"c3"}
+function desenhar(){tb.innerHTML=C.sort((a,b)=>(b.ag||0)-(a.ag||0)).map((c,i)=>`<tr class="${c.ag?"agHoje":c.sm?"semMov":""}">
+ <td>${c.cod}</td><td><div class="cli" onclick="hist('${c.cli}')">${c.cli}${c.ag?'<span class="tag ag">📅 agendado hoje</span>':''}${c.sm?'<span class="tag am">sem movimentação</span>':''}</div>
+ <div class="lim">💳 Limite disponível ${c.lim}</div></td><td class="n">${c.pot}</td><td>${c.cel}</td>
+ <td class="n"><span class="cont ${cc(c.cont)}">${c.cont}</span></td><td>${c.cid}</td>
+ <td><select>${ST.map(s=>`<option ${s==c.st?"selected":""}>${s}</option>`).join("")}</select></td>
+ <td>${c.orc?`<span class="orc" onclick="abrir('j-orc')">${c.orc}</span>`:""}</td><td class="col-loja">${c.loja}</td>
+ <td style="white-space:nowrap"><span class="tel" title="Ligar">📞</span> <button class="wab" onclick="whats(${i})" title="Mensagem pronta para o status">${ICONE_WA}WhatsApp</button> <button class="wapin" onclick="escolherLoja(${i})" title="Mandar o endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button> <button class="bt" onclick="hist('${c.cli}')" title="Histórico">📜</button></td></tr>`).join("")}
+const V=[["Jerilee",298,15,15],["Wagner",280,14,6],["Francimar",265,13,9],["Igor",240,12,4]];
+tbd.innerHTML=V.map(v=>{const p=Math.round(v[3]/v[2]*100);return`<tr><td>${v[0]}</td><td class="n">${v[1]}</td><td class="n">${v[2]}</td><td class="n">${v[3]}</td><td><div class="barra"><i style="width:${p}%"></i></div>${p}%</td><td class="n">${v[2]-v[3]}</td><td class="n">${Math.round(v[3]/3)}</td><td class="n">${Math.round(v[3]/6)}</td><td class="n">1,4</td></tr>`}).join("");
+const RECAP=[["Fox Recapagem e Truck Center Porto Velho","Rua da Beira, 9400, Aeroclube","https://maps.app.goo.gl/BkiWbpiFVuiFEZnr5"],
+ ["Fox Recapagem e Truck Center Vilhena","Av. Marechal Rondon, 7940, Setor Industrial","https://maps.app.goo.gl/uwZwNpTXMBtDNRLTA"]];
+const OUTRAS=[["Fox Pneus Matriz (Porto Velho)","Av. Governador Jorge Teixeira, nº 1159 - Nossa Senhora das Graças","https://maps.app.goo.gl/Ek8KiUkPxqitmFr48"],
+ ["Fox Centro Automotivo Porto Velho","Av. Nações Unidas, 805, Nossa senhora das graças","https://maps.app.goo.gl/dkHsGbNuZng5zx559"],
+ ["Fox Pneus Ariquemes","Avenida Canaã, 1717 - Áreas Especiais","https://maps.app.goo.gl/u74AZjDxB1hKWabT8"],
+ ["Fox Pneus Ji-Paraná","Av. Transcontinental, nº 2444 - Casa Preta","https://maps.app.goo.gl/BhuZNDiEF3dH4LGU8"],
+ ["Fox Pneus Cacoal","Avenida Castelo Branco, nº 19558 - Centro","https://maps.app.goo.gl/iJK3q4Zy7dsncCmC7"],
+ ["Fox Centro Automotivo Vilhena","Av. Marechal Rondon, nº 3224 - Centro","https://maps.app.goo.gl/YcQXYphyxZe4H84H9"],
+ ["Fox Pneus Rio Branco","Via Chico Mendes, nº 1473 - Vila do DNER","https://maps.app.goo.gl/gDpSa2qPz4VSDRxk7"],
+ ["Fox Pneus Manaus","Av. Tarumã, nº 700 - Praça 14","https://maps.app.goo.gl/um4ZbD6pmZmKV8Jj7"]];
+const VEND="Jerilee";
+function escolherLoja(i){const b=(l,k,rec)=>`<button class="${rec?"rec":""}" onclick="endereco(${i},${k})"><b>${rec?"🚛 ":""}${l[0]}</b><small>📍 ${l[1]}</small></button>`;
+ lojas.innerHTML="<h4>RECAPAGEM E TRUCK CENTER</h4>"+RECAP.map((l,k)=>b(l,k,1)).join("")+"<h4>OUTRAS LOJAS FOX</h4>"+OUTRAS.map((l,k)=>b(l,k+2,0)).join("");abrir("j-loja")}
+function endereco(i,k){const l=[...RECAP,...OUTRAS][k],c=C[i];
+ mostrar(`📍 Endereço para ${c.ctt}`,"",`Nosso endereço ${l[0]} é:\n\n📍${l[1]}\n\n${l[2]}`)}
+function texto(c){const n=c.ctt,e=c.cli.split(" ").slice(0,3).join(" ");
+ if(c.st.includes("Agendou"))return["Agendado para "+c.dag,"Compromisso + facilidade + reciprocidade",
+  `Bom dia, ${n}! Aqui é ${VEND}, da Fox Truck 🚛\n\nPassando para confirmar a sua visita de ${c.dag}. Já deixei anotado o que conversamos sobre os pneus ${c.ult}, assim você é atendido rapidinho e o caminhão não fica parado.\n\nQual o melhor horário para você? Se precisar mudar o dia, me avisa por aqui que eu ajusto. 👍`];
+ if(c.st.includes("Orçamento enviado"))return["Orçamento enviado e não fechado ("+c.orc+")","Escassez + condição especial + pergunta fechada",
+  `Oi, ${n}! Tudo certo? Aqui é ${VEND}, da Fox Truck 🚛\n\nFiquei pensando no orçamento que te mandei (${c.orc}). Consegui com o meu gerente uma condição melhor para fechar ainda este mês, mas ela vale só enquanto a promoção estiver ativa.\n\nPosso te mandar a nova condição agora? Prefere à vista ou parcelado?`];
+ if(c.st.includes("WhatsApp"))return["Esperando a resposta do cliente","Leveza + facilitar a resposta",
+  `Oi, ${n}! ${VEND} da Fox Truck de novo por aqui 😊\n\nSei que a rotina na estrada é corrida. Só para eu te ajudar melhor: você ainda está precisando dos pneus ${c.ult}?\n\nResponde só com *SIM* ou *NÃO* que eu já sigo daqui. 👊`];
+ if(c.cont>=2)return["Sem comprar há "+c.cont+" meses","Lembrança personalizada + novidade + exclusividade",
+  `Opa, ${n}! Tudo bem? Aqui é ${VEND}, da Fox Recapagem e Truck Center 🚛\n\nVi aqui que já faz ${c.cont} meses que não fazemos um orçamento para a ${e}, e lembrei de você: estamos com uma promoção muito boa este mês em pneus e recapagem para caminhão.\n\nSua última compra foi do ${c.ult}. Está precisando de pneus ou recapagem para a frota agora? Te mando as opções na hora. 💪`];
+ return["Cliente da carteira (compra em dia)","Relacionamento + prevenção (caminhão parado custa caro)",
+  `Opa, ${n}! Tudo bem? Aqui é ${VEND}, da Fox Recapagem e Truck Center 🚛\n\nVi que a sua última compra foi do ${c.ult} e passei para saber como estão os pneus da frota. Caminhão parado custa caro, então se tiver algum para trocar ou recapar, já te garanto prioridade aqui.\n\nPosso te ajudar com alguma medida esta semana?`]}
+function whats(i){const c=C[i],[gat,gm,t]=texto(c);mostrar(`💬 Mensagem para ${c.ctt} · ${gat}`,"🧠 Gatilhos usados: "+gm,t)}
+function mostrar(t,g,m){document.getElementById("m-tit").textContent=t;document.getElementById("m-gat").textContent=g;document.getElementById("m-txt").textContent=m;abrir("j-msg")}
+function abrir(id){fechar();document.getElementById(id).classList.add("on")}
+function fechar(){document.querySelectorAll(".fundo").forEach(f=>f.classList.remove("on"))}
+function hist(n){document.getElementById("h-nome").textContent=n;abrir("j-hist")}
+function papel(p){document.body.classList.toggle("gerente",p!="vendedor");document.getElementById("bt-dash").style.display=p=="admin"?"":"none";
+ document.getElementById("quem").textContent=p=="vendedor"?"Jerilee · 298 clientes na carteira":p=="gerente"?"Gerente · todos os vendedores":"Admin";verLista()}
+function verDash(){lista.classList.add("oculto");dash.classList.remove("oculto")}
+function verLista(){dash.classList.add("oculto");lista.classList.remove("oculto")}
+desenhar();
+</script></body></html>

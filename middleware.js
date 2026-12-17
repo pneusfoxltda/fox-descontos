@@ -120,5 +120,7 @@ function encaminhar(url, request) {
   if (caminho === '/mercado') return rewrite(new URL('/mercado.html', request.url));
   // 🧾 Cotação rápida (TI, 11/12/2026): cliente + itens com estoque das lojas + PDF. Pede o login.
   if (caminho === '/cotacao') return rewrite(new URL('/cotacao.html', request.url));
+  // 🚛 Carteira Ativa Truck (TI, 17/12/2026): clientes com Vendedor 1 do Truck, distribuídos de seg a sex. Pede o login.
+  if (caminho === '/carteira-truck') return rewrite(new URL('/carteira-truck.html', request.url));
   return next();
 }
