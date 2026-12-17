@@ -835,6 +835,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   completa (aviso amarelo). A contagem continua 1 por cotação. Sem SQL novo (itens é jsonb).
   **Item com quantidade 0 não conta** (TI, 16/12/2026: O.S. 105836 de PARINTINS apareceu como venda do FUZION 71081; a nota 398580 tem o MIRAGE
   69196): o produto tirado da cotação/O.S. continua na lista da API com quantidade 0; `itens_de` agora pula `quantidade <= 0`.
+  **Regra da venda** (TI, 17/12/2026): cotação que virou venda conta só o pneu vendido (as outras medidas/marcas da cotação deixam de existir,
+  nem cotação nem pendência). O.S. que ficou SEM pneu (todos com quantidade 0) = situação **`sem_pneu`** ("Virou O.S. sem o pneu"): conta como
+  criada e não fechada nas medidas cotadas (`itens_de(..., zerados=True)`). Diag (diag-api-varejo parte 83, 16/10–17/12): 170 vendas tinham pneu
+  com quantidade 0 contado errado; 38 não levaram pneu nenhum.
   **⬇ Exportar para Excel** (TI, 16/12/2026; botão cinza escuro com a seta verde, acima dos cartões): SheetJS 0.18.5 (Apache 2.0) copiado em
   `public/vendor/xlsx.mini.min.js`, carregado só no clique (`exportar`, usa `ULT` guardado no `desenhar`). Abas: Filtros e resumo · Por medida ·
   Por marca · Por loja · Por dia · Cotações (uma por linha: loja, dia, vendedor, situação, O.S., dia da venda, valor, pneus, medidas, segmentos,

@@ -64,6 +64,21 @@ def t_marca():
     assert cc.grupo_marca("20084") == ("20084", "") and cc.grupo_marca({"g": "1", "b": " pirelli "}) == ("1", "PIRELLI")
 
 
+def t_os_sem_pneu():
+    """Virou O.S. sem levar pneu (pneus da cotação com quantidade 0): conta como criada e não fechada, nas medidas cotadas."""
+    cad = {"1": {"g": "20084", "b": "XBRI"}, "2": {"g": "20084", "b": "MIRAGE"}}
+    p = lambda cod, d, q: {"codigo": cod, "descricao": d, "quantidade": q}
+    os_ = [{"idcotacao": 50, "idorcamento": 900, "_loja": "1", "_status": 2, "dtcriacaocotacao": "2026-12-08",
+            "comercial": {"tipopreco": 1}, "produtos": [p("1", "175/75R14 LISO A", 0), p("9", "ALINHAMENTO", 1)]},
+           {"idcotacao": 51, "idorcamento": 901, "_loja": "1", "_status": 2, "dtcriacaocotacao": "2026-12-08",
+            "comercial": {"tipopreco": 1, "valortotalnota": 500}, "produtos": [p("1", "175/75R14 LISO A", 0), p("2", "175/70R14 LISO B", 2)]}]
+    cont = {"fora_atacado": 0, "fora_tipo_preco": 0, "sem_pneu": 0}
+    out = cc.montar([], os_, cad, date(2026, 12, 1), cont, lambda n, c: False)
+    assert out["50"]["situacao"] == "sem_pneu" and out["50"]["os"] == "900" and out["50"]["pneus"] == 0
+    assert [(i["m"], i["b"], i["q"]) for i in out["50"]["itens"]] == [("175/75R14", "XBRI", 0)]
+    assert out["51"]["situacao"] == "venda" and [i["b"] for i in out["51"]["itens"]] == ["MIRAGE"]
+
+
 def t_modo():
     from datetime import datetime
     m = lambda d, h, mi: cc.decidir_modo(datetime(2026, 12, d, h, mi))
@@ -76,5 +91,5 @@ def t_modo():
     assert m(19, 11, 50) == "hoje"
 
 
-for f in (t_segmento, t_montar, t_marca, t_modo):
+for f in (t_segmento, t_montar, t_marca, t_os_sem_pneu, t_modo):
     f(); print("ok", f.__name__)
