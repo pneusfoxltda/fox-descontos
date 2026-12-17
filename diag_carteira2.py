@@ -45,11 +45,13 @@ def main():
                 return []
         todos, p = list(pg1), 2
         with ThreadPoolExecutor(8) as ex:
-            while p < 300:
+            import time; t0 = time.time()
+            while p < 81:
                 lote = list(ex.map(pag, range(p, p + 40)))
                 for l in lote:
                     todos += l
                 p += 40
+                print(f'   ⏱️ até a página {p}: {len(todos)} clientes em {time.time()-t0:.0f}s', flush=True)
                 if not lote[-1]:
                     break
         print(f"📚 clientes lidos: {len(todos)} (páginas até {p})")
