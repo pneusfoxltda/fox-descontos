@@ -30,7 +30,7 @@ td.n{text-align:center}.cli{font-weight:600;cursor:pointer}.cli:hover{text-decor
 .wa{background:#128c4a;border-color:#128c4a}
 @keyframes pv{0%,100%{background:#7f1d1d66}50%{background:transparent}}
 @keyframes pa{0%,100%{background:#78350f55}50%{background:transparent}}
-tr.agHoje td{animation:pv 1.2s infinite}tr.semMov td{animation:pa 1.6s infinite}
+tr.agHoje td{animation:pv 1.2s infinite}tr.semMov td{background:#78350f33}
 .tag{font-size:11.5px;border-radius:5px;padding:1px 6px;margin-left:6px}
 .tag.ag{background:var(--ac)}.tag.am{background:var(--am);color:#000}
 .col-loja{display:none}body.gerente .col-loja{display:table-cell}
@@ -79,7 +79,7 @@ textarea{width:100%;background:var(--s2);color:var(--tx);border:1px solid var(--
   <span style="flex:1"></span><input class="busca" placeholder="🔎 Buscar cliente, código, cidade…"></div>
  <table><thead><tr><th>Cód.</th><th>Cliente</th><th>Pot.</th><th>Celular</th><th>Cont.</th><th>Cidade</th><th>Status</th><th>Orçamento não fechado</th><th class="col-loja">Loja</th><th></th></tr></thead>
  <tbody id="tb"></tbody></table>
- <p class="sub">🔴 piscando vermelho = agendado para hoje sem retorno · 🟡 piscando amarelo = distribuído hoje e ninguém mexeu ainda · Cont. = meses sem compra (meta: 0)</p>
+ <p class="sub">🔴 piscando vermelho = agendado para hoje sem retorno · 🟡 fundo amarelo (sem piscar) = distribuído hoje e ninguém mexeu ainda · Cont. = meses sem compra (meta: 0)</p>
 </div>
 
 <div class="wrap oculto" id="dash">
