@@ -56,6 +56,8 @@ tr.semMov td{background:#78350f33}
 .ev{position:relative;margin-bottom:14px}.ev:before{content:"";position:absolute;left:-23px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--fx-ac,#CC1F1F)}
 .ev.robo:before{background:#64748b}
 .ev .d{color:var(--fx-tx3,#9aa1ae);font-size:12px}.ev .t{font-weight:600}.ev .o{background:var(--fx-s2,#1f232c);border-radius:8px;padding:6px 10px;margin-top:4px;white-space:pre-wrap}
+.resumo{border:2px solid #f5b301;border-radius:10px;padding:10px 14px;margin-top:14px}
+.resumo h3{margin:0 0 6px;font-size:15px}.resumo li{margin:3px 0}
 .lojas button{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:6px 0;padding:10px 12px;background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;color:var(--fx-tx,#e8eaf0);cursor:pointer;text-align:left;font:inherit}
 .lojas button:hover{border-color:#25D366}.lojas button small{color:var(--fx-tx3,#9aa1ae)}.lojas .rec{border-color:#25D36688;background:#0f2a1a}
 .lojas h4{margin:12px 0 4px;color:var(--fx-tx3,#9aa1ae);font-weight:600;font-size:12.5px}
@@ -127,6 +129,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
   <div id="h-mes"></div>
   <div class="linha"><span class="sub">Filtrar por data (só os dias com movimentação):</span><select id="h-dia"></select></div>
   <div class="tl" id="h-lista"></div>
+  <div id="h-resumo"></div>
 </div></div>
 
 <!-- Agendar -->
@@ -383,7 +386,7 @@ function linha(c) {
     <td><select style="max-width:220px" data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select></td>
     <td>${c.orc_aberto ? `<button class="orc-lk" data-orc="${esc(c.orc_numero || "")}" title="Ver o orçamento"><b>${brl(c.orc_aberto)}</b></button>${c.orc_numero ? `<div class="sub">nº ${esc(c.orc_numero)}${c.orc_dia ? " · " + diaCurto(c.orc_dia) : ""}</div>` : ""}` : ""}</td>
     ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
-    <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Anotação">✏️</button><button class="bt" data-hist="${c.cod_cliente}" title="Histórico">📜</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
+    <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Anotação">✏️</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; desenhar(); } };
 $("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } };
@@ -432,7 +435,7 @@ const qtd = q => Number(q || 0).toLocaleString("pt-BR", {maximumFractionDigits: 
 const itensTxt = (its, n) => (its || []).slice(0, n || 6).map(i => qtd(i.q) + "× " + i.d + (i.b ? " · " + i.b : "")).join(" · ") + ((its || []).length > (n || 6) ? " · +" + ((its || []).length - (n || 6)) + " itens" : "");
 async function historico(cod) {
   HC = IDX[cod]; $("h-nome").textContent = (HC.fantasia || HC.nome) + " · cód. " + cod;
-  $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
+  $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-resumo").innerHTML = ""; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
   abrir("j-hist");
   const desde = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
   const [h, co, orc] = await Promise.all([
@@ -472,6 +475,18 @@ function desenharHist() {
     const t = h.tipo === "orc" ? `<span class="lk" data-orc="${esc(h.numero)}">${esc(textoEv(h))}</span>` : esc(textoEv(h));
     return `<div class="ev${h.tipo === "compra" ? " cmp" : h.tipo === "orc" ? " orc" : ROBO(h) ? " robo" : ""}"><div class="d">${quando}${h.por_nome ? " · " + esc(h.por_nome) : ""}</div><div class="t">${t}</div>${h.itens && h.itens.length ? `<div class="itens">${esc(itensTxt(h.itens))}</div>` : ""}${obs}</div>`;
   }).join("") || '<div class="sub">Nenhuma movimentação ainda.</div>';
+  // Resumo do dia: só a gerente do Truck (Bel) e o admin (TI, 17/12/2026)
+  if (!TUDO || !d) { $("h-resumo").innerHTML = TUDO ? '<p class="sub">📋 Escolha uma data para ver o resumo do dia deste cliente.</p>' : ""; return; }
+  const pessoas = l.filter(h => !ROBO(h)), feito = [], faltou = [];
+  pessoas.slice().reverse().forEach(h => feito.push(`${new Date(h.em).toLocaleTimeString("pt-BR", {timeZone: "America/Porto_Velho", hour: "2-digit", minute: "2-digit"})} · ${esc(h.por_nome || "")}: ${esc(textoEv(h))}${h.texto && h.tipo !== "distribuicao" ? " (" + esc(h.texto) + ")" : ""}`));
+  l.filter(h => h.tipo === "orc" || h.tipo === "compra").forEach(h => feito.push(esc(h.texto)));
+  if (l.some(h => h.tipo === "distribuicao") && !pessoas.length) faltou.push("Entrou na lista neste dia e ninguém entrou em contato (sem status nem anotação).");
+  const agendadoPara = HIST.some(h => h.status === "agendou" && (h.dados || {}).agendado_para === d);
+  if (agendadoPara && !pessoas.length) faltou.push("Estava agendado para este dia e não teve retorno do vendedor.");
+  if (pessoas.length && !pessoas.some(h => h.tipo === "anotacao" || h.texto)) faltou.push("Mudou o status, mas não escreveu nenhuma anotação do que conversou.");
+  $("h-resumo").innerHTML = `<div class="resumo"><h3>📋 Resumo de ${diaBR(d)} (só a gerente vê)</h3>
+    <b>✅ O que foi feito</b><ul>${feito.map(x => "<li>" + x + "</li>").join("") || "<li>Nada feito neste dia.</li>"}</ul>
+    <b>⚠️ O que deixou de ser feito</b><ul>${faltou.map(x => "<li>" + esc(x) + "</li>").join("") || "<li>Nada pendente.</li>"}</ul></div>`;
 }
 
 // ---------- imagem do orçamento (como na cotação do Movere) ----------
