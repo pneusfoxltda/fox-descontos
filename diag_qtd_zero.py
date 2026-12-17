@@ -8,9 +8,12 @@ import conversao_cotacoes as cc
 from resultados_atacado import da_equipe, CODIGO_553
 
 
+_ORIG = cc.itens_de
+
+
 def antigo(produtos, cad):
     """itens_de antes da correção (contava quantidade 0)."""
-    return cc.itens_de([dict(p, quantidade=(p.get("quantidade") or 0) or 0.0001) for p in (produtos or [])], cad)
+    return _ORIG([dict(p, quantidade=(p.get("quantidade") or 0) or 0.0001) for p in (produtos or [])], cad)
 
 
 def main():
