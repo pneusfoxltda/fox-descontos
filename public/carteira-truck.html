@@ -37,7 +37,7 @@ td.n,th.n{text-align:center}
 .wapin{display:inline-flex;align-items:center;gap:2px;background:#fff;border:2px solid #25D366;border-radius:18px;padding:4px 9px;cursor:pointer}
 .wapin .ico-wa{color:#25D366;width:15px;height:15px}.wapin .ico-pin{width:15px;height:15px}
 .tel{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);text-decoration:none}
-.acoes{display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:200px}
+.acoes{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
 @keyframes pv{0%,100%{background:#7f1d1d66}50%{background:transparent}}
 tr.agHoje td{animation:pv 1.2s infinite}
 tr.semMov td{background:#78350f33}
@@ -76,6 +76,13 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:60}
 .toast.er{background:#7f1d1d}
 @media(max-width:700px){.wrap{padding:10px}header{padding:10px}input.busca{min-width:0;flex:1}}
+.tag.dist{background:#0891b2;color:#fff}
+#tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
+#tb>tr:nth-child(even)>td{background:#ffffff07}
+#tb>tr:hover>td{background:#ffffff10}
+#tb>tr.semMov>td{background:#78350f33}
+.pot{display:inline-block;min-width:30px;padding:3px 7px;border-radius:7px;font-weight:800;font-size:13px;background:#334155;color:#e2e8f0}
+.pot.p-AT{background:#7c3aed;color:#fff}.pot.p-G{background:#16a34a;color:#fff}.pot.p-M{background:#ca8a04;color:#fff}.pot.p-P{background:#475569;color:#fff}
 </style>
 </head>
 <body>
@@ -104,7 +111,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
   <div class="linha"><div class="linha" id="abas" style="margin:0"></div><span style="flex:1"></span>
     <input class="busca" id="busca" placeholder="🔎 Buscar cliente, código, cidade…"></div>
   <div class="tab"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-  <p class="sub">🔴 piscando vermelho = agendado para hoje, até dar o retorno · 🟡 fundo amarelo = entrou na lista hoje e ninguém mexeu ainda · Cont. = meses sem compra (meta: 0)</p>
+  <p class="sub">🔴 piscando vermelho = agendado para hoje, até dar o retorno · <span class="tag dist" style="margin:0">📥 distribuído hoje</span> = entrou na lista hoje (a parte do dia da carteira) · 🟡 fundo amarelo = entrou hoje e ninguém mexeu ainda · Cont. = meses sem compra (meta: 0)</p>
   <p class="sub" id="meta"></p>
 </div>
 
@@ -327,13 +334,14 @@ function linha(c) {
   const v = VEND[c.vendedor_cod] || {}, cont = c.cont;
   const tags = (agHoje(c) ? `<span class="tag ag">📅 agendado ${c.agendado_para < hojePVH() ? "para " + diaCurto(c.agendado_para) + " (sem retorno)" : "hoje"}</span>` : "")
     + (c.status === "agendou" && !agHoje(c) && c.agendado_para ? `<span class="tag fut">📅 ${diaCurto(c.agendado_para)}</span>` : "")
+    + (c.dist_dia === hojePVH() ? '<span class="tag dist">📥 distribuído hoje</span>' : "")
     + (semMov(c) ? '<span class="tag am">sem movimentação</span>' : "");
   const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
   return `<tr class="${agHoje(c) ? "agHoje" : semMov(c) ? "semMov" : ""}">
     <td>${c.cod_cliente}</td>
     <td><div class="cli" data-hist="${c.cod_cliente}">${esc(c.fantasia && c.fantasia !== c.nome ? c.fantasia : c.nome)}${tags}</div>${c.fantasia && c.fantasia !== c.nome ? `<div class="sub">${esc(c.nome)}</div>` : ""}${lim}${c.anotacao ? `<div class="anot">📝 ${esc(c.anotacao)}</div>` : ""}</td>
-    <td class="n">${esc(c.potencial || "")}</td><td style="white-space:nowrap">${esc(fone(cel))}</td>
+    <td class="n">${c.potencial ? `<span class="pot p-${esc(c.potencial)}">${esc(c.potencial)}</span>` : ""}</td><td style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td>${esc(c.cidade || "")}</td>
     <td><select style="max-width:220px" data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select></td>

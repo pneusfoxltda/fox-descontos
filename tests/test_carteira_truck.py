@@ -75,7 +75,21 @@ def t_orcamento():
     assert ct.orcamento_de(dict(o, cliente={}), {200240}, {}) is None         # cotação sem cliente cadastrado
 
 
+def t_potencial():
+    assert ct.potencial_de(" g ") == "G" and ct.potencial_de("AT") == "AT" and ct.potencial_de("Não Atribuído") is None
+    class SB:
+        dry = False
+        def __init__(self): self.feito = []
+        def mudar(self, t, f, c): self.feito.append((f, c["potencial"]))
+    sb = SB()
+    cart = [{"cod_cliente": 1, "potencial": None}, {"cod_cliente": 2, "potencial": "G"}, {"cod_cliente": 3, "potencial": "M"},
+            {"cod_cliente": 4, "potencial": "P"}, {"cod_cliente": 5, "potencial": None}]
+    n = ct.gravar_potencial(sb, {1: "G", 2: "G", 3: None, 4: "M", 9: "AT"}, cart)   # 5 fora do BI: não mexe
+    assert n == 3 and sorted(sb.feito, key=str) == sorted([("cod_cliente=in.(1)", "G"), ("cod_cliente=in.(3)", None),
+                                                           ("cod_cliente=in.(4)", "M")], key=str)
+
+
 if __name__ == "__main__":
-    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento):
+    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial):
         t()
         print("ok", t.__name__)

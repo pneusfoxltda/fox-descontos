@@ -871,7 +871,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   histórico "Vendedor 1 mudou" / "Saiu da carteira"). **Distribuição** (seg–sex, 1x por dia, só depois da 1ª leitura completa): cada vendedor recebe
   carteira ÷ dias úteis do mês (seg–sex; feriado conta), os há mais tempo sem contato primeiro; fora quem já recebeu ou foi trabalhado neste mês e
   o agendado para frente; status volta a Pendente e o histórico ganha "📥 Entrou na lista de DD/MM/AAAA". Registro público só com contagens.
-  Testes: `python tests/test_carteira_truck.py`. A API não traz o **potencial** (coluna em branco até o TI mostrar onde fica na rotina 43).
+  Testes: `python tests/test_carteira_truck.py`. O potencial vem do BI (ver abaixo).
 - **Etapa 2** (TI, 17/12/2026; SQL **`70_carteira_truck_etapa2.sql`**, rodar depois do 69): o robô (só depois da 1ª leitura completa do cadastro)
   lê as **compras** (NotasFiscaisEmitidas de TODAS as lojas, só VENDA não cancelada, pelo `NF.Cliente.idclifor`; `carteira_truck_compras`, itens com
   código, descrição, medida, qtd. e total; em toda rodada os últimos dias e 1 mês para trás por rodada até 12 meses, estado `compras`) e os
@@ -887,7 +887,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
   Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
   **📊 Dashboard** (só o admin): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
-  **Potencial (Pot.)**: a "Classificação de Potencial" P/M/G/AT da rotina 43 **não vem na API** (`/api/Clientes`); a coluna fica em branco.
+  **Potencial (Pot.)** (TI, 17/12/2026: "pelo BI por enquanto"; calcular pelas compras talvez depois): a "Classificação de Potencial"
+  P/M/G/AT da rotina 43 **não vem na API**; vem do BI (Analytics), atributo **"Potencial" 4576** do dataset TD_CLIENTE com **"Cód cliente" 1513**
+  (`ler_potenciais`, lista ad hoc de ~325 mil clientes em ~3 s; "Não Atribuído" = em branco), em toda rodada do robô, mudando só quem está
+  diferente (`gravar_potencial`). Segredos ANALYTICS_* no carteira-truck.yml. Diag (17/12): carteira do Truck 3.323 · P 2.170 · M 621 · G 427 ·
+  sem 105. Na tela, selo colorido (AT roxo, G verde, M amarelo, P cinza).
+  **Visual** (TI, 17/12/2026): linhas mais marcadas entre os clientes (borda + fundo alternado), botões 📞/WhatsApp/📍 numa linha só, e o selo
+  azul **"📥 distribuído hoje"** em quem entrou na lista hoje (além do "agendado hoje" e "sem movimentação").
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
