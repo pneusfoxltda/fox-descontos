@@ -898,6 +898,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "✏️ Anotar" chama `carteira_truck_trazer_hoje(cod)` (dist_dia = hoje de Porto Velho; agendado continua agendado, os outros voltam a Pendente;
   histórico "📥 Entrou na lista de DD/MM/AAAA pela busca 🛞 Medidas"; só o vendedor do cliente, a gerente e o admin) e a tela abre no dia de hoje
   com a linha destacada (`irHoje`); no "Anotar" já abre a anotação. 📜 continua abrindo o histórico.
+  **Lista colada no /admin** (TI, 17/12/2026): "📋 Colar a lista de e-mails" na seção do Truck lê cada linha (código do vendedor + e-mail),
+  preenche e "Criar acesso de todos os preenchidos" (`truckCriar`, um por vez); linha sem e-mail é avisada. Os e-mails NÃO ficam no repositório.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
