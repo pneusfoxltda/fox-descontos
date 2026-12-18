@@ -86,6 +86,9 @@ def t_orcamento():
     assert ln["criado_em"] == "2026-12-16T14:35:00-04:00" and ln["vendedor"] == "JERILEE"
     assert "800" not in str(ln) and ln["itens"][0]["u"] == 1300 and ln["itens"][0]["p"] == 1200
     assert ct.orcamento_de(dict(o, cliente={}), {200240}, {}) is None         # cotação sem cliente cadastrado
+    # quem fez o orçamento (código do vendedor no Movere): a tela mostra só os que o dono da carteira fez
+    assert ct.orcamento_de(dict(o, comercial={"nomevendedor": "JERILEE", "idvendedor": 311580}), {200240}, {})["vendedor_cod"] == "311580"
+    assert ln["vendedor_cod"] is None
 
 
 def t_potencial():
@@ -117,6 +120,32 @@ def t_avulsa():
 
 
 
+def t_avulsa_aberta():
+    """SQL 75: a avulsa que virou O.S. (ou sumiu da lista de abertas do período) fica aberta = false."""
+    import datetime as dt
+    class SB:
+        dry = False
+        def __init__(self): self.up, self.mud = [], []
+        def get(self, t, p):
+            if t == "carteira_truck_vendedores": return [{"cod": "311580", "nome": "JOAO"}]
+            if "aberta=is.true" in p: return [{"numero": "1"}, {"numero": "2"}, {"numero": "3"}]
+            return []
+        def upsert(self, t, l, c): self.up += l
+        def mudar(self, t, f, c): self.mud.append((f, c["aberta"]))
+    o = {"idcotacao": 3, "dtcriacaocotacao": "2026-12-18T09:15:00", "valortotalorcamento": "10", "_loja": "5",
+         "cliente": {}, "comercial": {"idvendedor": 311580}}
+    ct.SUPABASE_URL = "http://x"
+    class Cli:
+        def delete(self, *a, **k): pass
+    sb = SB(); sb.cli = Cli(); sb.chave = "k"
+    hoje = dt.date(2026, 12, 18)
+    ct.gravar_avulsas(sb, [o], {}, hoje, hoje - dt.timedelta(days=90))   # completo: 1 e 2 sumiram
+    assert sb.up[0]["aberta"] is True and sb.mud == [("aberta=is.true&numero=in.(1,2)", False)]
+    sb = SB(); sb.cli = Cli(); sb.chave = "k"
+    ct.gravar_avulsas(sb, [o], {}, hoje, None, {"2", "3"})              # rodada curta: só as que viraram O.S. (3 ainda aberta)
+    assert sb.mud == [("aberta=is.true&numero=in.(2)", False)]
+
+
 def t_excel_718():
     import tempfile, openpyxl
     wb = openpyxl.Workbook(); ws = wb.active
@@ -133,6 +162,6 @@ def t_excel_718():
     assert ct.mes_base(date(2026, 1, 5), 1) == date(2025, 12, 1)
 
 if __name__ == "__main__":
-    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial, t_avulsa, t_excel_718):
+    for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
         print("ok", t.__name__)
