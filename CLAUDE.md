@@ -965,6 +965,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   pega por dia carteira ÷ dias úteis do mês, quem nunca foi distribuído primeiro e depois quem foi distribuído há mais tempo; todos passam uma vez
   antes de alguém repetir, e a fila continua de um mês para o outro. Compra, orçamento, anotação ou agendamento NÃO tiram o cliente da vez (antes
   "trabalhado neste mês" e o agendado para frente ficavam fora). O agendado que entra na vez continua com o status e a data dele.
+  **Orçamentos primeiro** (TI, 18/12/2026: "era para estar atualizado às 10h, 11h, 12h"): na rodada, a ordem é distribuição → orçamentos
+  (segundos) → compras (os últimos dias + 1 mês antigo, até 1/3 do tempo) → recálculo → potencial 718 (1x por dia) → releitura do cadastro.
+  Antes as compras dos meses antigos (~12 min cada) e a 718 vinham antes e os orçamentos de hoje só apareciam ~25 min depois do começo.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

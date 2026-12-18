@@ -752,15 +752,17 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
     carteira = {c["cod_cliente"] for c in sb.get("carteira_truck", "select=cod_cliente&na_carteira=is.true")}
     lojas = list(nomes)
     print(f"🏬 {len(lojas)} lojas · {len(carteira)} clientes na carteira")
+    # TI, 18/12/2026: orçamentos PRIMEIRO (segundos): antes as compras dos meses antigos (~12 min cada) vinham antes e os
+    # orçamentos de hoje só chegavam na tela ~25 min depois do começo da rodada.
+    try:
+        orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
+    except Exception as e:
+        print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
     doze = False
     try:
         doze = compras(cli, tok, sb, carteira, nomes, hoje, minutos)
     except Exception as e:
         print(f"⚠️ Compras: {type(e).__name__}; continuo na próxima rodada")
-    try:
-        orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
-    except Exception as e:
-        print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
     recalcular(sb, hoje, doze)
 
 
@@ -785,13 +787,13 @@ def main():
             distribuir(sb, vendedores, agora_pvh)
         else:
             print("📅 Distribuição: espera a 1ª leitura completa do cadastro")
-        potencial(cli, sb, vendedores, agora_pvh.date())
         tok = ma.login(cli)
         nomes = nomes_lojas(cli, tok)
         lojas_dos_vendedores(cli, tok, sb, vendedores, nomes)
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
+        potencial(cli, sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
