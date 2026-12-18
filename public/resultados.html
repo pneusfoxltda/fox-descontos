@@ -105,6 +105,8 @@ td.pn.on{min-width:96px}
 .nv.vm{color:#DC2626}.nv.vd{color:#16A34A}.nv.az{color:#2563EB}.nv.rx{color:#9333EA}
 .leg-nv{font-size:12px;color:var(--fx-tx3,#888);margin:8px 2px 0}.leg-nv .nv{margin:0 6px 0 2px}
 .k .vd{color:var(--fx-oktx,#4ADE80)}.k .vm{color:var(--fx-ertx,#F87171)}
+/* cartões do mês (venda e pneus) com a cor do ritmo (TI, 18/12/2026) */
+.k .nv.vm{color:#DC2626}.k .nv.vd{color:#16A34A}.k .nv.az{color:#2563EB}.k .nv.rx{color:#9333EA}
 .atu{font-size:12px;font-weight:500;color:var(--fx-tx3,#888);margin-left:auto}
 .info-bt{background:none;border:none;color:var(--fx-ertx,#F87171);font-size:12.5px;font-weight:700;padding:6px 2px;cursor:pointer}
 #info-corpo{display:none;font-size:12px;color:var(--fx-tx3,#999);line-height:1.6;padding:4px 2px 10px}
@@ -373,17 +375,6 @@ function desenharVarejo() {
         <div><span>🏆 Melhor faturamento loja</span><b>${melhorOntem && melhorOntem.ontem.venda ? esc(nomeLoja(melhorOntem.loja)) : ""}</b><small>${melhorOntem && melhorOntem.ontem.venda ? fmtR0(melhorOntem.ontem.venda) + " · " + fmtN(melhorOntem.ontem.clientes) + " vendas" : ""}</small></div>
         <div><span>${PNEU} Melhor loja venda de pneus</span><b>${melhorPnOntem && melhorPnOntem.ontem.pneus ? esc(nomeLoja(melhorPnOntem.loja)) : ""}</b><small>${melhorPnOntem && melhorPnOntem.ontem.pneus ? PNEU + " " + fmtN(melhorPnOntem.ontem.pneus) + " pneus · em " + fmtN(melhorPnOntem.ontem.pneus_vendas) + " vendas" : ""}</small></div>
       </div></div>` : "";
-  const kpis = `<div class="kpis${temOntem ? " com-ontem" : ""}">
-    <div class="k dest"><span>Vendido hoje</span><b>${temHoje ? fmtR0(T.hoje) : "…"}</b><small>${temHoje ? fmtN(T.cliHoje) + " vendas" + (T.pneusHoje != null ? " · " + PNEU + ' <span style="font-weight:700">' + fmtN(T.pneusHoje) + " pneus</span>" : "") : "ainda sem rodada hoje"}</small></div>
-    <div class="k dest"><span>Vendido no mês</span><b>${fmtR0(T.mes)}</b><small>${fmtN(T.cli)} vendas${T.pneus != null && !TP ? " · " + PNEU + " " + fmtN(T.pneus) + " pneus" : ""}</small></div>
-    <div class="k"><span>Meta do mês</span><b>${T.meta ? fmtR0(T.meta) : "sem meta"}</b>${T.meta ? `<div class="prog"><i class="${cor(pctT)}" style="width:${Math.min(100, pctT)}%"></i></div><small><i class="${cor(pctT)}" style="font-style:normal;font-weight:800">${pctT.toFixed(0)}% atingido</i> · desejado hoje: ${desejado}%</small>` : `<small>${podeMetas ? "clique em ✏️ Metas" : "ainda não lançada"}</small>`}</div>
-    <div class="k"><span>Falta para a meta</span><b>${T.meta ? fmtR0(falta) : ""}</b><small>${T.meta && falta ? fmtR0(falta / Math.max(1, dr)) + " por dia · " + dr + (dr === 1 ? " dia útil restante" : " dias úteis restantes") : T.meta ? "meta batida! 🎉" : ""}</small></div>
-    ${cardOntem}
-    ${T.pneus != null && window.cartaoPneus ? cartaoPneus({classe: "k", icone: PNEU, mes: T.pneus, vendas: T.pneusV || null, hoje: temHoje ? T.pneusHoje : null, metas: TP, duPass, duTotal: du.length, desejado}) : ""}
-  </div>`;
-
-  const med = i => ["🥇", "🥈", "🥉"][i] || (i + 1) + "º";
-  let linhas = "";
   // Cor do Mês (venda e pneus), pelo ritmo do dia (TI, 18/12/2026): roxo no ritmo da Mega · azul no ritmo da Super · verde no ritmo da Meta · vermelho abaixo.
   // Venda: Super = Meta + 10% e Mega = Meta + 20% (como no Televendas). Pneus: Meta · Super · Mega lançadas no ✏️ Metas.
   const nivel = (v, m, sp, mg) => {
@@ -392,6 +383,18 @@ function desenharVarejo() {
     return no(mg) ? "rx" : no(sp) ? "az" : no(m) ? "vd" : "vm";
   };
   const nomeNv = {rx: "no ritmo da Mega", az: "no ritmo da Super", vd: "no ritmo da Meta", vm: "abaixo do desejado"};
+  const nvMes = nivel(T.mes, T.meta, T.meta * 1.1, T.meta * 1.2), nvPn = TP ? nivel(T.pneus, TP.m, TP.s, TP.g) : "";
+  const kpis = `<div class="kpis${temOntem ? " com-ontem" : ""}">
+    <div class="k dest"><span>Vendido hoje</span><b>${temHoje ? fmtR0(T.hoje) : "…"}</b><small>${temHoje ? fmtN(T.cliHoje) + " vendas" + (T.pneusHoje != null ? " · " + PNEU + ' <span style="font-weight:700">' + fmtN(T.pneusHoje) + " pneus</span>" : "") : "ainda sem rodada hoje"}</small></div>
+    <div class="k dest"><span>Vendido no mês</span><b class="${nvMes ? "nv " + nvMes : ""}" title="${nvMes ? esc(nomeNv[nvMes] + " (desejado hoje " + desejado + "%)") : ""}">${fmtR0(T.mes)}</b><small>${nvMes ? `<em class="nv ${nvMes}">● ${nomeNv[nvMes]}</em> · ` : ""}${fmtN(T.cli)} vendas${T.pneus != null && !TP ? " · " + PNEU + " " + fmtN(T.pneus) + " pneus" : ""}</small></div>
+    <div class="k"><span>Meta do mês</span><b>${T.meta ? fmtR0(T.meta) : "sem meta"}</b>${T.meta ? `<div class="prog"><i class="${cor(pctT)}" style="width:${Math.min(100, pctT)}%"></i></div><small><i class="${cor(pctT)}" style="font-style:normal;font-weight:800">${pctT.toFixed(0)}% atingido</i> · desejado hoje: ${desejado}%</small>` : `<small>${podeMetas ? "clique em ✏️ Metas" : "ainda não lançada"}</small>`}</div>
+    <div class="k"><span>Falta para a meta</span><b>${T.meta ? fmtR0(falta) : ""}</b><small>${T.meta && falta ? fmtR0(falta / Math.max(1, dr)) + " por dia · " + dr + (dr === 1 ? " dia útil restante" : " dias úteis restantes") : T.meta ? "meta batida! 🎉" : ""}</small></div>
+    ${cardOntem}
+    ${T.pneus != null && window.cartaoPneus ? cartaoPneus({classe: "k", icone: PNEU, mes: T.pneus, vendas: T.pneusV || null, hoje: temHoje ? T.pneusHoje : null, metas: TP, duPass, duTotal: du.length, desejado, nivel: nvPn, nivelTxt: nvPn ? nomeNv[nvPn] : ""}) : ""}
+  </div>`;
+
+  const med = i => ["🥇", "🥈", "🥉"][i] || (i + 1) + "º";
+  let linhas = "";
   const celNv = (txt, nv, dica) => nv ? `<span class="nv ${nv}" title="${esc(dica + " · " + nomeNv[nv] + " (desejado hoje " + desejado + "%)")}">${txt}</span>` : txt;
   const celVenda = (v, m) => celNv(fmtR(v), nivel(v, m, m * 1.1, m * 1.2), m ? `${(v / m * 100).toFixed(0)}% da meta · Meta ${fmtR0(m)} · Super ${fmtR0(m * 1.1)} · Mega ${fmtR0(m * 1.2)}` : "");
   const celPn = (q, mp) => q == null ? "" : celNv(PNEU + " " + fmtN(q), mp ? nivel(q, mp.m, mp.s, mp.g) : "", mp ? `${(q / mp.m * 100).toFixed(0)}% da meta · Meta ${fmtN(mp.m)} · Super ${fmtN(mp.s)} · Mega ${fmtN(mp.g)}` : "");
