@@ -585,7 +585,7 @@ function linha(c) {
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
-    <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Escrever no histórico">✏️</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
+    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 function selStatus(c) {
   return `<select data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`

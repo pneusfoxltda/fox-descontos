@@ -902,7 +902,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Quadros no topo** (TI, 17/12/2026, acima dos dias da lista): 💰 Faturamento no mês (soma das compras do mês dos clientes da carteira, de
   qualquer loja, `carteira_truck_compras`) · ✅ Positivados (clientes que compraram no mês) · 💤 Inativos (Cont. ≥ 4) · 👥 Total de clientes. O
   vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O botão 📜 da linha saiu e o "📋 Resumo do dia" também (TI): clicar no nome do cliente abre só o histórico normal, por data.
-  Botões no fim da linha só com o símbolo: ✏️ · 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde.
+  Botões no fim da linha só com o símbolo: 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde. O ✏️ da linha saiu (TI, 18/12/2026): escrever no histórico é pela janela que abre ao clicar no nome do cliente.
   **Demanda do dia + Orçamentos 3 dias** (TI, 18/12/2026; SQL **`72_carteira_truck_demanda.sql`**, rodar depois do 69/70/71): ordem da tela =
   quadros · dias da lista · **busca** (código, nome ou parte do nome sem acento, "alo" acha CAVALO; só no botão Buscar/Enter; é só para olhar, não muda
   a lista; "✕ Fechar a busca" volta) · quadro **📋 Demanda do dia** (seção "📅 Agendados · prioridade" em cima, piscando com barra vermelha; agendado de
