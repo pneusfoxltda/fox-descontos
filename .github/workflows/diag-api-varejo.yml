@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Instalar dependências
-        run: pip install httpx playwright beautifulsoup4 holidays pdfplumber
+        run: pip install httpx playwright beautifulsoup4 holidays pdfplumber openpyxl
       - name: Cadastro de pneus de carro guardado (cache de hoje cedo)
         if: inputs.parte == '15'
         uses: actions/cache/restore@v4
@@ -46,4 +46,4 @@ jobs:
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           DIRECTCALL_USUARIO: ${{ secrets.DIRECTCALL_USUARIO }}
           DIRECTCALL_SENHA: ${{ secrets.DIRECTCALL_SENHA }}
-        run: case "${{ inputs.parte }}" in 91) python diag_carteira718.py ;; 90) python diag_carteira7.py ;; 89) python diag_carteira6.py ;; 88) python diag_carteira5.py ;; 87) python diag_carteira4.py ;; 86) python diag_carteira3.py ;; 85) python diag_carteira2.py ;; 82) python diag_os_produtos.py ;; 81) python diag_grupo_item.py ;; 80) python diag_carteira.py ;; 26) python diag_conf_atacado.py ;; 24) DRY_RUN=1 python ligacoes_voip.py ;; 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
+        run: case "${{ inputs.parte }}" in 92) python diag_carteira718b.py ;; 91) python diag_carteira718.py ;; 90) python diag_carteira7.py ;; 89) python diag_carteira6.py ;; 88) python diag_carteira5.py ;; 87) python diag_carteira4.py ;; 86) python diag_carteira3.py ;; 85) python diag_carteira2.py ;; 82) python diag_os_produtos.py ;; 81) python diag_grupo_item.py ;; 80) python diag_carteira.py ;; 26) python diag_conf_atacado.py ;; 24) DRY_RUN=1 python ligacoes_voip.py ;; 15) python3 -c "import json;c=json.load(open('.cache/cadastro_carro.json'));print('CAD', c['dia'], len(c['itens']));print('CADLISTA', ','.join(c['itens']))" ;; 1) python diag_api_varejo.py ;; 3) python diag_api_varejo3.py ;; 4) python diag_api_varejo4.py ;; 5) python diag_api_varejo5.py ;; 6) python diag_conferencia_bi.py ;; 7) python diag_conferencia_atacado.py ;; *) python diag_api_varejo2.py ;; esac
