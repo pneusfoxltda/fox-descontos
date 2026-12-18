@@ -364,6 +364,75 @@ def orcamento_de(o: dict, carteira: set, nomes: dict):
             "itens": itens, "atualizado_em": datetime.now(timezone.utc).isoformat()}
 
 
+# Cotação avulsa (TI, 18/12/2026): orçamento que um vendedor do Truck abriu SEM o cadastro da empresa (sem código de cliente,
+# código 0/1 ou "consumidor final"). Não entra na carteira de ninguém; vira só uma contagem por vendedor e dia. Nada de cliente é guardado.
+AVULSO_NOMES = ("CONSUMIDOR", "NAO INFORMADO", "NAO IDENTIFICADO", "AVULS")
+
+
+def _sem_acento(t) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(c) != "Mn").upper().strip()
+
+
+def sem_cadastro(o: dict) -> bool:
+    cl = o.get("cliente") or o.get("Cliente") or {}
+    v = digitos(cl.get("idclifor"))
+    if not v or int(v) <= 1:
+        return True
+    nome = _sem_acento(" ".join(str(cl.get(k) or "") for k in ("razaosocial", "nome", "nomefantasia")))
+    return any(x in nome for x in AVULSO_NOMES)
+
+
+def vendedor_truck(o: dict, por_cod: dict, por_nome: dict):
+    """Código do vendedor do Truck que fez a cotação (pelo código; senão pelo nome completo). None = não é do Truck."""
+    cm = o.get("comercial") or {}
+    cod = digitos(cm.get("idvendedor"))
+    if cod in por_cod:
+        return cod
+    return por_nome.get(_sem_acento(cm.get("nomevendedor")))
+
+
+def avulsa_de(o: dict, por_cod: dict, por_nome: dict, nomes: dict):
+    num = str(o.get("idcotacao") or "").strip()
+    if not num or not sem_cadastro(o):
+        return None
+    vc = vendedor_truck(o, por_cod, por_nome)
+    if not vc:
+        return None
+    criado = str(o.get("dtcriacaocotacao") or "")
+    dia = ma._dia(criado)
+    if not dia:
+        return None
+    loja = str(o.get("_loja") or (o.get("emissor") or {}).get("idestab") or "")
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})", criado)
+    return {"numero": num, "vendedor_cod": vc, "loja": loja, "loja_nome": nomes.get(loja) or loja, "dia": dia.isoformat(),
+            "criado_em": f"{m.group(1)}T{m.group(2)}:00-04:00" if m else None,
+            "valor": round(numero(o.get("valortotalorcamento")) or 0, 2), "atualizado_em": datetime.now(timezone.utc).isoformat()}
+
+
+def gravar_avulsas(sb: Supa, abertas: list, nomes: dict, hoje: date):
+    """Conta as cotações avulsas dos vendedores do Truck (SQL 73). Sem o SQL, avisa e segue."""
+    try:
+        vend = sb.get("carteira_truck_vendedores", "select=cod,nome&ativo=is.true")
+        sb.get("carteira_truck_avulsas", "select=numero&limit=1")
+    except httpx.HTTPStatusError:
+        print("⚠️ Cotações avulsas: falta rodar o SQL 73 no Supabase")
+        return
+    por_cod = {digitos(v["cod"]): v["cod"] for v in vend}
+    por_nome = {_sem_acento(v["nome"]): v["cod"] for v in vend}
+    linhas = {}
+    for o in abertas:
+        ln = avulsa_de(o, por_cod, por_nome, nomes)
+        if ln:
+            linhas[ln["numero"]] = ln
+    sb.upsert("carteira_truck_avulsas", list(linhas.values()), "numero")
+    if not sb.dry:
+        sb.cli.delete(f"{SUPABASE_URL}/rest/v1/carteira_truck_avulsas?dia=lt.{(hoje - timedelta(days=40)).isoformat()}",
+                      headers={**_h(sb.chave), "Prefer": "return=minimal"})
+    de_hoje = sum(1 for x in linhas.values() if x["dia"] == hoje.isoformat())
+    print(f"📝 Cotações avulsas (sem o cadastro da empresa) dos vendedores do Truck: {len(linhas)} lidas · {de_hoje} de hoje", flush=True)
+
+
 def por_marca(sb: Supa, orcs: list):
     """Põe a marca (b) nos itens dos orçamentos, pelo código do item na tabela precos_estoque."""
     cods = sorted({i["c"] for o in orcs for i in o["itens"] if i["c"] and "b" not in i})
@@ -427,6 +496,10 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
             linhas[ln["numero"]] = ln
     por_marca(sb, list(linhas.values()))
     sb.upsert("carteira_truck_orcamentos", list(linhas.values()), "numero")
+    try:
+        gravar_avulsas(sb, abertas, nomes, hoje)
+    except Exception as e:
+        print(f"⚠️ Cotações avulsas: {type(e).__name__}; continuo")
     fechadas = set()
     if completo:   # o que estava aberto nesse período e sumiu da lista virou O.S. (ou foi apagado)
         antes = sb.get("carteira_truck_orcamentos", f"select=numero&situacao=eq.aberto&dia=gte.{ini.isoformat()}")

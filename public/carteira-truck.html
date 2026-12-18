@@ -112,6 +112,8 @@ td.fat,th.fat{text-align:right;white-space:nowrap}td.fat{font-weight:600}th.fat{
 #q-dem select{max-width:158px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
 #q-dem td.fat{font-size:12.5px}#q-dem td:nth-child(2){min-width:220px;max-width:280px}
 .tags{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.tags .tag{margin-left:0}#q-dem .cli{line-height:1.5}
+.avulsa{display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:4px solid #f5b301;background:var(--fx-s2,#1f232c);border-radius:8px;padding:9px 14px;margin:4px 0 10px;font-size:14px}
+.avulsa b{font-size:18px;color:#fbbf24}
 .escrever{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 </style>
 </head>
@@ -152,6 +154,7 @@ td.fat,th.fat{text-align:right;white-space:nowrap}td.fat{font-weight:600}th.fat{
   <div class="quadro" id="q-orc">
     <div class="qtit">🧾 Orçamentos 3 dias <span class="sub">orçamentos dos clientes da carteira feitos em qualquer loja, por qualquer pessoa: vão sempre para o dono da carteira</span></div>
     <div id="o3-corpo"></div>
+    <div class="avulsa" id="avulsa" style="display:none"></div>
     <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · ✅ Venda ganha = o cliente comprou no dia do orçamento ou depois (atualiza de hora em hora).</p>
   </div>
   <p class="sub" id="meta"></p>
@@ -217,10 +220,12 @@ td.fat,th.fat{text-align:right;white-space:nowrap}td.fat{font-weight:600}th.fat{
 <div class="fundo" id="j-dash"><div class="jan" style="width:min(1150px,100%)"><span class="x" data-fechar>×</span>
   <h2>📊 Dashboard da Carteira Truck</h2>
   <div class="linha"><span class="sub">Dia:</span><input type="date" id="d-dia"><button class="bt vm" id="d-ver">Ver</button><span class="sub" id="d-info"></span></div>
+  <div class="linha" id="d-av"><span class="sub">📝 Cotação avulsa (orçamento sem o cadastro da empresa):</span>
+    <button class="chip on" data-per="hoje">Hoje</button><button class="chip" data-per="3">3 dias</button><button class="chip" data-per="30">30 dias</button><span class="sub" id="d-av-tot"></span></div>
   <div class="tab"><table class="dash"><thead><tr><th>Vendedor</th><th>Carteira</th><th>Por dia</th><th>Recebeu no dia</th><th>Trabalhou (clientes)</th>
-    <th>Sem movimentação</th><th>Orçamentos criados</th><th>Compras</th><th>Valor comprado</th><th>Agendados para o dia</th><th>Agendados sem retorno</th></tr></thead><tbody id="d-tb"></tbody></table></div>
+    <th>Sem movimentação</th><th>Orçamentos criados</th><th>Compras</th><th>Valor comprado</th><th>Agendados para o dia</th><th>Agendados sem retorno</th><th id="d-av-th">Cotação avulsa</th></tr></thead><tbody id="d-tb"></tbody></table></div>
   <p class="sub">Trabalhou = clientes em que o vendedor mudou o status ou escreveu anotação no dia (o que o robô faz não conta). Sem movimentação = recebeu na lista do dia e ninguém mexeu.
-    Orçamentos e compras = de qualquer loja, dos clientes da carteira do vendedor.</p>
+    Orçamentos e compras = de qualquer loja, dos clientes da carteira do vendedor. Cotação avulsa = orçamento aberto pelo vendedor sem escolher a empresa cadastrada (período escolhido acima).</p>
 </div></div>
 
 <div class="fundo" id="j-perda"><div class="jan" style="width:min(460px,100%)"><span class="x" data-fechar>×</span>
@@ -291,7 +296,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
-let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], O3DIA = "3dias", BUSCA = null;
+let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje";
 const IDX = {};
 
 function toast(t, erro) { const e = $("toast"); e.textContent = t; e.className = "toast" + (erro ? " er" : ""); e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 4000); }
@@ -315,7 +320,7 @@ async function entrar(sessao) {
   if (!TUDO && !p.cod_movere) return erroLogin("Seu login ainda não está ligado a uma carteira do Truck. Fale com o TI.");
   EU = p;
   $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = ""; $("bt-med").style.display = "";
-  if (ADMIN) $("bt-dash").style.display = "";
+  if (TUDO) $("bt-dash").style.display = "";   // admin e a Bel
   carregar();
 }
 function erroLogin(t) { $("tela-login").style.display = ""; $("app").style.display = "none"; $("l-erro").style.display = "block"; $("l-erro").textContent = t; }
@@ -355,7 +360,7 @@ async function carregar() {
     for (const k in IDX) delete IDX[k];
     CLI.forEach(c => IDX[c.cod_cliente] = c);
     CARREGADO_EM = new Date();
-    [COMPRAS_MES, RESU, PNEUS, O3] = await Promise.all([comprasDoMes(), carregarResumo(), carregarPneus(), carregarO3()]);
+    [COMPRAS_MES, RESU, PNEUS, O3, AVULSAS] = await Promise.all([comprasDoMes(), carregarResumo(), carregarPneus(), carregarO3(), carregarAvulsas()]);
   } catch (e) {
     $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_truck/.test(e.message || "") ? " (rodou o SQL 69?)" : "") + '</td></tr>';
     return;
@@ -392,6 +397,17 @@ async function carregarPneus() {
     const r = await sb.from("carteira_truck_pneus").select("cod_cliente,medida,fonte").order("cod_cliente").order("medida").range(de, de + 999);
     if (r.error) return null;
     (r.data || []).forEach(x => (out[x.cod_cliente] = out[x.cod_cliente] || []).push(x.medida));
+    if ((r.data || []).length < 1000) return out;
+  }
+}
+// Cotação avulsa = orçamento do vendedor do Truck sem o cadastro da empresa (SQL 73); últimos 30 dias, só vendedor e dia
+const diaMenos = n => new Date(new Date(hojePVH() + "T12:00:00").getTime() - n * 864e5).toISOString().slice(0, 10);
+async function carregarAvulsas() {
+  let out = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await sb.from("carteira_truck_avulsas").select("numero,vendedor_cod,dia").gte("dia", diaMenos(29)).order("numero").range(de, de + 999);
+    if (r.error) return null;
+    out = out.concat(r.data || []);
     if ((r.data || []).length < 1000) return out;
   }
 }
@@ -533,6 +549,11 @@ function selStatus(c) {
 
 // ---------- 🧾 Orçamentos 3 dias: Atual, 1 dia, 2 dias (o 3º dia some sozinho) ----------
 function desenharO3() {
+  if (AVULSAS) {   // linha só de HOJE, com a quantidade no fim
+    const v = $("f-vend").value, n = AVULSAS.filter(a => a.dia === hojePVH() && (!v || a.vendedor_cod === v)).length;
+    $("avulsa").innerHTML = `<span>📝 Orçamentos abertos hoje sem o cadastro da empresa (cotação avulsa)${TUDO && !v ? " · todos os vendedores" : ""}</span><b>${n}</b>`;
+    $("avulsa").style.display = "";
+  }
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 70).</div>'; return; }
   const v = $("f-vend").value, ds = dias3(), rot = ["Atual", "1 dia", "2 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
@@ -953,19 +974,23 @@ $("r-lista").onclick = async e => {
 function diasUteis(d) { const [a, m] = d.split("-").map(Number); let n = 0; for (let x = new Date(a, m - 1, 1); x.getMonth() === m - 1; x.setDate(x.getDate() + 1)) n += x.getDay() > 0 && x.getDay() < 6; return n; }
 $("bt-dash").onclick = () => { if (!$("d-dia").value) $("d-dia").value = hojePVH(); abrir("j-dash"); dashboard(); };
 $("d-ver").onclick = dashboard;
+$("d-av").onclick = e => { const b = e.target.closest("[data-per]"); if (!b) return; AV_PER = b.dataset.per;
+  $("d-av").querySelectorAll("[data-per]").forEach(x => x.classList.toggle("on", x === b)); dashboard(); };
 async function dashboard() {
   const d = $("d-dia").value || hojePVH(), hoje = hojePVH();
-  $("d-tb").innerHTML = '<tr><td colspan="11" class="vazio">Carregando…</td></tr>';
+  $("d-tb").innerHTML = '<tr><td colspan="12" class="vazio">Carregando…</td></tr>';
   const ini = new Date(d + "T00:00:00-04:00").toISOString(), fim = new Date(d + "T23:59:59-04:00").toISOString();
   const tudo = async q => { let out = [], i = 0; for (;;) { const r = await q().range(i, i + 999); if (r.error) throw r.error; out = out.concat(r.data || []); if ((r.data || []).length < 1000) return out; i += 1000; } };
   let hist, orc = [], cmp = [];
   try {
     hist = await tudo(() => sb.from("carteira_truck_hist").select("cod_cliente,por,tipo").gte("em", ini).lte("em", fim));
     try { orc = await tudo(() => sb.from("carteira_truck_orcamentos").select("cod_cliente").eq("dia", d)); cmp = await tudo(() => sb.from("carteira_truck_compras").select("cod_cliente,valor").eq("dia", d)); } catch (e) {}
-  } catch (e) { $("d-tb").innerHTML = '<tr><td colspan="11" class="vazio">Erro: ' + esc(e.message) + "</td></tr>"; return; }
+  } catch (e) { $("d-tb").innerHTML = '<tr><td colspan="12" class="vazio">Erro: ' + esc(e.message) + "</td></tr>"; return; }
   const trab = new Set(hist.filter(h => h.por).map(h => h.cod_cliente));
   const du = diasUteis(d), lin = {};
-  const L = cod => lin[cod] = lin[cod] || {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0};
+  const L = cod => lin[cod] = lin[cod] || {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
+  const avDe = AV_PER === "hoje" ? hojePVH() : diaMenos(AV_PER === "3" ? 2 : 29);
+  (AVULSAS || []).forEach(a => { if (a.dia >= avDe && VEND[a.vendedor_cod]) L(a.vendedor_cod).av++; });
   Object.keys(VEND).forEach(L);
   CLI.forEach(c => { const x = L(c.vendedor_cod); x.cart++;
     if (c.dist_dia === d) { x.rec++; if (!trab.has(c.cod_cliente)) x.sem++; }
@@ -974,13 +999,16 @@ async function dashboard() {
     if (c.status === "agendou" && c.agendado_para && c.agendado_para < hoje) x.semret++; });
   orc.forEach(o => { const c = IDX[o.cod_cliente]; if (c) L(c.vendedor_cod).orc++; });
   cmp.forEach(o => { const c = IDX[o.cod_cliente]; if (c) { const x = L(c.vendedor_cod); x.cmp++; x.val += Number(o.valor || 0); } });
-  const tot = {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0};
+  const tot = {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
   const linhas = Object.entries(lin).map(([cod, x]) => { Object.keys(tot).forEach(k => tot[k] += x[k]); const v = VEND[cod] || {}; return [v.apelido || v.nome || cod, x]; })
     .sort((a, b) => b[1].cart - a[1].cart);
   const td = (x, nome, cls) => `<tr class="${cls || ""}"><td>${esc(nome)}</td><td>${x.cart}</td><td>${Math.ceil(x.cart / du) || 0}</td><td>${x.rec}</td><td>${x.trab}</td>
-    <td>${x.sem ? `<span class="tag am">${x.sem}</span>` : 0}</td><td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td></tr>`;
+    <td>${x.sem ? `<span class="tag am">${x.sem}</span>` : 0}</td><td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td><td>${AVULSAS === null ? "" : x.av ? `<b style="color:#fbbf24">${x.av}</b>` : 0}</td></tr>`;
   $("d-tb").innerHTML = linhas.map(([n, x]) => td(x, n)).join("") + td(tot, "TOTAL", "tot");
   $("d-info").textContent = du + " dias úteis no mês (seg a sex) · distribuição = carteira ÷ dias úteis";
+  const rotAv = {hoje: "hoje", "3": "3 dias", "30": "30 dias"}[AV_PER];
+  $("d-av-th").textContent = "Cotação avulsa (" + rotAv + ")";
+  $("d-av-tot").textContent = AVULSAS === null ? "aparece depois do SQL 73" : "total " + rotAv + ": " + tot.av;
 }
 
 sb.auth.getSession().then(({ data }) => entrar(data.session));

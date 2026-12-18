@@ -885,7 +885,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `carteira_truck_por_medida`, só medidas de caminhão): quem comprou a medida em 12 meses e parou há 60+ dias, com WhatsApp pronto.
   **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
   Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
-  **📊 Dashboard** (só o admin): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
+  **📊 Dashboard** (admin e a Bel): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
   **Potencial (Pot.)** (TI, 17/12/2026: "pelo BI por enquanto"; calcular pelas compras talvez depois): a "Classificação de Potencial"
   P/M/G/AT da rotina 43 **não vem na API**; vem do BI (Analytics), atributo **"Potencial" 4576** do dataset TD_CLIENTE com **"Cód cliente" 1513**
   (`ler_potenciais`, lista ad hoc de ~325 mil clientes em ~3 s; "Não Atribuído" = em branco), em toda rodada do robô, mudando só quem está
@@ -919,6 +919,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   histórico; sugestão = as medidas que ele mais comprou em 12 meses): no futuro o Caio manda a planilha e o admin cola em 🛞 Medidas → "📋 Colar a
   planilha do Caio" (`carteira_truck_pneus_importar`, "código; medida, medida"). O 🛞 Medidas lá em cima abre em **⭐ Pneu do cliente (potencial)**
   (clientes que têm a medida cadastrada) e tem a aba "📉 Comprava e parou" (a de antes). Sem o SQL 72 a página funciona como antes (colunas novas em branco).
+  **📝 Cotação avulsa** (TI, 18/12/2026; SQL **`73_carteira_truck_avulsas.sql`**): orçamento aberto por um vendedor do Truck SEM o cadastro da empresa
+  (cliente sem código, código 0/1 ou "consumidor final"; vendedor pelo `comercial.idvendedor` ou pelo nome) vira só uma contagem em
+  `carteira_truck_avulsas` (nº, vendedor, loja, dia, valor; nada de cliente; o robô apaga as com mais de 40 dias; `avulsa_de`/`gravar_avulsas`).
+  Vendedor: linha embaixo dos Orçamentos 3 dias "📝 Orçamentos abertos hoje sem o cadastro da empresa (cotação avulsa) … N" (só de hoje). Bel e admin:
+  a mesma linha com todos e a coluna "Cotação avulsa" no **📊 Dashboard** (que agora abre também para a Bel) com Hoje · 3 dias · 30 dias.
+  Conferir no 1º registro do robô a linha "📝 Cotações avulsas": se der 0 sempre, ver como o Movere manda o cliente da cotação sem cadastro.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
