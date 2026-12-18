@@ -958,6 +958,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Vendedor · Loja centralizados; o selo azul mostra só "📥 distribuído DD/MM" (os meses sem comprar já estão na coluna Cont.).
   **Agendado piscando mais forte** (TI, 18/12/2026: no modo claro o rosa clarinho quase não aparecia): pisca do dia do agendamento até o status
   mudar; linha vermelho forte ↔ branco (claro) e vermelho escuro ↔ fundo (escuro), e o selo "📅 agendado hoje" pisca junto.
+  **Robô acordado pelo Sync** (TI, 18/12/2026: o cron de hora em hora do GitHub pulou a manhã de 18/12 e a distribuição não saiu): o
+  `acordar-robos` do `sync-televendas.yml` acorda o `carteira-truck.yml` em toda rodada de resultados (6h40 → distribuição do dia, pronta ≈ 7h);
+  o cron fica de reserva. Distribuição só existe a partir de 17/12/2026 (1º dia do sistema; 16/12 fica vazio).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
