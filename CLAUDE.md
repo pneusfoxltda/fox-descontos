@@ -936,6 +936,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   e "Toda a carteira"; os números dos status seguem o filtro. O botão "🛞 Medidas" do topo continua.
   **Meses do faturamento do mais antigo para o atual** (TI, 18/12/2026): 10/2026 · 11/2026 · 12/2026 (o atual à direita, com o fundo verde),
   tudo centralizado, assim como "Orçamentos · 30 dias".
+  **Orçamentos no Dia da lista** (TI, 18/12/2026: no quadro "Orçamentos 3 dias" o cliente sai depois de 2 dias): os chips do Dia da lista são os 5
+  últimos dias com distribuição OU com orçamento de cliente da carteira; clicar no dia (ou "Os 5 dias") mostra também a seção "🧾 Clientes com
+  orçamento neste dia" (quem não foi distribuído naquele dia), com a etiqueta roxa "🧾 orçamento nº N em DD/MM · loja". A página lê 10 dias de orçamentos.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
