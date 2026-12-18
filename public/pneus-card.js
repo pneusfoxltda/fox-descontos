@@ -50,7 +50,7 @@
     const topo = Math.max(mp.g || mp.s || mp.m, q, proj) * 1.02;
     const P = v => Math.min(100, v / topo * 100);
     const pct = q / mp.m * 100, noRitmo = o.desejado == null || Math.round(pct) >= o.desejado;
-    const selo = q >= mp.g && mp.g ? ["g", "🏆 Mega batida"] : q >= mp.s && mp.s ? ["s", "⭐ Super batida"] : q >= mp.m ? ["m", "✅ Meta batida"] : ["n", Math.round(pct) + "% da Meta"];
+    const selo = q >= mp.g && mp.g ? ["g", "🏆 Mega batida"] : q >= mp.s && mp.s ? ["s", "⭐ Super batida"] : q >= mp.m ? ["m", "✅ Meta batida"] : [noRitmo ? "m" : "n", Math.round(pct) + "% da Meta" + (o.desejado != null ? " · desejado " + o.desejado + "%" : "")];   // TI, 18/12/2026: verde no ritmo, vermelho abaixo
     const prox = q < mp.m ? ["Meta", mp.m] : q < mp.s ? ["Super", mp.s] : q < mp.g ? ["Mega", mp.g] : null;
     const falta = prox ? `Faltam <b>${N(prox[1] - q)}</b> pneus para a <b>${prox[0]}</b>` + (duT - duP > 0 ? ` · ${N((prox[1] - q) / Math.max(1, duT - duP + (o.hoje != null ? 1 : 0)))} por dia útil` : "") : "Bateu a Mega! 🎉 Tudo o que vier agora é extra.";
     const zonas = `<div class="z z1" style="width:${P(mp.m)}%"></div><div class="z z2" style="width:${P(mp.s) - P(mp.m)}%"></div><div class="z z3" style="width:${100 - P(mp.s)}%"></div>`;
