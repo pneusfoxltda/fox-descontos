@@ -15,14 +15,18 @@ def ler_arquivo(c):
     for ws in wb.worksheets:
         rows = list(ws.iter_rows(values_only=True))
         print(f"   aba '{ws.title}': {len(rows)} linhas")
-        cab_i = next((i for i, r in enumerate(rows[:40]) if sum(1 for x in r if isinstance(x, str) and x.strip()) >= 3), None)
+        cab_i = next((i for i, r in enumerate(rows[:40]) if any(isinstance(x, str) and x.strip().lower().startswith("pot") for x in r)), None)
+        print("   linha do cabeçalho:", cab_i, "· células por linha:", collections.Counter(sum(1 for x in r if x not in (None, "")) for r in rows).most_common(5))
         if cab_i is None: continue
         cab = [str(x).strip() if x is not None else "" for x in rows[cab_i]]
         print("   colunas:", [x for x in cab if x])
         for j, h in enumerate(cab):
             if re.search(r"potenc|classif|class\.", h, re.I):
                 cnt = collections.Counter(str(r[j]).strip() if j < len(r) and r[j] is not None else "vazio" for r in rows[cab_i + 1:])
-                print(f"   ⭐ coluna '{h}':", dict(cnt.most_common(12)))
+                print(f"   ⭐ coluna '{h}' (índice {j}):", dict(cnt.most_common(12)))
+            if h.lower().startswith("c") and "d" in h.lower()[:4]:
+                cods = [r[j] for r in rows[cab_i + 1:] if j < len(r) and r[j] is not None]
+                print(f"   coluna '{h}' (índice {j}): {len(cods)} valores, {sum(1 for x in cods if str(x).strip().isdigit())} numéricos, tipos {collections.Counter(type(x).__name__ for x in cods)}")
 
 async def main():
     async with async_playwright() as p:
