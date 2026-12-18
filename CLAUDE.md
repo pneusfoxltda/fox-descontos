@@ -950,6 +950,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Demanda do dia sem os orçamentos** (TI, 18/12/2026; desfaz o "Orçamentos no Dia da lista" do mesmo dia): os chips do Dia da lista e o
   "📥 Clientes distribuídos" têm SÓ os agendados do dia e a distribuição de cada vendedor; orçamento fica só no quadro "🧾 Orçamentos 3 dias"
   (Atual = hoje, 1 dia = ontem, 2 dias = antes de ontem).
+  **Dia da lista = 3 dias** (TI, 18/12/2026): os chips são sempre os 3 dias do quadro dos orçamentos (`dias3()`: hoje e os 2 dias antes, sem
+  domingo; ex.: 16/12 · 17/12 · Hoje 18/12), "Os 3 dias" e "Toda a carteira"; a página abre (e ao trocar o vendedor volta) no dia de HOJE.
   **Orçamentos · 30 dias em tabela** (TI, 18/12/2026): a janela que abre ao clicar no valor da coluna mostra em cima "N orçamentos · total R$ X" e uma
   tabela tipo Excel, uma linha por produto: Data da cotação · CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento (só o código; clicar abre a imagem do orçamento).
   **Colunas centralizadas e selo só com o dia** (TI, 18/12/2026): Cód., Cliente, Pot., Celular, Cont., Cidade, Status, Orçamentos 30 dias e
