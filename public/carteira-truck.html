@@ -24,7 +24,7 @@ input.busca{min-width:260px}
 table{width:100%;border-collapse:collapse}
 th{background:var(--fx-s2,#1f232c);color:var(--fx-tx3,#9aa1ae);font-weight:600;text-align:left;padding:9px 8px;font-size:12.5px;white-space:nowrap}
 td{padding:9px 8px;border-top:1px solid var(--fx-bd,#2c313c);vertical-align:top}
-td.n,th.n{text-align:center}
+td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-left:auto;margin-right:auto}
 .cli{font-weight:700;cursor:pointer}.cli:hover{text-decoration:underline}
 .lim{color:#ff5a5f;font-size:12.5px;font-weight:600;margin-top:2px}
 .anot{color:var(--fx-tx3,#9aa1ae);font-size:12px;margin-top:2px;max-width:420px}
@@ -44,7 +44,7 @@ td.n,th.n{text-align:center}
 .kpi.fat b{color:#4ade80}.kpi.pos b{color:#60a5fa}.kpi.ina b{color:#f87171}
 @media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
 .acoes{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
-@keyframes pv{0%,100%{background:#7f1d1d66}50%{background:transparent}}
+@keyframes pv{0%,100%{background:#991b1bcc}50%{background:transparent}}
 tr.agHoje td{animation:pv 1.2s infinite}
 tr.semMov td{background:#78350f33}
 .tag{font-size:11.5px;border-radius:5px;padding:1px 6px;margin-left:6px;white-space:nowrap}
@@ -147,7 +147,9 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
 .fx-claro #tb>tr.semMov>td.mes.m0{background:#f3fbe9}
 .fx-claro #tb>tr>td.mes.m0{background:#f0fdf4}
-@keyframes pvc{0%,100%{background:#fee2e2}50%{background:#fff}}
+@keyframes pvc{0%,100%{background:#fca5a5}50%{background:#fff}}
+@keyframes pvt{0%,100%{opacity:1}50%{opacity:.35}}
+tr.agHoje .tag.ag{animation:pvt 1.2s infinite}
 .fx-claro tr.agHoje td{animation:pvc 1.2s infinite}
 .fx-claro .c0{background:#dcfce7;color:#166534}.fx-claro .c1{background:#fef3c7;color:#92400e}.fx-claro .c2{background:#ffedd5;color:#9a3412}.fx-claro .c3{background:#fee2e2;color:#991b1b}
 .fx-claro .tel,.fx-claro .wai,.fx-claro .wapin{background:#16a34a;color:#fff}.fx-claro .wapin .ico-wa{color:#fff}
@@ -522,9 +524,8 @@ function noDia(c, dias) {
 }
 // Motivo de o cliente estar na lista (TI: "um nomezinho do lado explicando")
 function motivo(c) {
-  const k = c.cont;
-  const porque = k == null ? "sem compra registrada" : k === 12 ? "sem comprar há 12 meses ou mais" : k >= 1 ? k + (k === 1 ? " mês" : " meses") + " sem comprar" : "comprou este mês: manter o relacionamento";
-  return "📥 " + (c.dist_dia === hojePVH() ? "distribuído hoje" : "distribuído " + diaCurto(c.dist_dia)) + " · " + porque;
+  // TI, 18/12/2026: só o dia (os meses sem comprar já estão na coluna Cont.)
+  return "📥 " + (c.dist_dia === hojePVH() ? "distribuído hoje" : "distribuído " + diaCurto(c.dist_dia));
 }
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
@@ -537,7 +538,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Pot.</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th class=\"n\">Vendedor · Loja</th>" : ""}${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 13 + (TUDO ? 1 : 0);
   let lista, total;
   if (BUSCA) {
@@ -596,15 +597,15 @@ function linha(c) {
   const cel = c.celular || c.telefone;
   const fat = (x, i) => `<td class="fat mes m${i}">${x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : semMov(c) ? "semMov" : ""}">
-    <td>${c.cod_cliente}</td>
-    <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia && c.fantasia !== c.nome ? c.fantasia : c.nome)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${c.fantasia && c.fantasia !== c.nome ? `<div class="sub">${esc(c.nome)}</div>` : ""}${lim}${c.anotacao ? `<div class="anot">📝 ${esc(c.anotacao)}</div>` : ""}</td>
-    <td class="n">${c.potencial ? `<span class="pot p-${esc(c.potencial)}" title="Potencial do cliente (BI)">${esc(c.potencial)}</span>` : '<span class="pot sem" title="Sem potencial no BI">sem</span>'}</td><td style="white-space:nowrap">${esc(fone(cel))}</td>
+    <td class="n">${c.cod_cliente}</td>
+    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia && c.fantasia !== c.nome ? c.fantasia : c.nome)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${c.fantasia && c.fantasia !== c.nome ? `<div class="sub">${esc(c.nome)}</div>` : ""}${lim}${c.anotacao ? `<div class="anot">📝 ${esc(c.anotacao)}</div>` : ""}</td>
+    <td class="n">${c.potencial ? `<span class="pot p-${esc(c.potencial)}" title="Potencial do cliente (BI)">${esc(c.potencial)}</span>` : '<span class="pot sem" title="Sem potencial no BI">sem</span>'}</td><td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
-    <td>${esc(c.cidade || "")}</td>
+    <td class="n">${esc(c.cidade || "")}</td>
     <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">🛞${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
-    <td>${selStatus(c)}</td>
+    <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
-    ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
+    ${TUDO ? `<td class="n"><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
     <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
@@ -631,7 +632,7 @@ function desenharO3() {
         <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia || c.nome)}</div>
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
         <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}</td>
-        <td>${selStatus(c)}</td>
+        <td class="n">${selStatus(c)}</td>
         <td class="fat"><b>${brl(o.valor)}</b></td></tr>`; }).join("");
     const tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
     return `<div class="o3g"><div class="o3l d${k}">${rot[k]}<small>${diaCurto(d)}</small><small>${l.length} orç.</small></div>
