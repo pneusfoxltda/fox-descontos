@@ -31,6 +31,9 @@
   .pc-mini div{background:rgba(127,127,127,.12);border-radius:10px;padding:8px 10px}
   .pc-mini span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;font-weight:700;opacity:.65}
   .pc-mini b{display:block;font-size:17px;font-weight:800}
+  @media(min-width:1000px){.pc-mini b{font-size:24px}.pc-mini span{font-size:11.5px}.pc-mini small{font-size:12px}}
+  .pc-num.vm{color:#DC2626}.pc-num.vd{color:#16A34A}.pc-num.az{color:#2563EB}.pc-num.rx{color:#9333EA}
+  .pc-nv{font-size:12px;font-weight:800}.pc-nv.vm{color:#DC2626}.pc-nv.vd{color:#16A34A}.pc-nv.az{color:#2563EB}.pc-nv.rx{color:#9333EA}
   .pc-mini small{font-size:11px;opacity:.7}`;
   let pronto = false;
   const N = v => Math.round(Number(v || 0)).toLocaleString("pt-BR");
@@ -58,7 +61,7 @@
     const ticks = F.map(([, v]) => `<i class="pc-tick" style="left:${P(v)}%"></i>`).join("");
     const faixas = F.map(([n, v]) => `<span class="${q >= v ? "ok" : ""}" title="${q >= v ? "já batida" : "faltam " + N(v - q)}">${n} ${N(v)}${q >= v ? " ✓" : ""}</span>`).join("");
     return `<div class="pc ${o.classe || ""}"><div class="pc-top"><div><div class="pc-tit">${ic} Pneus no mês</div>
-        <div class="pc-num">${N(q)}<small>${o.vendas != null ? "em " + N(o.vendas) + " vendas" : ""}</small></div></div>
+        <div class="pc-num ${o.nivel || ""}">${N(q)}<small>${o.vendas != null ? "em " + N(o.vendas) + " vendas" : ""}</small></div>${o.nivelTxt ? `<div class="pc-nv ${o.nivel}">● ${o.nivelTxt}</div>` : ""}</div>
         <span class="pc-selo ${selo[0]}">${selo[1]}</span></div>
       <div class="pc-bar" title="Cinza: até a Meta · azul: até a Super · amarelo: até a Mega · tracejado: onde fecha no ritmo de hoje">${zonas}
         <div class="pc-fill ${noRitmo ? "" : "vm"}" style="width:${P(q)}%"></div>${ticks}${proj > q ? `<div class="pc-proj" style="left:${P(proj)}%"></div>` : ""}</div>
