@@ -81,6 +81,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .toast.er{background:#7f1d1d}
 @media(max-width:700px){.wrap{padding:10px}header{padding:10px}input.busca{min-width:0;flex:1}}
 .tag.dist{background:#0891b2;color:#fff}
+.tag.orc{background:#7c3aed;color:#fff}
 #tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
 #tb>tr:nth-child(even)>td{background:#ffffff07}
 #tb>tr:hover>td{background:#ffffff10}
@@ -333,7 +334,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
-let PN_F = "";   // filtro 🛞 na Demanda do dia: só os clientes com essa medida cadastrada
+let PN_F = "", ORC_LN = {};   // ORC_LN: cliente que está no dia por causa de um orçamento   // filtro 🛞 na Demanda do dia: só os clientes com essa medida cadastrada
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje";
 const IDX = {};
 
@@ -456,10 +457,10 @@ function dias3() {
   return out;
 }
 async function carregarO3() {
-  const ini = dias3()[2];
+  const ini = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 10 * 864e5).toISOString().slice(0, 10);   // 10 dias: o "Dia da lista" mostra os orçamentos dos 5 últimos dias
   const [o, co] = await Promise.all([
-    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor").gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 1999),
-    sb.from("carteira_truck_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 1999)]);
+    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor").gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
+    sb.from("carteira_truck_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 4999)]);
   if (o.error) return null;
   O3_CMP = co.error ? [] : (co.data || []);
   return o.data || [];
@@ -501,6 +502,12 @@ const vendaGanha = c => c.status === "comprou" || (c.dist_dia && c.ult_compra &&
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Os 3 meses do faturamento: atual, o passado e o retrasado ("12/2026")
 function meses3() { const [a, m] = hojePVH().split("-").map(Number); return [0, 1, 2].map(k => { const d = new Date(a, m - 1 - k, 1); return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); }); }
+// Clientes com orçamento no dia (TI, 18/12/2026: no quadro "Orçamentos 3 dias" o cliente sai depois de 2 dias; no Dia da lista fica)
+function orcNoDia(c, dias) {
+  if (!O3 || DIA === "todos") return null;
+  const ok = d => DIA === "5dias" ? dias.includes(d) : d === DIA;
+  return O3.find(o => o.cod_cliente === c.cod_cliente && ok(o.dia)) || null;
+}
 function noDia(c, dias) {
   if (agHoje(c)) return true;   // agendado de hoje (ou atrasado) aparece sempre, no topo
   if (DIA === "todos") return true;
@@ -516,9 +523,12 @@ function motivo(c) {
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
   desenharKpis(base);
-  const dias = [...new Set(base.map(c => c.dist_dia).filter(Boolean))].sort().reverse().slice(0, 5);
+  const naBase = new Set(base.map(c => c.cod_cliente));
+  const orcDias = (O3 || []).filter(o => naBase.has(o.cod_cliente)).map(o => o.dia);
+  const dias = [...new Set(base.map(c => c.dist_dia).concat(orcDias).filter(Boolean))].sort().reverse().slice(0, 5);
+  const nDia = d => new Set(base.filter(c => c.dist_dia === d).map(c => c.cod_cliente).concat((O3 || []).filter(o => o.dia === d && naBase.has(o.cod_cliente)).map(o => o.cod_cliente))).size;
   const chipDia = (v, rot, n) => `<button class="chip${DIA === v && !BUSCA ? " on" : ""}" data-dia="${v}">${rot}${n != null ? " <small>" + n + "</small>" : ""}</button>`;
-  $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), base.filter(c => c.dist_dia === d).length)).join("")
+  $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
   $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
@@ -534,7 +544,8 @@ function desenhar() {
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
-    const doDia0 = base.filter(c => noDia(c, dias));
+    ORC_LN = {};
+    const doDia0 = base.filter(c => { const no = noDia(c, dias), o = orcNoDia(c, dias); if (o && !no) ORC_LN[c.cod_cliente] = o; return no || o; });
     const pnDe = c => (PNEUS || {})[c.cod_cliente] || [];
     const meds = {};
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
@@ -549,15 +560,18 @@ function desenhar() {
       }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`);
     lista = doDia.filter(c => ABA === "todos" || c.status === ABA || agHoje(c));
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
-    const resto = lista.filter(c => !agHoje(c)).sort((a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
-    total = ags.length + resto.length;
+    const ord = (a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome));
+    const doOrc = lista.filter(c => !agHoje(c) && ORC_LN[c.cod_cliente]).sort((a, b) => ORC_LN[b.cod_cliente].dia.localeCompare(ORC_LN[a.cod_cliente].dia) || ord(a, b));
+    const resto = lista.filter(c => !agHoje(c) && !ORC_LN[c.cod_cliente]).sort((a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
+    total = ags.length + resto.length + doOrc.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === "5dias" ? "Os 5 dias" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
     $("tb").innerHTML = (ags.length ? sec("📅 Agendados · prioridade", ags.length) + ags.map(linha).join("") : "")
       + (resto.length ? sec(DIA === "todos" ? "👥 Clientes da carteira" : "📥 Clientes distribuídos", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
+      + (doOrc.length ? sec("🧾 Clientes com orçamento" + (DIA === "5dias" ? " nos 5 dias" : " neste dia"), doOrc.length) + doOrc.map(linha).join("") : "")
       || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
-    if (resto.length > 400) total = ags.length + 400 + " de " + (ags.length + resto.length);
+    if (resto.length > 400) total = ags.length + 400 + doOrc.length + " de " + total;
   }
   desenharO3();
   $("meta").textContent = (CARREGADO_EM ? "Atualizado às " + CARREGADO_EM.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) + "." : "")
@@ -569,7 +583,8 @@ function linha(c) {
   const tags = (ag ? `<span class="tag ag">📅 agendado ${c.agendado_para < hoje ? "para " + diaCurto(c.agendado_para) + " (sem retorno)" : "hoje"}</span>` : "")
     + (agFut ? `<span class="tag fut">📅 agendado ${diaCurto(c.agendado_para)}</span>` : "")
     + (vendaGanha(c) ? '<span class="tag ok">✅ Venda ganha</span>' : "")
-    + (!ag && c.dist_dia && !BUSCA ? `<span class="tag dist">${esc(motivo(c))}</span>` : "")
+    + (!ag && c.dist_dia && !BUSCA && !ORC_LN[c.cod_cliente] ? `<span class="tag dist">${esc(motivo(c))}</span>` : "")
+    + (!BUSCA && ORC_LN[c.cod_cliente] ? `<span class="tag orc">🧾 orçamento nº ${esc(ORC_LN[c.cod_cliente].numero)} em ${diaCurto(ORC_LN[c.cod_cliente].dia)}${ORC_LN[c.cod_cliente].loja_nome ? " · " + esc(ORC_LN[c.cod_cliente].loja_nome) : ""}</span>` : "")
     + (semMov(c) ? '<span class="tag am">sem movimentação</span>' : "");
   const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
