@@ -968,6 +968,19 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Orçamentos primeiro** (TI, 18/12/2026: "era para estar atualizado às 10h, 11h, 12h"): na rodada, a ordem é distribuição → orçamentos
   (segundos) → compras (os últimos dias + 1 mês antigo, até 1/3 do tempo) → recálculo → potencial 718 (1x por dia) → releitura do cadastro.
   Antes as compras dos meses antigos (~12 min cada) e a 718 vinham antes e os orçamentos de hoje só apareciam ~25 min depois do começo.
+  **Demanda do dia enxuta + metas** (TI, 18/12/2026; SQL **`75_carteira_truck_metas.sql`**, rodar depois do 69/70/73): saíram os botões de status
+  (Pendente · Não consegui contato · … · Todos; fica só o filtro 🛞), o chip "Os 3 dias" (fica 16/12 · 17/12 · Hoje 18/12 · Toda a carteira) e as
+  colunas **Pot.** e **Vendedor · Loja**. O número de cada dia = clientes daquele dia ainda em **Pendente de contato**; o título mostra o total do
+  dia e quantos pendentes. Na lista: **Pendente de contato em cima com fundo creme** (anotação não muda nada); **mudou o status → branco e vai para
+  baixo** (`tr.pend`). Etiquetas "📥 distribuído" e "sem movimentação" saíram: só **💤 Inativo** (Cont. ≥ 4), além de agendado e Venda ganha.
+  **Orçamentos 3 dias = só os que o próprio vendedor fez** para cliente da carteira dele (`feitoPeloDono`: `vendedor_cod` do orçamento, coluna nova
+  do SQL 75 que o robô preenche com `comercial.idvendedor`; orçamento gravado antes, pelo nome). **Cotação avulsa** saiu de baixo dos orçamentos e
+  virou o 5º quadro do topo **"⚠️ Orç. sem cadastro 30D"** = cotações sem o cadastro da empresa, ainda **abertas**, dos últimos 30 dias (vendedor:
+  as dele; Bel/admin: todos ou o vendedor do filtro). `carteira_truck_avulsas.aberta` (SQL 75): o robô marca false a que virou O.S. (rodada curta)
+  ou sumiu da lista de abertas de 90 dias (rodada completa, 1x por dia). **💰 Faturamento no mês com meta e barra**: meta por vendedor e mês em
+  `carteira_truck_metas` (mes 'AAAA-MM'); sem meta = a do último mês cadastrado, senão **R$ 250.000**; "Todos os vendedores" = soma das metas dos
+  vendedores ativos. **✏️ Editar metas** no topo só para a Bel e o admin (RLS: `ve_carteira_truck_tudo()` muda; o vendedor só lê a dele). Busca: exemplo
+  "Batalhão acha 12 BATALHAO DE SUPRIMENTO".
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
