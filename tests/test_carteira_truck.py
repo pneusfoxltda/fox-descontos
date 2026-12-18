@@ -103,7 +103,18 @@ def t_avulsa():
     assert ct.avulsa_de(dict(base, cliente={}, comercial={"idvendedor": 999, "nomevendedor": "OUTRO"}), por_cod, por_nome, {}) is None
 
 
+
+def t_excel_718():
+    import tempfile, openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append(["Vendedor: 187187", None, "Grupo de Itens: Todos"]); ws.append([])
+    ws.append(["Cód.", None, "Cliente", None, "Pot.", "Celular"])   # colunas espalhadas (células mescladas)
+    ws.append([None, "Carteira: X"]); ws.append(["Total Clientes : 3"])
+    ws.append([322387, None, "A", None, "G", "66"]); ws.append([2761, None, "B", None, "M ", ""]); ws.append(["318695", None, "C", None, "Não Atribuído", ""])
+    c = tempfile.mktemp(suffix=".xlsx"); wb.save(c)
+    assert ct._pot_do_excel(c) == {322387: "G", 2761: "M", 318695: None}
+
 if __name__ == "__main__":
-    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial, t_avulsa):
+    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial, t_avulsa, t_excel_718):
         t()
         print("ok", t.__name__)

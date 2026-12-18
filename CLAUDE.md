@@ -886,6 +886,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
   Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
   **📊 Dashboard** (admin e a Bel): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
+  **Potencial pela rotina 718** (TI, 18/12/2026: "todos os clientes têm potencial", a 718 mostra a coluna Pot.): 1x por dia o robô gera a rotina
+  **718 · Carteira de Clientes** em **Excel** para cada vendedor do Truck (`_rotina718`: Playwright, `/foxpneus/Rotinas/007/Rotina718.aspx`, digita o
+  código no campo Vendedor e escolhe a sugestão "CÓD: NOME", formato "Microsoft Open Excel", botão `Ferramentas_b0`; ~3 s por vendedor; diag 92:
+  Natchely 326 clientes = igual ao banco) e lê Cód. + Pot. (`_pot_do_excel`, acha pelo título). Se a 718 falhar, o BI fica de reserva. Estado
+  `potencial` {dia, fonte}. **Faturamento dos 3 meses continua pela API** (notas de venda de todas as lojas), não pela 718 (TI). Diag 91 (18/12):
+  no banco todos estavam "sem" (o robô ainda não tinha rodado com o potencial).
   **Potencial (Pot.)** (TI, 17/12/2026: "pelo BI por enquanto"; calcular pelas compras talvez depois): a "Classificação de Potencial"
   P/M/G/AT da rotina 43 **não vem na API**; vem do BI (Analytics), atributo **"Potencial" 4576** do dataset TD_CLIENTE com **"Cód cliente" 1513**
   (`ler_potenciais`, lista ad hoc de ~325 mil clientes em ~3 s; "Não Atribuído" = em branco), em toda rodada do robô, mudando só quem está
