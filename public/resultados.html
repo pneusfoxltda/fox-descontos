@@ -65,6 +65,15 @@ td.r,th.r{text-align:center;font-variant-numeric:tabular-nums}
 /* linha entre as colunas do ranking (TI, 18/12/2026) */
 .rank th:nth-child(n+3),.rank td:nth-child(n+3){border-left:1px solid var(--fx-bd,#2A2A2A)}
 .rank td.r{font-size:16px}.rank tr.loja td:nth-child(2){font-size:16px}
+/* tela cheia do computador (TI, 18/12/2026): letra maior no ranking, proporcional à tela */
+@media(min-width:1200px){
+  .rank td{padding:15px 14px}
+  .rank th{font-size:14px;padding:12px 14px}.rank th small{font-size:12px}
+  .rank td.r,.rank tr.loja td:nth-child(2),.rank tr.total td{font-size:clamp(18px,1.25vw,22px)}
+  .rank tr.vend td{font-size:clamp(14px,.95vw,17px)}
+  .rank tr.loja td:first-child{font-size:18px}
+  .leg-nv{font-size:13.5px}
+}
 tr.loja{cursor:pointer}tr.loja:hover td{background:var(--fx-s2,#1d1d1d)}
 tr.loja td:first-child{font-weight:800;color:var(--fx-tx3,#888)}
 tr.loja.aberta td{background:var(--fx-s2,#1d1d1d)}
