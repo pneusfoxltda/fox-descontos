@@ -62,6 +62,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;color:var(--fx-tx3,#888);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:10px 12px;border-bottom:1px solid var(--fx-bd,#2A2A2A);white-space:nowrap}
 td{padding:12px 12px;border-bottom:1px solid var(--fx-bd,#1C1C1C);white-space:nowrap}
 td.r,th.r{text-align:center;font-variant-numeric:tabular-nums}
+/* linha entre as colunas do ranking (TI, 18/12/2026) */
+.rank th:nth-child(n+3),.rank td:nth-child(n+3){border-left:1px solid var(--fx-bd,#2A2A2A)}
 .rank td.r{font-size:16px}.rank tr.loja td:nth-child(2){font-size:16px}
 tr.loja{cursor:pointer}tr.loja:hover td{background:var(--fx-s2,#1d1d1d)}
 tr.loja td:first-child{font-weight:800;color:var(--fx-tx3,#888)}
