@@ -903,6 +903,22 @@ vendas para o televendas; `apps-script/` tem o do painel).
   qualquer loja, `carteira_truck_compras`) · ✅ Positivados (clientes que compraram no mês) · 💤 Inativos (Cont. ≥ 4) · 👥 Total de clientes. O
   vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O botão 📜 da linha saiu e o "📋 Resumo do dia" também (TI): clicar no nome do cliente abre só o histórico normal, por data.
   Botões no fim da linha só com o símbolo: ✏️ · 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde.
+  **Demanda do dia + Orçamentos 3 dias** (TI, 18/12/2026; SQL **`72_carteira_truck_demanda.sql`**, rodar depois do 69/70/71): ordem da tela =
+  quadros · dias da lista · **busca** (código, nome ou parte do nome sem acento, "alo" acha CAVALO; só no botão Buscar/Enter; é só para olhar, não muda
+  a lista; "✕ Fechar a busca" volta) · quadro **📋 Demanda do dia** (seção "📅 Agendados · prioridade" em cima, piscando com barra vermelha; agendado de
+  outro dia = barra azul; depois "📥 Clientes distribuídos" com a etiqueta do motivo, ex. "distribuído hoje · 4 meses sem comprar"; "✅ Venda ganha" =
+  comprou depois de entrar na lista) · quadro **🧾 Orçamentos 3 dias** (blocos **Atual · 1 dia · 2 dias** com o nome à esquerda; domingo não conta;
+  o 3º dia some sozinho; só orçamentos de cliente DA CARTEIRA, feitos por qualquer pessoa em qualquer loja: vão para o dono da carteira; colunas Cód. ·
+  Empresa (feito por, loja, hora) · Nº (abre os produtos) · Status (o mesmo do cliente) · Valor; ✅ Venda ganha se comprou no dia do orçamento ou depois).
+  Colunas da demanda: Cód. · Cliente · Pot. · Celular · Cont. · Cidade · **🛞** · Status · **Orç. 30 dias** (soma de todos os orçamentos de 30 dias; clicar
+  lista um embaixo do outro) · [Vendedor · Loja] · **faturamento do mês atual e dos 2 anteriores** ("12/2026 · 11/2026 · 10/2026", sem centavos) ·
+  ações. Números por `carteira_truck_resumo(p_hoje)` (security invoker: o vendedor só recebe os dele). **Venda perdida** (status `perdido`) pede o
+  motivo (`MOTIVOS`; "Outro motivo" pede a anotação; `carteira_truck_marcar` ganhou `p_motivo`, coluna `motivo_perda`). **Histórico** só acrescenta:
+  "✍️ Escrever no histórico" dentro da janela (o ✏️ da linha abre ela), data e hora sozinhas no **horário da cidade do cliente** (`fuso`: AC = Rio
+  Branco, AM = Manaus, o resto Porto Velho). **🛞 Pneu do cliente** (`carteira_truck_pneus`, até 10 medidas; `carteira_truck_pneu` põe/tira e grava no
+  histórico; sugestão = as medidas que ele mais comprou em 12 meses): no futuro o Caio manda a planilha e o admin cola em 🛞 Medidas → "📋 Colar a
+  planilha do Caio" (`carteira_truck_pneus_importar`, "código; medida, medida"). O 🛞 Medidas lá em cima abre em **⭐ Pneu do cliente (potencial)**
+  (clientes que têm a medida cadastrada) e tem a aba "📉 Comprava e parou" (a de antes). Sem o SQL 72 a página funciona como antes (colunas novas em branco).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
