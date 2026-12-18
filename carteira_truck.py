@@ -506,7 +506,7 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
     """Cotações abertas dos clientes da carteira. 1x por dia, 90 dias (e fecha o que sumiu); senão, 2 dias + O.S. novas."""
     import conversao_cotacoes as cc
     est = sb.estado("orcamentos") or {}
-    completo = est.get("dia") != hoje.isoformat()
+    completo = est.get("dia") != hoje.isoformat() or bool(os.environ.get("ORC_COMPLETO"))   # entrada do workflow: relê os 90 dias agora
     ini = hoje - timedelta(days=90 if completo else 2)
     t0 = time.time()
     abertas = cc.buscar(cli, tok, lojas, [(5, ini, hoje)])
