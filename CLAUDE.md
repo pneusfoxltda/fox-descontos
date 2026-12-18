@@ -983,7 +983,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   "Batalhão acha 12 BATALHAO DE SUPRIMENTO".
   **Reler os orçamentos agora** (TI, 18/12/2026): entrada `orc_completo` do `carteira-truck.yml` (env `ORC_COMPLETO`) força a rodada completa
   dos orçamentos (90 dias: fecha os que viraram O.S., preenche `vendedor_cod` e marca as avulsas fechadas) fora das 6h40.
-  **Amarelo forte e só o Nome** (TI, 18/12/2026): Pendente de contato = fundo **amarelo forte** (#ffff99 no claro, cor escolhida pelo TI; a coluna do mês atual também fica amarela nessa linha); as linhas não têm mais
+  **Amarelo forte e só o Nome** (TI, 18/12/2026): Pendente de contato = fundo **amarelo forte** (#ffe5a5 no claro, cor escolhida pelo TI; a coluna do mês atual também fica amarela nessa linha); as linhas não têm mais
   listras (a listra das linhas pares cobria o amarelo e parecia intercalar); mudou o status = branco, embaixo. O nome do cliente em todo o
   controle é só o **Nome** do cadastro do Movere (razão social, `nome`), sem o Nome Fantasia/Apelido (a busca ainda acha pelos dois). A
   anotação não aparece mais na linha: só no histórico, clicando no nome do cliente.
