@@ -36,7 +36,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar dependências
-        run: pip install httpx
+        run: pip install httpx playwright beautifulsoup4 openpyxl
 
       - name: Movere → carteira do Truck
         id: robo
@@ -46,6 +46,8 @@ jobs:
           MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
           MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
