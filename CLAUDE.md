@@ -929,6 +929,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   3 meses), cada mês numa coluna com divisória, números alinhados à direita, mês atual com fundo verde bem claro, mês sem compra = "R$ 0" apagado.
   No claro (`.fx-claro`, posto pelo paleta.js) as cores ficam firmes: cartões verde/azul/vermelho escuros, botões 📞/WhatsApp verdes cheios, "sem
   movimentação" amarelo clarinho (antes virava marrom), Cont. em tons claros. O escuro ficou igual.
+  Selo comprido (ex.: "comprou este mês: manter o relacionamento") quebra dentro da célula do cliente (antes passava por cima de Pot. e Celular);
+  cliente sem potencial no BI mostra "sem" pontilhado.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
