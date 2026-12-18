@@ -117,7 +117,7 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .medc small{font-weight:400;color:#bbf7d0}
 .o3g{display:flex;gap:10px;align-items:stretch;margin-bottom:12px}
 .o3l{flex:0 0 86px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border-radius:10px;font-weight:800;font-size:15px;padding:8px 4px}
-.o3l small{font-weight:400;font-size:12px;opacity:.85}.o3l.d0{background:#14532d;color:#dcfce7}.o3l.d1{background:#1e3a8a;color:#dbeafe}.o3l.d2{background:#4c1d95;color:#ede9fe}
+.o3l small{font-weight:400;font-size:12px;opacity:.85}.o3l.d0{background:#14532d;color:#dcfce7}.o3l.d1{background:#1e3a8a;color:#dbeafe}.o3l.d2{background:#4c1d95;color:#ede9fe}.o3l.d3{background:#fecaca;color:#7f1d1d}
 .o3g .tab{flex:1;margin:0}
 #q-dem table{font-size:13px}#q-dem td{padding:8px 5px}#q-dem th{padding:8px 5px}#q-dem .pn{padding:2px 4px;font-size:15px}#q-dem .acoes{gap:4px}
 #q-dem select{max-width:160px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
@@ -206,7 +206,7 @@ tr.agHoje .tag.ag{animation:pvt 1.2s infinite}
       <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · 🛞 = pneu do cliente</p>
   </div>
   <div class="quadro" id="q-orc">
-    <div class="qtit">🧾 Orçamentos 3 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
+    <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
     <div id="o3-corpo"></div>
     <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · ✅ Venda ganha = o cliente comprou no dia do orçamento ou depois (atualiza de hora em hora).</p>
   </div>
@@ -474,10 +474,10 @@ async function carregarAvulsas(semAberta) {
     if ((r.data || []).length < 1000) return out;
   }
 }
-// Os 3 dias dos orçamentos: hoje e os 2 dias antes (domingo não conta)
-function dias3() {
-  const out = []; let d = new Date(hojePVH() + "T12:00:00");
-  while (out.length < 3) { if (d.getDay() !== 0 || out.length === 0) out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() - 864e5); }
+// Dia da lista: hoje e os 2 dias antes (domingo não conta). dias3(4) = os 4 dias do quadro dos orçamentos
+function dias3(n) {
+  n = n || 3; const out = []; let d = new Date(hojePVH() + "T12:00:00");
+  while (out.length < n) { if (d.getDay() !== 0 || out.length === 0) out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() - 864e5); }
   return out;
 }
 async function carregarO3(semCod) {
@@ -644,10 +644,10 @@ function feitoPeloDono(o, c) {
   const vv = VEND[c.vendedor_cod] || {}, nome = semAcento(vv.nome).split(/\s+/).filter(Boolean), feito = semAcento(o.vendedor);
   return !!feito && nome.length > 0 && nome.every(p => (" " + feito + " ").includes(" " + p + " "));
 }
-// ---------- 🧾 Orçamentos 3 dias: Atual, 1 dia, 2 dias (o 3º dia some sozinho) ----------
+// ---------- 🧾 Orçamentos: Atual, 1 dia, 2 dias, 3 dias (TI, 18/12/2026; o 4º dia some sozinho) ----------
 function desenharO3() {
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 70).</div>'; return; }
-  const v = $("f-vend").value, ds = dias3(), rot = ["Atual", "1 dia", "2 dias"];
+  const v = $("f-vend").value, ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
   $("o3-corpo").innerHTML = ds.map((d, k) => {
     const l = O3.filter(o => o.dia === d && IDX[o.cod_cliente] && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
