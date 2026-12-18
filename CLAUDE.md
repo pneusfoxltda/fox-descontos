@@ -991,6 +991,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   antes, `dist_dia` preenchido) também fica amarelo; quem nunca foi distribuído fica branco.
   **Orçamentos 4 dias** (TI, 18/12/2026): o quadro dos orçamentos tem 4 blocos, **Atual · 1 dia · 2 dias · 3 dias** (ex.: 18/12 · 17/12 ·
   16/12 · 15/12; domingo não conta; `dias3(4)`; o bloco "3 dias" em vermelho claro com a letra preta); o Dia da lista em cima continua com 3 dias (16/12 · 17/12 · Hoje 18/12).
+  **Agendado sem piscar + dias úteis nas metas** (TI, 18/12/2026; SQL **`76_carteira_truck_dias_uteis.sql`**, rodar depois do 75): o agendado de hoje/atrasado
+  fica só no topo com fundo **vermelho claro fixo** (#fee2e2 no claro), sem piscar. No **✏️ Editar metas** há o calendário do mês (igual ao Televendas):
+  domingo já vem vermelho; clicar no dia marca/desmarca o que NÃO conta (gravado em `carteira_truck_metas` com `vendedor_cod` = 'feriado_DD', meta 0;
+  o SQL 76 deixa todo vendedor ler essas linhas). O cartão 💰 mostra o **% desejado do dia** = dias úteis fechados (até ontem) ÷ dias úteis do mês
+  (`duMeta`), o % da meta em verde (no ritmo) ou vermelho, e a marca do desejado na barra. A distribuição do robô continua com seg–sex.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
