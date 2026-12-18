@@ -4,7 +4,7 @@ subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "c
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 from playwright.async_api import async_playwright
 import sync_televendas as st
-VEND = os.environ.get("VEND_718", "268859")
+VEND = os.environ.get("VEND_718", "187187")
 
 def ler_arquivo(c):
     import openpyxl
@@ -48,13 +48,14 @@ async def main():
         # Vendedor: digita o código e escolhe a 1ª sugestão
         campo = (await alvo.query_selector_all("input[placeholder*='buscando']"))[0]
         await campo.click(); await campo.type(VEND, delay=120); await pg.wait_for_timeout(4000)
-        sug = await alvo.query_selector_all("li, .tt-suggestion, .ui-menu-item, .dropdown-item, .select2-results__option, [role=option]")
-        vis = [s for s in sug if await s.is_visible()]
-        print("   sugestões visíveis:", len(vis))
-        if vis:
-            await vis[0].click(); await pg.wait_for_timeout(1500)
-        else:
-            await campo.press("Enter"); await pg.wait_for_timeout(1500)
+        op = alvo.locator(f"text=/^\\s*{VEND}\\s*:/").first
+        try:
+            await op.wait_for(timeout=15000); await op.click(); print("   escolhi a sugestão do vendedor")
+        except Exception as e:
+            print("   ⚠️ sugestão do vendedor não apareceu:", type(e).__name__)
+        await pg.wait_for_timeout(1500)
+        hid = await alvo.input_value("#ctl00_ctl00_Corpo_Corpo_VendedoresComponente_hiddenFieldRegistrosSelecionados")
+        print("   campo escondido do vendedor:", hid[:80])
         for s in await alvo.query_selector_all("select"):
             ops = [await o.inner_text() for o in await s.query_selector_all("option")]
             if any("Excel" in o for o in ops):
@@ -62,9 +63,11 @@ async def main():
                 break
         respostas = []
         ctx.on("response", lambda r: respostas.append((r.status, r.url.replace(st.MOVERE_BASE, "")[:90], r.headers.get("content-type", ""))))
-        bt = alvo.locator("text=Executar").first
+        popups = []
+        ctx.on("page", lambda x: popups.append(x))
+        bt = alvo.locator("#ctl00_ctl00_Corpo_Corpo_Ferramentas_b0")
         try:
-            async with pg.expect_download(timeout=600000) as d:
+            async with pg.expect_download(timeout=240000) as d:
                 await bt.click()
             dl = await d.value
             c = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "r718.xlsx")
@@ -73,7 +76,7 @@ async def main():
             ler_arquivo(c); os.remove(c)
         except Exception as e:
             print("   ⚠️ sem download:", type(e).__name__, str(e)[:120])
-            print("   respostas:", [r for r in respostas if "Mural" not in r[1]][-15:])
+            print("   respostas:", [r for r in respostas if "Mural" not in r[1] and "css" not in r[2] and "javascript" not in r[2] and "image" not in r[2]][-20:])
             print("   páginas abertas:", [x.url.replace(st.MOVERE_BASE, "")[:90] for x in ctx.pages])
         await b.close()
 
