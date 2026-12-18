@@ -163,7 +163,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
     <div class="sec" id="sec-truck" style="display:none">
       <h3>🚛 Carteira Ativa Truck: acessos</h3>
       <div class="sub">Cada vendedor do Truck vê só os clientes em que ele é o <b>Vendedor 1</b> no Movere. Escreva o e-mail e clique em <b>Criar acesso</b>: senha inicial = o próprio e-mail, e no 1º acesso a pessoa cria a senha dela.
-        Quem já tem login (ex.: usa as Ligações) só é ligado à carteira, sem perder o que já tem. <b>Gerente do Truck</b> (a Bel) vê e muda tudo, de todos os vendedores.</div>
+        <b>O acesso Truck é separado do acesso das lojas</b>: quem tem só o Truck não entra nas Ligações das lojas e não recebe clientes da divisão; na lista "🔐 Senhas e acessos" aparece como "🚛 Carteira Truck". Quem já tem login (ex.: usa as Ligações) só é ligado à carteira, sem perder o que já tem. <b>Gerente do Truck</b> (a Bel) vê e muda tudo, de todos os vendedores.</div>
       <details style="margin:8px 0"><summary style="cursor:pointer"><b>📋 Colar a lista de e-mails</b> (código do vendedor e e-mail na mesma linha, do jeito que veio)</summary>
         <textarea id="truck-lista" rows="6" style="width:100%;margin-top:6px" placeholder="311580: JERILEE ... · nome@redefox.com.br"></textarea>
         <button class="btn-out" id="truck-preencher">Preencher os e-mails</button> <button class="btn-red" id="truck-todos">Criar acesso de todos os preenchidos</button>
@@ -231,7 +231,7 @@ function normLoja(l) {
 }
 
 // ── SENHAS E ACESSOS (SQL 43, TI 02/12/2026) ──
-const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas", gerente_atacado: "📦 Gerente do atacado"};
+const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas", gerente_atacado: "📦 Gerente do atacado", gerente_truck: "🚛 Carteira Truck · Gerente"};
 let acessos = null, senhaPara = null;
 const quandoBR = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"}); };
 async function carregarSenhas() {
@@ -250,7 +250,9 @@ function renderSenhas() {
   const lista = acessos.filter(p => !b || norm(`${p.nome} ${p.email} ${p.loja || ""}`).includes(b));
   const sistemas = p => {
     const n = (p.funcoes || []).map(f => `<span class="chip">${esc(NIVEIS[f] || f)}</span>`);
-    if (p.papel_ligacoes) n.push(`<span class="chip">📞 ${esc(p.papel_ligacoes === "gerente" ? (p.loja ? "Gerente da loja" : "Gerente de todas") : "Vendedor")}</span>`);
+    if (p.papel_ligacoes) n.push(`<span class="chip">📞 Ligações das lojas · ${esc(p.papel_ligacoes === "gerente" ? (p.loja ? "Gerente da loja" : "Gerente de todas") : "Vendedor")}</span>`);
+    const ct = truckCod.get(p.id);   // acesso Truck (SQL 69): separado do acesso das lojas
+    if (ct) n.push(`<span class="chip">🚛 Carteira Truck · Vendedor ${esc(ct)}</span>`);
     return n.join("") || '<span class="sub">sem acesso definido</span>';
   };
   const senha = p => p.trocar_senha
@@ -386,13 +388,14 @@ async function carregar() {
 }
 
 // 🚛 Carteira Ativa Truck (SQL 69): vendedor = perfis.cod_movere; gerente do Truck = 'gerente_truck' em perfis.funcoes
-let truckVend = [];
+let truckVend = [], truckCod = new Map();
 async function carregarTruck() {
   const r = await sb.from("carteira_truck_vendedores").select("cod,nome,apelido,loja,ativo").order("nome");
   const cm = await sb.from("perfis").select("id,cod_movere");
   if (r.error || cm.error) { $("sec-truck").style.display = "none"; return; }   // SQL 69 ainda não rodou
   const cod = new Map((cm.data || []).map(x => [x.id, x.cod_movere]));
   perfis.forEach(p => p.cod_movere = cod.get(p.id) || null);
+  truckCod = new Map([...cod].filter(x => x[1])); renderSenhas();
   truckVend = r.data || [];
   $("sec-truck").style.display = "";
   const ger = perfis.filter(p => (p.funcoes || []).includes("gerente_truck"));
