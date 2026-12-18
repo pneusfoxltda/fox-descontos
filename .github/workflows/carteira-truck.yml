@@ -13,6 +13,10 @@ on:
       minutos:
         description: 'Minutos de leitura do cadastro nesta rodada'
         default: '45'
+      orc_completo:
+        description: 'Reler os orçamentos dos últimos 90 dias agora (normal: 1x por dia, às 6h40)'
+        type: boolean
+        default: false
   schedule:
     - cron: '20 10-22 * * 1-6'     # 6h20 às 18h20 de Porto Velho, segunda a sábado (reserva: o GitHub atrasa)
 
@@ -52,6 +56,7 @@ jobs:
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
           MINUTOS: ${{ inputs.minutos || '45' }}
+          ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}
         run: python carteira_truck.py
 
       # 1ª leitura do cadastro ainda não terminou: chama a próxima parte

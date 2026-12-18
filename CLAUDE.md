@@ -981,6 +981,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `carteira_truck_metas` (mes 'AAAA-MM'); sem meta = a do último mês cadastrado, senão **R$ 250.000**; "Todos os vendedores" = soma das metas dos
   vendedores ativos. **✏️ Editar metas** no topo só para a Bel e o admin (RLS: `ve_carteira_truck_tudo()` muda; o vendedor só lê a dele). Busca: exemplo
   "Batalhão acha 12 BATALHAO DE SUPRIMENTO".
+  **Reler os orçamentos agora** (TI, 18/12/2026): entrada `orc_completo` do `carteira-truck.yml` (env `ORC_COMPLETO`) força a rodada completa
+  dos orçamentos (90 dias: fecha os que viraram O.S., preenche `vendedor_cod` e marca as avulsas fechadas) fora das 6h40.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
