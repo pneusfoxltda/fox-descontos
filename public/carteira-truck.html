@@ -619,7 +619,8 @@ function linha(c) {
   const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
   const fat = (x, i) => `<td class="fat mes m${i}">${x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
-  const pend = c.status === "pendente" && !BUSCA && DIA !== "todos";   // creme até mudar o status
+  // amarelo até mudar o status. Na busca (TI, 18/12/2026): amarelo também, se o cliente já entrou na distribuição (5%) e ainda está pendente
+  const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
     <td class="n">${c.cod_cliente}</td>
     <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
