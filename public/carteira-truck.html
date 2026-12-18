@@ -100,7 +100,7 @@ tr.agFut>td:first-child{box-shadow:inset 6px 0 0 #3b82f6}
 .mot{font-size:12px;color:#fca5a5;margin-top:3px}
 .pn{background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);border-radius:8px;padding:3px 7px;cursor:pointer;font-size:16px;white-space:nowrap;color:var(--fx-tx,#e8eaf0)}
 .pn b{font-size:11px;background:#16a34a;color:#fff;border-radius:9px;padding:0 6px;margin-left:3px;vertical-align:middle}.pn:hover{border-color:#16a34a}
-td.fat,th.fat{text-align:right;white-space:nowrap}td.fat{font-weight:600}th.fat{color:#86efac}
+td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td.fat{font-weight:600}th.fat{color:var(--fx-tx3,#9aa1ae)}
 .medc{display:inline-flex;align-items:center;gap:6px;background:#14532d;color:#dcfce7;border-radius:16px;padding:5px 6px 5px 12px;margin:0 6px 6px 0;font-weight:700}
 .medc button{background:#0005;border:0;color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer}
 .medc small{font-weight:400;color:#bbf7d0}
@@ -109,12 +109,40 @@ td.fat,th.fat{text-align:right;white-space:nowrap}td.fat{font-weight:600}th.fat{
 .o3l small{font-weight:400;font-size:12px;opacity:.85}.o3l.d0{background:#14532d;color:#dcfce7}.o3l.d1{background:#1e3a8a;color:#dbeafe}.o3l.d2{background:#4c1d95;color:#ede9fe}
 .o3g .tab{flex:1;margin:0}
 #q-dem table{font-size:13px}#q-dem td{padding:8px 5px}#q-dem th{padding:8px 5px}#q-dem .pn{padding:2px 4px;font-size:15px}#q-dem .acoes{gap:4px}
-#q-dem select{max-width:158px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
-#q-dem td.fat{font-size:12.5px}#q-dem td:nth-child(2){min-width:220px;max-width:280px}
+#q-dem select{max-width:160px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
+#q-dem td.fat{font-size:12.5px}#q-dem td:nth-child(2){min-width:200px;max-width:270px}
 .tags{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.tags .tag{margin-left:0}#q-dem .cli{line-height:1.5}
 .avulsa{display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:4px solid #f5b301;background:var(--fx-s2,#1f232c);border-radius:8px;padding:9px 14px;margin:4px 0 10px;font-size:14px}
 .avulsa b{font-size:18px;color:#fbbf24}
 .escrever{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+
+/* Colunas de valores: cada mês numa coluna com divisória, números alinhados à direita; o mês atual com fundo verde bem claro */
+th.mes,td.mes{border-left:1px solid var(--fx-bd,#2c313c);min-width:0;padding-right:6px!important;padding-left:4px!important}
+th.mes.m0,td.mes.m0{border-left:2px solid var(--fx-bd,#2c313c);background:color-mix(in srgb,#16a34a 10%,transparent)}
+tr.grp th{padding:5px 8px 0!important;font-size:11px;font-weight:600}tr.grp th.mesg{text-align:center;border-left:2px solid var(--fx-bd,#2c313c);border-bottom:1px solid var(--fx-bd,#2c313c)}
+td.o30,th.o30{border-left:1px solid var(--fx-bd,#2c313c);border-right:1px solid var(--fx-bd,#2c313c);padding-right:6px!important;padding-left:4px!important}
+#tb>tr>td.mes.m0{background:color-mix(in srgb,#16a34a 10%,transparent)}
+td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
+/* Modo claro: cores mais firmes (no escuro fica igual) */
+.fx-claro .kpi.fat b{color:#15803d}.fx-claro .kpi.pos b{color:#1d4ed8}.fx-claro .kpi.ina b{color:#dc2626}
+.fx-claro #tb>tr>td{border-top:2px solid #d4d7dd}
+.fx-claro #tb>tr:nth-child(even)>td{background:#f6f7f9}
+.fx-claro #tb>tr:hover>td{background:#eef2f7}
+.fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
+.fx-claro #tb>tr.semMov>td.mes.m0{background:#f3fbe9}
+.fx-claro #tb>tr>td.mes.m0{background:#f0fdf4}
+@keyframes pvc{0%,100%{background:#fee2e2}50%{background:#fff}}
+.fx-claro tr.agHoje td{animation:pvc 1.2s infinite}
+.fx-claro .c0{background:#dcfce7;color:#166534}.fx-claro .c1{background:#fef3c7;color:#92400e}.fx-claro .c2{background:#ffedd5;color:#9a3412}.fx-claro .c3{background:#fee2e2;color:#991b1b}
+.fx-claro .tel,.fx-claro .wai,.fx-claro .wapin{background:#16a34a;color:#fff}.fx-claro .wapin .ico-wa{color:#fff}
+.fx-claro .lim{color:#dc2626}.fx-claro .mot{color:#b91c1c}
+.fx-claro .tag.os{background:#e2e8f0;color:#334155}.fx-claro .tag.pd{background:#fee2e2;color:#991b1b}.fx-claro .tag.fut{background:#dbeafe;color:#1e3a8a}
+.fx-claro .avulsa{background:#fffbea}.fx-claro .avulsa b{color:#b45309}
+.fx-claro .aviso{background:#fef3c7;border-color:#f5b301}
+.fx-claro .lojas .rec{background:#f0fdf4}
+.fx-claro .medc{background:#dcfce7;color:#14532d}.fx-claro .medc small{color:#166534}.fx-claro .medc button{background:#14532d22;color:#14532d}
+.fx-claro .pn b{background:#16a34a}
+.fx-claro #tb>tr.trouxe>td{background:#cffafe}
 </style>
 </head>
 <body>
@@ -483,7 +511,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), base.filter(c => c.dist_dia === d).length)).join("")
     + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat" title="Soma dos orçamentos dos últimos 30 dias">Orç. 30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${m3.map(m => `<th class="fat" title="Faturamento do cliente em ${m}">${m}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${m3.map((m, i) => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m}">${m}</th>`).join("")}<th></th></tr>`;
   const NCOL = 13 + (TUDO ? 1 : 0);
   let lista, total;
   if (BUSCA) {
@@ -528,7 +556,7 @@ function linha(c) {
     + (semMov(c) ? '<span class="tag am">sem movimentação</span>' : "");
   const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
-  const fat = x => `<td class="fat">${x ? brl0(x) : ""}</td>`;
+  const fat = (x, i) => `<td class="fat mes m${i}">${x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : semMov(c) ? "semMov" : ""}">
     <td>${c.cod_cliente}</td>
     <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia && c.fantasia !== c.nome ? c.fantasia : c.nome)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${c.fantasia && c.fantasia !== c.nome ? `<div class="sub">${esc(c.nome)}</div>` : ""}${lim}${c.anotacao ? `<div class="anot">📝 ${esc(c.anotacao)}</div>` : ""}</td>
@@ -537,9 +565,9 @@ function linha(c) {
     <td>${esc(c.cidade || "")}</td>
     <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">🛞${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
     <td>${selStatus(c)}</td>
-    <td class="fat">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
+    <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
-    ${fat(r.fat_m0)}${fat(r.fat_m1)}${fat(r.fat_m2)}
+    ${fat(r.fat_m0, 0)}${fat(r.fat_m1, 1)}${fat(r.fat_m2, 2)}
     <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Escrever no histórico">✏️</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 function selStatus(c) {

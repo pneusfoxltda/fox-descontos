@@ -925,6 +925,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Vendedor: linha embaixo dos Orçamentos 3 dias "📝 Orçamentos abertos hoje sem o cadastro da empresa (cotação avulsa) … N" (só de hoje). Bel e admin:
   a mesma linha com todos e a coluna "Cotação avulsa" no **📊 Dashboard** (que agora abre também para a Bel) com Hoje · 3 dias · 30 dias.
   Conferir no 1º registro do robô a linha "📝 Cotações avulsas": se der 0 sempre, ver como o Movere manda o cliente da cotação sem cadastro.
+  **Modo claro e colunas de valores** (TI, 18/12/2026): cabeçalho em 2 linhas ("Orçamentos · 30 dias" e "💰 Faturamento do cliente" em cima dos
+  3 meses), cada mês numa coluna com divisória, números alinhados à direita, mês atual com fundo verde bem claro, mês sem compra = "R$ 0" apagado.
+  No claro (`.fx-claro`, posto pelo paleta.js) as cores ficam firmes: cartões verde/azul/vermelho escuros, botões 📞/WhatsApp verdes cheios, "sem
+  movimentação" amarelo clarinho (antes virava marrom), Cont. em tons claros. O escuro ficou igual.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
