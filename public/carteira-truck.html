@@ -510,12 +510,6 @@ const vendaGanha = c => c.status === "comprou" || (c.dist_dia && c.ult_compra &&
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Os 3 meses do faturamento: atual, o passado e o retrasado ("12/2026")
 function meses3() { const [a, m] = hojePVH().split("-").map(Number); return [0, 1, 2].map(k => { const d = new Date(a, m - 1 - k, 1); return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); }); }
-// Clientes com orçamento no dia (TI, 18/12/2026: no quadro "Orçamentos 3 dias" o cliente sai depois de 2 dias; no Dia da lista fica)
-function orcNoDia(c, dias) {
-  if (!O3 || DIA === "todos") return null;
-  const ok = d => DIA === "5dias" ? dias.includes(d) : d === DIA;
-  return O3.find(o => o.cod_cliente === c.cod_cliente && ok(o.dia)) || null;
-}
 function noDia(c, dias) {
   if (agHoje(c)) return true;   // agendado de hoje (ou atrasado) aparece sempre, no topo
   if (DIA === "todos") return true;
@@ -530,10 +524,9 @@ function motivo(c) {
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
   desenharKpis(base);
-  const naBase = new Set(base.map(c => c.cod_cliente));
-  const orcDias = (O3 || []).filter(o => naBase.has(o.cod_cliente)).map(o => o.dia);
-  const dias = [...new Set(base.map(c => c.dist_dia).concat(orcDias).filter(Boolean))].sort().reverse().slice(0, 5);
-  const nDia = d => new Set(base.filter(c => c.dist_dia === d).map(c => c.cod_cliente).concat((O3 || []).filter(o => o.dia === d && naBase.has(o.cod_cliente)).map(o => o.cod_cliente))).size;
+  // TI, 18/12/2026: a Demanda do dia é só os agendados e a distribuição; os orçamentos ficam só no quadro "Orçamentos 3 dias"
+  const dias = [...new Set(base.map(c => c.dist_dia).filter(Boolean))].sort().reverse().slice(0, 5);
+  const nDia = d => base.filter(c => c.dist_dia === d).length;
   const chipDia = (v, rot, n) => `<button class="chip${DIA === v && !BUSCA ? " on" : ""}" data-dia="${v}">${rot}${n != null ? " <small>" + n + "</small>" : ""}</button>`;
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
@@ -552,7 +545,7 @@ function desenhar() {
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
     ORC_LN = {};
-    const doDia0 = base.filter(c => { const no = noDia(c, dias), o = orcNoDia(c, dias); if (o && !no) ORC_LN[c.cod_cliente] = o; return no || o; });
+    const doDia0 = base.filter(c => noDia(c, dias));
     const pnDe = c => (PNEUS || {})[c.cod_cliente] || [];
     const meds = {};
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
