@@ -892,6 +892,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Natchely 326 clientes = igual ao banco) e lê Cód. + Pot. (`_pot_do_excel`, acha pelo título). Se a 718 falhar, o BI fica de reserva. Estado
   `potencial` {dia, fonte}. **Faturamento dos 3 meses continua pela API** (notas de venda de todas as lojas), não pela 718 (TI). Diag 91 (18/12):
   no banco todos estavam "sem" (o robô ainda não tinha rodado com o potencial).
+  **Meses sem compra (Cont.) com base na 718** (TI, 18/12/2026: "não tem condições de pegar as notas muito antigas"; SQL **`74_carteira_truck_cont_718.sql`**,
+  coluna `cont_base_mes`): a API só lê 12 meses de notas (quem não comprava há mais ficava 12). O robô lê também a coluna **Cont.** do Excel da 718
+  (`_ler_718`) e grava **uma vez só** por cliente o mês da última compra = mês de hoje − Cont. (`mes_base`, `gravar_base_cont`, só onde
+  `cont_base_mes` está vazio). O `carteira_truck_recalcular` calcula o Cont. pela base (32 → 33 → 34… por mês sozinho) enquanto a API não achar
+  compra mais nova; comprou → vale a compra da API (volta a 0). Sem base, fica como antes (12 = 12 meses ou mais). Na tela, Cont. > 12 mostra o número.
   **Potencial (Pot.)** (TI, 17/12/2026: "pelo BI por enquanto"; calcular pelas compras talvez depois): a "Classificação de Potencial"
   P/M/G/AT da rotina 43 **não vem na API**; vem do BI (Analytics), atributo **"Potencial" 4576** do dataset TD_CLIENTE com **"Cód cliente" 1513**
   (`ler_potenciais`, lista ad hoc de ~325 mil clientes em ~3 s; "Não Atribuído" = em branco), em toda rodada do robô, mudando só quem está
