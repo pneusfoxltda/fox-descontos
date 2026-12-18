@@ -954,6 +954,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   tabela tipo Excel, uma linha por produto: Data da cotação · CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento (só o código; clicar abre a imagem do orçamento).
   **Colunas centralizadas e selo só com o dia** (TI, 18/12/2026): Cód., Cliente, Pot., Celular, Cont., Cidade, Status, Orçamentos 30 dias e
   Vendedor · Loja centralizados; o selo azul mostra só "📥 distribuído DD/MM" (os meses sem comprar já estão na coluna Cont.).
+  **Agendado piscando mais forte** (TI, 18/12/2026: no modo claro o rosa clarinho quase não aparecia): pisca do dia do agendamento até o status
+  mudar; linha vermelho forte ↔ branco (claro) e vermelho escuro ↔ fundo (escuro), e o selo "📅 agendado hoje" pisca junto.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
