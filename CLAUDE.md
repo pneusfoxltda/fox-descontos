@@ -987,6 +987,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   listras (a listra das linhas pares cobria o amarelo e parecia intercalar); mudou o status = branco, embaixo. O nome do cliente em todo o
   controle é só o **Nome** do cadastro do Movere (razão social, `nome`), sem o Nome Fantasia/Apelido (a busca ainda acha pelos dois). A
   anotação não aparece mais na linha: só no histórico, clicando no nome do cliente.
+  **Orçamentos 4 dias** (TI, 18/12/2026): o quadro dos orçamentos tem 4 blocos, **Atual · 1 dia · 2 dias · 3 dias** (ex.: 18/12 · 17/12 ·
+  16/12 · 15/12; domingo não conta; `dias3(4)`); o Dia da lista em cima continua com 3 dias (16/12 · 17/12 · Hoje 18/12).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
