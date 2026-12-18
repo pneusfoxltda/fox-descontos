@@ -694,6 +694,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Linha entre as colunas do ranking** (TI, 18/12/2026): `.rank th/td:nth-child(n+3)` com borda à esquerda (da coluna Hoje em diante, lojas e vendedores).
   **Letra maior em tela cheia** (mesmo dia): no computador (≥ 1200 px) o ranking usa `clamp(18px,1.25vw,22px)` nos números e nas lojas (vendedores 14–17 px), cabeçalho 14 px; celular igual a antes.
 - **Cartões do mês com a cor do ritmo** (TI, 18/12/2026): "Vendido no mês" e "Pneus no mês" com o número na cor do `nivel` (vermelho/verde/azul/roxo, as mesmas regras do ranking) e a linha "● no ritmo da …"; `cartaoPneus` aceita `nivel`/`nivelTxt`. Os 3 quadrinhos do cartão de pneus (Hoje · Por dia útil · No ritmo de hoje) com número de 24 px no computador.
+- **Faixa "Vendido ontem" maior** (TI, 18/12/2026): no computador (≥ 1000 px) os números da faixa usam `clamp(20px,1.3vw,24px)`, rótulos 11,5 px e a linha de baixo 12,5 px, como os cartões de cima.
 - **Horários a mais só do Varejo** (TI, 08/12/2026; workflow **`varejo-extra.yml`**: seg–sex chamado pelo `acordar-robos` do Sync das 15h45/16h45/17h45 com a entrada `esperar=HH:25` (espera a hora; o TI não precisa mexer no serviço externo); domingo 6h40 só pelo cron; crons de seg–sex de reserva):
   seg–sex **16h25, 17h25 e 18h25** (prontos 16h30, 17h30, 18h30; só o hoje) e, depois da das 18h25, o **fechamento** (mês inteiro até hoje);
   **domingo 6h40** rodada completa (mês até ontem, "ontem" = sábado, hoje e conferência com o BI), pronta às 7h. O Sync continua atualizando o
