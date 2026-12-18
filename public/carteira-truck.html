@@ -120,6 +120,9 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #q-dem td:nth-child(3),#q-dem th:nth-child(3),#q-dem td:nth-child(5),#q-dem th:nth-child(5){width:48px}
 #q-dem td:nth-child(4){white-space:nowrap}
 .pot.sem{background:transparent;border:1px dashed var(--fx-bd,#2c313c);color:var(--fx-tx4,#6b7280);font-weight:500;font-size:11px}
+.pnf{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:20px;padding:3px 6px 3px 12px;background:var(--fx-s2,#1f232c)}
+.pnf label{font-weight:600;font-size:13px;white-space:nowrap}.pnf select{border-radius:14px;padding:4px 8px}.pnf.on{border-color:#16a34a;box-shadow:0 0 0 1px #16a34a}
+.pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
 .escrever{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 
 /* Colunas de valores: cada mês numa coluna com divisória, números alinhados à direita; o mês atual com fundo verde bem claro */
@@ -330,6 +333,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
+let PN_F = "";   // filtro 🛞 na Demanda do dia: só os clientes com essa medida cadastrada
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje";
 const IDX = {};
 
@@ -530,18 +534,25 @@ function desenhar() {
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
-    const doDia = base.filter(c => noDia(c, dias));
+    const doDia0 = base.filter(c => noDia(c, dias));
+    const pnDe = c => (PNEUS || {})[c.cod_cliente] || [];
+    const meds = {};
+    doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
+    const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
     const conta = k => doDia.filter(c => k === "todos" || c.status === k).length;
     const abas = [["pendente", "Pendente de contato"], ["agendou", "📅 Agendou"], ["orcamento", "Orçamento enviado"], ["aguardando_wa", "Aguardando WhatsApp"],
       ["retornar", "Retornar depois"], ["sem_contato", "Não consegui contato"], ["sem_interesse", "Sem interesse agora"], ["comprou", "Comprou"], ["perdido", "Venda perdida"], ["todos", "Todos"]];
     $("abas").style.display = "";
-    $("abas").innerHTML = abas.filter(([k]) => k === "todos" || k === "pendente" || conta(k)).map(([k, r]) => `<button class="chip${ABA === k ? " on" : ""}" data-aba="${k}">${r} <b>${conta(k)}</b></button>`).join("");
+    $("abas").innerHTML = abas.filter(([k]) => k === "todos" || k === "pendente" || conta(k)).map(([k, r]) => `<button class="chip${ABA === k ? " on" : ""}" data-aba="${k}">${r} <b>${conta(k)}</b></button>`).join("")
+      + (PNEUS === null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">🛞 Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
+        [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
+      }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`);
     lista = doDia.filter(c => ABA === "todos" || c.status === ABA || agHoje(c));
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
     const resto = lista.filter(c => !agHoje(c)).sort((a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
     total = ags.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === "5dias" ? "Os 5 dias" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
-    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)</span>`;
+    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
     $("tb").innerHTML = (ags.length ? sec("📅 Agendados · prioridade", ags.length) + ags.map(linha).join("") : "")
       + (resto.length ? sec(DIA === "todos" ? "👥 Clientes da carteira" : "📥 Clientes distribuídos", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
@@ -608,7 +619,8 @@ function desenharO3() {
   }).join("");
 }
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; BUSCA = null; $("busca").value = ""; desenhar(); } };
-$("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } };
+$("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } if (e.target.id === "pn-fx") { PN_F = ""; desenhar(); } };
+$("abas").onchange = e => { if (e.target.id === "pn-f") { PN_F = e.target.value; desenhar(); } };
 function buscar() { const q = $("busca").value.trim(); BUSCA = q || null; desenhar(); if (BUSCA) $("q-dem").scrollIntoView({block: "start", behavior: "smooth"}); }
 $("bt-buscar").onclick = buscar;
 $("busca").onkeydown = e => { if (e.key === "Enter") buscar(); };

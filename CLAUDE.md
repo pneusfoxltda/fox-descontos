@@ -931,6 +931,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   movimentação" amarelo clarinho (antes virava marrom), Cont. em tons claros. O escuro ficou igual.
   Selo comprido (ex.: "comprou este mês: manter o relacionamento") quebra dentro da célula do cliente (antes passava por cima de Pot. e Celular);
   cliente sem potencial no BI mostra "sem" pontilhado.
+  **Filtro 🛞 na Demanda do dia** (TI, 18/12/2026, "no lado direito"): na linha dos status (Pendente · Agendou · … · Todos), à direita, "🛞 Pneu do
+  cliente" com as medidas cadastradas dos clientes da lista (com quantos clientes) e ✕ para tirar (`PN_F`). Vale para o dia escolhido, "Os 5 dias"
+  e "Toda a carteira"; os números dos status seguem o filtro. O botão "🛞 Medidas" do topo continua.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
