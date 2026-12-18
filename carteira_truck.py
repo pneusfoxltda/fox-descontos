@@ -91,19 +91,13 @@ def por_dia(total: int, hoje: date) -> int:
 
 def escolher(clientes: list, hoje: date) -> list:
     """Clientes de UM vendedor → os que entram na lista de hoje (carteira ÷ dias úteis do mês).
-    Fora: já distribuído ou trabalhado neste mês, e agendado de hoje em diante. Primeiro quem está há mais tempo sem contato."""
-    ini_mes = hoje.replace(day=1).isoformat()
+    Roleta (TI, 18/12/2026: "30 clientes: hoje 10, amanhã 10, depois 10, independente se comprou ou não"): todos passam uma vez
+    antes de alguém passar de novo. Fora só quem já entrou HOJE. Ordem: nunca distribuído primeiro, depois quem foi distribuído há
+    mais tempo; empate = há mais tempo sem contato. Compra, orçamento ou anotação NÃO tiram o cliente da vez."""
     da_carteira = [c for c in clientes if c.get("na_carteira", True)]
     n = por_dia(len(da_carteira), hoje)
-
-    def livre(c):
-        if (c.get("dist_dia") or "") >= ini_mes or (c.get("ult_mov") or "")[:10] >= ini_mes:
-            return False
-        if c.get("status") in NAO_DISTRIBUI and (c.get("agendado_para") or "") >= hoje.isoformat():
-            return False
-        return True
-    livres = sorted((c for c in da_carteira if livre(c)),
-                    key=lambda c: (max((c.get("ult_mov") or "")[:10], c.get("dist_dia") or ""), c["cod_cliente"]))
+    livres = sorted((c for c in da_carteira if (c.get("dist_dia") or "") != hoje.isoformat()),
+                    key=lambda c: (c.get("dist_dia") or "", (c.get("ult_mov") or "")[:10], c["cod_cliente"]))
     return livres[:n]
 
 
@@ -170,9 +164,12 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
         esc = escolher(meus, hoje)
         print(f"📥 {nome} ({cod_v}): carteira {len(meus)} · {por_dia(len(meus), hoje)} por dia · entraram {len(esc)}")
         cods = [c["cod_cliente"] for c in esc]
-        for i in range(0, len(cods), 200):
-            sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, cods[i:i + 200]))})",
-                     {"dist_dia": hoje.isoformat(), "status": "pendente", "agendado_para": None})
+        # Agendado para hoje em diante entra na vez, mas continua com a data dele (status e agendamento não mudam)
+        ag = {c["cod_cliente"] for c in esc if c.get("status") in NAO_DISTRIBUI and (c.get("agendado_para") or "") >= hoje.isoformat()}
+        for grupo, dados in ((sorted(set(cods) - ag), {"dist_dia": hoje.isoformat(), "status": "pendente", "agendado_para": None}),
+                             (sorted(ag), {"dist_dia": hoje.isoformat()})):
+            for i in range(0, len(grupo), 200):
+                sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, grupo[i:i + 200]))})", dados)
         hist += [{"cod_cliente": c, "por_nome": "🤖 Sistema (distribuição)", "tipo": "distribuicao", "status": "pendente",
                   "texto": f"📥 Entrou na lista de {hoje:%d/%m/%Y}"} for c in cods]
         total += len(cods)

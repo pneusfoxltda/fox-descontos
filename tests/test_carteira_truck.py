@@ -27,16 +27,29 @@ def t_dias():
 def t_escolher():
     hoje = date(2026, 12, 17)
     cl = [{"cod_cliente": i, "status": "pendente", "dist_dia": None, "ult_mov": None, "na_carteira": True} for i in range(1, 47)]
-    cl[0]["dist_dia"] = "2026-12-10"                         # já recebeu neste mês
-    cl[1]["ult_mov"] = "2026-12-15T10:00:00+00:00"           # trabalhado neste mês
-    cl[2].update(status="agendou", agendado_para="2026-12-19")   # agendado para frente
-    cl[3]["dist_dia"] = "2026-11-05"                         # recebeu no mês passado: pode de novo
+    cl[0]["dist_dia"] = "2026-12-17"                         # já entrou hoje: fora
+    cl[1]["ult_mov"] = "2026-12-15T10:00:00+00:00"           # trabalhado/comprou: continua na vez (roleta)
+    cl[2].update(status="agendou", agendado_para="2026-12-19")   # agendado: continua na vez
+    cl[3]["dist_dia"] = "2026-12-10"                         # já recebeu: vai para o fim da fila
     cl[4]["na_carteira"] = False
     esc = ct.escolher(cl, hoje)
     cods = [c["cod_cliente"] for c in esc]
     assert len(esc) == 2, len(esc)                           # 45 na carteira ÷ 23 dias = 2
-    assert 1 not in cods and 2 not in cods and 3 not in cods and 5 not in cods
-    assert cods == [6, 7], cods                              # nunca trabalhados primeiro (4 recebeu em novembro)
+    assert cods == [3, 6], cods                              # nunca distribuídos primeiro (sem contato antes); 2 tem contato recente
+    # Roleta: 30 clientes, 10 por dia → em 3 dias todos passam uma vez, sem repetir
+    cl = [{"cod_cliente": i, "dist_dia": None, "ult_mov": None} for i in range(1, 31)]
+    vistos = []
+    for d in (date(2026, 2, 2), date(2026, 2, 3), date(2026, 2, 4)):
+        orig = ct.dias_uteis
+        ct.dias_uteis = lambda a, m: 3
+        esc = ct.escolher(cl, d)
+        ct.dias_uteis = orig
+        assert len(esc) == 10
+        for c in esc:
+            c["dist_dia"] = d.isoformat()
+        vistos += [c["cod_cliente"] for c in esc]
+    assert sorted(vistos) == list(range(1, 31)), vistos
+
 
 
 def t_medida():
