@@ -950,6 +950,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Orçamentos no Dia da lista** (TI, 18/12/2026: no quadro "Orçamentos 3 dias" o cliente sai depois de 2 dias): os chips do Dia da lista são os 5
   últimos dias com distribuição OU com orçamento de cliente da carteira; clicar no dia (ou "Os 5 dias") mostra também a seção "🧾 Clientes com
   orçamento neste dia" (quem não foi distribuído naquele dia), com a etiqueta roxa "🧾 orçamento nº N em DD/MM · loja". A página lê 10 dias de orçamentos.
+  **Orçamentos · 30 dias em tabela** (TI, 18/12/2026): a janela que abre ao clicar no valor da coluna mostra em cima "N orçamentos · total R$ X" e uma
+  tabela tipo Excel, uma linha por produto: CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento (só o código; clicar abre a imagem do orçamento).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

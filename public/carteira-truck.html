@@ -68,6 +68,12 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .login-erro{color:#f87171;font-size:12.5px;display:none}
 .orc-lk{color:var(--fx-tx,#e8eaf0);text-decoration:underline dotted;cursor:pointer;background:none;border:0;font:inherit;padding:0;text-align:left}
 .ev .lk{cursor:pointer;text-decoration:underline dotted}.ev.cmp:before{background:#16a34a}.ev.orc:before{background:#f59e0b}
+.o30-tot{font-size:16px;margin:2px 0 10px}.o30-tot b{color:#4ade80;font-size:18px}
+.o30-tab{overflow-x:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:8px}
+.o30-tab table{border-collapse:collapse;width:100%}.o30-tab th,.o30-tab td{border:1px solid var(--fx-bd,#2c313c);padding:7px 9px;font-size:13px}
+.o30-tab th{position:sticky;top:0}.o30-tab tbody tr:nth-child(even) td{background:#ffffff08}
+.o30-tab td.v,.o30-tab th.v{text-align:right;white-space:nowrap;font-weight:700}.o30-tab td.c,.o30-tab th.c{text-align:center;white-space:nowrap}
+.fx-claro .o30-tot b{color:#15803d}.fx-claro .o30-tab tbody tr:nth-child(even) td{background:#00000006}
 .itens{font-size:12.5px;color:var(--fx-tx3,#9aa1ae);margin-top:3px}
 .mes-orc{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:8px 12px;margin-bottom:14px}
 .mes-orc h3{margin:0 0 6px;font-size:14.5px}.mes-orc .o1{padding:6px 0;border-top:1px solid var(--fx-bd,#2c313c)}.mes-orc .o1:first-of-type{border-top:0}
@@ -281,7 +287,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div id="pn-sug"></div>
 </div></div>
 
-<div class="fundo" id="j-orc30"><div class="jan" style="width:min(860px,100%)"><span class="x" data-fechar>×</span>
+<div class="fundo" id="j-orc30"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
   <h2>🧾 Orçamentos dos últimos 30 dias · <span id="o30-nome"></span></h2>
   <div id="o30-lista"></div>
 </div></div>
@@ -897,9 +903,16 @@ async function orc30(cod) {
   if (error) { $("o30-lista").innerHTML = '<div class="sub">Não consegui ler: ' + esc(error.message) + "</div>"; return; }
   const l = data || [], tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
   l.forEach(o => ORCS[o.numero] = o);
-  $("o30-lista").innerHTML = l.length ? `<div class="mes-orc"><h3>${l.length} orçamento${l.length > 1 ? "s" : ""} · total ${brl(tot)}</h3>${l.map(o => `<div class="o1">
-      <button class="orc-lk" data-orc="${esc(o.numero)}"><b>nº ${esc(o.numero)}</b></button> · ${diaBR(o.dia)}${o.criado_em ? " " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""} · ${esc(o.loja_nome || "")}${o.vendedor ? " · feito por " + esc(o.vendedor) : ""} · <b>${brl(o.valor)}</b> · ${o.situacao === "aberto" ? "não fechado" : "virou O.S."}
-      <div class="itens">${esc(itensTxt(o.itens, 10))}</div></div>`).join("")}</div>` : '<div class="sub">Nenhum orçamento nos últimos 30 dias.</div>';
+  // TI, 18/12/2026: tabela tipo Excel, uma linha por produto (CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento)
+  const linhas = l.flatMap(o => {
+    const its = (o.itens || []).filter(i => Number(i.q) > 0);
+    const orc = `<td class="c"><button class="orc-lk" data-orc="${esc(o.numero)}" title="${esc(diaBR(o.dia) + " · " + (o.loja_nome || "") + (o.vendedor ? " · feito por " + o.vendedor : "") + " · " + (o.situacao === "aberto" ? "não fechado" : "virou O.S."))}"><b>${esc(o.numero)}</b></button></td>`;
+    if (!its.length) return [`<tr><td></td><td class="sub">sem produtos na cotação</td><td></td><td></td><td class="v">${brl(o.valor)}</td>${orc}</tr>`];
+    return its.map(i => `<tr><td>${esc(i.c || "")}</td><td>${esc(i.d || "")}</td><td>${esc(i.b || "")}</td><td class="c">${qtd(Number(i.q))}</td><td class="v">${brl(Number(i.t) || Number(i.p || 0) * Number(i.q))}</td>${orc}</tr>`);
+  });
+  $("o30-lista").innerHTML = l.length ? `<div class="o30-tot">${l.length} orçamento${l.length > 1 ? "s" : ""} · total <b>${brl(tot)}</b></div>
+    <div class="o30-tab"><table><thead><tr><th>CBA</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="v">Valor enviado</th><th class="c">Orçamento</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
+    <div class="sub" style="margin-top:8px">Clique no código do orçamento para ver como foi enviado (pagamento, quantidade, valor unitário e total).</div>` : '<div class="sub">Nenhum orçamento nos últimos 30 dias.</div>';
 }
 $("o30-lista").onclick = e => { const t = e.target.closest("[data-orc]"); if (t) verOrc(t.dataset.orc); };
 
