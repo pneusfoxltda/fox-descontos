@@ -52,6 +52,8 @@ button{font-family:inherit;cursor:pointer}
 .ont span{font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;font-weight:700}
 .ont b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.ont{grid-template-columns:repeat(2,1fr)}}
+/* faixa do ontem maior no computador, como os cartões de cima (TI, 18/12/2026) */
+@media(min-width:1000px){.ont div{padding:10px 12px}.ont span{font-size:11.5px}.ont b{font-size:clamp(20px,1.3vw,24px);margin-top:3px}.ont small{font-size:12.5px}.k.ontem>span{font-size:12.5px}}
 @media(min-width:1000px){.kpis.com-ontem{grid-template-columns:repeat(6,1fr)}.kpis.com-ontem .pc{grid-column:5/7;grid-row:1/3}.kpis.com-ontem .k.ontem{grid-column:1/5}}
 .prog{height:8px;background:var(--fx-s2,#262626);border-radius:4px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:#22C55E}
 .sec{background:var(--fx-s1,#141414);border:1px solid var(--fx-bd,#262626);border-radius:12px;padding:14px 16px;margin-bottom:16px}
