@@ -120,11 +120,14 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #q-dem td:nth-child(3),#q-dem th:nth-child(3),#q-dem td:nth-child(5),#q-dem th:nth-child(5){width:48px}
 #q-dem td:nth-child(4){white-space:nowrap}
 .pot.sem{background:transparent;border:1px dashed var(--fx-bd,#2c313c);color:var(--fx-tx4,#6b7280);font-weight:500;font-size:11px}
+.pnf{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:20px;padding:3px 6px 3px 12px;background:var(--fx-s2,#1f232c)}
+.pnf label{font-weight:600;font-size:13px;white-space:nowrap}.pnf select{border-radius:14px;padding:4px 8px}.pnf.on{border-color:#16a34a;box-shadow:0 0 0 1px #16a34a}
+.pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
 .escrever{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 
 /* Colunas de valores: cada mês numa coluna com divisória, números alinhados à direita; o mês atual com fundo verde bem claro */
 th.mes,td.mes{border-left:1px solid var(--fx-bd,#2c313c);min-width:0;padding-right:6px!important;padding-left:4px!important}
-th.mes.m0,td.mes.m0{border-left:2px solid var(--fx-bd,#2c313c);background:color-mix(in srgb,#16a34a 10%,transparent)}
+th.mes,td.mes{text-align:center!important}th.mes.m2,td.mes.m2{border-left:2px solid var(--fx-bd,#2c313c)}th.mes.m0,td.mes.m0{background:color-mix(in srgb,#16a34a 10%,transparent);border-right:2px solid var(--fx-bd,#2c313c)}th.o30,td.o30,tr.grp th.o30{text-align:center!important}
 tr.grp th{padding:5px 8px 0!important;font-size:11px;font-weight:600}tr.grp th.mesg{text-align:center;border-left:2px solid var(--fx-bd,#2c313c);border-bottom:1px solid var(--fx-bd,#2c313c)}
 td.o30,th.o30{border-left:1px solid var(--fx-bd,#2c313c);border-right:1px solid var(--fx-bd,#2c313c);padding-right:6px!important;padding-left:4px!important}
 #tb>tr>td.mes.m0{background:color-mix(in srgb,#16a34a 10%,transparent)}
@@ -330,6 +333,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
+let PN_F = "";   // filtro 🛞 na Demanda do dia: só os clientes com essa medida cadastrada
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje";
 const IDX = {};
 
@@ -517,7 +521,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), base.filter(c => c.dist_dia === d).length)).join("")
     + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${m3.map((m, i) => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m}">${m}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th>Cód.</th><th>Cliente</th><th class="n">Pot.</th><th>Celular</th><th class="n">Cont.</th><th>Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th>Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th>Vendedor · Loja</th>" : ""}${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 13 + (TUDO ? 1 : 0);
   let lista, total;
   if (BUSCA) {
@@ -530,18 +534,25 @@ function desenhar() {
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
-    const doDia = base.filter(c => noDia(c, dias));
+    const doDia0 = base.filter(c => noDia(c, dias));
+    const pnDe = c => (PNEUS || {})[c.cod_cliente] || [];
+    const meds = {};
+    doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
+    const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
     const conta = k => doDia.filter(c => k === "todos" || c.status === k).length;
     const abas = [["pendente", "Pendente de contato"], ["agendou", "📅 Agendou"], ["orcamento", "Orçamento enviado"], ["aguardando_wa", "Aguardando WhatsApp"],
       ["retornar", "Retornar depois"], ["sem_contato", "Não consegui contato"], ["sem_interesse", "Sem interesse agora"], ["comprou", "Comprou"], ["perdido", "Venda perdida"], ["todos", "Todos"]];
     $("abas").style.display = "";
-    $("abas").innerHTML = abas.filter(([k]) => k === "todos" || k === "pendente" || conta(k)).map(([k, r]) => `<button class="chip${ABA === k ? " on" : ""}" data-aba="${k}">${r} <b>${conta(k)}</b></button>`).join("");
+    $("abas").innerHTML = abas.filter(([k]) => k === "todos" || k === "pendente" || conta(k)).map(([k, r]) => `<button class="chip${ABA === k ? " on" : ""}" data-aba="${k}">${r} <b>${conta(k)}</b></button>`).join("")
+      + (PNEUS === null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">🛞 Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
+        [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
+      }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`);
     lista = doDia.filter(c => ABA === "todos" || c.status === ABA || agHoje(c));
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
     const resto = lista.filter(c => !agHoje(c)).sort((a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
     total = ags.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === "5dias" ? "Os 5 dias" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
-    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)</span>`;
+    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
     $("tb").innerHTML = (ags.length ? sec("📅 Agendados · prioridade", ags.length) + ags.map(linha).join("") : "")
       + (resto.length ? sec(DIA === "todos" ? "👥 Clientes da carteira" : "📥 Clientes distribuídos", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
@@ -573,8 +584,8 @@ function linha(c) {
     <td>${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${TUDO ? `<td><b>${esc(v.apelido || v.nome || c.vendedor_cod)}</b>${v.loja ? `<div class="sub">${esc(v.loja)}</div>` : ""}</td>` : ""}
-    ${fat(r.fat_m0, 0)}${fat(r.fat_m1, 1)}${fat(r.fat_m2, 2)}
-    <td><div class="acoes"><button class="bt" data-anot="${c.cod_cliente}" title="Escrever no histórico">✏️</button>${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
+    ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
+    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 function selStatus(c) {
   return `<select data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`
@@ -608,7 +619,8 @@ function desenharO3() {
   }).join("");
 }
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; BUSCA = null; $("busca").value = ""; desenhar(); } };
-$("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } };
+$("abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) { ABA = b.dataset.aba; desenhar(); } if (e.target.id === "pn-fx") { PN_F = ""; desenhar(); } };
+$("abas").onchange = e => { if (e.target.id === "pn-f") { PN_F = e.target.value; desenhar(); } };
 function buscar() { const q = $("busca").value.trim(); BUSCA = q || null; desenhar(); if (BUSCA) $("q-dem").scrollIntoView({block: "start", behavior: "smooth"}); }
 $("bt-buscar").onclick = buscar;
 $("busca").onkeydown = e => { if (e.key === "Enter") buscar(); };
