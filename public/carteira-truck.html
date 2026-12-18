@@ -422,8 +422,7 @@ async function carregar() {
   if (!CLI.length) {
     $("aviso").style.display = ""; $("aviso").innerHTML = "⏳ A carteira ainda está sendo copiada do cadastro do Movere. Os clientes aparecem aqui conforme o robô lê (a 1ª leitura leva algumas horas).";
   } else $("aviso").style.display = "none";
-  const dias = [...new Set(CLI.map(c => c.dist_dia).filter(Boolean))].sort().reverse().slice(0, 5);
-  if (!DIA) DIA = dias.includes(hojePVH()) ? hojePVH() : (dias[0] ? "5dias" : "todos");
+  if (!DIA) DIA = hojePVH();   // TI, 18/12/2026: abre sempre nos clientes de hoje
   desenhar();
   pedirRetorno();
 }
@@ -525,11 +524,12 @@ function desenhar() {
   const base = doVend(), hoje = hojePVH();
   desenharKpis(base);
   // TI, 18/12/2026: a Demanda do dia é só os agendados e a distribuição; os orçamentos ficam só no quadro "Orçamentos 3 dias"
-  const dias = [...new Set(base.map(c => c.dist_dia).filter(Boolean))].sort().reverse().slice(0, 5);
+  // TI, 18/12/2026: só os 3 dias (hoje e os 2 dias antes, sem domingo), como o quadro dos orçamentos
+  const dias = dias3();
   const nDia = d => base.filter(c => c.dist_dia === d).length;
   const chipDia = (v, rot, n) => `<button class="chip${DIA === v && !BUSCA ? " on" : ""}" data-dia="${v}">${rot}${n != null ? " <small>" + n + "</small>" : ""}</button>`;
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
-    + (dias.length ? chipDia("5dias", "Os 5 dias") : "") + chipDia("todos", "Toda a carteira", base.length);
+    + chipDia("5dias", "Os 3 dias") + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
   $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th>${TUDO ? "<th></th>" : ""}<th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Pot.</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${TUDO ? "<th class=\"n\">Vendedor · Loja</th>" : ""}${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 13 + (TUDO ? 1 : 0);
@@ -564,7 +564,7 @@ function desenhar() {
     const doOrc = lista.filter(c => !agHoje(c) && ORC_LN[c.cod_cliente]).sort((a, b) => ORC_LN[b.cod_cliente].dia.localeCompare(ORC_LN[a.cod_cliente].dia) || ord(a, b));
     const resto = lista.filter(c => !agHoje(c) && !ORC_LN[c.cod_cliente]).sort((a, b) => (semMov(b) - semMov(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
     total = ags.length + resto.length + doOrc.length;
-    const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === "5dias" ? "Os 5 dias" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
+    const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === "5dias" ? "Os 3 dias" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
     $("tb").innerHTML = (ags.length ? sec("📅 Agendados · prioridade", ags.length) + ags.map(linha).join("") : "")
@@ -640,7 +640,7 @@ function buscar() { const q = $("busca").value.trim(); BUSCA = q || null; desenh
 $("bt-buscar").onclick = buscar;
 $("busca").onkeydown = e => { if (e.key === "Enter") buscar(); };
 $("dem-tit").onclick = e => { if (e.target.closest("#bt-fbusca")) { BUSCA = null; $("busca").value = ""; desenhar(); } };
-$("f-vend").onchange = () => { DIA = ""; const ds = [...new Set(doVend().map(c => c.dist_dia).filter(Boolean))].sort().reverse(); DIA = ds.includes(hojePVH()) ? hojePVH() : (ds[0] ? "5dias" : "todos"); desenhar(); };
+$("f-vend").onchange = () => { DIA = hojePVH(); desenhar(); };
 ["tb", "o3-corpo"].forEach(id => {
   $(id).addEventListener("click", e => {
     const t = e.target.closest("[data-hist],[data-wa],[data-loja],[data-anot],[data-orc],[data-orc30],[data-pneu]"); if (!t) return;
