@@ -14,6 +14,9 @@
    últimos 90 dias (o que sumiu da lista virou O.S. = fechado); nas outras rodadas os últimos 2 dias e as O.S. novas (status 2/1
    com idcotacao = a cotação fechou). Marca pelo código do item na tabela precos_estoque. O custo NUNCA é guardado.
    No fim, carteira_truck_recalcular: última compra, Cont. (meses sem compra), orçamento não fechado, movimentação e "Comprou".
+4. Potencial (Pot.): a "Classificação de Potencial" da rotina 43 (P/M/G/AT) não vem na API; vem do BI (Analytics), atributo
+   "Potencial" (4576) do dataset TD_CLIENTE junto com "Cód cliente" (1513): uma lista ad hoc de ~325 mil clientes em segundos.
+   "Não Atribuído" fica em branco. Sem os segredos ANALYTICS_*, ou se o BI falhar, segue sem mexer no potencial.
 
 O registro do GitHub Actions é PÚBLICO: só contagens, códigos e nomes de vendedores. Nunca nome, telefone ou documento de cliente.
 DRY_RUN=1 mostra o que faria sem gravar. MINUTOS = tempo de leitura por rodada (padrão 45)."""
@@ -261,10 +264,11 @@ def lojas_dos_vendedores(cli, tok, sb: Supa, vendedores: dict, nomes: dict):
                                    "atualizado_em": datetime.now(timezone.utc).isoformat()})
             if not lote:
                 break
-        sb.upsert("carteira_truck_vendedores", linhas, "cod")
+        for l in linhas:   # PATCH (o upsert com só cod+loja esbarrava no "nome" obrigatório)
+            sb.mudar("carteira_truck_vendedores", f"cod=eq.{l['cod']}", {"loja": l["loja"], "atualizado_em": l["atualizado_em"]})
         print("🏪 Lojas dos vendedores: " + ", ".join(sorted({f"{vendedores[l['cod']]} = {l['loja']}" for l in linhas})))
     except Exception as e:
-        print(f"⚠️ Não li as lojas dos vendedores ({type(e).__name__}); sigo sem")
+        print(f"⚠️ Não li as lojas dos vendedores ({type(e).__name__} {str(e)[:80]}); sigo sem")
 
 
 # ------------------------------- Etapa 2: compras e orçamentos -------------------------------
@@ -360,6 +364,75 @@ def orcamento_de(o: dict, carteira: set, nomes: dict):
             "itens": itens, "atualizado_em": datetime.now(timezone.utc).isoformat()}
 
 
+# Cotação avulsa (TI, 18/12/2026): orçamento que um vendedor do Truck abriu SEM o cadastro da empresa (sem código de cliente,
+# código 0/1 ou "consumidor final"). Não entra na carteira de ninguém; vira só uma contagem por vendedor e dia. Nada de cliente é guardado.
+AVULSO_NOMES = ("CONSUMIDOR", "NAO INFORMADO", "NAO IDENTIFICADO", "AVULS")
+
+
+def _sem_acento(t) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(c) != "Mn").upper().strip()
+
+
+def sem_cadastro(o: dict) -> bool:
+    cl = o.get("cliente") or o.get("Cliente") or {}
+    v = digitos(cl.get("idclifor"))
+    if not v or int(v) <= 1:
+        return True
+    nome = _sem_acento(" ".join(str(cl.get(k) or "") for k in ("razaosocial", "nome", "nomefantasia")))
+    return any(x in nome for x in AVULSO_NOMES)
+
+
+def vendedor_truck(o: dict, por_cod: dict, por_nome: dict):
+    """Código do vendedor do Truck que fez a cotação (pelo código; senão pelo nome completo). None = não é do Truck."""
+    cm = o.get("comercial") or {}
+    cod = digitos(cm.get("idvendedor"))
+    if cod in por_cod:
+        return cod
+    return por_nome.get(_sem_acento(cm.get("nomevendedor")))
+
+
+def avulsa_de(o: dict, por_cod: dict, por_nome: dict, nomes: dict):
+    num = str(o.get("idcotacao") or "").strip()
+    if not num or not sem_cadastro(o):
+        return None
+    vc = vendedor_truck(o, por_cod, por_nome)
+    if not vc:
+        return None
+    criado = str(o.get("dtcriacaocotacao") or "")
+    dia = ma._dia(criado)
+    if not dia:
+        return None
+    loja = str(o.get("_loja") or (o.get("emissor") or {}).get("idestab") or "")
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})", criado)
+    return {"numero": num, "vendedor_cod": vc, "loja": loja, "loja_nome": nomes.get(loja) or loja, "dia": dia.isoformat(),
+            "criado_em": f"{m.group(1)}T{m.group(2)}:00-04:00" if m else None,
+            "valor": round(numero(o.get("valortotalorcamento")) or 0, 2), "atualizado_em": datetime.now(timezone.utc).isoformat()}
+
+
+def gravar_avulsas(sb: Supa, abertas: list, nomes: dict, hoje: date):
+    """Conta as cotações avulsas dos vendedores do Truck (SQL 73). Sem o SQL, avisa e segue."""
+    try:
+        vend = sb.get("carteira_truck_vendedores", "select=cod,nome&ativo=is.true")
+        sb.get("carteira_truck_avulsas", "select=numero&limit=1")
+    except httpx.HTTPStatusError:
+        print("⚠️ Cotações avulsas: falta rodar o SQL 73 no Supabase")
+        return
+    por_cod = {digitos(v["cod"]): v["cod"] for v in vend}
+    por_nome = {_sem_acento(v["nome"]): v["cod"] for v in vend}
+    linhas = {}
+    for o in abertas:
+        ln = avulsa_de(o, por_cod, por_nome, nomes)
+        if ln:
+            linhas[ln["numero"]] = ln
+    sb.upsert("carteira_truck_avulsas", list(linhas.values()), "numero")
+    if not sb.dry:
+        sb.cli.delete(f"{SUPABASE_URL}/rest/v1/carteira_truck_avulsas?dia=lt.{(hoje - timedelta(days=40)).isoformat()}",
+                      headers={**_h(sb.chave), "Prefer": "return=minimal"})
+    de_hoje = sum(1 for x in linhas.values() if x["dia"] == hoje.isoformat())
+    print(f"📝 Cotações avulsas (sem o cadastro da empresa) dos vendedores do Truck: {len(linhas)} lidas · {de_hoje} de hoje", flush=True)
+
+
 def por_marca(sb: Supa, orcs: list):
     """Põe a marca (b) nos itens dos orçamentos, pelo código do item na tabela precos_estoque."""
     cods = sorted({i["c"] for o in orcs for i in o["itens"] if i["c"] and "b" not in i})
@@ -423,6 +496,10 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
             linhas[ln["numero"]] = ln
     por_marca(sb, list(linhas.values()))
     sb.upsert("carteira_truck_orcamentos", list(linhas.values()), "numero")
+    try:
+        gravar_avulsas(sb, abertas, nomes, hoje)
+    except Exception as e:
+        print(f"⚠️ Cotações avulsas: {type(e).__name__}; continuo")
     fechadas = set()
     if completo:   # o que estava aberto nesse período e sumiu da lista virou O.S. (ou foi apagado)
         antes = sb.get("carteira_truck_orcamentos", f"select=numero&situacao=eq.aberto&dia=gte.{ini.isoformat()}")
@@ -439,6 +516,80 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
         sb.guardar("orcamentos", {"dia": hoje.isoformat()})
     print(f"🧾 Orçamentos {'(90 dias)' if completo else '(2 dias)'}: {len(abertas)} cotações abertas lidas · {len(linhas)} de clientes"
           f" da carteira · {len(fechadas)} conferidas como fechadas · {time.time() - t0:.0f}s", flush=True)
+
+
+ATTR_COD_CLIENTE = 1513     # BI: "Cód cliente" (TD_CLIENTE)
+ATTR_POTENCIAL = 4576       # BI: "Potencial" (P, M, G, AT, Não Atribuído)
+POTENCIAIS = ("AT", "G", "M", "P")
+
+
+def potencial_de(txt) -> str:
+    t = str(txt or "").strip().upper()
+    return t if t in POTENCIAIS else None
+
+
+def ler_potenciais(cli) -> dict:
+    """{cód. do cliente: potencial} pelo BI (lista ad hoc com 2 atributos do TD_CLIENTE)."""
+    import csv, io
+    import conferir_vendas_movere as cv
+    tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"].strip(), os.environ["ANALYTICS_SENHA"])
+    dfs = [cv._gd_json(cli, tt, f"{cv._md()}/obj/{a}")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
+           for a in (ATTR_COD_CLIENTE, ATTR_POTENCIAL)]
+    c = {"format": "grid", "filters": [], "grid": {"columns": [], "metrics": [], "sort": {"columns": [], "rows": []},
+         "columnWidths": [], "rows": [{"attribute": {"uri": u, "alias": "", "totals": []}} for u in dfs]}}
+    r = cli.post(f"{cv.GD}/gdc/app/projects/{cv.PID}/execute/raw", headers={"Accept": "application/json", "X-GDC-AuthTT": tt},
+                 json={"report_req": {"definitionContent": {"content": {"reportDefinition": {"content": c, "meta": {"title": "auto"}}},
+                                                            "projectMetadata": cv._md()}}})
+    if r.status_code >= 300:
+        raise RuntimeError(f"BI recusou a lista do potencial ({r.status_code})")
+    uri = r.json()["uri"]
+    for _ in range(150):
+        g = cli.get(cv._abs(uri), headers={"X-GDC-AuthTT": tt}, follow_redirects=False)
+        if 300 <= g.status_code < 400:
+            loc = cv._abs(g.headers.get("Location", ""))
+            g = cli.get(loc, headers={"X-GDC-AuthTT": tt} if loc.startswith(cv.GD) else {})
+        if g.status_code == 200:
+            out = {}
+            for ln in list(csv.reader(io.StringIO(g.content.decode("utf-8-sig"))))[1:]:
+                if len(ln) >= 2 and ln[0].strip().isdigit():
+                    out[int(ln[0])] = potencial_de(ln[1])
+            return out
+        if g.status_code >= 400:
+            raise RuntimeError(f"BI: erro {g.status_code} ao baixar a lista do potencial")
+        time.sleep(2)
+    raise RuntimeError("BI demorou demais para a lista do potencial")
+
+
+def gravar_potencial(sb: Supa, pot: dict, carteira: list) -> int:
+    """Muda só quem está diferente, agrupado pelo valor (PATCH cod_cliente=in.(...))."""
+    mudar = {}
+    for c in carteira:
+        novo = pot.get(c["cod_cliente"])
+        if c["cod_cliente"] in pot and novo != c.get("potencial"):
+            mudar.setdefault(novo, []).append(c["cod_cliente"])
+    for valor, cods in mudar.items():
+        for i in range(0, len(cods), 300):
+            sb.mudar("carteira_truck", "cod_cliente=in.(" + ",".join(map(str, cods[i:i + 300])) + ")", {"potencial": valor})
+    return sum(len(v) for v in mudar.values())
+
+
+def potencial(cli, sb: Supa):
+    if not os.environ.get("ANALYTICS_LOGIN") or not os.environ.get("ANALYTICS_SENHA"):
+        print("⚠️ Potencial: faltam os segredos ANALYTICS_LOGIN / ANALYTICS_SENHA no workflow")
+        return
+    try:
+        t0 = time.time()
+        pot = ler_potenciais(cli)
+        cart = sb.get("carteira_truck", "select=cod_cliente,potencial&na_carteira=is.true")
+        n = gravar_potencial(sb, pot, cart)
+        cont = {}
+        for c in cart:
+            k = pot.get(c["cod_cliente"]) or "sem"
+            cont[k] = cont.get(k, 0) + 1
+        print(f"🏷️ Potencial pelo BI: {len(pot)} clientes no BI · carteira {len(cart)} ({', '.join(f'{k} {v}' for k, v in sorted(cont.items()))})"
+              f" · {n} mudados · {time.time() - t0:.0f}s", flush=True)
+    except Exception as e:
+        print(f"⚠️ Potencial: {type(e).__name__} {str(e)[:120]}; fica o que estava")
 
 
 def recalcular(sb: Supa, hoje: date, doze: bool):
@@ -494,6 +645,7 @@ def main():
             distribuir(sb, vendedores, agora_pvh)
         else:
             print("📅 Distribuição: espera a 1ª leitura completa do cadastro")
+        potencial(cli, sb)
         tok = ma.login(cli)
         nomes = nomes_lojas(cli, tok)
         lojas_dos_vendedores(cli, tok, sb, vendedores, nomes)

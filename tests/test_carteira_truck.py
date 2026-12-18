@@ -75,7 +75,35 @@ def t_orcamento():
     assert ct.orcamento_de(dict(o, cliente={}), {200240}, {}) is None         # cotação sem cliente cadastrado
 
 
+def t_potencial():
+    assert ct.potencial_de(" g ") == "G" and ct.potencial_de("AT") == "AT" and ct.potencial_de("Não Atribuído") is None
+    class SB:
+        dry = False
+        def __init__(self): self.feito = []
+        def mudar(self, t, f, c): self.feito.append((f, c["potencial"]))
+    sb = SB()
+    cart = [{"cod_cliente": 1, "potencial": None}, {"cod_cliente": 2, "potencial": "G"}, {"cod_cliente": 3, "potencial": "M"},
+            {"cod_cliente": 4, "potencial": "P"}, {"cod_cliente": 5, "potencial": None}]
+    n = ct.gravar_potencial(sb, {1: "G", 2: "G", 3: None, 4: "M", 9: "AT"}, cart)   # 5 fora do BI: não mexe
+    assert n == 3 and sorted(sb.feito, key=str) == sorted([("cod_cliente=in.(1)", "G"), ("cod_cliente=in.(3)", None),
+                                                           ("cod_cliente=in.(4)", "M")], key=str)
+
+
+def t_avulsa():
+    por_cod, por_nome = {"311580": "311580"}, {"WAGNER DE BRITO": "201350"}
+    base = {"idcotacao": 9001, "dtcriacaocotacao": "2026-12-18T09:15:00", "valortotalorcamento": "1500,50", "_loja": "5"}
+    sem = dict(base, cliente={}, comercial={"idvendedor": 311580})
+    a = ct.avulsa_de(sem, por_cod, por_nome, {"5": "RECAP-PVH"})
+    assert a["vendedor_cod"] == "311580" and a["dia"] == "2026-12-18" and a["loja_nome"] == "RECAP-PVH" and "cliente" not in str(a)
+    # consumidor final (código 1 ou nome) e pelo nome do vendedor
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 1}, comercial={"idvendedor": 311580}), por_cod, por_nome, {})
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 555, "razaosocial": "Consumidor Final"}, comercial={"nomevendedor": "Wagner de Brito"}), por_cod, por_nome, {})["vendedor_cod"] == "201350"
+    # empresa cadastrada: não é avulsa · vendedor de fora do Truck: não conta
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 123456, "razaosocial": "TRANSPORTES X"}, comercial={"idvendedor": 311580}), por_cod, por_nome, {}) is None
+    assert ct.avulsa_de(dict(base, cliente={}, comercial={"idvendedor": 999, "nomevendedor": "OUTRO"}), por_cod, por_nome, {}) is None
+
+
 if __name__ == "__main__":
-    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento):
+    for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial, t_avulsa):
         t()
         print("ok", t.__name__)
