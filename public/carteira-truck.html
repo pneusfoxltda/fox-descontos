@@ -517,7 +517,7 @@ function noDia(c, dias) {
 // Motivo de o cliente estar na lista (TI: "um nomezinho do lado explicando")
 function motivo(c) {
   const k = c.cont;
-  const porque = k == null ? "sem compra registrada" : k >= 12 ? "sem comprar há 12 meses ou mais" : k >= 1 ? k + (k === 1 ? " mês" : " meses") + " sem comprar" : "comprou este mês: manter o relacionamento";
+  const porque = k == null ? "sem compra registrada" : k === 12 ? "sem comprar há 12 meses ou mais" : k >= 1 ? k + (k === 1 ? " mês" : " meses") + " sem comprar" : "comprou este mês: manter o relacionamento";
   return "📥 " + (c.dist_dia === hojePVH() ? "distribuído hoje" : "distribuído " + diaCurto(c.dist_dia)) + " · " + porque;
 }
 function desenhar() {

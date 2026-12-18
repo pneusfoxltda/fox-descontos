@@ -561,11 +561,20 @@ def ler_potenciais(cli) -> dict:
     raise RuntimeError("BI demorou demais para a lista do potencial")
 
 
-def _pot_do_excel(caminho: str) -> dict:
-    """Lê o Excel da rotina 718: {cód. do cliente: potencial}. As colunas vêm espalhadas (células mescladas): acha pelo título."""
+def _num_cont(v):
+    """Cont. da 718 (meses sem compra): número inteiro ≥ 0, senão None."""
+    try:
+        n = int(float(str(v).strip().replace(",", ".")))
+        return n if n >= 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _ler_718(caminho: str) -> tuple:
+    """Lê o Excel da rotina 718: ({cód. do cliente: potencial}, {cód.: Cont.}). As colunas vêm espalhadas (células mescladas): acha pelo título."""
     import openpyxl
     wb = openpyxl.load_workbook(caminho, read_only=True)
-    out = {}
+    out, conts = {}, {}
     for ws in wb.worksheets:
         rows = list(ws.iter_rows(values_only=True))
         cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "pot." for x in r)), None)
@@ -574,11 +583,21 @@ def _pot_do_excel(caminho: str) -> dict:
         tit = [str(x or "").strip().lower() for x in rows[cab]]
         ic = next(j for j, t in enumerate(tit) if t.startswith("cód") or t.startswith("cod"))
         ip = tit.index("pot.")
+        it = tit.index("cont.") if "cont." in tit else None
         for r in rows[cab + 1:]:
             cod = r[ic] if ic < len(r) else None
             if isinstance(cod, (int, float)) or (isinstance(cod, str) and cod.strip().isdigit()):
                 out[int(cod)] = potencial_de(r[ip] if ip < len(r) else None)
-    return out
+                if it is not None and it < len(r) and _num_cont(r[it]) is not None:
+                    conts[int(cod)] = _num_cont(r[it])
+    return out, conts
+
+
+def _pot_do_excel(caminho: str) -> dict:
+    return _ler_718(caminho)[0]
+
+
+CONT_718 = {}   # Cont. da 718 lido nesta rodada (base inicial dos meses sem compra)
 
 
 async def _rotina718(vendedores: list) -> dict:
@@ -609,10 +628,11 @@ async def _rotina718(vendedores: list) -> dict:
                     async with pg.expect_download(timeout=180000) as d:
                         await pg.locator("#ctl00_ctl00_Corpo_Corpo_Ferramentas_b0").click()
                     await (await d.value).save_as(caminho)
-                    lidos = _pot_do_excel(caminho)
+                    lidos, conts = _ler_718(caminho)
                     if not lidos:
                         raise RuntimeError("Excel sem a coluna Pot.")
                     pot.update(lidos)
+                    CONT_718.update(conts)
                 except Exception as e:
                     falhas.append(f"{cod} ({type(e).__name__})")
                 finally:
@@ -646,6 +666,37 @@ def gravar_potencial(sb: Supa, pot: dict, carteira: list) -> int:
     return sum(len(v) for v in mudar.values())
 
 
+def mes_base(hoje: date, cont: int) -> date:
+    """1º dia do mês da última compra pela 718: mês de hoje menos o Cont. (Cont. 0 = comprou neste mês)."""
+    m = hoje.year * 12 + hoje.month - 1 - cont
+    return date(m // 12, m % 12 + 1, 1)
+
+
+def gravar_base_cont(sb: Supa, conts: dict, hoje: date) -> int:
+    """Base dos meses sem compra (TI, 18/12/2026): grava UMA vez por cliente o mês da última compra pela 718 (`cont_base_mes`).
+    Depois o recálculo soma +1 por mês sozinho até o cliente comprar (aí a compra da API vale). Quem já tem base não muda."""
+    if not conts:
+        return 0
+    try:
+        sem = sb.get("carteira_truck", "select=cod_cliente&na_carteira=is.true&cont_base_mes=is.null")
+    except httpx.HTTPStatusError:
+        print("⚠️ Base dos meses sem compra: falta rodar o SQL 74 no Supabase")
+        return 0
+    por_mes = {}
+    for c in sem:
+        k = conts.get(c["cod_cliente"])
+        if k is not None:
+            por_mes.setdefault(mes_base(hoje, k).isoformat(), []).append(c["cod_cliente"])
+    for mes, cods in por_mes.items():
+        for i in range(0, len(cods), 300):
+            sb.mudar("carteira_truck", "cont_base_mes=is.null&cod_cliente=in.(" + ",".join(map(str, cods[i:i + 300])) + ")", {"cont_base_mes": mes})
+    n = sum(len(v) for v in por_mes.values())
+    if n:
+        print(f"📆 Base dos meses sem compra pela rotina 718: {n} clientes gravados (1 vez só; depois soma +1 por mês)"
+              f" · Cont. 12+: {sum(1 for v in conts.values() if v >= 12)} · 24+: {sum(1 for v in conts.values() if v >= 24)}")
+    return n
+
+
 def potencial(cli, sb: Supa, vendedores: dict, hoje: date):
     """Potencial (P/M/G/AT): 1x por dia pela rotina 718 do Movere (TI, 18/12/2026: é o mesmo da rotina 43);
     se a 718 não der, o BI (Analytics) de reserva. Quem não veio em nenhum dos dois fica como estava."""
@@ -674,6 +725,8 @@ def potencial(cli, sb: Supa, vendedores: dict, hoje: date):
         for c in cart:
             k = pot.get(c["cod_cliente"]) or "sem"
             cont[k] = cont.get(k, 0) + 1
+        if fonte == "718":
+            gravar_base_cont(sb, CONT_718, hoje)
         if fonte == "718" and not sb.dry:
             sb.guardar("potencial", {"dia": hoje.isoformat(), "fonte": "718"})
         print(f"🏷️ Potencial pela {'rotina 718' if fonte == '718' else 'BI (reserva)'}: {len(pot)} clientes lidos · carteira {len(cart)} ({', '.join(f'{k} {v}' for k, v in sorted(cont.items()))})"

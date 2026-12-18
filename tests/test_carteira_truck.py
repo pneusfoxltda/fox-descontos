@@ -108,11 +108,16 @@ def t_excel_718():
     import tempfile, openpyxl
     wb = openpyxl.Workbook(); ws = wb.active
     ws.append(["Vendedor: 187187", None, "Grupo de Itens: Todos"]); ws.append([])
-    ws.append(["Cód.", None, "Cliente", None, "Pot.", "Celular"])   # colunas espalhadas (células mescladas)
+    ws.append(["Cód.", None, "Cliente", None, "Pot.", "Celular", "Cont."])   # colunas espalhadas (células mescladas)
     ws.append([None, "Carteira: X"]); ws.append(["Total Clientes : 3"])
-    ws.append([322387, None, "A", None, "G", "66"]); ws.append([2761, None, "B", None, "M ", ""]); ws.append(["318695", None, "C", None, "Não Atribuído", ""])
+    ws.append([322387, None, "A", None, "G", "66", 0]); ws.append([2761, None, "B", None, "M ", "", "32"]); ws.append(["318695", None, "C", None, "Não Atribuído", "", None])
     c = tempfile.mktemp(suffix=".xlsx"); wb.save(c)
     assert ct._pot_do_excel(c) == {322387: "G", 2761: "M", 318695: None}
+    assert ct._ler_718(c)[1] == {322387: 0, 2761: 32}
+    # base: mês de hoje − Cont. (32 em 12/2026 → 04/2024; 0 = este mês)
+    assert ct.mes_base(date(2026, 12, 18), 32) == date(2024, 4, 1)
+    assert ct.mes_base(date(2026, 12, 18), 0) == date(2026, 12, 1)
+    assert ct.mes_base(date(2026, 1, 5), 1) == date(2025, 12, 1)
 
 if __name__ == "__main__":
     for t in (t_linha, t_dias, t_escolher, t_medida, t_compra, t_orcamento, t_potencial, t_avulsa, t_excel_718):
