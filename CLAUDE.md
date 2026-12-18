@@ -684,6 +684,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - Conferido em 24/11/2026 (01 a 21/11): 6 lojas batem no centavo com o Analytics; a diferença das outras é REVENDA
   (devoluções/vendas de clientes com segmento REVENDA). Segmento REVENDA não existe como filtro na 553 (procurado nas 21 listas).
 
+- **Ranking com cores** (TI, 18/12/2026): colunas **Loja · Hoje (faturamento) · Mês (venda) · Meta (vendas) · Hoje (pneus) · Mês (pneus) · Meta (pneus)**
+  (saíram Ontem, Pneus ontem, % meta e Falta; o ontem fica na faixa "📅 Vendido ontem"). A **letra** do Mês (venda e pneus) tem a cor pelo ritmo do dia
+  (`nivel`): vermelho abaixo do desejado · verde no ritmo da Meta · azul no ritmo da Super · roxo no ritmo da Mega (valor ÷ alvo ≥ % desejado). Venda:
+  Super = Meta + 10%, Mega = Meta + 20% (como o Televendas); pneus: Meta/Super/Mega do ✏️ Metas. Mouse no número mostra o % e as metas. Na faixa do
+  ontem, "Ticket médio" e "Melhor loja" viraram **🏆 Melhor faturamento loja** e **Melhor loja venda de pneus** (mais pneus ontem).
 - **Horários a mais só do Varejo** (TI, 08/12/2026; workflow **`varejo-extra.yml`**: seg–sex chamado pelo `acordar-robos` do Sync das 15h45/16h45/17h45 com a entrada `esperar=HH:25` (espera a hora; o TI não precisa mexer no serviço externo); domingo 6h40 só pelo cron; crons de seg–sex de reserva):
   seg–sex **16h25, 17h25 e 18h25** (prontos 16h30, 17h30, 18h30; só o hoje) e, depois da das 18h25, o **fechamento** (mês inteiro até hoje);
   **domingo 6h40** rodada completa (mês até ontem, "ontem" = sábado, hoje e conferência com o BI), pronta às 7h. O Sync continua atualizando o
