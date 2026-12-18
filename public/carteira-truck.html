@@ -43,8 +43,6 @@ td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-
 .barra{height:8px;border-radius:5px;background:var(--fx-s2,#2c313c);overflow:hidden;margin:6px 0 4px}.barra i{display:block;height:100%;background:#16a34a;border-radius:5px}
 .kpi.av b{color:#f59e0b}.fx-claro .kpi.av b{color:#b45309}
 .tag.ina{background:#7f1d1d;color:#fecaca}.fx-claro .tag.ina{background:#fee2e2;color:#991b1b}
-/* TI, 18/12/2026: pendente de contato = creme (em cima); mudou o status = branco (embaixo) */
-#tb>tr.pend>td{background:#78350f33}.fx-claro #tb>tr.pend>td{background:#fffbea}.fx-claro #tb>tr.pend>td.mes.m0{background:#f3fbe9}
 .metas td input{width:150px;text-align:right}.metas td,.metas th{padding:6px 8px}.metas tr.tot td{font-weight:800}
 .kpi{background:var(--fx-s1,#171a21);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 14px}
 .kpi small{display:block;color:var(--fx-tx3,#9aa1ae);font-size:12.5px}.kpi b{display:block;font-size:24px;margin-top:2px}.kpi .sub{font-size:11.5px}
@@ -96,7 +94,6 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .tag.dist{background:#0891b2;color:#fff}
 .tag.orc{background:#7c3aed;color:#fff}
 #tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
-#tb>tr:nth-child(even)>td{background:#ffffff07}
 #tb>tr:hover>td{background:#ffffff10}
 #tb>tr.semMov>td{background:#78350f33}
 .pot{display:inline-block;min-width:30px;padding:3px 7px;border-radius:7px;font-weight:800;font-size:13px;background:#334155;color:#e2e8f0}
@@ -149,8 +146,10 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 /* Modo claro: cores mais firmes (no escuro fica igual) */
 .fx-claro .kpi.fat b{color:#15803d}.fx-claro .kpi.pos b{color:#1d4ed8}.fx-claro .kpi.ina b{color:#dc2626}
 .fx-claro #tb>tr>td{border-top:2px solid #d4d7dd}
-.fx-claro #tb>tr:nth-child(even)>td{background:#f6f7f9}
 .fx-claro #tb>tr:hover>td{background:#eef2f7}
+/* TI, 18/12/2026: sem listras; pendente de contato = amarelo forte (em cima), mudou o status = branco (embaixo) */
+#tb>tr.pend>td{background:#a1620740}.fx-claro #tb>tr.pend>td{background:#ffff99}.fx-claro #tb>tr.pend>td.mes.m0{background:#eefa9a}
+#tb>tr.pend:hover>td{background:#a1620760}.fx-claro #tb>tr.pend:hover>td{background:#fff27a}
 .fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
 .fx-claro #tb>tr.semMov>td.mes.m0{background:#f3fbe9}
 .fx-claro #tb>tr>td.mes.m0{background:#f0fdf4}
@@ -202,7 +201,7 @@ tr.agHoje .tag.ag{animation:pvt 1.2s infinite}
     <div class="linha" id="abas"></div>
     <div class="tab"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
     <p class="sub" id="dem-leg">🔴 barra vermelha piscando = agendado para hoje (ou atrasado), sempre em cima até dar o retorno · 🔵 barra azul = agendado para outro dia ·
-      🟡 fundo creme = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
+      🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ·
       <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · 🛞 = pneu do cliente</p>
   </div>
@@ -575,7 +574,7 @@ function desenhar() {
     // Busca (só olhar): código, nome ou parte do nome. Não muda nada na lista do dia; o ✕ volta para a demanda.
     const q = semAcento(BUSCA), soNum = /^\d+$/.test(BUSCA);
     lista = base.filter(c => (soNum && String(c.cod_cliente).includes(BUSCA)) || [c.nome, c.fantasia].some(x => semAcento(x).includes(q)));
-    lista.sort((a, b) => String(a.fantasia || a.nome).localeCompare(String(b.fantasia || b.nome)));
+    lista.sort((a, b) => String(a.nome || a.fantasia).localeCompare(String(b.nome || b.fantasia)));
     total = lista.length;
     $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · só para olhar, não entra na lista do dia</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
     $("abas").innerHTML = ""; $("abas").style.display = "none";
@@ -623,7 +622,7 @@ function linha(c) {
   const pend = c.status === "pendente" && !BUSCA && DIA !== "todos";   // creme até mudar o status
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
     <td class="n">${c.cod_cliente}</td>
-    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia && c.fantasia !== c.nome ? c.fantasia : c.nome)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${c.fantasia && c.fantasia !== c.nome ? `<div class="sub">${esc(c.nome)}</div>` : ""}${lim}${c.anotacao ? `<div class="anot">📝 ${esc(c.anotacao)}</div>` : ""}</td>
+    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
@@ -655,7 +654,7 @@ function desenharO3() {
     const linhas = l.map(o => { const c = IDX[o.cod_cliente], vv = VEND[c.vendedor_cod] || {};
       const ok = comprou(o.cod_cliente, o.dia);
       return `<tr><td>${c.cod_cliente}</td>
-        <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.fantasia || c.nome)}</div>
+        <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
         <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}</td>
         <td class="n">${selStatus(c)}</td>
@@ -755,7 +754,7 @@ let HIST = [], HC = null, ORCS = {};
 const qtd = q => Number(q || 0).toLocaleString("pt-BR", {maximumFractionDigits: 2});
 const itensTxt = (its, n) => (its || []).slice(0, n || 6).map(i => qtd(i.q) + "× " + i.d + (i.b ? " · " + i.b : "")).join(" · ") + ((its || []).length > (n || 6) ? " · +" + ((its || []).length - (n || 6)) + " itens" : "");
 async function historico(cod, escrever) {
-  HC = IDX[cod]; $("h-nome").textContent = (HC.fantasia || HC.nome) + " · cód. " + cod;
+  HC = IDX[cod]; $("h-nome").textContent = (HC.nome || HC.fantasia) + " · cód. " + cod;
   $("h-txt").value = ""; $("h-fuso").textContent = "🕒 A data e a hora entram sozinhas (horário de " + FUSO_NOME[fuso(HC)] + "). O que já foi escrito não muda: só dá para acrescentar.";
   if (escrever) setTimeout(() => $("h-txt").focus(), 80);
   $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
@@ -870,7 +869,7 @@ async function imagemOrc(o, c) {
 
 // ---------- WhatsApp ----------
 function meuNome() { const v = EU.cod_movere && VEND[EU.cod_movere]; return primeiro((v && v.apelido) || EU.apelido || EU.nome); }
-function empresa(c) { return String(c.fantasia || c.nome || "").split(/\s+/).slice(0, 4).join(" "); }
+function empresa(c) { return String(c.nome || c.fantasia || "").split(/\s+/).slice(0, 4).join(" "); }
 function texto(c) {
   const eu = meuNome(), e = empresa(c), oi = "Opa, tudo bem? Aqui é " + eu + ", da Fox Recapagem e Truck Center 🚛";
   if (c.status === "agendou" && c.agendado_para) {
@@ -915,7 +914,7 @@ const caminhao = m => !m.includes("/") || /R(\d+\.5|2\d)$/.test(m);
 const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace(",", ".");
 let PC = null;
 async function pneus(cod) {
-  PC = IDX[cod]; $("pn-nome").textContent = PC.fantasia || PC.nome; $("pn-q").value = "";
+  PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia; $("pn-q").value = "";
   if (PNEUS === null) { toast("O pneu do cliente aparece depois do SQL 72", true); return; }
   desenharPneus(); abrir("j-pneu");
   // Sugestão: as medidas que ele mais comprou em 12 meses
@@ -950,7 +949,7 @@ $("pn-sug").onclick = e => { const b = e.target.closest("[data-sug]"); if (b) mu
 
 // ---------- 🧾 Orçamentos dos últimos 30 dias de um cliente ----------
 async function orc30(cod) {
-  const c = IDX[cod]; $("o30-nome").textContent = (c.fantasia || c.nome) + " · cód. " + cod;
+  const c = IDX[cod]; $("o30-nome").textContent = (c.nome || c.fantasia) + " · cód. " + cod;
   $("o30-lista").innerHTML = '<div class="sub">Carregando…</div>'; abrir("j-orc30");
   const desde = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 29 * 864e5).toISOString().slice(0, 10);
   const { data, error } = await sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens")
@@ -1020,7 +1019,7 @@ async function porMedida(med) {
   MED_ATUAL = med; desenharMeds();
   const doVendSel = $("f-vend").value, hoje = hojePVH();
   const fim = (c, extra) => { const v = VEND[c.vendedor_cod] || {}, cel = c.celular || c.telefone;
-    return `<td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.fantasia || c.nome)}</div><div class="sub">${esc(c.cidade || "")}</div></td>${extra}
+    return `<td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.nome || c.fantasia)}</div><div class="sub">${esc(c.cidade || "")}</div></td>${extra}
       <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
       <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Escrever e levar para a movimentação de hoje">✏️ Anotar</button>${cel ? `<button class="wai" data-wamed="${c.cod_cliente}" title="WhatsApp">${ICONE_WA}</button>` : ""}</div></td>`; };
   if (MD_MODO === "pri") {
@@ -1050,7 +1049,7 @@ async function irHoje(cod, comAnotacao) {
     const { data, error } = await sb.rpc("carteira_truck_trazer_hoje", {p_cod: cod});
     if (error) { toast("Não consegui trazer para hoje: " + error.message + (/trazer_hoje/.test(error.message) ? " (rodou o SQL 71?)" : ""), true); return; }
     Object.assign(c, data || {dist_dia: hojePVH()});
-    toast("📥 " + (c.fantasia || c.nome) + " entrou na movimentação de hoje");
+    toast("📥 " + (c.nome || c.fantasia) + " entrou na movimentação de hoje");
   }
   fechar();
   if (TUDO && $("f-vend").value && $("f-vend").value !== c.vendedor_cod) $("f-vend").value = "";
@@ -1077,7 +1076,7 @@ function semRetorno() { const hoje = hojePVH(); return CLI.filter(c => c.status 
 function pedirRetorno() {
   const l = semRetorno();
   if (!l.length) { $("j-ret").classList.remove("on"); return; }
-  $("r-lista").innerHTML = l.map(c => `<div class="ret" data-r="${c.cod_cliente}"><b>${esc(c.fantasia || c.nome)}</b> <span class="sub">cód. ${c.cod_cliente} · agendado para ${diaBR(c.agendado_para)}</span>
+  $("r-lista").innerHTML = l.map(c => `<div class="ret" data-r="${c.cod_cliente}"><b>${esc(c.nome || c.fantasia)}</b> <span class="sub">cód. ${c.cod_cliente} · agendado para ${diaBR(c.agendado_para)}</span>
     <div class="ops">${Object.entries(RES).map(([k, r]) => `<button class="chip" data-res="${k}">${r}</button>`).join("")}</div>
     <div class="nd" style="display:none;margin-bottom:8px"><span class="sub">Nova data:</span> <input type="date" min="${hojePVH()}"></div>
     <textarea placeholder="O que aconteceu? (obrigatório) Ex.: comprou 4 pneus 295/80, vai voltar dia 20, achou mais barato…"></textarea>
