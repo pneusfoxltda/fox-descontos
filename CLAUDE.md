@@ -911,7 +911,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   o 3º dia some sozinho; só orçamentos de cliente DA CARTEIRA, feitos por qualquer pessoa em qualquer loja: vão para o dono da carteira; colunas Cód. ·
   Empresa (feito por, loja, hora) · Nº (abre os produtos) · Status (o mesmo do cliente) · Valor; ✅ Venda ganha se comprou no dia do orçamento ou depois).
   Colunas da demanda: Cód. · Cliente · Pot. · Celular · Cont. · Cidade · **🛞** · Status · **Orç. 30 dias** (soma de todos os orçamentos de 30 dias; clicar
-  lista um embaixo do outro) · [Vendedor · Loja] · **faturamento do mês atual e dos 2 anteriores** ("12/2026 · 11/2026 · 10/2026", sem centavos) ·
+  lista um embaixo do outro) · [Vendedor · Loja] · **faturamento do mês atual e dos 2 anteriores** ("10/2026 · 11/2026 · 12/2026", o atual à direita, sem centavos) ·
   ações. Números por `carteira_truck_resumo(p_hoje)` (security invoker: o vendedor só recebe os dele). **Venda perdida** (status `perdido`) pede o
   motivo (`MOTIVOS`; "Outro motivo" pede a anotação; `carteira_truck_marcar` ganhou `p_motivo`, coluna `motivo_perda`). **Histórico** só acrescenta:
   "✍️ Escrever no histórico" dentro da janela (o ✏️ da linha abre ela), data e hora sozinhas no **horário da cidade do cliente** (`fuso`: AC = Rio
@@ -934,6 +934,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Filtro 🛞 na Demanda do dia** (TI, 18/12/2026, "no lado direito"): na linha dos status (Pendente · Agendou · … · Todos), à direita, "🛞 Pneu do
   cliente" com as medidas cadastradas dos clientes da lista (com quantos clientes) e ✕ para tirar (`PN_F`). Vale para o dia escolhido, "Os 5 dias"
   e "Toda a carteira"; os números dos status seguem o filtro. O botão "🛞 Medidas" do topo continua.
+  **Meses do faturamento do mais antigo para o atual** (TI, 18/12/2026): 10/2026 · 11/2026 · 12/2026 (o atual à direita, com o fundo verde),
+  tudo centralizado, assim como "Orçamentos · 30 dias".
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
