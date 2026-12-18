@@ -961,6 +961,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Robô acordado pelo Sync** (TI, 18/12/2026: o cron de hora em hora do GitHub pulou a manhã de 18/12 e a distribuição não saiu): o
   `acordar-robos` do `sync-televendas.yml` acorda o `carteira-truck.yml` em toda rodada de resultados (6h40 → distribuição do dia, pronta ≈ 7h);
   o cron fica de reserva. Distribuição só existe a partir de 17/12/2026 (1º dia do sistema; 16/12 fica vazio).
+  **Roleta perfeita** (TI, 18/12/2026: "30 clientes: hoje 10, amanhã 10, depois 10, independente se aconteceu compra ou não"): `escolher`
+  pega por dia carteira ÷ dias úteis do mês, quem nunca foi distribuído primeiro e depois quem foi distribuído há mais tempo; todos passam uma vez
+  antes de alguém repetir, e a fila continua de um mês para o outro. Compra, orçamento, anotação ou agendamento NÃO tiram o cliente da vez (antes
+  "trabalhado neste mês" e o agendado para frente ficavam fora). O agendado que entra na vez continua com o status e a data dele.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
