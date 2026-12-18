@@ -903,15 +903,16 @@ async function orc30(cod) {
   if (error) { $("o30-lista").innerHTML = '<div class="sub">Não consegui ler: ' + esc(error.message) + "</div>"; return; }
   const l = data || [], tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
   l.forEach(o => ORCS[o.numero] = o);
-  // TI, 18/12/2026: tabela tipo Excel, uma linha por produto (CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento)
+  // TI, 18/12/2026: tabela tipo Excel, uma linha por produto (Data · CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento)
   const linhas = l.flatMap(o => {
     const its = (o.itens || []).filter(i => Number(i.q) > 0);
     const orc = `<td class="c"><button class="orc-lk" data-orc="${esc(o.numero)}" title="${esc(diaBR(o.dia) + " · " + (o.loja_nome || "") + (o.vendedor ? " · feito por " + o.vendedor : "") + " · " + (o.situacao === "aberto" ? "não fechado" : "virou O.S."))}"><b>${esc(o.numero)}</b></button></td>`;
-    if (!its.length) return [`<tr><td></td><td class="sub">sem produtos na cotação</td><td></td><td></td><td class="v">${brl(o.valor)}</td>${orc}</tr>`];
-    return its.map(i => `<tr><td>${esc(i.c || "")}</td><td>${esc(i.d || "")}</td><td>${esc(i.b || "")}</td><td class="c">${qtd(Number(i.q))}</td><td class="v">${brl(Number(i.t) || Number(i.p || 0) * Number(i.q))}</td>${orc}</tr>`);
+    const dt = `<td class="c">${diaBR(o.dia)}</td>`;
+    if (!its.length) return [`<tr>${dt}<td></td><td class="sub">sem produtos na cotação</td><td></td><td></td><td class="v">${brl(o.valor)}</td>${orc}</tr>`];
+    return its.map(i => `<tr>${dt}<td>${esc(i.c || "")}</td><td>${esc(i.d || "")}</td><td>${esc(i.b || "")}</td><td class="c">${qtd(Number(i.q))}</td><td class="v">${brl(Number(i.t) || Number(i.p || 0) * Number(i.q))}</td>${orc}</tr>`);
   });
   $("o30-lista").innerHTML = l.length ? `<div class="o30-tot">${l.length} orçamento${l.length > 1 ? "s" : ""} · total <b>${brl(tot)}</b></div>
-    <div class="o30-tab"><table><thead><tr><th>CBA</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="v">Valor enviado</th><th class="c">Orçamento</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
+    <div class="o30-tab"><table><thead><tr><th class="c">Data</th><th>CBA</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="v">Valor enviado</th><th class="c">Orçamento</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
     <div class="sub" style="margin-top:8px">Clique no código do orçamento para ver como foi enviado (pagamento, quantidade, valor unitário e total).</div>` : '<div class="sub">Nenhum orçamento nos últimos 30 dias.</div>';
 }
 $("o30-lista").onclick = e => { const t = e.target.closest("[data-orc]"); if (t) verOrc(t.dataset.orc); };
