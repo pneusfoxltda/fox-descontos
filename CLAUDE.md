@@ -325,6 +325,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
     (`chave_os`; `buscar_paralelo` marca `_loja`). Antes, vendas de XAPURI/ARIQUEMES iam para a operadora errada (Kessya +R$ 38 mil). Conferido
     com a 553 do TI (nov/2026): Ana Clara e Graziele batem no centavo; Kessya +R$ 605 e Sabrina −R$ 680 (1 O.S. de ARIQUEMES). As O.S. são
     lidas desde 30 dias antes da janela (aberta antes, faturada depois). O nº **repete só entre ARIQUEMES × ATACADO e XAPURI × JI-PARANA**; o nº da **cotação não repete** (Funil está certo). **Descontos**: `vendas_por_orcamento` = {(loja, O.S.)}, `cotacoes_para_os` = cotação → (loja, O.S.), `por_numero` devolve listas por loja e `cruzar` usa a loja do desconto (`lojas_do_desconto`) quando o nº existe em 2 lojas (sem loja conhecida, só pelo telefone). Ligações, Varejo, Atacado e Venda GM não ligam pelo nº da O.S.
+    **Pneu de caminhão fora do Televendas** (TI, 20/12/2026: nota 83514 de JI-PARANA, item 70943 "II E IPI EM GM", R$ 3.678, contava para a
+    operadora e o BI não tem): `tirar_fora_do_varejo` (televendas_api.py) tira os mesmos itens do Varejo (`varejo_filtros.fora_do_varejo`: pneu pela
+    medida ou nome estranho FORA do cadastro de pneus de carro, famílias 30/32/33/34/36); nota só com eles sai, nota com parte fica com o valor
+    proporcional. Pneu de PASSEIO com nome estranho que está no cadastro CONTINUA contando (o TI pediu cuidado). Vale no painel e na conferência com o
+    BI; o cadastro vem do `.cache` (actions/cache nos jobs sync e fech-televendas). Conferido: dez (01–19) 4 notas (83514, 29016 ARIQUEMES, 69907 e 69931
+    Rio Branco), nov 1 (83543 CACOAL 235/75R17.5), TODAS fora do BI e confirmadas pelo TI como caminhão; nenhuma venda que o BI conta foi tirada.
+    **No Kommo a venda continua indo como VENDA GANHA** (TI) com a anotação **"🚛 Venda com pneu de caminhão · nota · O.S. · dia"** no cartão
+    (`anotar_caminhao` no kommo_venda_ganha.py, POST `/leads/notes`, uma vez só, quando a data da venda entra; `caminhao` vem de `com_caminhao` das
+    notas no validacao_televendas.py). Testes: `t_sem_pneu_de_caminhao` (televendas_api) e `t_caminhao_anota` (kommo_venda_ganha).
   · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).

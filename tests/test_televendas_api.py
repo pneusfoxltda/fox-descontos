@@ -92,6 +92,21 @@ def t_mes_inteiro_a_mao():
     assert d[0].month == 11 and d[-1] == date(2026, 11, 30) and all(x.weekday() != 6 for x in d)
 
 
+def t_sem_pneu_de_caminhao():
+    """Pneu de caminhão não é venda do televendas (TI, 20/12/2026, nota 83514 "II E IPI EM GM"); pneu de PASSEIO com nome
+    estranho que está no cadastro de pneus de carro CONTINUA contando (o TI pediu cuidado com isso)."""
+    cad = {"A1", "P9"}
+    n1 = nota(87630, "2026-12-10", 3678.0, itens=(("70943", "II E IPI EM GM", 2, 3678.0),))            # caminhão importado: sai
+    n2 = nota(1, "2026-12-10", 2889.0, itens=(("64714", "1000R20 LISO MISTO T819 146K", 2, 2651.0),
+                                              ("S1", "MONTAGEM", 2, 238.0)))                                # parte sai
+    n3 = nota(2, "2026-12-10", 900.0, itens=(("P9", "II E IPI EM GM", 2, 900.0),))                     # passeio com nome estranho: fica
+    n4 = nota(3, "2026-12-10", 600.0)                                                                      # 175/70R14 normal: fica
+    out, sairam, tirado = tv.tirar_fora_do_varejo([n1, n2, n3, n4], cad)
+    assert sairam == 1 and len(out) == 3 and tirado == 3678.0 + 2651.0, (sairam, tirado)
+    assert out[0]["NF"]["valortotalnota"] == 238.0 and [p["codigo"] for p in out[0]["NF"]["Produtos"]] == ["S1"]
+    assert out[1] is n3 and out[2] is n4
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

@@ -209,6 +209,16 @@ def tarefa(k, lead: dict, dia: date, nota) -> None:
 
 
 # ── Rodada ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def texto_caminhao(l: dict, dia: date) -> str:
+    """Anotação no cartão quando a venda tem pneu de caminhão (TI, 20/12/2026): vai como VENDA GANHA, mas não conta no painel do Televendas."""
+    return (f"🚛 Venda com pneu de caminhão · nota {l.get('nota') or ''} · O.S. {l.get('os') or ''} · {dia:%d/%m/%Y}. "
+            "Não conta no painel do Televendas (pneu de caminhão não é venda do setor).")
+
+
+def anotar_caminhao(k, lead: dict, l: dict, dia: date) -> None:
+    k.pedir("POST", "/leads/notes", json=[{"entity_id": lead["id"], "note_type": "common", "params": {"text": texto_caminhao(l, dia)}}])
+
+
 def pendentes(cli, chave) -> list:
     r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/validacao_televendas?select=loja_cod,os,nota,dia,valor,lead_id,kommo_lead,kommo_situacao"
                 f"&situacao=in.(lancado,resolvido)&kommo_em=is.null&order=dia.asc&limit=2000", headers=cv._sb_headers(chave))
@@ -284,7 +294,8 @@ def _rodar(k, linhas, tels_por_os, modo, marcar_fn, rotulo) -> dict:
                ("data na " + str(CAMPOS_VENDA.index(patch["custom_fields_values"][0]["field_id"]) + 1) + "ª Venda"
                 if patch and patch.get("custom_fields_values") else "data já estava") + \
                (f" + Venda R$ {patch['price']}" if patch and "price" in patch else "") + \
-               (" (prazo de 2 dias passou: fecha mesmo sem resposta)" if pend and prazo else "")
+               (" (prazo de 2 dias passou: fecha mesmo sem resposta)" if pend and prazo else "") + \
+               (" + 🚛 anotação \"Venda com pneu de caminhão\"" if l.get("caminhao") and patch and patch.get("custom_fields_values") else "")
         if sit not in ("ok", "ja_tinha"):
             cont["aviso"] += 1
             print(f"   ⚠️ cartão {lead['id']} · nota {l['nota']} · O.S. {l['os']}: {sit}")
@@ -302,6 +313,8 @@ def _rodar(k, linhas, tels_por_os, modo, marcar_fn, rotulo) -> dict:
             continue
         if patch:
             k.pedir("PATCH", "/leads", json=[patch])
+            if l.get("caminhao") and patch.get("custom_fields_values"):    # a data da venda entrou agora: anota uma vez só
+                anotar_caminhao(k, lead, l, dia)
         if not fechar:
             if l.get("kommo_situacao") != "aguardando":                       # a tarefa sai uma vez só
                 tarefa(k, lead, dia, l.get("nota"))
