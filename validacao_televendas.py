@@ -209,6 +209,7 @@ def _juntar_notas(notas: list, ini_v: date, fim_v: date) -> dict:
             v = vendas[k] = dict(n, valor=0.0, tels=set(n["tels"]), motivo=motivo_proibido(n))
         else:
             v["tels"] = set(v["tels"]) | set(n["tels"])
+            v["com_caminhao"] = bool(v.get("com_caminhao") or n.get("com_caminhao"))
             v["dia"] = min(v["dia"], n["dia"])
             if v["motivo"] and not motivo_proibido(n):
                 v["motivo"] = None
@@ -288,7 +289,8 @@ def ler_movere(ini_os: date, ini_v: date, fim_v: date, operadores: list = ()):
                           "tipo": tipo, "cli": str(cl.get("idclifor") or "").strip(),
                           "atacado": vendedor_do_atacado(cm.get("nomevendedor"), cm.get("idvendedor")),
                           "sem_item_varejo": bool(nf.get("Produtos")) and all(fora_do_varejo(p.get("codigo"), p.get("descricao"), cad)
-                                                                             for p in nf.get("Produtos") or [])})
+                                                                             for p in nf.get("Produtos") or []),
+                          "com_caminhao": any(fora_do_varejo(p.get("codigo"), p.get("descricao"), cad) for p in nf.get("Produtos") or [])})
             if str(cl.get("idclifor") or "").strip():
                 tel_por_cod[str(cl.get("idclifor")).strip()] |= tels8(cl.get("fonecelular"), cl.get("fonecom"))
     notas = [n for n in notas if n["dia"]]
@@ -391,14 +393,15 @@ def completar_cliente(cli, chave, linhas):
 
 def vendas_televendas(notas, os_info, ini_v, fim_v, operadores) -> list:
     """As vendas (loja, O.S.) do período cuja O.S. JÁ tem operadora do televendas (a loja usou a cotação do televendas): vão para o
-    Kommo como venda ganha mesmo sem passar pela Validação (TI, 13/12/2026)."""
+    Kommo como venda ganha mesmo sem passar pela Validação (TI, 13/12/2026). Venda com pneu de caminhão TAMBÉM vai, com a anotação
+    "Venda com pneu de caminhão" no cartão (`caminhao`; TI, 20/12/2026: no painel do Televendas ela não conta)."""
     ops = {o["codigo"]: o["nome"] for o in operadores}
     out = []
     for k, v in _juntar_notas(notas, ini_v, fim_v).items():
         op = str((os_info.get(k) or {}).get("op") or "")
         if op in ops and v["valor"] > 0:
             out.append({"loja_cod": k[0], "os": k[1], "nota": v.get("nota"), "dia": v["dia"].isoformat(), "valor": round(v["valor"], 2),
-                        "operador_nome": ops[op]})
+                        "operador_nome": ops[op], "caminhao": bool(v.get("com_caminhao"))})
     return out
 
 

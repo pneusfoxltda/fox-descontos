@@ -84,6 +84,45 @@ def operador_das_os(os_lista: list, codigos: set) -> dict:
     return out
 
 
+def tirar_fora_do_varejo(notas_brutas: list, cadastro_carro: set):
+    """Pneu de caminhão não é venda do televendas (TI, 20/12/2026: nota 83514 de JI-PARANA, item 70943 "II E IPI EM GM", R$ 3.678,
+    aparecia para a operadora e o BI não tem). Tira os mesmos itens que o Varejo tira (`varejo_filtros.fora_do_varejo`: pneu pela
+    medida ou nome estranho FORA do cadastro de pneus de carro): nota só com esses itens sai; nota com parte deles fica com o valor
+    proporcional aos itens que contam (igual ao Varejo). Conferido 01–19/12/2026: explica 4 das 6 "Venda no Movere que não foi para o
+    BI" (R$ 10.864) e nenhuma nota que o BI tem. Devolve (notas, quantas saíram, valor tirado)."""
+    import varejo_filtros as vf
+    out, sairam, tirado = [], 0, 0.0
+    for x in notas_brutas:
+        nf = x.get("NF") or x
+        prods = nf.get("Produtos") or []
+        fora = [p for p in prods if vf.fora_do_varejo(str(p.get("codigo") or "").strip(), p.get("descricao"), cadastro_carro)]
+        if not fora:
+            out.append(x)
+            continue
+        total = float(nf.get("valortotalnota") or 0)
+        soma = sum(float(p.get("valortotalitem") or 0) for p in prods)
+        dentro = [p for p in prods if p not in fora]
+        parte = (sum(float(p.get("valortotalitem") or 0) for p in dentro) / soma) if soma else 0.0
+        if not dentro or parte <= 0:
+            sairam += 1
+            tirado += total
+            continue
+        nf2 = dict(nf, Produtos=dentro, valortotalnota=round(total * parte, 2))
+        tirado += total - nf2["valortotalnota"]
+        out.append(dict(x, NF=nf2) if "NF" in x else dict(nf2, _loja=x.get("_loja")))
+    return out, sairam, round(tirado, 2)
+
+
+def cadastro_carro(cli, tok):
+    """O cadastro de pneus de carro do Varejo (guardado 1 dia em .cache). Sem ele, segue sem tirar nada (como antes)."""
+    try:
+        import resultados_varejo as rv
+        return rv.cadastro_carro(cli, tok)
+    except Exception as e:
+        print(f"⚠️ Não li o cadastro de pneus de carro ({type(e).__name__}): sigo sem tirar o pneu de caminhão")
+        return None
+
+
 def montar(notas_brutas: list, os_op: dict, dias: list) -> dict:
     """{(dia_iso, operador): {"valor", "itens": {(cod_cliente, cod_item): linha}}} a partir das notas da API."""
     validos = {d.isoformat() for d in dias}
@@ -167,6 +206,10 @@ def main() -> int:
     with httpx.Client(timeout=120) as cli:
         tok = ma.login(cli)
         notas, os_ = buscar(cli, tok, dias[0], dias[-1])
+        cad = cadastro_carro(cli, tok)
+        if cad:
+            notas, sairam, tirado = tirar_fora_do_varejo(notas, cad)
+            print(f"🚛 Pneu de caminhão fora do televendas: {sairam} nota(s) inteira(s) · R$ {tirado:,.2f} tirados")
         os_op = operador_das_os(os_, {o["codigo"] for o in OPERADORES})
         dados = montar(notas, os_op, dias)
         print(f"🎧 O.S. dos operadores: {len(os_op)} · dias com venda: {len({k[0] for k in dados})}")
@@ -198,6 +241,9 @@ def conferir(cli, tok, notas, os_, dias, hoje, chave):
         ini, ate = cb.periodo(hoje)
         if dias[0] > ini:   # a janela lida não cobre o mês da conferência (ex.: dia 1º): busca o que falta
             n2, o2 = buscar(cli, tok, ini, dias[0] - timedelta(days=1))
+            cad = cadastro_carro(cli, tok)
+            if cad:
+                n2 = tirar_fora_do_varejo(n2, cad)[0]
             notas, os_ = n2 + notas, o2 + os_
         cb.conferir_televendas(notas, os_, OPERADORES, hoje, chave, gravar_no_banco=not DRY)
     except Exception as e:

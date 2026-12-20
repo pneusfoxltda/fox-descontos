@@ -146,7 +146,7 @@ def t_vendas_televendas():
              {"loja": "8", "os": "108713", "nota": "88596", "dia": D(2026, 12, 12), "valor": 100, "tels": {"2"}, "tipo": 1}]
     os_info = {("8", "108712"): {"op": "298172"}, ("8", "108713"): {"op": ""}}
     v = vt.vendas_televendas(notas, os_info, D(2026, 12, 1), D(2026, 12, 13), OPS)
-    assert v == [{"loja_cod": "8", "os": "108712", "nota": "88595", "dia": "2026-12-12", "valor": 1498, "operador_nome": "Ana Clara"}]
+    assert v == [{"loja_cod": "8", "os": "108712", "nota": "88595", "dia": "2026-12-12", "valor": 1498, "operador_nome": "Ana Clara", "caminhao": False}]
 
 
 def t_operador_trocado():

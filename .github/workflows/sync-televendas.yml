@@ -129,6 +129,12 @@ jobs:
           ALVO=$(TZ=America/Porto_Velho date -d 'today 17:05' +%s); AGORA=$(date +%s)
           ESPERA=$(( ALVO - AGORA )); if [ "$ESPERA" -gt 0 ] && [ "$ESPERA" -lt 2400 ]; then echo "esperando $((ESPERA/60)) min"; sleep "$ESPERA"; fi
 
+      - name: Cadastro de pneus de carro (guardado entre rodadas; tira o pneu de caminhão do televendas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-tv
+          restore-keys: cadastro-carro-
       - name: Televendas pela API do Movere
         id: api
         continue-on-error: true
@@ -330,6 +336,12 @@ jobs:
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py televendas rodando
+      - name: Cadastro de pneus de carro (guardado entre rodadas)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-tvf
+          restore-keys: cadastro-carro-
       - name: Fechamento do Televendas (mês inteiro)
         id: fech_tv
         env:
