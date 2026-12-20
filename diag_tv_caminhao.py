@@ -6,7 +6,7 @@ import movere_api as ma, televendas_api as ta, varejo_filtros as vf, resultados_
 from televendas_config import OPERADORES
 SU = "https://dxwkiaxpygibzmwzvcuz.supabase.co"; k = os.environ["SUPABASE_SERVICE_KEY"]; h = {"apikey": k, "Authorization": f"Bearer {k}"}
 with httpx.Client(timeout=180) as cli:
-    rows = cli.get(f"{SU}/rest/v1/conferencia_bi", params={"select": "grupo,motivos", "sistema": "eq.televendas", "mes": "eq.2026-12-01"}, headers=h).json()
+    rows = cli.get(f"{SU}/rest/v1/conferencia_bi", params={"select": "grupo,motivos", "sistema": "eq.televendas", "mes": "eq.2026-11-01"}, headers=h).json()
     mot = collections.defaultdict(list)
     for r in rows:
         for m in r["motivos"]:
@@ -18,7 +18,7 @@ with httpx.Client(timeout=180) as cli:
     tok = ma.login(cli)
     cad = rv.cadastro_carro(cli, tok)
     print("cadastro de carro:", len(cad))
-    notas, os_ = ta.buscar(cli, tok, date(2026, 12, 1), date(2026, 12, 19))
+    notas, os_ = ta.buscar(cli, tok, date(2026, 11, 1), date(2026, 11, 30))
     os_op = ta.operador_das_os(os_, {o["codigo"] for o in OPERADORES})
     n_fora, v_fora = 0, 0.0
     for x in notas:
