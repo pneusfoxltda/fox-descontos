@@ -33,11 +33,20 @@ body{background:var(--fx-bg,#f4f6f9);color:var(--fx-tx,#1a2332);font-family:'Int
 .chip{font:inherit;font-size:13px;border:1px solid var(--fx-bd,#cbd5e1);background:var(--fx-bg,#fff);color:var(--fx-tx2,#374151);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff}
 .chip small{opacity:.75;margin-left:4px}
+/* Exportar para Excel (TI, 16/12/2026: botão como o modelo, cinza escuro + seta verde) */
+.exp-linha{display:flex;justify-content:flex-end;margin:12px 0 0}
+.bt-exp{display:inline-flex;align-items:stretch;border:0;padding:0;border-radius:6px;overflow:hidden;cursor:pointer;font:inherit;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.bt-exp span{background:#3a3a3a;color:#fff;font-weight:800;font-size:14px;letter-spacing:.5px;padding:9px 16px;text-transform:uppercase}
+.bt-exp b{background:#22a722;color:#fff;font-size:18px;padding:6px 14px;display:flex;align-items:center}
+.bt-exp:hover span{background:#262626}.bt-exp:hover b{background:#1b8f1b}
+.bt-exp:disabled{opacity:.6;cursor:wait}
+.aviso-mc{font-size:13px;background:#fef9c3;color:#713f12;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin:4px 0}
 .bt-ver{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-weight:700;cursor:pointer;font-size:14px}
 .meds{display:flex;gap:6px;flex-wrap:wrap;max-height:120px;overflow:auto;padding:2px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
 .kpi{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;padding:12px 14px}
 .kpi small{font-size:12px;color:var(--fx-tx3,#64748b)}.kpi b{display:block;font-size:24px;margin-top:4px}.kpi span{font-size:12px;color:var(--fx-tx3,#64748b)}
+.kpi.vend{border:2px solid #16a34a;background:var(--fx-okbg,#f0fdf4)}td.vend,th.vend{background:var(--fx-okbg,#ecfdf5);font-weight:700}th.vend small{font-weight:400;text-transform:none}
 .kpi.ok b{color:var(--fx-oktx,#166534)}
 .quadro{background:var(--fx-s1,#fff);border:1px solid var(--fx-bd,#e2e8f0);border-radius:12px;margin-top:12px;overflow:hidden}
 .quadro h3{font-size:15px;padding:12px 14px;border-bottom:1px solid var(--fx-bd,#e2e8f0);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -107,6 +116,14 @@ details.como li{margin:4px 0 4px 18px}
           <button class="chip" id="bt-loja-todas">Todas as lojas</button><span id="f-loja-sel" style="display:contents"></span></div>
         <div class="linha"><b>Grupo</b><span id="f-grupo" style="display:contents"></span></div>
         <div class="linha"><b>Segmento</b><span id="f-seg" style="display:contents"></span></div>
+        <!-- Marca e código do produto (TI, 16/12/2026: separar FUZION e DAYTON, que estão no mesmo grupo "Bridgestone PS 14") -->
+        <div class="linha"><b>Marca</b><span id="f-marca" style="display:contents"></span></div>
+        <div class="linha"><b>Código</b>
+          <input type="text" id="f-cod-in" placeholder="Código do produto (ex.: 71081; vários com vírgula)" autocomplete="off" inputmode="numeric" style="min-width:260px">
+          <button class="chip" id="bt-cod-add">Filtrar código</button>
+          <span id="f-cod-sel" style="display:contents"></span>
+        </div>
+        <div class="aviso-mc" id="aviso-mc" style="display:none"></div>
         <div class="linha"><b>Medida</b>
           <input type="text" id="f-med-busca" placeholder="Procurar medida (ex.: 175/70R14 ou 1757014)" autocomplete="off" style="min-width:240px">
           <button class="chip" id="bt-med-todas">Todas as medidas</button>
@@ -114,19 +131,26 @@ details.como li{margin:4px 0 4px 18px}
         </div>
         <div class="meds" id="f-med"></div>
       </div>
+      <div class="exp-linha"><button class="bt-exp" id="bt-exportar" title="Baixa uma planilha do Excel com os quadros e as cotações, com os filtros escolhidos"><span>Exportar para Excel</span><b>⬇</b></button></div>
       <div class="kpis" id="kpis"></div>
       <div class="quadro"><h3>📏 Por medida <small>clique na linha para filtrar só a medida · uma cotação com 2 medidas conta 1 vez em cada</small></h3><div class="rolar" id="t-med"></div></div>
+      <div class="quadro"><h3>🏷️ Por marca <small>clique na marca para filtrar · uma cotação com 2 marcas conta 1 vez em cada</small></h3><div class="rolar" id="t-marca"></div></div>
       <div class="quadro"><h3>🏪 Por loja <small>clique na loja para incluir ou tirar do filtro</small></h3><div class="rolar" id="t-loja"></div></div>
       <div class="quadro"><h3>📅 Por dia da cotação</h3><div class="rolar" id="t-dia"></div></div>
       <details class="como"><summary>ℹ️ Como é calculado</summary>
         <ul>
           <li><b>Cotação criada</b>: cada cotação conta <b>1</b> (é um cliente), não importa quantos pneus, opções ou medidas ela tenha. No BI "Itens Cotações Pneus Kaio" cada produto contava, por isso lá o aproveitamento passava de 100%.</li>
           <li><b>Por medida</b>: a cotação conta 1 vez em cada medida que tem (ex.: uma cotação com 175/70R14 e 175/75R14 aparece nas duas linhas, e 1 vez só no total).</li>
+          <li><b>Cotação que virou venda</b>: vale só o pneu que o cliente levou (medida, marca e código da O.S.). As outras medidas e marcas daquela cotação deixam de contar (nem cotação, nem pendência). O pneu que foi tirado da O.S. (fica no Movere com quantidade 0) não conta.</li>
+          <li><b>Virou O.S. sem o pneu</b>: o cliente foi à loja mas não levou pneu (ex.: só alinhamento). A cotação conta como criada e <b>não fechada</b>, nas medidas que ele cotou.</li>
           <li><b>Virou venda</b>: a cotação virou O.S. no Movere (O.S. aberta ou já com nota; mesma regra do funil). <b>Pendente</b>: a cotação ainda está aberta. As duas continuam contando nas cotações criadas.</li>
           <li><b>Conversão</b> = viraram venda ÷ cotações criadas, por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.</li>
+          <li><b>🧾 Vendidos no período</b> (em verde): vendas com nota feitas no período, pela <b>data da venda</b>, como o BI. Entra também a venda de cotação feita antes do período (ex.: cotou em 30/11 e comprou em 01/12 conta em dezembro). Já "Viraram venda" e a conversão contam pela data da cotação. O robô guarda as cotações dos últimos 62 dias: venda de cotação mais antiga que isso não aparece aqui.</li>
           <li><b>Medidas cotadas</b>: em cada cotação, cada medida diferente conta 1. Cinco opções da mesma medida (marcas diferentes) contam 1; uma cotação com 175/75R14 e 175/70R14 conta 2.</li>
           <li><b>Quem entra</b>: cotações das 8 lojas do Varejo, feitas pela loja ou pelo televendas, com pneu de carro. Fora: a equipe do Atacado e as que viraram O.S. com tipo de preço que não é VAREJO (a cotação aberta não traz o tipo de preço).</li>
           <li><b>Medida e segmento</b>: do nome do produto (ex.: 195/65R15 LISO, 175/75R14 MISTO A/T). <b>Grupo</b>: o grupo do produto no Movere (1-MULTIMARCAS CAR e 1-PNEUS IMPORTADOS CAR vêm marcados, como no BI).</li>
+          <li><b>Marca e código</b>: a marca do produto no cadastro do Movere e o código do item (ex.: 71081 FUZION e 71828 DAYTON estão no mesmo grupo "Bridgestone PS 14"; pela marca ou pelo código dá para ver cada um). Ao escolher uma marca ou um código, o filtro de grupo passa para "Todos os grupos de carro", para o produto aparecer qualquer que seja o grupo. A contagem continua 1 por cotação.</li>
+          <li><b>⬇ Exportar para Excel</b>: baixa uma planilha (.xlsx) com os filtros escolhidos, o resumo, os quadros Por medida, Por marca, Por loja e Por dia e a lista das cotações (uma por linha, com loja, vendedor, situação, O.S., valor, medidas, marcas e códigos). Nenhum dado de cliente.</li>
           <li><b>Data</b>: o dia em que a cotação foi criada (a tela abre no mês atual). Quando a cotação vira O.S., os pneus que contam são os da O.S.</li>
           <li><b>Valor vendido</b>: valor da O.S./nota inteira das cotações que viraram venda.</li>
           <li>Atualiza de hora em hora, junto com os Resultados (cotações de ontem e de hoje). Na rodada das 6h40 e na última do dia (seg a sex 18h55, sáb 12h55) relê os últimos 62 dias: a cotação antiga que virou O.S. no dia entra como venda no fim do dia.</li>
@@ -166,7 +190,9 @@ const BLOCOS = [
   {id: "", t: "➕ Novas análises", d: "Em breve: novos filtros e quadros para substituir o BI.", breve: true},
 ];
 
-let DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: ""};
+let VEND = [], DADOS = [], F = {de: "", ate: "", lojas: new Set(), grupos: new Set(GRUPOS_PADRAO), segs: new Set(), meds: new Set(), busca: "",
+  marcas: new Set(), codigos: new Set()};
+const nomeMarca = b => b ? b : "Sem marca";
 
 async function entrar(sessao) {
   if (!sessao) { $("tela-login").style.display = ""; return; }
@@ -232,26 +258,45 @@ function iniciarConv() {
   };
   $("f-med-busca").oninput = () => { F.busca = $("f-med-busca").value; desenharMedidas(); };
   $("bt-med-todas").onclick = () => { F.meds.clear(); desenhar(); };
+  const addCod = () => {
+    const cods = ($("f-cod-in").value.match(/\d+/g) || []);
+    if (!cods.length) return;
+    cods.forEach(c => F.codigos.add(String(Number(c))));
+    F.grupos.clear();                       // o código aparece qualquer que seja o grupo
+    $("f-cod-in").value = ""; desenhar();
+  };
+  $("bt-cod-add").onclick = addCod;
+  $("f-cod-in").addEventListener("keydown", e => { if (e.key === "Enter") addCod(); });
   carregar();
 }
 
 async function carregar() {
   $("meta").textContent = "Carregando…";
-  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em";
-  const q = (a, b) => sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined).gte("dia", F.de).lte("dia", F.ate).order("cotacao").range(a, b);
-  const r0 = await q(0, 999);
-  if (r0.error) {
-    $("meta").textContent = /conversao_cotacoes/.test(r0.error.message || "") ? "⚠️ Falta rodar o SQL 68 no Supabase." : "⚠️ Não consegui buscar: " + (r0.error.message || "");
-    DADOS = []; desenhar(); return;
+  const campos = "cotacao,loja,dia,situacao,valor_venda,pneus,itens,atualizado_em,dia_venda,os,vendedor";
+  // Busca em partes de 1000 (4 ao mesmo tempo): as cotações criadas no período e, à parte, as vendas com nota feitas no período
+  async function tudo(filtro) {
+    const q = (a, b) => filtro(sb.from("conversao_cotacoes").select(campos, a === 0 ? {count: "exact"} : undefined)).order("cotacao").range(a, b);
+    const r0 = await q(0, 999);
+    if (r0.error) return {erro: r0.error};
+    let dados = r0.data || [];
+    const total = r0.count || dados.length;
+    for (let a = 1000; a < total; a += 4000) {
+      const partes = await Promise.all([0, 1, 2, 3].map(i => a + i * 1000).filter(x => x < total).map(x => q(x, x + 999)));
+      partes.forEach(p => { dados = dados.concat(p.data || []); });
+    }
+    return {dados};
   }
-  let dados = r0.data || [];
-  const total = r0.count || dados.length;
-  for (let a = 1000; a < total; a += 4000) {
-    const partes = await Promise.all([0, 1, 2, 3].map(i => a + i * 1000).filter(x => x < total).map(x => q(x, x + 999)));
-    partes.forEach(p => { dados = dados.concat(p.data || []); });
+  const [r1, r2] = await Promise.all([
+    tudo(q => q.gte("dia", F.de).lte("dia", F.ate)),
+    // Vendidos no período (TI, 15/12/2026): venda com NOTA pela data da venda, mesmo de cotação de antes do período (como o BI)
+    tudo(q => q.eq("situacao", "venda").gte("dia_venda", F.de).lte("dia_venda", F.ate)),
+  ]);
+  if (r1.erro) {
+    $("meta").textContent = /conversao_cotacoes/.test(r1.erro.message || "") ? "⚠️ Falta rodar o SQL 68 no Supabase." : "⚠️ Não consegui buscar: " + (r1.erro.message || "");
+    DADOS = []; VEND = []; desenhar(); return;
   }
-  DADOS = dados;
-  const ult = dados.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
+  DADOS = r1.dados; VEND = r2.erro ? [] : r2.dados;
+  const ult = DADOS.reduce((m, x) => x.atualizado_em > m ? x.atualizado_em : m, "");
   $("meta").textContent = `Cotações criadas de ${br(F.de)} a ${br(F.ate)}` + (ult ? " · atualizado em " + new Date(ult).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "") + " · fonte: API do Movere";
   desenhar();
 }
@@ -268,7 +313,8 @@ function desenharLojas() {
 }
 
 // Item passa pelos filtros de grupo e segmento (a medida é tratada à parte, para a tabela por medida)
-const itemOk = i => (!F.grupos.size || F.grupos.has(i.g)) && (!F.segs.size || F.segs.has(i.s));
+const itemOk = i => (!F.grupos.size || F.grupos.has(i.g)) && (!F.segs.size || F.segs.has(i.s))
+  && (!F.marcas.size || F.marcas.has(i.b || "")) && (!F.codigos.size || F.codigos.has(String(i.c ?? "")));
 const itemMedOk = i => itemOk(i) && (!F.meds.size || F.meds.has(i.m));
 const vendeu = c => c.situacao === "os" || c.situacao === "venda";
 
@@ -304,6 +350,26 @@ function desenhar() {
     desenhar();
   });
 
+  // Marca: as do período em todos os grupos (FUZION e DAYTON não estão nos 2 grupos que vêm marcados)
+  const marcas = {};
+  DADOS.forEach(c => (c.itens || []).forEach(i => { if (i.c !== undefined) marcas[i.b || ""] = (marcas[i.b || ""] || 0) + 1; }));
+  const ordB = Object.keys(marcas).sort((a, b) => (a === "") - (b === "") || marcas[b] - marcas[a] || a.localeCompare(b));
+  $("f-marca").innerHTML = `<button class="chip${F.marcas.size ? "" : " on"}" data-b="*">Todas</button> `
+    + ordB.map(b => `<button class="chip${F.marcas.has(b) ? " on" : ""}" data-b="${esc(b)}">${esc(nomeMarca(b))}</button>`).join(" ");
+  $("f-marca").querySelectorAll("[data-b]").forEach(el => el.onclick = () => {
+    const b = el.dataset.b;
+    if (b === "*") F.marcas.clear();
+    else if (F.marcas.has(b)) F.marcas.delete(b);
+    else { F.marcas.add(b); F.grupos.clear(); }   // a marca aparece qualquer que seja o grupo
+    desenhar();
+  });
+  $("f-cod-sel").innerHTML = [...F.codigos].map(c => `<button class="chip on" data-xc="${esc(c)}" title="Tirar este código">${esc(c)} ✕</button>`).join(" ");
+  $("f-cod-sel").querySelectorAll("[data-xc]").forEach(b => b.onclick = () => { F.codigos.delete(b.dataset.xc); desenhar(); });
+  // Cotações gravadas antes do filtro não têm marca/código: somem do filtro até a rodada completa reler os 62 dias
+  const semMarca = DADOS.filter(c => (c.itens || []).some(i => i.c === undefined)).length;
+  $("aviso-mc").style.display = (F.marcas.size || F.codigos.size) && semMarca ? "" : "none";
+  $("aviso-mc").textContent = `⚠️ ${num(semMarca)} cotação(ões) deste período ainda não têm marca e código (gravadas antes do filtro) e ficam fora quando você filtra por marca ou código. Elas ganham a marca na próxima releitura completa (6h40 e a última rodada do dia).`;
+
   desenharLojas();
   const daLoja = DADOS.filter(lojaOk);
   // cotações que passam por todos os filtros (conta 1 por cotação)
@@ -311,12 +377,15 @@ function desenhar() {
   const t = contar(filtradas);
   // Medidas cotadas (TI, 14/12/2026): por cotação, cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1; 175/75R14 + 175/70R14 = 2)
   const medidas = filtradas.reduce((s, c) => s + new Set((c.itens || []).filter(itemMedOk).map(i => i.m)).size, 0);
+  // Vendidos no período: vendas com nota no período (mesmos filtros de loja, grupo, segmento e medida)
+  const vp = VEND.filter(lojaOk).filter(c => (c.itens || []).some(itemMedOk));
   const p = pct(t.v, t.n);
   $("kpis").innerHTML = `
     <div class="kpi"><small>Cotações criadas</small><b>${num(t.n)}</b><span>cada cotação conta 1 (por cliente)</span></div>
     <div class="kpi ok"><small>Viraram O.S. / venda</small><b>${num(t.v)}</b><span>${brl(t.valor)} vendidos</span></div>
-    <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>cotação ainda aberta</span></div>
+    <div class="kpi"><small>Pendentes</small><b>${num(t.p)}</b><span>não virou venda de pneu</span></div>
     <div class="kpi"><small>Conversão</small><b><span class="pc ${classe(p)}" style="font-size:22px">${p.toFixed(1).replace(".", ",")}%</span></b><span>viraram venda ÷ cotações criadas</span></div>
+    <div class="kpi vend"><small>🧾 Vendidos no período</small><b>${num(vp.length)}</b><span>pela data da venda (nota) · ${num(vp.filter(c => c.dia < F.de).length)} de cotações de antes do período</span></div>
     <div class="kpi"><small>Medidas cotadas</small><b>${num(medidas)}</b><span>em cada cotação, cada medida diferente conta 1</span></div>`;
 
   // por medida + segmento
@@ -330,20 +399,42 @@ function desenhar() {
     });
   });
   const linhasM = Object.values(pm).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m));
-  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
-    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x)}</tr>`).join("")
-    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t)}</tr></tbody></table>`
+  $("t-med").innerHTML = linhasM.length ? `<table><thead><tr><th>#</th><th>Medida</th><th>Segmento</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasM.map((x, i) => `<tr class="clic${F.meds.has(x.m) ? " sel" : ""}" data-m="${esc(x.m)}"><td>${i + 1}</td><td><b>${esc(x.m)}</b></td><td>${esc(x.s === "OUTRO" ? "Outro" : x.s)}</td>${celulas(x, `<td class="n vend">${num(vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && i.m === x.m && i.s === x.s)).length)}</td>`)}</tr>`).join("")
+    + `<tr class="tot"><td></td><td>Total (cada cotação 1 vez)</td><td></td>${celulas(t, `<td class="n vend">${num(vp.length)}</td>`)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
   $("t-med").querySelectorAll("[data-m]").forEach(tr => tr.onclick = () => { const m = tr.dataset.m; if (F.meds.has(m)) F.meds.delete(m); else F.meds.add(m); desenhar(); });
+
+  // por marca (cada cotação conta 1 vez em cada marca que tem)
+  const pb = {};
+  daLoja.forEach(c => {
+    const ja = new Set();
+    (c.itens || []).filter(i => itemMedOk(i) && i.c !== undefined).forEach(i => {
+      const k = i.b || "";
+      if (!pb[k]) pb[k] = {b: k, lista: [], cods: new Set()};
+      pb[k].cods.add(i.c);
+      if (!ja.has(k)) { ja.add(k); pb[k].lista.push(c); }
+    });
+  });
+  const linhasB = Object.values(pb).map(x => Object.assign(x, contar(x.lista))).sort((a, b) => b.n - a.n || a.b.localeCompare(b.b));
+  $("t-marca").innerHTML = linhasB.length ? `<table><thead><tr><th>#</th><th>Marca</th><th class="n">Produtos</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
+    + linhasB.map((x, i) => `<tr class="clic${F.marcas.has(x.b) ? " sel" : ""}" data-b="${esc(x.b)}"><td>${i + 1}</td><td><b>${esc(nomeMarca(x.b))}</b></td><td class="n" title="${esc([...x.cods].sort().join(", "))}">${num(x.cods.size)}</td>${celulas(x, `<td class="n vend">${num(vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && (i.b || "") === x.b && i.c !== undefined)).length)}</td>`)}</tr>`).join("")
+      + "</tbody></table>"
+    : '<div class="vazio">Nenhuma cotação com marca nesses filtros.</div>';
+  $("t-marca").querySelectorAll("[data-b]").forEach(tr => tr.onclick = () => {
+    const b = tr.dataset.b;
+    if (F.marcas.has(b)) F.marcas.delete(b); else { F.marcas.add(b); F.grupos.clear(); }
+    desenhar();
+  });
 
   // por loja (sem o filtro de loja, para comparar; a loja escolhida fica marcada)
   const pl = {};
   DADOS.filter(c => (c.itens || []).some(itemMedOk)).forEach(c => { (pl[c.loja] = pl[c.loja] || []).push(c); });
   const tl = contar(Object.values(pl).flat());
-  $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
+  $("t-loja").innerHTML = `<table><thead><tr><th>Loja</th>${CAB}<th class="n vend">🧾 Vendidos no período<br><small>pela data da venda</small></th><th class="n">Valor vendido</th></tr></thead><tbody>`
     + ORDEM.map(l => ({l, c: contar(pl[l] || [])})).sort((a, b) => pct(b.c.v, b.c.n) - pct(a.c.v, a.c.n) || b.c.n - a.c.n)
-      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c)}</tr>`).join("")
-    + `<tr class="tot"><td>Total</td>${celulas(tl)}</tr></tbody></table>`;
+      .map(x => `<tr class="clic${F.lojas.has(x.l) ? " sel" : ""}" data-l="${x.l}"><td><b>${esc(NOME_LOJA[x.l])}</b></td>${celulas(x.c, `<td class="n vend">${num(VEND.filter(c => c.loja === x.l && (c.itens || []).some(itemMedOk)).length)}</td>`)}</tr>`).join("")
+    + `<tr class="tot"><td>Total</td>${celulas(tl, `<td class="n vend">${num(VEND.filter(c => (c.itens || []).some(itemMedOk)).length)}</td>`)}</tr></tbody></table>`;
   $("t-loja").querySelectorAll("[data-l]").forEach(tr => tr.onclick = () => { const l = tr.dataset.l; if (F.lojas.has(l)) F.lojas.delete(l); else F.lojas.add(l); desenhar(); });
 
   // por dia
@@ -353,8 +444,83 @@ function desenhar() {
   $("t-dia").innerHTML = dias.length ? `<table><thead><tr><th>Dia</th>${CAB}<th class="n">Valor vendido</th></tr></thead><tbody>`
     + dias.map(d => `<tr><td>${diaSem(d)} ${br(d)}</td>${celulas(contar(pd[d]))}</tr>`).join("") + `<tr class="tot"><td>Total</td>${celulas(t)}</tr></tbody></table>`
     : '<div class="vazio">Nenhuma cotação com esses filtros.</div>';
+  ULT = {t, medidas, vp, linhasM, linhasB, pl, tl, pd, dias, filtradas};
   desenharMedidas();
 }
+
+// ── Exportar para Excel (TI, 16/12/2026): uma planilha com os filtros, os 4 quadros e as cotações (uma por linha) ──
+let ULT = null;
+function carregarXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, falhou) => {
+    const sc = document.createElement("script");
+    sc.src = "/vendor/xlsx.mini.min.js"; sc.onload = ok; sc.onerror = () => falhou(new Error("não carregou o gerador de planilha"));
+    document.head.appendChild(sc);
+  });
+}
+const SITUACAO = {pendente: "Pendente (cotação aberta)", os: "Virou O.S. (aberta)", venda: "Venda com nota", sem_pneu: "Virou O.S. sem o pneu (não comprou o pneu)"};
+const dataXL = s => s ? new Date(s + "T12:00:00") : "";
+const pctXL = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+function linhaConv(c) { return [c.n, c.v, c.p, pctXL(c.v, c.n), Math.round(c.valor * 100) / 100]; }
+const CAB_XL = ["Cotações criadas", "Viraram venda", "Pendentes", "Conversão (%)", "Valor vendido (R$)"];
+function folha(aoa, larg) {
+  const ws = XLSX.utils.aoa_to_sheet(aoa, {cellDates: true, dateNF: "dd/mm/yyyy"});
+  ws["!cols"] = larg.map(w => ({wch: w}));
+  return ws;
+}
+async function exportar() {
+  if (!ULT) return;
+  const bt = $("bt-exportar"); bt.disabled = true;
+  try {
+    await carregarXLSX();
+    const U = ULT, wb = XLSX.utils.book_new();
+    const lista = (set, f, todos = "Todos") => set.size ? [...set].map(f).join(", ") : todos;
+    XLSX.utils.book_append_sheet(wb, folha([
+      ["Análise de mercado · Conversão por cotação"],
+      ["Exportado em", new Date().toLocaleString("pt-BR", {timeZone: "America/Porto_Velho"})],
+      ["Cotações criadas de", dataXL(F.de), "até", dataXL(F.ate)],
+      ["Lojas", F.lojas.size ? [...F.lojas].map(l => NOME_LOJA[l] || l).join(", ") : "Todas"],
+      ["Grupo", lista(F.grupos, nomeGrupo)],
+      ["Segmento", lista(F.segs, s => s === "OUTRO" ? "Outro" : s)],
+      ["Marca", lista(F.marcas, nomeMarca, "Todas")],
+      ["Código", lista(F.codigos, c => c)],
+      ["Medida", lista(F.meds, m => m, "Todas")],
+      [],
+      ["Resumo"], CAB_XL.concat(["Vendidos no período (pela data da venda)", "Medidas cotadas"]),
+      linhaConv(U.t).concat([U.vp.length, U.medidas]),
+      [],
+      ["Cada cotação conta 1 (é um cliente). Virou venda = virou O.S. (aberta ou com nota). Fonte: API do Movere."],
+    ], [26, 22, 12, 14, 18, 22, 16]), "Filtros e resumo");
+    const vendM = x => U.vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && i.m === x.m && i.s === x.s)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Medida", "Segmento"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(U.linhasM.map(x => [x.m, x.s === "OUTRO" ? "Outro" : x.s].concat(linhaConv(x), [vendM(x)])))
+      .concat([["Total (cada cotação 1 vez)", ""].concat(linhaConv(U.t), [U.vp.length])]), [14, 12, 16, 14, 11, 14, 18, 18]), "Por medida");
+    const vendB = x => U.vp.filter(c => (c.itens || []).some(i => itemMedOk(i) && (i.b || "") === x.b && i.c !== undefined)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Marca", "Produtos (códigos)", "Códigos"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(U.linhasB.map(x => [nomeMarca(x.b), x.cods.size, [...x.cods].sort().join(", ")].concat(linhaConv(x), [vendB(x)]))),
+      [18, 10, 30, 16, 14, 11, 14, 18, 18]), "Por marca");
+    const vendL = l => VEND.filter(c => c.loja === l && (c.itens || []).some(itemMedOk)).length;
+    XLSX.utils.book_append_sheet(wb, folha([["Loja"].concat(CAB_XL, ["Vendidos no período"])]
+      .concat(ORDEM.map(l => [NOME_LOJA[l]].concat(linhaConv(contar(U.pl[l] || [])), [vendL(l)])))
+      .concat([["Total"].concat(linhaConv(U.tl), [VEND.filter(c => (c.itens || []).some(itemMedOk)).length])]), [24, 16, 14, 11, 14, 18, 18]), "Por loja");
+    XLSX.utils.book_append_sheet(wb, folha([["Dia da cotação"].concat(CAB_XL)]
+      .concat(U.dias.map(d => [dataXL(d)].concat(linhaConv(contar(U.pd[d])))))
+      .concat([["Total"].concat(linhaConv(U.t))]), [14, 16, 14, 11, 14, 18]), "Por dia");
+    const unicos = (its, f) => [...new Set(its.map(f).filter(Boolean))].join(", ");
+    XLSX.utils.book_append_sheet(wb, folha([["Cotação", "Loja", "Dia da cotação", "Vendedor", "Situação", "O.S.", "Dia da venda", "Valor vendido (R$)",
+      "Pneus", "Medidas", "Segmentos", "Marcas", "Códigos"]]
+      .concat(U.filtradas.slice().sort((a, b) => a.dia.localeCompare(b.dia) || String(a.cotacao).localeCompare(String(b.cotacao))).map(c => {
+        const its = (c.itens || []).filter(itemMedOk), vend = c.situacao === "os" || c.situacao === "venda";
+        return [String(c.cotacao), NOME_LOJA[c.loja] || c.loja, dataXL(c.dia), c.vendedor || "", SITUACAO[c.situacao] || c.situacao, c.os || "",
+          dataXL(c.dia_venda), vend ? Number(c.valor_venda || 0) : "", Number(c.pneus || 0), unicos(its, i => i.m),
+          unicos(its, i => i.s === "OUTRO" ? "Outro" : i.s), unicos(its, i => i.b), unicos(its, i => i.c)];
+      })), [10, 20, 13, 26, 22, 9, 13, 16, 7, 24, 14, 20, 20]), "Cotações");
+    XLSX.writeFile(wb, `analise-mercado_${F.de}_a_${F.ate}.xlsx`);
+  } catch (e) {
+    alert("Não consegui gerar a planilha: " + (e.message || e));
+  } finally { bt.disabled = false; }
+}
+$("bt-exportar").onclick = exportar;
 
 // Lista de medidas para escolher (uma ou mais): as do período, da que mais aparece para a que menos
 function desenharMedidas() {

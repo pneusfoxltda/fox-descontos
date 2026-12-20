@@ -512,3 +512,6 @@ jobs:
           # Análise de mercado · Conversão por cotação (TI, 14/12/2026): em toda rodada de resultados (ontem e hoje); na das 6h40 o robô
           # relê os últimos 62 dias inteiros (modo completo, decidido pela hora no próprio robô).
           if [ "$RES" = "true" ]; then acordar conversao-cotacoes.yml; fi
+          # Carteira Ativa Truck (TI, 18/12/2026): o cron de hora em hora do GitHub pulou a manhã inteira e a distribuição do dia não
+          # aconteceu. Agora acorda em toda rodada de resultados; a distribuição sai na 1ª rodada a partir das 6h (6h40) e só 1x por dia.
+          if [ "$RES" = "true" ]; then acordar carteira-truck.yml; fi

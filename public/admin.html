@@ -160,6 +160,18 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="scroll"><table class="tbl" id="t-movere"></table></div>
     </div>
 
+    <div class="sec" id="sec-truck" style="display:none">
+      <h3>🚛 Carteira Ativa Truck: acessos</h3>
+      <div class="sub">Cada vendedor do Truck vê só os clientes em que ele é o <b>Vendedor 1</b> no Movere. Escreva o e-mail e clique em <b>Criar acesso</b>: senha inicial = o próprio e-mail, e no 1º acesso a pessoa cria a senha dela.
+        <b>O acesso Truck é separado do acesso das lojas</b>: quem tem só o Truck não entra nas Ligações das lojas e não recebe clientes da divisão; na lista "🔐 Senhas e acessos" aparece como "🚛 Carteira Truck". Quem já tem login (ex.: usa as Ligações) só é ligado à carteira, sem perder o que já tem. <b>Gerente do Truck</b> (a Bel) vê e muda tudo, de todos os vendedores.</div>
+      <details style="margin:8px 0"><summary style="cursor:pointer"><b>📋 Colar a lista de e-mails</b> (código do vendedor e e-mail na mesma linha, do jeito que veio)</summary>
+        <textarea id="truck-lista" rows="6" style="width:100%;margin-top:6px" placeholder="311580: JERILEE ... · nome@redefox.com.br"></textarea>
+        <button class="btn-out" id="truck-preencher">Preencher os e-mails</button> <button class="btn-red" id="truck-todos">Criar acesso de todos os preenchidos</button>
+        <span class="sub" id="truck-lista-res"></span></details>
+      <div class="scroll"><table class="tbl" id="t-truck"></table></div>
+      <div class="log" id="log-truck"></div>
+    </div>
+
     <div class="sec">
       <h3>Acessos das Ligações</h3>
       <div class="sub">Mude aqui a função, o primeiro nome, a loja, as férias e o acesso. Ao colocar um vendedor de <b>férias</b>, desativar ou mudar de loja/função, os clientes em aberto dele passam para os outros vendedores da loja (fica registrado no histórico).</div>
@@ -219,7 +231,7 @@ function normLoja(l) {
 }
 
 // ── SENHAS E ACESSOS (SQL 43, TI 02/12/2026) ──
-const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas", gerente_atacado: "📦 Gerente do atacado"};
+const NIVEIS = {admin: "Admin", comercial: "Comercial", gerente: "Gerente (relatórios)", televendas: "Televendas", gerente_atacado: "📦 Gerente do atacado", gerente_truck: "🚛 Carteira Truck · Gerente"};
 let acessos = null, senhaPara = null;
 const quandoBR = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"}); };
 async function carregarSenhas() {
@@ -238,7 +250,9 @@ function renderSenhas() {
   const lista = acessos.filter(p => !b || norm(`${p.nome} ${p.email} ${p.loja || ""}`).includes(b));
   const sistemas = p => {
     const n = (p.funcoes || []).map(f => `<span class="chip">${esc(NIVEIS[f] || f)}</span>`);
-    if (p.papel_ligacoes) n.push(`<span class="chip">📞 ${esc(p.papel_ligacoes === "gerente" ? (p.loja ? "Gerente da loja" : "Gerente de todas") : "Vendedor")}</span>`);
+    if (p.papel_ligacoes) n.push(`<span class="chip">📞 Ligações das lojas · ${esc(p.papel_ligacoes === "gerente" ? (p.loja ? "Gerente da loja" : "Gerente de todas") : "Vendedor")}</span>`);
+    const ct = truckCod.get(p.id);   // acesso Truck (SQL 69): separado do acesso das lojas
+    if (ct) n.push(`<span class="chip">🚛 Carteira Truck · Vendedor ${esc(ct)}</span>`);
     return n.join("") || '<span class="sub">sem acesso definido</span>';
   };
   const senha = p => p.trocar_senha
@@ -370,7 +384,103 @@ async function carregar() {
   const av = await sb.from("push_inscricoes").select("perfil_id,ultimo_envio");
   if (!av.error) (av.data || []).forEach(a => { const x = avisosPorPerfil[a.perfil_id] || (avisosPorPerfil[a.perfil_id] = {n: 0, ult: null}); x.n++; if (a.ultimo_envio && (!x.ult || a.ultimo_envio > x.ult)) x.ult = a.ultimo_envio; });
   renderTabela();
+  carregarTruck();
 }
+
+// 🚛 Carteira Ativa Truck (SQL 69): vendedor = perfis.cod_movere; gerente do Truck = 'gerente_truck' em perfis.funcoes
+let truckVend = [], truckCod = new Map();
+async function carregarTruck() {
+  const r = await sb.from("carteira_truck_vendedores").select("cod,nome,apelido,loja,ativo").order("nome");
+  const cm = await sb.from("perfis").select("id,cod_movere");
+  if (r.error || cm.error) { $("sec-truck").style.display = "none"; return; }   // SQL 69 ainda não rodou
+  const cod = new Map((cm.data || []).map(x => [x.id, x.cod_movere]));
+  perfis.forEach(p => p.cod_movere = cod.get(p.id) || null);
+  truckCod = new Map([...cod].filter(x => x[1])); renderSenhas();
+  truckVend = r.data || [];
+  $("sec-truck").style.display = "";
+  const ger = perfis.filter(p => (p.funcoes || []).includes("gerente_truck"));
+  const lin = v => {
+    const p = perfis.find(x => x.cod_movere === v.cod);
+    return `<tr><td>${esc(v.cod)}</td><td>${esc(v.nome)}</td><td>${esc(v.loja || "")}</td><td>${p
+      ? `✅ ${esc(p.email)}${p.ativo ? "" : " (desativado)"} <button class="btn-out" data-truck-tirar="${esc(p.id)}">Desligar</button>`
+      : `<input data-truck-email="${esc(v.cod)}" type="email" placeholder="e-mail do vendedor" style="min-width:220px"> <button class="btn-red" data-truck-criar="${esc(v.cod)}">Criar acesso</button>`}</td></tr>`;
+  };
+  $("t-truck").innerHTML = `<tr><th>Código</th><th>Vendedor (Movere)</th><th>Loja</th><th>Login</th></tr>` + truckVend.map(lin).join("")
+    + `<tr><td colspan="2"><b>👑 Gerente do Truck</b> (vê e muda tudo)</td><td></td><td>${ger.map(p => `✅ ${esc(p.nome)} · ${esc(p.email)} <button class="btn-out" data-truck-tirag="${esc(p.id)}">Tirar</button><br>`).join("")}
+       <input id="truck-ger-email" type="email" placeholder="e-mail da gerente" style="min-width:220px"> <input id="truck-ger-nome" placeholder="Nome (se ainda não tem login)" style="min-width:180px"> <button class="btn-red" id="truck-ger">Dar acesso de gerente</button></td></tr>`;
+}
+async function truckCriar(cod, email) {
+  const v = truckVend.find(x => x.cod === cod); if (!v) return false;
+  const r = await truckLogin(email, v.nome.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()));
+  if (r.erro) { logar("log-truck", "er", "✗ " + esc(v.nome) + " · " + esc(r.erro)); return false; }
+  const { error } = await sb.from("perfis").update({cod_movere: v.cod, ativo: true}).eq("id", r.p.id);
+  logar("log-truck", error ? "er" : "ok", (error ? "✗ " : "✓ ") + esc(v.nome) + " · " + esc(error ? error.message : (r.novo ? "login criado (senha inicial = e-mail) e ligado à carteira" : "já tinha login: ligado à carteira")));
+  return !error;
+}
+// Lista colada: cada linha com o código do vendedor (5 ou 6 dígitos) e um e-mail. Linha sem e-mail é avisada e fica de fora.
+function truckLerLista(txt) {
+  const out = [], sem = [];
+  for (const ln of String(txt || "").split(/\n/)) {
+    const cod = (ln.match(/\b(\d{4,7})\b/) || [])[1], em = (ln.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0];
+    if (!cod || !truckVend.some(v => v.cod === cod)) continue;
+    if (em) out.push({cod, email: em.toLowerCase()}); else sem.push(cod);
+  }
+  return {out, sem};
+}
+$("truck-preencher").onclick = () => {
+  const {out, sem} = truckLerLista($("truck-lista").value);
+  out.forEach(x => { const i = document.querySelector(`[data-truck-email="${x.cod}"]`); if (i) i.value = x.email; });
+  const nome = c => (truckVend.find(v => v.cod === c) || {}).apelido || c;
+  $("truck-lista-res").innerHTML = `${out.length} e-mail(s) preenchido(s)` + (sem.length ? ` · sem e-mail: ${sem.map(c => esc(nome(c))).join(", ")}` : "");
+};
+$("truck-todos").onclick = async () => {
+  const pares = [...document.querySelectorAll("[data-truck-email]")].map(i => ({cod: i.dataset.truckEmail, email: i.value.trim()})).filter(x => x.email);
+  if (!pares.length) { $("truck-lista-res").textContent = "Nenhum e-mail preenchido."; return; }
+  if (!confirm(`Criar o acesso de ${pares.length} vendedor(es) do Truck? A senha inicial de cada um é o próprio e-mail.`)) return;
+  $("truck-todos").disabled = true; let ok = 0;
+  for (const x of pares) { if (await truckCriar(x.cod, x.email)) ok++; }
+  $("truck-todos").disabled = false;
+  $("truck-lista-res").textContent = `✓ ${ok} de ${pares.length} prontos.`;
+  await carregar();
+};
+async function truckLogin(email, nome) {
+  email = String(email || "").trim().toLowerCase();
+  if (!emailOk(email)) return {erro: "e-mail inválido"};
+  let p = perfis.find(x => (x.email || "").toLowerCase() === email);
+  if (!p) {
+    const r = await criarAcesso({nome, email, loja: null, funcao: ""});
+    if (r.erro) return r;
+    await carregar();
+    p = perfis.find(x => (x.email || "").toLowerCase() === email);
+    if (!p) return {erro: "login criado, mas não achei o perfil"};
+    return {p, novo: true};
+  }
+  return {p, novo: false};
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-truck-criar],[data-truck-tirar],[data-truck-tirag],#truck-ger");
+  if (!b) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.truckCriar) {
+      await truckCriar(b.dataset.truckCriar, document.querySelector(`[data-truck-email="${b.dataset.truckCriar}"]`).value);
+    } else if (b.dataset.truckTirar) {
+      const { error } = await sb.from("perfis").update({cod_movere: null}).eq("id", b.dataset.truckTirar);
+      logar("log-truck", error ? "er" : "ok", error ? "✗ " + esc(error.message) : "✓ desligado da carteira (o login continua para os outros sistemas)");
+    } else if (b.dataset.truckTirag) {
+      const p = perfis.find(x => x.id === b.dataset.truckTirag);
+      const { error } = await sb.from("perfis").update({funcoes: (p.funcoes || []).filter(f => f !== "gerente_truck")}).eq("id", p.id);
+      logar("log-truck", error ? "er" : "ok", error ? "✗ " + esc(error.message) : "✓ " + esc(p.nome) + " não é mais gerente do Truck");
+    } else {
+      const r = await truckLogin($("truck-ger-email").value, $("truck-ger-nome").value || $("truck-ger-email").value.split("@")[0]);
+      if (r.erro) { logar("log-truck", "er", "✗ " + esc(r.erro)); return; }
+      const f = [...new Set([...(r.p.funcoes || []), "gerente_truck"])];
+      const { error } = await sb.from("perfis").update({funcoes: f, ativo: true}).eq("id", r.p.id);
+      logar("log-truck", error ? "er" : "ok", (error ? "✗ " : "✓ ") + esc(r.p.nome) + " · " + esc(error ? error.message : "agora é gerente do Truck" + (r.novo ? " (login criado, senha inicial = e-mail)" : "")));
+    }
+    await carregar();
+  } finally { b.disabled = false; }
+});
 
 async function rpc(nome, args) {
   const { data, error } = await sb.rpc(nome, args);

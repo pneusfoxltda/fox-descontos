@@ -1,0 +1,67 @@
+name: Carteira Ativa Truck (cadastro + distribuição)
+
+# Carteira Ativa Truck (TI, 17/12/2026): copia do Movere os clientes com Vendedor 1 do Truck e distribui a carteira de segunda a sexta.
+# A API entrega ~10 clientes por segundo: a 1ª leitura do cadastro vai em partes e este workflow se chama de novo até terminar.
+# Depois, de hora em hora continua a releitura (pega quem mudou de Vendedor 1). Registro público: só contagens.
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+      minutos:
+        description: 'Minutos de leitura do cadastro nesta rodada'
+        default: '45'
+      orc_completo:
+        description: 'Reler os orçamentos dos últimos 90 dias agora (normal: 1x por dia, às 6h40)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '20 10-22 * * 1-6'     # 6h20 às 18h20 de Porto Velho, segunda a sábado (reserva: o GitHub atrasa)
+
+concurrency:
+  group: carteira-truck
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  carteira:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx playwright beautifulsoup4 openpyxl
+
+      - name: Movere → carteira do Truck
+        id: robo
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+          MINUTOS: ${{ inputs.minutos || '45' }}
+          ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}
+        run: python carteira_truck.py
+
+      # 1ª leitura do cadastro ainda não terminou: chama a próxima parte
+      - name: Continuar a leitura
+        if: steps.robo.outputs.continuar == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run carteira-truck.yml --ref "${{ github.ref_name }}"

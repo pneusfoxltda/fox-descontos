@@ -31,6 +31,9 @@
   .pc-mini div{background:rgba(127,127,127,.12);border-radius:10px;padding:8px 10px}
   .pc-mini span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;font-weight:700;opacity:.65}
   .pc-mini b{display:block;font-size:17px;font-weight:800}
+  @media(min-width:1000px){.pc-mini b{font-size:24px}.pc-mini span{font-size:11.5px}.pc-mini small{font-size:12px}}
+  .pc-num.vm{color:#DC2626}.pc-num.vd{color:#16A34A}.pc-num.az{color:#2563EB}.pc-num.rx{color:#9333EA}
+  .pc-nv{font-size:12px;font-weight:800}.pc-nv.vm{color:#DC2626}.pc-nv.vd{color:#16A34A}.pc-nv.az{color:#2563EB}.pc-nv.rx{color:#9333EA}
   .pc-mini small{font-size:11px;opacity:.7}`;
   let pronto = false;
   const N = v => Math.round(Number(v || 0)).toLocaleString("pt-BR");
@@ -50,7 +53,7 @@
     const topo = Math.max(mp.g || mp.s || mp.m, q, proj) * 1.02;
     const P = v => Math.min(100, v / topo * 100);
     const pct = q / mp.m * 100, noRitmo = o.desejado == null || Math.round(pct) >= o.desejado;
-    const selo = q >= mp.g && mp.g ? ["g", "🏆 Mega batida"] : q >= mp.s && mp.s ? ["s", "⭐ Super batida"] : q >= mp.m ? ["m", "✅ Meta batida"] : ["n", Math.round(pct) + "% da Meta"];
+    const selo = q >= mp.g && mp.g ? ["g", "🏆 Mega batida"] : q >= mp.s && mp.s ? ["s", "⭐ Super batida"] : q >= mp.m ? ["m", "✅ Meta batida"] : [noRitmo ? "m" : "n", Math.round(pct) + "% da Meta" + (o.desejado != null ? " · desejado " + o.desejado + "%" : "")];   // TI, 18/12/2026: verde no ritmo, vermelho abaixo
     const prox = q < mp.m ? ["Meta", mp.m] : q < mp.s ? ["Super", mp.s] : q < mp.g ? ["Mega", mp.g] : null;
     const falta = prox ? `Faltam <b>${N(prox[1] - q)}</b> pneus para a <b>${prox[0]}</b>` + (duT - duP > 0 ? ` · ${N((prox[1] - q) / Math.max(1, duT - duP + (o.hoje != null ? 1 : 0)))} por dia útil` : "") : "Bateu a Mega! 🎉 Tudo o que vier agora é extra.";
     const zonas = `<div class="z z1" style="width:${P(mp.m)}%"></div><div class="z z2" style="width:${P(mp.s) - P(mp.m)}%"></div><div class="z z3" style="width:${100 - P(mp.s)}%"></div>`;
@@ -58,7 +61,7 @@
     const ticks = F.map(([, v]) => `<i class="pc-tick" style="left:${P(v)}%"></i>`).join("");
     const faixas = F.map(([n, v]) => `<span class="${q >= v ? "ok" : ""}" title="${q >= v ? "já batida" : "faltam " + N(v - q)}">${n} ${N(v)}${q >= v ? " ✓" : ""}</span>`).join("");
     return `<div class="pc ${o.classe || ""}"><div class="pc-top"><div><div class="pc-tit">${ic} Pneus no mês</div>
-        <div class="pc-num">${N(q)}<small>${o.vendas != null ? "em " + N(o.vendas) + " vendas" : ""}</small></div></div>
+        <div class="pc-num ${o.nivel || ""}">${N(q)}<small>${o.vendas != null ? "em " + N(o.vendas) + " vendas" : ""}</small></div>${o.nivelTxt ? `<div class="pc-nv ${o.nivel}">● ${o.nivelTxt}</div>` : ""}</div>
         <span class="pc-selo ${selo[0]}">${selo[1]}</span></div>
       <div class="pc-bar" title="Cinza: até a Meta · azul: até a Super · amarelo: até a Mega · tracejado: onde fecha no ritmo de hoje">${zonas}
         <div class="pc-fill ${noRitmo ? "" : "vm"}" style="width:${P(q)}%"></div>${ticks}${proj > q ? `<div class="pc-proj" style="left:${P(proj)}%"></div>` : ""}</div>

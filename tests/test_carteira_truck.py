@@ -1,0 +1,167 @@
+"""Testes do robô da Carteira Ativa Truck (sem rede): python tests/test_carteira_truck.py"""
+import os
+import sys
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import carteira_truck as ct
+
+
+def t_linha():
+    c = {"codigoCliente": 200240, "razaoSocial": "EMPRESA X", "nomeFantasia": "X", "telefoneCelular": "(69) 99999-1234",
+         "telefone": "", "cidade": "PORTO VELHO", "uf": "RO", "limiteCredito": 50000, "limiteCreditoDisponivel": "35.000,50",
+         "situacaoCreditoDesc": "Aprovado", "vendedorResponsavel": 311580}
+    ln = ct.linha_cliente(c, {"311580"}, "x")
+    assert ln["cod_cliente"] == 200240 and ln["vendedor_cod"] == "311580" and ln["celular"] == "69999991234"
+    assert ln["limite_disp"] == 35000.5 and ln["telefone"] is None
+    assert ct.linha_cliente(dict(c, vendedorResponsavel=0), {"311580"}, "x") is None
+    assert ct.linha_cliente(dict(c, vendedorResponsavel=324865), {"311580"}, "x") is None
+
+
+def t_dias():
+    assert ct.dias_uteis(2026, 12) == 23        # dezembro/2026: 23 dias de segunda a sexta
+    assert ct.por_dia(300, date(2026, 12, 17)) == 14
+    assert ct.por_dia(0, date(2026, 12, 17)) == 0
+
+
+def t_escolher():
+    hoje = date(2026, 12, 17)
+    cl = [{"cod_cliente": i, "status": "pendente", "dist_dia": None, "ult_mov": None, "na_carteira": True} for i in range(1, 47)]
+    cl[0]["dist_dia"] = "2026-12-17"                         # já entrou hoje: fora
+    cl[1]["ult_mov"] = "2026-12-15T10:00:00+00:00"           # trabalhado/comprou: continua na vez (roleta)
+    cl[2].update(status="agendou", agendado_para="2026-12-19")   # agendado: continua na vez
+    cl[3]["dist_dia"] = "2026-12-10"                         # já recebeu: vai para o fim da fila
+    cl[4]["na_carteira"] = False
+    esc = ct.escolher(cl, hoje)
+    cods = [c["cod_cliente"] for c in esc]
+    assert len(esc) == 2, len(esc)                           # 45 na carteira ÷ 23 dias = 2
+    assert cods == [3, 6], cods                              # nunca distribuídos primeiro (sem contato antes); 2 tem contato recente
+    # Roleta: 30 clientes, 10 por dia → em 3 dias todos passam uma vez, sem repetir
+    cl = [{"cod_cliente": i, "dist_dia": None, "ult_mov": None} for i in range(1, 31)]
+    vistos = []
+    for d in (date(2026, 2, 2), date(2026, 2, 3), date(2026, 2, 4)):
+        orig = ct.dias_uteis
+        ct.dias_uteis = lambda a, m: 3
+        esc = ct.escolher(cl, d)
+        ct.dias_uteis = orig
+        assert len(esc) == 10
+        for c in esc:
+            c["dist_dia"] = d.isoformat()
+        vistos += [c["cod_cliente"] for c in esc]
+    assert sorted(vistos) == list(range(1, 31)), vistos
+
+
+
+def t_medida():
+    assert ct.medida("PNEU 295/80R22.5 XZE2 MICHELIN") == "295/80R22.5"
+    assert ct.medida("PNEU 275/80 R 22,5 X") == "275/80R22.5"
+    assert ct.medida("PNEU 1000R20 RODOVIARIO") == "10.00R20"
+    assert ct.medida("PNEU 11.00-22 LISO") == "11.00R22"
+    assert ct.medida("CAMARA 1000-20") == "" and ct.medida("OLEO 15W40") == ""
+    assert ct.eh_caminhao("295/80R22.5") and ct.eh_caminhao("215/75R17.5") and not ct.eh_caminhao("185/65R15")
+
+
+def t_compra():
+    nf = {"NF": {"idnotafiscal": "5501", "dtaemissao": "2026-12-10T00:00:00", "valortotalnota": "3200.5",
+                 "descricaoentradaesaida": "VENDA DE MERCADORIA", "Cliente": {"idclifor": "200240"},
+                 "Comercial": {"idorcamento": "77"},
+                 "Produtos": [{"codigo": "1", "descricao": "PNEU 295/80R22.5", "quantidade": "2", "valortotalitem": "3000",
+                               "custocompra": "999"},
+                              {"codigo": "2", "descricao": "TIRADO", "quantidade": "0", "valortotalitem": "0"}]}, "_loja": "9"}
+    ln = ct.compra_de(nf, {200240}, {"9": "RECAP-PVH"})
+    assert ln["nota"] == "5501" and ln["loja"] == "9" and ln["loja_nome"] == "RECAP-PVH" and ln["valor"] == 3200.5 and ln["dia"] == "2026-12-10"
+    assert ln["itens"] == [{"c": "1", "d": "PNEU 295/80R22.5", "m": "295/80R22.5", "q": 2.0, "t": 3000.0}]   # sem custo
+    assert ct.compra_de(nf, {1}) is None                                      # não é da carteira
+    nf["NF"]["Cancelamento"] = {"dtacancelamento": "2026-12-11"}
+    assert ct.compra_de(nf, {200240}) is None                                 # cancelada
+
+
+def t_orcamento():
+    o = {"idcotacao": "976880", "dtcriacaocotacao": "2026-12-16T14:35:10", "valortotalorcamento": "1200",
+         "cliente": {"idclifor": "200240"}, "comercial": {"nomevendedor": "JERILEE"}, "_loja": "3",
+         "produtos": [{"codigo": "1", "descricao": "PNEU 295/80R22.5", "codFabricacao": "X1", "quantidade": "1",
+                       "precotabela": "1300", "precounitario": "1200", "valortotalitem": "1200", "custocompra": "800"}]}
+    ln = ct.orcamento_de(o, {200240}, {"3": "RECAP-PVH"})
+    assert ln["numero"] == "976880" and ln["loja_nome"] == "RECAP-PVH" and ln["dia"] == "2026-12-16"
+    assert ln["criado_em"] == "2026-12-16T14:35:00-04:00" and ln["vendedor"] == "JERILEE"
+    assert "800" not in str(ln) and ln["itens"][0]["u"] == 1300 and ln["itens"][0]["p"] == 1200
+    assert ct.orcamento_de(dict(o, cliente={}), {200240}, {}) is None         # cotação sem cliente cadastrado
+    # quem fez o orçamento (código do vendedor no Movere): a tela mostra só os que o dono da carteira fez
+    assert ct.orcamento_de(dict(o, comercial={"nomevendedor": "JERILEE", "idvendedor": 311580}), {200240}, {})["vendedor_cod"] == "311580"
+    assert ln["vendedor_cod"] is None
+
+
+def t_potencial():
+    assert ct.potencial_de(" g ") == "G" and ct.potencial_de("AT") == "AT" and ct.potencial_de("Não Atribuído") is None
+    class SB:
+        dry = False
+        def __init__(self): self.feito = []
+        def mudar(self, t, f, c): self.feito.append((f, c["potencial"]))
+    sb = SB()
+    cart = [{"cod_cliente": 1, "potencial": None}, {"cod_cliente": 2, "potencial": "G"}, {"cod_cliente": 3, "potencial": "M"},
+            {"cod_cliente": 4, "potencial": "P"}, {"cod_cliente": 5, "potencial": None}]
+    n = ct.gravar_potencial(sb, {1: "G", 2: "G", 3: None, 4: "M", 9: "AT"}, cart)   # 5 fora do BI: não mexe
+    assert n == 3 and sorted(sb.feito, key=str) == sorted([("cod_cliente=in.(1)", "G"), ("cod_cliente=in.(3)", None),
+                                                           ("cod_cliente=in.(4)", "M")], key=str)
+
+
+def t_avulsa():
+    por_cod, por_nome = {"311580": "311580"}, {"WAGNER DE BRITO": "201350"}
+    base = {"idcotacao": 9001, "dtcriacaocotacao": "2026-12-18T09:15:00", "valortotalorcamento": "1500,50", "_loja": "5"}
+    sem = dict(base, cliente={}, comercial={"idvendedor": 311580})
+    a = ct.avulsa_de(sem, por_cod, por_nome, {"5": "RECAP-PVH"})
+    assert a["vendedor_cod"] == "311580" and a["dia"] == "2026-12-18" and a["loja_nome"] == "RECAP-PVH" and "cliente" not in str(a)
+    # consumidor final (código 1 ou nome) e pelo nome do vendedor
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 1}, comercial={"idvendedor": 311580}), por_cod, por_nome, {})
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 555, "razaosocial": "Consumidor Final"}, comercial={"nomevendedor": "Wagner de Brito"}), por_cod, por_nome, {})["vendedor_cod"] == "201350"
+    # empresa cadastrada: não é avulsa · vendedor de fora do Truck: não conta
+    assert ct.avulsa_de(dict(base, cliente={"idclifor": 123456, "razaosocial": "TRANSPORTES X"}, comercial={"idvendedor": 311580}), por_cod, por_nome, {}) is None
+    assert ct.avulsa_de(dict(base, cliente={}, comercial={"idvendedor": 999, "nomevendedor": "OUTRO"}), por_cod, por_nome, {}) is None
+
+
+
+def t_avulsa_aberta():
+    """SQL 75: a avulsa que virou O.S. (ou sumiu da lista de abertas do período) fica aberta = false."""
+    import datetime as dt
+    class SB:
+        dry = False
+        def __init__(self): self.up, self.mud = [], []
+        def get(self, t, p):
+            if t == "carteira_truck_vendedores": return [{"cod": "311580", "nome": "JOAO"}]
+            if "aberta=is.true" in p: return [{"numero": "1"}, {"numero": "2"}, {"numero": "3"}]
+            return []
+        def upsert(self, t, l, c): self.up += l
+        def mudar(self, t, f, c): self.mud.append((f, c["aberta"]))
+    o = {"idcotacao": 3, "dtcriacaocotacao": "2026-12-18T09:15:00", "valortotalorcamento": "10", "_loja": "5",
+         "cliente": {}, "comercial": {"idvendedor": 311580}}
+    ct.SUPABASE_URL = "http://x"
+    class Cli:
+        def delete(self, *a, **k): pass
+    sb = SB(); sb.cli = Cli(); sb.chave = "k"
+    hoje = dt.date(2026, 12, 18)
+    ct.gravar_avulsas(sb, [o], {}, hoje, hoje - dt.timedelta(days=90))   # completo: 1 e 2 sumiram
+    assert sb.up[0]["aberta"] is True and sb.mud == [("aberta=is.true&numero=in.(1,2)", False)]
+    sb = SB(); sb.cli = Cli(); sb.chave = "k"
+    ct.gravar_avulsas(sb, [o], {}, hoje, None, {"2", "3"})              # rodada curta: só as que viraram O.S. (3 ainda aberta)
+    assert sb.mud == [("aberta=is.true&numero=in.(2)", False)]
+
+
+def t_excel_718():
+    import tempfile, openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append(["Vendedor: 187187", None, "Grupo de Itens: Todos"]); ws.append([])
+    ws.append(["Cód.", None, "Cliente", None, "Pot.", "Celular", "Cont."])   # colunas espalhadas (células mescladas)
+    ws.append([None, "Carteira: X"]); ws.append(["Total Clientes : 3"])
+    ws.append([322387, None, "A", None, "G", "66", 0]); ws.append([2761, None, "B", None, "M ", "", "32"]); ws.append(["318695", None, "C", None, "Não Atribuído", "", None])
+    c = tempfile.mktemp(suffix=".xlsx"); wb.save(c)
+    assert ct._pot_do_excel(c) == {322387: "G", 2761: "M", 318695: None}
+    assert ct._ler_718(c)[1] == {322387: 0, 2761: 32}
+    # base: mês de hoje − Cont. (32 em 12/2026 → 04/2024; 0 = este mês)
+    assert ct.mes_base(date(2026, 12, 18), 32) == date(2024, 4, 1)
+    assert ct.mes_base(date(2026, 12, 18), 0) == date(2026, 12, 1)
+    assert ct.mes_base(date(2026, 1, 5), 1) == date(2025, 12, 1)
+
+if __name__ == "__main__":
+    for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
+        t()
+        print("ok", t.__name__)

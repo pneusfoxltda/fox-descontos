@@ -18,6 +18,7 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | App de descontos | https://fox-descontos.vercel.app/ e `/descontos` | `src/App.jsx` (React + Vite), `src/supabase.js` |
 | Cadastrar desconto | `/cadastrardescontos.html` | `public/cadastrardescontos.html` |
 | Consulta (pública p/ lojas) | `/consulta.html` | `public/consulta.html` |
+| Carteira Ativa Truck | `/carteira-truck` | `public/carteira-truck.html`, robô `carteira_truck.py` |
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
@@ -586,6 +587,21 @@ vendas para o televendas; `apps-script/` tem o do painel).
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
+- **Mesma venda + cotação atrasada** (TI, 20/12/2026; SQL **`77_ligacoes_mesma_venda.sql`**: status `mesma_venda` + coluna `mesma_venda_de`):
+  as lojas achavam pendências "voltando" em dias já zerados (14/12, 15/12). Diagnóstico (08–18/12): 128 de 1.509 cotações da loja entraram 2+ dias
+  depois; 104 do BI parado em 09–10/12, 16 do MESMO cliente (a cotação irmã só entrava depois que a outra virava venda) e 8 atrasos pequenos do BI.
+  A lista vem do BI 782403 porque a cotação aberta na API não traz nome/telefone (só ~19%). **Cliente com várias cotações que comprou = 1 venda só**
+  (`juntar_mesma_venda`, `venda_da_irma`, `mapa_vendidos` no `ligacoes_lojas.py`): o robô deixa "Venda ganha televendas" só na cotação que virou a
+  O.S. (ou a mais nova) e as outras do mesmo telefone **e da MESMA medida** (TI, 20/12/2026: cotou 175/70R14 3 vezes e comprou 175/70R14 → junta;
+  medida diferente = outra necessidade e CONTINUA PENDENTE: o robô não marca "Venda televendas" nela, nem quando chega atrasada,
+  `outra_medida_comprada`; sem medida = como antes; `mesma_medida`. Ex. do TI: 1 175/75R14 · 2 265/65R18 · 3 265/65R18 comprou → 3 venda,
+  2 "✅ Venda realizada no orçamento 3 · O.S. X" (a O.S. quando a loja marcou), 1 pendente) feitas ATÉ o dia da venda viram "✅ Mesma venda da cotação N" (também quando a LOJA marcou
+  "Venda ganha"); cotação atrasada desse cliente já entra fechada (`escolher_novas(..., tel_vendidos)`, motivo `mesma_venda`); cotação feita DEPOIS
+  da compra é negociação nova e fica aberta. Só o robô marca; travada na tela (`travadoSt`); fora do Dashboard (`ehMesma`) e em `FECHADOS`.
+  **Cotação atrasada no dia de hoje** (`marcarDiaLista`/`diaL`/`chegouTxt` no ligacoes.html): o normal é o dia D entrar no D+1 (sábado entra no
+  domingo, normal); a que entrou 2+ dias depois aparece no chip do dia em que ENTROU com "🆕 chegou hoje · cotação de DD/MM" (+ "preço vencido,
+  cotar de novo" se passou do prazo: loja 3 dias, televendas 7). A data da cotação não muda (WhatsApp, Dashboard). Ligação não atendida fica no dia
+  da ligação. Sem o SQL 77 o robô segue como antes. Testes: `test_mesma_venda_*` em `tests/test_ligacoes_lojas.py`.
 - **Agendamento do Kommo só vale para o televendas** (TI, 11/12/2026; `usa_kommo` no `ligacoes_lojas.py`): cotação da loja e ligação não
   atendida NÃO saem da lista nem viram "Agendou" pelo Kommo (nem a data da visita); só o "Agendou" que o próprio vendedor marcar. As que o robô
   do Kommo já tinha marcado voltam para Pendente (passo 1a, `status_por` "Robô (Kommo)" → "Robô (Sistema)", histórico; 7 em 11/12/2026).
@@ -683,6 +699,18 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - Conferido em 24/11/2026 (01 a 21/11): 6 lojas batem no centavo com o Analytics; a diferença das outras é REVENDA
   (devoluções/vendas de clientes com segmento REVENDA). Segmento REVENDA não existe como filtro na 553 (procurado nas 21 listas).
 
+- **Ranking com cores** (TI, 18/12/2026): colunas **Loja · Hoje (faturamento) · Mês (venda) · Meta (vendas) · Hoje (pneus) · Mês (pneus) · Meta (pneus)**
+  (saíram Ontem, Pneus ontem, % meta e Falta; o ontem fica na faixa "📅 Vendido ontem"). A **letra** do Mês (venda e pneus) tem a cor pelo ritmo do dia
+  (`nivel`): vermelho abaixo do desejado · verde no ritmo da Meta · azul no ritmo da Super · roxo no ritmo da Mega (valor ÷ alvo ≥ % desejado). Venda:
+  Super = Meta + 10%, Mega = Meta + 20% (como o Televendas); pneus: Meta/Super/Mega do ✏️ Metas. Mouse no número mostra o % e as metas. Na faixa do
+  ontem, "Ticket médio" e "Melhor loja" viraram **🏆 Melhor faturamento loja** e **Melhor loja venda de pneus** (mais pneus ontem).
+- **Selo do cartão "Pneus no mês"** (TI, 18/12/2026; `pneus-card.js`): antes da Meta batida mostra "67% da Meta · desejado 63%", **verde** no ritmo
+  (% ≥ desejado) e vermelho abaixo (antes ficava sempre vermelho e parecia erro). As contas não mudaram.
+- **Linha entre as colunas do ranking** (TI, 18/12/2026): `.rank th/td:nth-child(n+3)` com borda à esquerda (da coluna Hoje em diante, lojas e vendedores).
+  **Letra maior em tela cheia** (mesmo dia): no computador (≥ 1200 px) o ranking usa `clamp(18px,1.25vw,22px)` nos números e nas lojas (vendedores 14–17 px), cabeçalho 14 px; celular igual a antes.
+- **Cartões do mês com a cor do ritmo** (TI, 18/12/2026): "Vendido no mês" e "Pneus no mês" com o número na cor do `nivel` (vermelho/verde/azul/roxo, as mesmas regras do ranking) e a linha "● no ritmo da …"; `cartaoPneus` aceita `nivel`/`nivelTxt`. Os 3 quadrinhos do cartão de pneus (Hoje · Por dia útil · No ritmo de hoje) com número de 24 px no computador.
+- **Faixa "Vendido ontem" maior** (TI, 18/12/2026): no computador (≥ 1000 px) os números da faixa usam `clamp(20px,1.3vw,24px)`, rótulos 11,5 px e a linha de baixo 12,5 px, como os cartões de cima.
+- **Linhas de baixo dos cartões de cima maiores** (TI, 18/12/2026): no computador (≥ 1000 px) `.kpis>.k>small` 13,5 px (% atingido, desejado hoje, por dia, dias úteis restantes, vendas e pneus) e o título 12,5 px.
 - **Horários a mais só do Varejo** (TI, 08/12/2026; workflow **`varejo-extra.yml`**: seg–sex chamado pelo `acordar-robos` do Sync das 15h45/16h45/17h45 com a entrada `esperar=HH:25` (espera a hora; o TI não precisa mexer no serviço externo); domingo 6h40 só pelo cron; crons de seg–sex de reserva):
   seg–sex **16h25, 17h25 e 18h25** (prontos 16h30, 17h30, 18h30; só o hoje) e, depois da das 18h25, o **fechamento** (mês inteiro até hoje);
   **domingo 6h40** rodada completa (mês até ontem, "ontem" = sábado, hoje e conferência com o BI), pronta às 7h. O Sync continua atualizando o
@@ -817,6 +845,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   pela lista ou procurando; clicar na linha da tabela também filtra). Quadros por medida, por loja e por dia.
   **Medidas cotadas** (TI, 14/12/2026; no lugar de "Pneus cotados"): em cada cotação cada MEDIDA diferente conta 1 (5 opções da mesma medida = 1;
   175/75R14 + 175/70R14 = 2). Conversão sempre por cliente (cotação): 1 cotação e 1 O.S. = 100%; 2 cotações e 1 O.S. = 50%.
+  **🧾 Vendidos no período** (TI, 15/12/2026, aprovado pela prévia; em verde): cartão no topo + coluna nas tabelas Por medida e Por loja = vendas
+  **com nota** (`situacao = 'venda'`) pela **data da venda** (`dia_venda`), como o BI, mesmo de cotação de antes do período (ex.: cliente 237504 cotou
+  em 30/11 e comprou em 01/12 → conta em dezembro; "Viraram venda" e a conversão continuam pela data da cotação). A página faz 2 buscas (`tudo()`:
+  cotações pelo `dia` e vendas pelo `dia_venda`); `VEND` segue os mesmos filtros. Só os últimos 62 dias de cotações estão na tabela.
 - Robô **`conversao_cotacoes.py`** (workflow `conversao-cotacoes.yml`, acordado pelo Sync em toda rodada de resultados; modo `hoje` = ontem e hoje,
   `completo` = últimos 62 dias e apaga o que sumiu, na rodada das 6h40 e na ÚLTIMA do dia, seg–sex 18h55 / sáb 12h55 = "fechamento", TI 14/12/2026: a cotação antiga que virou O.S. no dia entra como venda no fim do dia; ~3 min): API `ConsultaOrcamentos` **status 5 = cotação ainda aberta** (some dali quando vira
   O.S.) e **status 2/1 com `idcotacao`** = virou O.S. (com `dtcriacaocotacao`, tipo de preço e operador). Entram as 8 lojas do Varejo, cotação da loja
@@ -824,7 +856,175 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Só pneus de carro (famílias 30/32/33/34/36, grupo pelo `/api/Itens` `codigoGrupoDeItens`, lido 1x por dia em `.cache`). Medida e segmento pelo nome
   do produto (`medida_segmento`); na O.S. valem os pneus da O.S. SQL **`68_conversao_cotacoes.sql`** (tabela `conversao_cotacoes`, só o admin e
   `ve_todas_ligacoes()` leem). 1º teste sem gravar (13/10 a 14/12/2026): 35.902 cotações com pneu de carro, 7.166 viraram O.S./venda (~20%).
+  **Filtro por marca e código** (TI, 16/12/2026: 71081 FUZION e 71828 DAYTON, os dois 175/70R14 LISO no mesmo grupo "Bridgestone PS 14",
+  apareciam somados): cada item de `itens` ganhou `b` (marca do `/api/Itens`) e `c` (código do item); o cadastro guardado passou a
+  `.cache/conversao_itens2.json` ({código: {g, b}}). Na tela, linhas **Marca** (chips) e **Código** (digita, vários com vírgula) e o quadro
+  **🏷️ Por marca**; escolher marca ou código põe o Grupo em "Todos". Cotação gravada antes (sem `c`) fica fora do filtro até a releitura
+  completa (aviso amarelo). A contagem continua 1 por cotação. Sem SQL novo (itens é jsonb).
+  **Item com quantidade 0 não conta** (TI, 16/12/2026: O.S. 105836 de PARINTINS apareceu como venda do FUZION 71081; a nota 398580 tem o MIRAGE
+  69196): o produto tirado da cotação/O.S. continua na lista da API com quantidade 0; `itens_de` agora pula `quantidade <= 0`.
+  **Regra da venda** (TI, 17/12/2026): cotação que virou venda conta só o pneu vendido (as outras medidas/marcas da cotação deixam de existir,
+  nem cotação nem pendência). O.S. que ficou SEM pneu (todos com quantidade 0) = situação **`sem_pneu`** ("Virou O.S. sem o pneu"): conta como
+  criada e não fechada nas medidas cotadas (`itens_de(..., zerados=True)`). Diag (diag-api-varejo parte 83, 16/10–17/12): 170 vendas tinham pneu
+  com quantidade 0 contado errado; 38 não levaram pneu nenhum.
+  **⬇ Exportar para Excel** (TI, 16/12/2026; botão cinza escuro com a seta verde, acima dos cartões): SheetJS 0.18.5 (Apache 2.0) copiado em
+  `public/vendor/xlsx.mini.min.js`, carregado só no clique (`exportar`, usa `ULT` guardado no `desenhar`). Abas: Filtros e resumo · Por medida ·
+  Por marca · Por loja · Por dia · Cotações (uma por linha: loja, dia, vendedor, situação, O.S., dia da venda, valor, pneus, medidas, segmentos,
+  marcas, códigos). Segue os filtros da tela. Nada de cliente.
   Testes: `python tests/test_conversao_cotacoes.py`.
+
+## 🚛 Carteira Ativa Truck — branch `carteira-truck`
+
+- Pedido do TI (17/12/2026): página **`/carteira-truck`** (`public/carteira-truck.html`, rewrite no `middleware.js`, bloco "Carteira Ativa Truck"
+  no FOXNET; pede login). Ideia das Ligações das lojas, sistema novo. **Carteira = clientes com um dos 17 vendedores do Truck no "Vendedor 1"**
+  (rotina 43 → Complementares; na API `/api/Clientes` = `vendedorResponsavel`). Os 17 (prints do TI, a Rafaela NÃO entra) estão em
+  `carteira_truck_vendedores` (SQL 69). A rotina 718 (Carteira de Clientes) não existe na API e não faz falta.
+- **Quem vê**: vendedor do Truck (`perfis.cod_movere` = código dele no Movere) só os clientes dele · **gerente do Truck** (`'gerente_truck'` em
+  `perfis.funcoes`; a **Bel**, Belizia, não é vendedora) e admin: tudo, com filtro por vendedor e coluna Vendedor · Loja. Acessos no **/admin →
+  "🚛 Carteira Ativa Truck: acessos"** (e-mail de cada vendedor → Criar acesso, senha inicial = e-mail; quem já tem login só é ligado; "Dar acesso
+  de gerente"). Mudança só por `carteira_truck_marcar(cod, status, agendado, anotação)`, que grava no histórico.
+- Colunas: Cód. · Cliente (fantasia, razão social, **💳 Limite disponível** em vermelho embaixo, 📝 última anotação) · Pot. · Celular · Cont. (meses
+  sem compra, meta 0) · Cidade · Status · Orçamento não fechado · ações (📞, **WhatsApp** com mensagem pronta pelo status e gatilhos mentais,
+  editável antes de abrir; **WhatsApp + 📍** abre a escolha da loja: as 2 **Recapagem e Truck Center** (Porto Velho: Rua da Beira, 9400, Aeroclube;
+  Vilhena: Av. Marechal Rondon, 7940, Setor Industrial) primeiro, depois as outras lojas; ✏️ anotação; 📜 histórico). Status: Pendente de contato
+  (quem entra na lista) · Orçamento enviado · Cliente não tem interesse agora · Aguardando retorno do WhatsApp · Retornar depois · Não consegui
+  contato · Agendou (exige a data) · Comprou. Dia da lista: os 5 últimos dias de distribuição, "Os 5 dias" e "Toda a carteira".
+  **Só pisca o agendado do dia** (no topo até o vendedor dar o retorno; atrasado também); quem entrou hoje e ninguém mexeu: fundo amarelo fixo.
+  Clicar no nome = **histórico** (filtro pelas datas com movimentação); (o "📋 Resumo do dia" saiu, ver abaixo)
+- Robô **`carteira_truck.py`** (workflow `carteira-truck.yml`, de hora em hora seg–sáb + à mão): a API entrega ~10 clientes/s e não filtra por
+  vendedor, então lê o cadastro inteiro (`somenteModificados=false`; sem ele a API só devolve os alterados) **em partes de 45 min**, continuando da
+  página guardada em `carteira_truck_estado`; na 1ª leitura o workflow se chama de novo até terminar. Depois recomeça (pega Vendedor 1 que mudou:
+  histórico "Vendedor 1 mudou" / "Saiu da carteira"). **Distribuição** (seg–sex, 1x por dia, só depois da 1ª leitura completa): cada vendedor recebe
+  carteira ÷ dias úteis do mês (seg–sex; feriado conta), os há mais tempo sem contato primeiro; fora quem já recebeu ou foi trabalhado neste mês e
+  o agendado para frente; status volta a Pendente e o histórico ganha "📥 Entrou na lista de DD/MM/AAAA". Registro público só com contagens.
+  Testes: `python tests/test_carteira_truck.py`. O potencial vem do BI (ver abaixo).
+- **Etapa 2** (TI, 17/12/2026; SQL **`70_carteira_truck_etapa2.sql`**, rodar depois do 69): o robô (só depois da 1ª leitura completa do cadastro)
+  lê as **compras** (NotasFiscaisEmitidas de TODAS as lojas, só VENDA não cancelada, pelo `NF.Cliente.idclifor`; `carteira_truck_compras`, itens com
+  código, descrição, medida, qtd. e total; em toda rodada os últimos dias e 1 mês para trás por rodada até 12 meses, estado `compras`) e os
+  **orçamentos** (ConsultaOrcamentos status 5 = cotação aberta, TODAS as lojas, `cliente.idclifor`; `carteira_truck_orcamentos`; 1x por dia os
+  últimos 90 dias e o que sumiu vira "fechado"; nas outras rodadas 2 dias + O.S. novas com `idcotacao`; marca pelo código em `precos_estoque`;
+  **custo nunca guardado**; a cotação aberta NÃO traz condição de pagamento nem parcelas: a imagem mostra "não informada na cotação").
+  `carteira_truck_recalcular` (só a chave de serviço): última compra, **Cont.** (meses sem compra; sem compra em 12 meses = 12), orçamento não
+  fechado (o último aberto, qualquer loja), orçamento/compra do mês = movimentação (sai da roleta) e "Comprou" se comprou depois de entrar na lista.
+  Tela: histórico junta movimentações + 🛒 compras + 🧾 orçamentos, com "🧾 Orçamentos deste mês" e os produtos em cima; clicar no orçamento
+  (no histórico ou no valor da coluna) abre a **imagem do orçamento** (canvas: logo, loja, nº, cliente, vendedor, itens com preço unit., desconto,
+  total, valor total de mercadorias, VALOR TOTAL DO ORÇAMENTO; "⬇ Baixar imagem"). **🛞 Medidas** (`carteira_truck_medidas` /
+  `carteira_truck_por_medida`, só medidas de caminhão): quem comprou a medida em 12 meses e parou há 60+ dias, com WhatsApp pronto.
+  **Retorno obrigatório** (vendedor; a gerente não trava): agendado de ontem para trás sem retorno abre uma janela que não fecha até responder
+  Comprou / Fechou em outro local / Não compareceu / Mudou a data (nova data) / Ainda negociando + texto (`carteira_truck_retorno`, histórico).
+  **📊 Dashboard** (admin e a Bel): por vendedor no dia: carteira, por dia, recebeu, trabalhou, sem movimentação, orçamentos, compras, agendados, sem retorno.
+  **Potencial pela rotina 718** (TI, 18/12/2026: "todos os clientes têm potencial", a 718 mostra a coluna Pot.): 1x por dia o robô gera a rotina
+  **718 · Carteira de Clientes** em **Excel** para cada vendedor do Truck (`_rotina718`: Playwright, `/foxpneus/Rotinas/007/Rotina718.aspx`, digita o
+  código no campo Vendedor e escolhe a sugestão "CÓD: NOME", formato "Microsoft Open Excel", botão `Ferramentas_b0`; ~3 s por vendedor; diag 92:
+  Natchely 326 clientes = igual ao banco) e lê Cód. + Pot. (`_pot_do_excel`, acha pelo título). Se a 718 falhar, o BI fica de reserva. Estado
+  `potencial` {dia, fonte}. **Faturamento dos 3 meses continua pela API** (notas de venda de todas as lojas), não pela 718 (TI). Diag 91 (18/12):
+  no banco todos estavam "sem" (o robô ainda não tinha rodado com o potencial).
+  **Meses sem compra (Cont.) com base na 718** (TI, 18/12/2026: "não tem condições de pegar as notas muito antigas"; SQL **`74_carteira_truck_cont_718.sql`**,
+  coluna `cont_base_mes`): a API só lê 12 meses de notas (quem não comprava há mais ficava 12). O robô lê também a coluna **Cont.** do Excel da 718
+  (`_ler_718`) e grava **uma vez só** por cliente o mês da última compra = mês de hoje − Cont. (`mes_base`, `gravar_base_cont`, só onde
+  `cont_base_mes` está vazio). O `carteira_truck_recalcular` calcula o Cont. pela base (32 → 33 → 34… por mês sozinho) enquanto a API não achar
+  compra mais nova; comprou → vale a compra da API (volta a 0). Sem base, fica como antes (12 = 12 meses ou mais). Na tela, Cont. > 12 mostra o número.
+  **Potencial (Pot.)** (TI, 17/12/2026: "pelo BI por enquanto"; calcular pelas compras talvez depois): a "Classificação de Potencial"
+  P/M/G/AT da rotina 43 **não vem na API**; vem do BI (Analytics), atributo **"Potencial" 4576** do dataset TD_CLIENTE com **"Cód cliente" 1513**
+  (`ler_potenciais`, lista ad hoc de ~325 mil clientes em ~3 s; "Não Atribuído" = em branco), em toda rodada do robô, mudando só quem está
+  diferente (`gravar_potencial`). Segredos ANALYTICS_* no carteira-truck.yml. Diag (17/12): carteira do Truck 3.323 · P 2.170 · M 621 · G 427 ·
+  sem 105. Na tela, selo colorido (AT roxo, G verde, M amarelo, P cinza).
+  **Visual** (TI, 17/12/2026): linhas mais marcadas entre os clientes (borda + fundo alternado), botões 📞/WhatsApp/📍 numa linha só, e o selo
+  azul **"📥 distribuído hoje"** em quem entrou na lista hoje (além do "agendado hoje" e "sem movimentação").
+  **Da busca 🛞 Medidas para a lista de hoje** (TI, 17/12/2026; SQL **`71_carteira_truck_trazer_hoje.sql`**): clicar no nome do cliente ou em
+  "✏️ Anotar" chama `carteira_truck_trazer_hoje(cod)` (dist_dia = hoje de Porto Velho; agendado continua agendado, os outros voltam a Pendente;
+  histórico "📥 Entrou na lista de DD/MM/AAAA pela busca 🛞 Medidas"; só o vendedor do cliente, a gerente e o admin) e a tela abre no dia de hoje
+  com a linha destacada (`irHoje`); no "Anotar" já abre a anotação. 📜 continua abrindo o histórico.
+  **Lista colada no /admin** (TI, 17/12/2026): "📋 Colar a lista de e-mails" na seção do Truck lê cada linha (código do vendedor + e-mail),
+  preenche e "Criar acesso de todos os preenchidos" (`truckCriar`, um por vez); linha sem e-mail é avisada. Os e-mails NÃO ficam no repositório.
+  **Quadros no topo** (TI, 17/12/2026, acima dos dias da lista): 💰 Faturamento no mês (soma das compras do mês dos clientes da carteira, de
+  qualquer loja, `carteira_truck_compras`) · ✅ Positivados (clientes que compraram no mês) · 💤 Inativos (Cont. ≥ 4) · 👥 Total de clientes. O
+  vendedor vê os dele; a gerente/admin vê todos e, com o filtro de vendedor, os daquele vendedor. O botão 📜 da linha saiu e o "📋 Resumo do dia" também (TI): clicar no nome do cliente abre só o histórico normal, por data.
+  Botões no fim da linha só com o símbolo: 📞 (verde) · WhatsApp · WhatsApp + 📍. Nas Ligações das lojas o botão de ligar também ficou verde. O ✏️ da linha saiu (TI, 18/12/2026): escrever no histórico é pela janela que abre ao clicar no nome do cliente.
+  **Demanda do dia + Orçamentos 3 dias** (TI, 18/12/2026; SQL **`72_carteira_truck_demanda.sql`**, rodar depois do 69/70/71): ordem da tela =
+  quadros · dias da lista · **busca** (código, nome ou parte do nome sem acento, "alo" acha CAVALO; só no botão Buscar/Enter; é só para olhar, não muda
+  a lista; "✕ Fechar a busca" volta) · quadro **📋 Demanda do dia** (seção "📅 Agendados · prioridade" em cima, piscando com barra vermelha; agendado de
+  outro dia = barra azul; depois "📥 Clientes distribuídos" com a etiqueta do motivo, ex. "distribuído hoje · 4 meses sem comprar"; "✅ Venda ganha" =
+  comprou depois de entrar na lista) · quadro **🧾 Orçamentos 3 dias** (blocos **Atual · 1 dia · 2 dias** com o nome à esquerda; domingo não conta;
+  o 3º dia some sozinho; só orçamentos de cliente DA CARTEIRA, feitos por qualquer pessoa em qualquer loja: vão para o dono da carteira; colunas Cód. ·
+  Empresa (feito por, loja, hora) · Nº (abre os produtos) · Status (o mesmo do cliente) · Valor; ✅ Venda ganha se comprou no dia do orçamento ou depois).
+  Colunas da demanda: Cód. · Cliente · Pot. · Celular · Cont. · Cidade · **🛞** · Status · **Orç. 30 dias** (soma de todos os orçamentos de 30 dias; clicar
+  lista um embaixo do outro) · [Vendedor · Loja] · **faturamento do mês atual e dos 2 anteriores** ("10/2026 · 11/2026 · 12/2026", o atual à direita, sem centavos) ·
+  ações. Números por `carteira_truck_resumo(p_hoje)` (security invoker: o vendedor só recebe os dele). **Venda perdida** (status `perdido`) pede o
+  motivo (`MOTIVOS`; "Outro motivo" pede a anotação; `carteira_truck_marcar` ganhou `p_motivo`, coluna `motivo_perda`). **Histórico** só acrescenta:
+  "✍️ Escrever no histórico" dentro da janela (o ✏️ da linha abre ela), data e hora sozinhas no **horário da cidade do cliente** (`fuso`: AC = Rio
+  Branco, AM = Manaus, o resto Porto Velho). **🛞 Pneu do cliente** (`carteira_truck_pneus`, até 10 medidas; `carteira_truck_pneu` põe/tira e grava no
+  histórico; sugestão = as medidas que ele mais comprou em 12 meses): no futuro o Caio manda a planilha e o admin cola em 🛞 Medidas → "📋 Colar a
+  planilha do Caio" (`carteira_truck_pneus_importar`, "código; medida, medida"). O 🛞 Medidas lá em cima abre em **⭐ Pneu do cliente (potencial)**
+  (clientes que têm a medida cadastrada) e tem a aba "📉 Comprava e parou" (a de antes). Sem o SQL 72 a página funciona como antes (colunas novas em branco).
+  **📝 Cotação avulsa** (TI, 18/12/2026; SQL **`73_carteira_truck_avulsas.sql`**): orçamento aberto por um vendedor do Truck SEM o cadastro da empresa
+  (cliente sem código, código 0/1 ou "consumidor final"; vendedor pelo `comercial.idvendedor` ou pelo nome) vira só uma contagem em
+  `carteira_truck_avulsas` (nº, vendedor, loja, dia, valor; nada de cliente; o robô apaga as com mais de 40 dias; `avulsa_de`/`gravar_avulsas`).
+  Vendedor: linha embaixo dos Orçamentos 3 dias "📝 Orçamentos abertos hoje sem o cadastro da empresa (cotação avulsa) … N" (só de hoje). Bel e admin:
+  a mesma linha com todos e a coluna "Cotação avulsa" no **📊 Dashboard** (que agora abre também para a Bel) com Hoje · 3 dias · 30 dias.
+  Conferir no 1º registro do robô a linha "📝 Cotações avulsas": se der 0 sempre, ver como o Movere manda o cliente da cotação sem cadastro.
+  **Modo claro e colunas de valores** (TI, 18/12/2026): cabeçalho em 2 linhas ("Orçamentos · 30 dias" e "💰 Faturamento do cliente" em cima dos
+  3 meses), cada mês numa coluna com divisória, números alinhados à direita, mês atual com fundo verde bem claro, mês sem compra = "R$ 0" apagado.
+  No claro (`.fx-claro`, posto pelo paleta.js) as cores ficam firmes: cartões verde/azul/vermelho escuros, botões 📞/WhatsApp verdes cheios, "sem
+  movimentação" amarelo clarinho (antes virava marrom), Cont. em tons claros. O escuro ficou igual.
+  Selo comprido (ex.: "comprou este mês: manter o relacionamento") quebra dentro da célula do cliente (antes passava por cima de Pot. e Celular);
+  cliente sem potencial no BI mostra "sem" pontilhado.
+  **Filtro 🛞 na Demanda do dia** (TI, 18/12/2026, "no lado direito"): na linha dos status (Pendente · Agendou · … · Todos), à direita, "🛞 Pneu do
+  cliente" com as medidas cadastradas dos clientes da lista (com quantos clientes) e ✕ para tirar (`PN_F`). Vale para o dia escolhido, "Os 5 dias"
+  e "Toda a carteira"; os números dos status seguem o filtro. O botão "🛞 Medidas" do topo continua.
+  **Meses do faturamento do mais antigo para o atual** (TI, 18/12/2026): 10/2026 · 11/2026 · 12/2026 (o atual à direita, com o fundo verde),
+  tudo centralizado, assim como "Orçamentos · 30 dias".
+  **Demanda do dia sem os orçamentos** (TI, 18/12/2026; desfaz o "Orçamentos no Dia da lista" do mesmo dia): os chips do Dia da lista e o
+  "📥 Clientes distribuídos" têm SÓ os agendados do dia e a distribuição de cada vendedor; orçamento fica só no quadro "🧾 Orçamentos 3 dias"
+  (Atual = hoje, 1 dia = ontem, 2 dias = antes de ontem).
+  **Dia da lista = 3 dias** (TI, 18/12/2026): os chips são sempre os 3 dias do quadro dos orçamentos (`dias3()`: hoje e os 2 dias antes, sem
+  domingo; ex.: 16/12 · 17/12 · Hoje 18/12), "Os 3 dias" e "Toda a carteira"; a página abre (e ao trocar o vendedor volta) no dia de HOJE.
+  **Orçamentos · 30 dias em tabela** (TI, 18/12/2026): a janela que abre ao clicar no valor da coluna mostra em cima "N orçamentos · total R$ X" e uma
+  tabela tipo Excel, uma linha por produto: Data da cotação · CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento (só o código; clicar abre a imagem do orçamento).
+  **Colunas centralizadas e selo só com o dia** (TI, 18/12/2026): Cód., Cliente, Pot., Celular, Cont., Cidade, Status, Orçamentos 30 dias e
+  Vendedor · Loja centralizados; o selo azul mostra só "📥 distribuído DD/MM" (os meses sem comprar já estão na coluna Cont.).
+  **Agendado piscando mais forte** (TI, 18/12/2026: no modo claro o rosa clarinho quase não aparecia): pisca do dia do agendamento até o status
+  mudar; linha vermelho forte ↔ branco (claro) e vermelho escuro ↔ fundo (escuro), e o selo "📅 agendado hoje" pisca junto.
+  **Robô acordado pelo Sync** (TI, 18/12/2026: o cron de hora em hora do GitHub pulou a manhã de 18/12 e a distribuição não saiu): o
+  `acordar-robos` do `sync-televendas.yml` acorda o `carteira-truck.yml` em toda rodada de resultados (6h40 → distribuição do dia, pronta ≈ 7h);
+  o cron fica de reserva. Distribuição só existe a partir de 17/12/2026 (1º dia do sistema; 16/12 fica vazio).
+  **Roleta perfeita** (TI, 18/12/2026: "30 clientes: hoje 10, amanhã 10, depois 10, independente se aconteceu compra ou não"): `escolher`
+  pega por dia carteira ÷ dias úteis do mês, quem nunca foi distribuído primeiro e depois quem foi distribuído há mais tempo; todos passam uma vez
+  antes de alguém repetir, e a fila continua de um mês para o outro. Compra, orçamento, anotação ou agendamento NÃO tiram o cliente da vez (antes
+  "trabalhado neste mês" e o agendado para frente ficavam fora). O agendado que entra na vez continua com o status e a data dele.
+  **Orçamentos primeiro** (TI, 18/12/2026: "era para estar atualizado às 10h, 11h, 12h"): na rodada, a ordem é distribuição → orçamentos
+  (segundos) → compras (os últimos dias + 1 mês antigo, até 1/3 do tempo) → recálculo → potencial 718 (1x por dia) → releitura do cadastro.
+  Antes as compras dos meses antigos (~12 min cada) e a 718 vinham antes e os orçamentos de hoje só apareciam ~25 min depois do começo.
+  **Demanda do dia enxuta + metas** (TI, 18/12/2026; SQL **`75_carteira_truck_metas.sql`**, rodar depois do 69/70/73): saíram os botões de status
+  (Pendente · Não consegui contato · … · Todos; fica só o filtro 🛞), o chip "Os 3 dias" (fica 16/12 · 17/12 · Hoje 18/12 · Toda a carteira) e as
+  colunas **Pot.** e **Vendedor · Loja**. O número de cada dia = clientes daquele dia ainda em **Pendente de contato**; o título mostra o total do
+  dia e quantos pendentes. Na lista: **Pendente de contato em cima com fundo creme** (anotação não muda nada); **mudou o status → branco e vai para
+  baixo** (`tr.pend`). Etiquetas "📥 distribuído" e "sem movimentação" saíram: só **💤 Inativo** (Cont. ≥ 4), além de agendado e Venda ganha.
+  **Orçamentos 3 dias = só os que o próprio vendedor fez** para cliente da carteira dele (`feitoPeloDono`: `vendedor_cod` do orçamento, coluna nova
+  do SQL 75 que o robô preenche com `comercial.idvendedor`; orçamento gravado antes, pelo nome). **Cotação avulsa** saiu de baixo dos orçamentos e
+  virou o 5º quadro do topo **"⚠️ Orç. sem cadastro 30D"** = cotações sem o cadastro da empresa, ainda **abertas**, dos últimos 30 dias (vendedor:
+  as dele; Bel/admin: todos ou o vendedor do filtro). `carteira_truck_avulsas.aberta` (SQL 75): o robô marca false a que virou O.S. (rodada curta)
+  ou sumiu da lista de abertas de 90 dias (rodada completa, 1x por dia). **💰 Faturamento no mês com meta e barra**: meta por vendedor e mês em
+  `carteira_truck_metas` (mes 'AAAA-MM'); sem meta = a do último mês cadastrado, senão **R$ 250.000**; "Todos os vendedores" = soma das metas dos
+  vendedores ativos. **✏️ Editar metas** no topo só para a Bel e o admin (RLS: `ve_carteira_truck_tudo()` muda; o vendedor só lê a dele). Busca: exemplo
+  "Batalhão acha 12 BATALHAO DE SUPRIMENTO".
+  **Reler os orçamentos agora** (TI, 18/12/2026): entrada `orc_completo` do `carteira-truck.yml` (env `ORC_COMPLETO`) força a rodada completa
+  dos orçamentos (90 dias: fecha os que viraram O.S., preenche `vendedor_cod` e marca as avulsas fechadas) fora das 6h40.
+  **Amarelo forte e só o Nome** (TI, 18/12/2026): Pendente de contato = fundo **amarelo forte** (#fff8da no claro, amarelo bem claro escolhido pelo TI; a coluna do mês atual também fica amarela nessa linha); as linhas não têm mais
+  listras (a listra das linhas pares cobria o amarelo e parecia intercalar); mudou o status = branco, embaixo. O nome do cliente em todo o
+  controle é só o **Nome** do cadastro do Movere (razão social, `nome`), sem o Nome Fantasia/Apelido (a busca ainda acha pelos dois). A
+  anotação não aparece mais na linha: só no histórico, clicando no nome do cliente.
+  **Busca com amarelo** (TI, 18/12/2026): na 🔎 busca, o cliente em Pendente de contato que já entrou na distribuição (os 5%: hoje ou
+  antes, `dist_dia` preenchido) também fica amarelo; quem nunca foi distribuído fica branco.
+  **Orçamentos 4 dias** (TI, 18/12/2026): o quadro dos orçamentos tem 4 blocos, **Atual · 1 dia · 2 dias · 3 dias** (ex.: 18/12 · 17/12 ·
+  16/12 · 15/12; domingo não conta; `dias3(4)`; o bloco "3 dias" em vermelho claro com a letra preta); o Dia da lista em cima continua com 3 dias (16/12 · 17/12 · Hoje 18/12).
+  **Agendado sem piscar + dias úteis nas metas** (TI, 18/12/2026; SQL **`76_carteira_truck_dias_uteis.sql`**, rodar depois do 75): o agendado de hoje/atrasado
+  fica só no topo com fundo **vermelho claro fixo** (#fee2e2 no claro), sem piscar. No **✏️ Editar metas** há o calendário do mês (igual ao Televendas):
+  domingo já vem vermelho; clicar no dia marca/desmarca o que NÃO conta (gravado em `carteira_truck_metas` com `vendedor_cod` = 'feriado_DD', meta 0;
+  o SQL 76 deixa todo vendedor ler essas linhas). O cartão 💰 mostra o **% desejado do dia** = dias úteis fechados (até ontem) ÷ dias úteis do mês
+  (`duMeta`), o % da meta em verde (no ritmo) ou vermelho, e a marca do desejado na barra. A distribuição do robô continua com seg–sex.
+  **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
+  inventados: `/carteira-truck-previa.html`.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
