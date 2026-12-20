@@ -176,6 +176,16 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
         <div style="margin-top:10px"><button class="btn-red" id="btn-lote">Cadastrar todos</button></div>
         <div class="log" id="log-lote"></div>
       </details>
+      <details style="margin-top:10px" id="det-truck">
+        <summary style="cursor:pointer;font-size:13px;color:var(--fx-tx2,#ddd);font-weight:600">🚛 Colar a lista dos vendedores do Truck (código + e-mail) e criar os logins</summary>
+        <div class="sub" style="margin-top:10px">Cole a lista do jeito que veio: em cada linha o <b>código do vendedor</b> e o <b>e-mail</b> (ex.: <code>311580: JERILEE DEIZIELLE DA SILVA ROCHA — nome@redefox.com.br</code>).
+          Clique em <b>Conferir</b>: aparece o que vai acontecer com cada um. Em <b>Criar os acessos</b>, quem ainda não tem login ganha um (senha do 1º acesso = o próprio e-mail; no 1º acesso a pessoa cria a dela)
+          e já fica ligado à carteira dele (Vendedor · Só Carteira Truck). Quem já tem login só é ligado ao código. Os e-mails não ficam guardados em lugar nenhum além do login.</div>
+        <textarea id="truck-lista" placeholder="311580: NOME DO VENDEDOR — nome@redefox.com.br"></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-out" id="truck-conferir">Conferir</button><button class="btn-red" id="truck-criar" disabled>Criar os acessos</button></div>
+        <div class="scroll"><table class="tbl" id="truck-tb" style="margin-top:10px"></table></div>
+        <div class="log" id="log-truck"></div>
+      </details>
     </div>
   </div>
 </div>
@@ -838,6 +848,57 @@ $("bt-dividir").onclick = async () => {
 };
 document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => b.closest(".mod").classList.remove("on"));
 ["m-tv", "m-mov", "m-art"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
+
+// ── 🚛 Lista dos vendedores do Truck (TI, 20/12/2026): código + e-mail → login com senha inicial = e-mail e ligado à carteira ──
+const titulo = n => String(n || "").toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E) /g, m => m.toLowerCase());
+let TRUCK_PLANO = [];
+function planoTruck(txt) {
+  const out = [], vistos = new Set();
+  for (const ln of String(txt || "").split(/\n/)) {
+    const em = ((ln.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0] || "").toLowerCase();
+    const cod = ((ln.replace(em, "").match(/(?:^|[^\d])(\d{4,7})(?!\d)/) || [])[1]) || "";
+    if (!cod && !em) continue;
+    const v = TRUCK.find(x => x.cod === cod), p = em && P.find(x => (x.email || "").toLowerCase() === em), dono = cod && P.find(x => x.cod_movere === cod);
+    let acao, ok = false;
+    if (!cod) acao = "⚠️ sem o código do vendedor nesta linha";
+    else if (!v) acao = `⚠️ o código ${cod} não está na lista dos vendedores do Truck`;
+    else if (!em) acao = "⚠️ sem e-mail nesta linha";
+    else if (vistos.has(cod)) acao = "⚠️ código repetido na lista";
+    else if (dono && (!p || dono.id !== p.id)) acao = `⚠️ o código já está ligado a ${dono.nome} (${dono.email}): tire de lá antes`;
+    else if (p && p.cod_movere === cod) { acao = "✅ já tem login e já está ligado: nada a fazer"; }
+    else if (p) { acao = `🔗 já tem login (${p.nome}): só liga à carteira ${cod}`; ok = true; }
+    else { acao = "🆕 cria o login (senha do 1º acesso = o e-mail) e liga à carteira"; ok = true; }
+    if (cod) vistos.add(cod);
+    out.push({cod, em, v, p, acao, ok});
+  }
+  return out;
+}
+$("truck-conferir").onclick = () => {
+  TRUCK_PLANO = planoTruck($("truck-lista").value);
+  const n = TRUCK_PLANO.filter(x => x.ok).length;
+  $("truck-tb").innerHTML = TRUCK_PLANO.length ? `<tr><th>#</th><th>Código</th><th>Vendedor (Movere)</th><th>E-mail</th><th>O que vai acontecer</th></tr>` + TRUCK_PLANO.map((x, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(x.cod)}</td><td>${esc(x.v ? x.v.nome : "")}</td><td>${esc(x.em)}</td><td>${esc(x.acao)}</td></tr>`).join("")
+    : '<tr><td class="sub" style="padding:10px">Nenhuma linha com código ou e-mail.</td></tr>';
+  $("truck-criar").disabled = !n; $("truck-criar").textContent = n ? `Criar os acessos (${n})` : "Criar os acessos";
+};
+$("truck-criar").onclick = async () => {
+  const fila = TRUCK_PLANO.filter(x => x.ok);
+  if (!fila.length || !confirm(`Criar/ligar ${fila.length} vendedor(es) do Truck? Quem é novo entra com a senha = o próprio e-mail e cria a dele no 1º acesso.`)) return;
+  $("truck-criar").disabled = true; let ok = 0, er = 0;
+  for (const x of fila) {
+    try {
+      if (x.p) { const r = await salvarPerfil(x.p.id, {cod_movere: x.cod, ativo: true}); if (r.error) throw new Error(r.error.message); logar("log-truck", "ok", `✓ ${esc(x.v.nome)} · já tinha login: ligado à carteira ${esc(x.cod)}`); }
+      else {
+        await criar(x.em, {nome: titulo(x.v.nome), apelido: x.v.apelido || primeiroNome(x.v.nome), ativo: true, funcoes: [], papel_ligacoes: null, dash_ligacoes: false, loja: null, cod_movere: x.cod});
+        logar("log-truck", "ok", `✓ ${esc(x.v.nome)} · login criado (senha do 1º acesso = ${esc(x.em)})`); P.push({email: x.em, cod_movere: x.cod});
+        await espera(700);
+      }
+      ok++;
+    } catch (e) { er++; logar("log-truck", "er", `✗ ${esc(x.v.nome)} · ${esc(e.message)}`); if (/espere/.test(e.message)) break; }
+  }
+  logar("log-truck", er ? "av" : "ok", `Fim: ${ok} pronto(s), ${er} com problema.`);
+  await carregar(); $("truck-conferir").click();
+};
 
 // ── 🔑 SENHA (SQL 43) ──
 let senhaPara = null;

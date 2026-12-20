@@ -294,6 +294,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`cadastrar_full`, `consultar`, `liberar`); `podeMexer` (liberar ou Comercial) mostra os botões Liberar/Editar e trava `doLiberar`/`doSaveEdit`/`doPerdida`.
   **O banco obedece** (regras da tabela `descontos`): ver = qualquer uma das permissões; cadastrar = Cadastrar/Televendas/Comercial; alterar = só
   Liberar/Comercial. Testado no Postgres local (só consulta não altera nem cadastra; consulta+libera não cadastra; só cadastra não libera).
+- **🚛 Colar a lista dos vendedores do Truck** (TI, 20/12/2026: "já tem o usuário, é só inserir o e-mail"; no fim do Acessos, `planoTruck`): cada
+  linha com o código do vendedor (de `carteira_truck_vendedores`) e o e-mail → **Conferir** mostra o que acontece com cada um (🆕 cria o login com senha
+  do 1º acesso = o e-mail e liga à carteira · 🔗 já tem login: só liga o `cod_movere` · ✅ já ligado · ⚠️ código fora da lista, sem e-mail, repetido ou
+  já ligado a outra pessoa) → **Criar os acessos** (um por vez, 0,7 s entre logins novos; nome em letra normal, primeiro nome = o apelido do Truck,
+  Vendedor · Só Carteira Truck). Os e-mails NÃO ficam no repositório. Testado com a lista do TI (17 códigos, todos no SQL 69, inclusive o 321149).
 - **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
   **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
   `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.
