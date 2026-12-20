@@ -236,7 +236,7 @@ async function rodadasGithub(arq) {
 }
 async function paginas() {
   const lista = [["FOXNET (intranet)", "/foxnet/"], ["Ligações das lojas", "/ligacoes.html"], ["App de descontos", "/descontos"],
-                 ["Cadastrar desconto", "/cadastrardescontos.html"], ["Consulta", "/consulta.html"], ["Painel do televendas", "/televendas.html"], ["Usuários (/admin)", "/admin"]];
+                 ["Cadastrar desconto", "/cadastrardescontos.html"], ["Consulta", "/consulta.html"], ["Painel do televendas", "/televendas.html"], ["Ajustes das Ligações (/admin)", "/admin"], ["Acessos (/admin/acessos)", "/admin/acessos"]];
   const res = await Promise.all(lista.map(async ([n, u]) => {
     const t0 = performance.now();
     try { const r = await fetch(u, {cache: "no-store"}); return [n, u, r.ok, r.status, Math.round(performance.now() - t0)]; }
