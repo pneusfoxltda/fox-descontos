@@ -205,7 +205,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
         <select id="ed-loja" style="max-width:260px"></select>
         <div id="q-movere" style="margin-top:10px">
           <label class="sub" style="display:block;margin:0 0 4px">Nome no Movere (para as cotações da loja irem para a pessoa; em branco = o robô reconhece sozinho)</label>
-          <input id="ed-movere" list="dl-movere" style="max-width:360px"><datalist id="dl-movere"></datalist>
+          <input id="ed-movere" list="dl-movere" style="max-width:420px;width:100%;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#3A3A3A);border-radius:7px;color:var(--fx-tx,#F0F0F0);font-size:14px;padding:10px 12px"><datalist id="dl-movere"></datalist>
         </div>
         <div id="q-ferias" style="margin-top:10px">
           <label class="op" style="display:inline-flex"><input type="checkbox" id="ed-ferias"> 🏖️ De férias</label>
@@ -613,6 +613,18 @@ function camposDoForm(p) {
   return {c, f, sup, soTruck};
 }
 function erroEd(t) { $("ed-err").textContent = t; $("ed-err").style.display = "block"; }
+// Salvar a pessoa (SQL 79, TI 20/12/2026): pela função admin_salvar_perfil (pedido POST). No navegador do TI o PATCH é barrado
+// ("TypeError: Failed to fetch", igual à Cotação rápida). Sem o SQL 79, tenta como antes (update direto).
+async function salvarPerfil(id, campos) {
+  const r = await sb.rpc("admin_salvar_perfil", {p_id: id, p_dados: campos});
+  if (!r.error) return r;
+  if (/admin_salvar_perfil|PGRST202|Could not find the function/i.test((r.error.message || "") + " " + (r.error.code || ""))) {
+    const u = await sb.from("perfis").update(campos).eq("id", id);
+    if (u.error && /Failed to fetch/i.test(u.error.message || "")) u.error.message = "o navegador barrou o pedido. Falta rodar o SQL 79 (79_acessos_salvar.sql) no Supabase.";
+    return u;
+  }
+  return r;
+}
 async function rpc(nome, args) { const { data, error } = await sb.rpc(nome, args); if (error) throw new Error(error.message); return data; }
 async function salvarEd() {
   const p = ED, {c, f, sup, soTruck} = camposDoForm(p), email = $("ed-email").value.trim().toLowerCase();
@@ -655,7 +667,7 @@ async function atualizar(p, c, f) {
   if (saiu && TEM.ferias) n = await rpc("vendedor_ferias", {p_vendedor: p.id, p_ferias: true}) || 0;
   const feriasQuer = daDivisao && $("ed-ferias").checked, volta = $("ed-volta").value || null;
   if (TEM.ferias && daDivisao && saiu && c.ativo) c.ferias = false;     // mudou de loja: começa trabalhando
-  const { error } = await sb.from("perfis").update(c).eq("id", p.id);
+  const { error } = await salvarPerfil(p.id, c);
   if (error) throw new Error(error.message);
   // Férias (só vendedor na mesma loja): pela função de sempre (os clientes do dia vão para os colegas; volta sozinho no dia)
   if (TEM.ferias && daDivisao && c.ativo && !saiu && (feriasQuer !== !!p.ferias || (feriasQuer && volta !== (p.ferias_ate || null)))) {
@@ -747,7 +759,7 @@ $("t-mov").addEventListener("change", async e => {
   const s = e.target.closest(".s-quem"); if (!s || !s.value) return;
   if (s.value === "__nao") return marcarNaoVai(s.dataset.loja, s.dataset.nome, true);
   const p = P.find(x => x.id === s.value); if (!p) return;
-  const { error } = await sb.from("perfis").update({nome_movere: s.dataset.nome}).eq("id", p.id);
+  const { error } = await salvarPerfil(p.id, {nome_movere: s.dataset.nome});
   if (error) return toast("Não salvei: " + error.message, false);
   p.nome_movere = s.dataset.nome;
   if (NOMES.some(n => n.nome === s.dataset.nome && n.loja === s.dataset.loja && n.ignorar)) await marcarNaoVai(s.dataset.loja, s.dataset.nome, false, true);
@@ -769,7 +781,7 @@ $("art-salvar").onclick = async () => {
   if (!sel.length) { $("m-art").classList.remove("on"); return; }
   $("art-salvar").disabled = true; let ok = 0, er = "";
   for (const s of sel) {
-    const { error } = await sb.from("perfis").update({artigo: s.value}).eq("id", s.dataset.art);
+    const { error } = await salvarPerfil(s.dataset.art, {artigo: s.value});
     if (error) er = error.message; else { ok++; const p = P.find(x => x.id === s.dataset.art); if (p) p.artigo = s.value; }
   }
   $("art-salvar").disabled = false;

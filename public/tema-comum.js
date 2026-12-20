@@ -194,7 +194,7 @@
       const t = token(); if (!t || Date.now() - ult < 50000) return;
       ult = Date.now();
       try {
-        const r = await fetch(URL_SB + "/rest/v1/rpc/registrar_uso", {method: "POST", keepalive: true,
+        const r = await fetch(URL_SB + "/rest/v1/rpc/registrar_uso", {method: "POST",
           headers: {apikey: CHAVE_PUB, Authorization: "Bearer " + t, "Content-Type": "application/json"}, body: JSON.stringify({p_tela: tela()})});
         if (r.status === 404) parado = true;   // SQL 78 ainda não rodou
       } catch (e) {}
