@@ -277,6 +277,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   apelido, ativo, funcoes, papel_ligacoes, dash_ligacoes, loja, artigo, nome_movere, cod_movere, ferias; recusa função/o-a inválidos; o admin não tira
   o próprio Admin nem se desativa). `salvarPerfil` no acessos.html usa ela; sem o SQL 79 tenta o update e avisa "falta rodar o SQL 79". O aviso de
   uso do `tema-comum.js` saiu do `keepalive` (o Chrome recusa keepalive com esse tipo de pedido; o Online ficava 0).
+- **Nome no Movere sem caixa vazia** (TI, 20/12/2026: "já não sabe quem é o pessoal do Movere?"): o robô das Ligações reconhece sozinho todo dia
+  (`ligacoes_nomes_movere.perfil_id`); a caixa (`perfis.nome_movere`) só corrige à mão. No ✏️ Editar (`desenharMovInfo`/`movereDe`): "✓ Reconhecido
+  sozinho pelo robô: NOME · N cotações · última dd/mm" + "corrigir à mão" (só aí abre a caixa) · "✍️ escolhido à mão" + "trocar" + "↩ Voltar ao
+  automático" · "⏳ ainda sem cotação". Na lista, ✓ verde ao lado do nome de quem já está ligado (`movTag`). Salvar sem mexer não muda o nome.
 - **Permissões conferidas** (TI, 20/12/2026, análise de cada opção × regras do banco × tela de cada sistema): Vendedor loja → Ligações só os dele ·
   Gerente loja → a loja inteira (`loja_que_gerencio`) · Supervisor Ligações = gerente sem loja → `ve_todas_ligacoes` (todas as lojas, metas do
   Varejo, mercado, preços "todas as lojas"; também metas do Atacado por `edita_metas_atacado`) · Supervisor Truck → `ve_carteira_truck_tudo` ·
