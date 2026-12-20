@@ -392,7 +392,10 @@ export default function App(){
     return()=>clearTimeout(t);
   },[tab,dash,quotes]);
   // ── Login seguro (Supabase Auth): a sessão vem do Supabase e o nível vem da tabela perfis ──
-  const destinoInicial=s=>hasRole(s,"admin")||hasRole(s,"gerente")?"dashboard":hasRole(s,"televendas")||hasRole(s,"cadastrar2")?"cadastrar":"consultar";
+  const destinoInicial=s=>hasRole(s,"admin")||hasRole(s,"gerente")?"dashboard":hasRole(s,"televendas")||hasRole(s,"cadastrar2")||hasRole(s,"cadastrar_full")?"cadastrar":"consultar";
+  // TI, 20/12/2026: só quem tem "Liberar" (ou o Comercial antigo) libera, edita e marca perdida; "Consultar" é só ver
+  const podeMexer=s=>hasRole(s,"liberar")||hasRole(s,"cadastrar2");
+  const soVer=()=>{toast_("Seu acesso no App de descontos é só para consultar. Para liberar ou editar, fale com o TI.",false);};
   const entrarComSessao=async(sess)=>{
     if(!sess){setSession(null);return null;}
     const p=await carregarPerfil(sess.user.id);
@@ -465,6 +468,7 @@ export default function App(){
     reader.readAsDataURL(file);
   };
   const doPerdida=async(q,motivo)=>{
+    if(!podeMexer(session))return soVer();
     try{
       const db=await supa.from("descontos");
       const {error}=await db.update({perdida:true,motivo_perda:motivo},{numero:q.numero,tipo:q.tipo});
@@ -531,6 +535,7 @@ export default function App(){
     setEditModal(q);
   };
   const doSaveEdit=async()=>{
+    if(!podeMexer(session))return soVer();
     if(!editForm.validade||!editForm.medida||!editForm.valor){toast_("Preencha os campos obrigatórios.",false);return;}
     try{
       const db = await supa.from("descontos");
@@ -763,6 +768,7 @@ export default function App(){
   const clickRow=q=>{setSearch(q.numero);setResult(q);setNotFound(false);window.scrollTo({top:0,behavior:"smooth"});};
   const doLiberar=async(q,e)=>{
     if(e)e.stopPropagation();
+    if(!podeMexer(session))return soVer();
     const nowLib=!q.liberado;
     const ldata=nowLib?{liberadorNome:session.username,liberadorEmail:session.email,liberadoEm:new Date().toISOString()}:{liberadorNome:null,liberadorEmail:null,liberadoEm:null};
     try{
@@ -838,6 +844,7 @@ export default function App(){
   const acoes=useRef({});
   acoes.current={clickRow,doLiberar,doDel};
   const ehAdmin=session?.role==="admin";
+  const mexe=podeMexer(session);
   useEffect(()=>{ if(ehAdmin&&window.FoxTema&&window.FoxTema.admin) window.FoxTema.admin(); },[ehAdmin]); // botão 🩺 Monitor no FOXNET
   const listaConsultar=useMemo(()=>quotesPorStatus.slice(0,limiteLista).map(q=>(
           <div className="list-row cl" key={q._id||q.tipo+q.numero} onClick={()=>acoes.current.clickRow(q)}>
@@ -853,12 +860,12 @@ export default function App(){
               <span className={`badge ${q.liberado?"b-lib":"b-pend"}`}>{q.liberado?"✓ LIB.":"PEND."}</span>
               {q.liberado&&q.liberadorNome&&<span style={{fontSize:9,color:MUTED}}>{q.liberadorNome}</span>}
             </div>
-            <button onClick={e=>acoes.current.doLiberar(q,e)} style={{marginLeft:8,background:q.liberado?"var(--fx-okbg,#1A2E1A)":RED,color:"#fff",border:"none",borderRadius:6,padding:"5px 12px",fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:12,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap"}}>
+            {mexe&&<button onClick={e=>acoes.current.doLiberar(q,e)} style={{marginLeft:8,background:q.liberado?"var(--fx-okbg,#1A2E1A)":RED,color:"#fff",border:"none",borderRadius:6,padding:"5px 12px",fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:12,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap"}}>
               {q.liberado?"✓":"Liberar"}
-            </button>
+            </button>}
             {ehAdmin&&<button onClick={e=>{e.stopPropagation();if(window.confirm("Excluir esta negociação?"))acoes.current.doDel({numero:q.numero,tipo:q.tipo});}} style={{marginLeft:4,background:"transparent",color:"var(--fx-ertx,#E57373)",border:"1px solid rgba(229,115,115,0.3)",borderRadius:6,padding:"5px 10px",fontFamily:"'Inter',sans-serif",fontSize:12,cursor:"pointer",flexShrink:0}}>🗑</button>}
           </div>
-  )),[quotesPorStatus,limiteLista,ehAdmin]);
+  )),[quotesPorStatus,limiteLista,ehAdmin,mexe]);
   if(!session&&recuperando)return(<><style>{css}</style><div className="login-wrap"><div className="login-card">
     <h1 className="login-t" style={{marginBottom:6}}>Criar nova senha</h1>
     <p style={{fontSize:12,color:MUTED,marginBottom:18,textAlign:"center"}}>Escolha uma senha com pelo menos 8 caracteres.</p>
@@ -901,8 +908,8 @@ export default function App(){
       <nav className="sb-nav">
         {(hasRole(session,"admin")||hasRole(session,"gerente"))&&<div className={`tab ${tab==="dashboard"?"active":""}`} onClick={()=>{setTab("dashboard");setDashKey(k=>k+1);}}><span className="tab-dot"/>Dashboard</div>}
         {hasRole(session,"cadastrar1")&&!hasRole(session,"admin")&&<div className={`tab ${tab==="inteldash"?"active":""}`} onClick={()=>setTab("inteldash")}><span className="tab-dot"/>Inteligência</div>}
-        {(hasRole(session,"televendas")||hasRole(session,"cadastrar1")||hasRole(session,"cadastrar2"))&&<div className={`tab ${tab==="cadastrar"?"active":""}`} onClick={()=>setTab("cadastrar")}><span className="tab-dot"/>Cadastrar</div>}
-        {(hasRole(session,"comercial")||hasRole(session,"admin")||hasRole(session,"cadastrar2"))&&<div className={`tab ${tab==="consultar"?"active":""}`} onClick={()=>{setTab("consultar");setResult(null);setNotFound(false);}}><span className="tab-dot"/>Consultar</div>}
+        {(hasRole(session,"televendas")||hasRole(session,"cadastrar1")||hasRole(session,"cadastrar2")||hasRole(session,"cadastrar_full"))&&<div className={`tab ${tab==="cadastrar"?"active":""}`} onClick={()=>setTab("cadastrar")}><span className="tab-dot"/>Cadastrar</div>}
+        {(hasRole(session,"comercial")||hasRole(session,"admin")||hasRole(session,"cadastrar2")||hasRole(session,"consultar"))&&<div className={`tab ${tab==="consultar"?"active":""}`} onClick={()=>{setTab("consultar");setResult(null);setNotFound(false);}}><span className="tab-dot"/>Consultar</div>}
         {hasRole(session,"admin")&&<div className="tab" title="Pessoas e acessos de todos os sistemas (TI, 20/12/2026: a aba Usuários saiu daqui)" onClick={()=>{location.href=location.hostname==="fox-descontos.vercel.app"?"https://foxnet-intranet.vercel.app/admin/acessos":"/admin/acessos";}}><span className="tab-dot"/>🔐 Acessos ↗</div>}
         {hasRole(session,"admin")&&<div className={`tab ${tab==="logs"?"active":""}`} onClick={async()=>{setTab("logs");try{const h={"apikey":SUPA_KEY,"Authorization":"Bearer "+tokenAtual()};const r=await fetch(SUPA_URL+"/rest/v1/logs_consulta?order=created_at.desc&limit=200",{headers:h});const d=await r.json();if(Array.isArray(d))setLogs(d);}catch(e){}}}><span className="tab-dot"/>Logs</div>}
         {hasRole(session,"admin")&&<div className={`tab ${tab==="atividade"?"active":""}`} onClick={async()=>{setTab("atividade");try{const h={"apikey":SUPA_KEY,"Authorization":"Bearer "+tokenAtual()};const [r1,r2]=await Promise.all([fetch(SUPA_URL+"/rest/v1/logs_usuarios?order=created_at.desc&limit=500",{headers:h}),fetch(SUPA_URL+"/rest/v1/logs_consulta?order=created_at.desc&limit=500",{headers:h})]);const [d1,d2]=await Promise.all([r1.json(),r2.json()]);if(Array.isArray(d1))setLogsUsuarios(d1);if(Array.isArray(d2))setLogs(d2);}catch(e){}}}><span className="tab-dot"/>Atividade</div>}
@@ -1388,7 +1395,7 @@ export default function App(){
           </div>
         </>);
       })()}
-      {tab==="cadastrar"&&hasRole(session,"cadastrar1")&&!hasRole(session,"televendas")&&!hasRole(session,"cadastrar2")&&(<>
+      {tab==="cadastrar"&&hasRole(session,"cadastrar1")&&!hasRole(session,"televendas")&&!hasRole(session,"cadastrar2")&&!hasRole(session,"cadastrar_full")&&(<>
       <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20,paddingBottom:14,borderBottom:"1px solid var(--fx-bd,#1E1E1E)"}}>
         <div style={{width:4,height:28,background:"#9B59B6",borderRadius:2}}/>
         <div>
@@ -1477,7 +1484,7 @@ export default function App(){
       </div>
       </>)}
       {/* ── FORM SIMPLES · Cadastrar (televendas) ── */}
-      {tab==="cadastrar"&&hasRole(session,"televendas")&&!hasRole(session,"admin")&&!hasRole(session,"cadastrar2")&&(<>
+      {tab==="cadastrar"&&hasRole(session,"televendas")&&!hasRole(session,"admin")&&!hasRole(session,"cadastrar2")&&!hasRole(session,"cadastrar_full")&&(<>
       <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20,paddingBottom:14,borderBottom:"1px solid var(--fx-bd,#1E1E1E)"}}>
         <div style={{width:4,height:28,background:BLUE,borderRadius:2}}/>
         <div>
@@ -1579,7 +1586,7 @@ export default function App(){
         </button>
       </div>
       </>)}
-      {tab==="cadastrar"&&(hasRole(session,"admin")||hasRole(session,"cadastrar2"))&&(<>
+      {tab==="cadastrar"&&(hasRole(session,"admin")||hasRole(session,"cadastrar2")||hasRole(session,"cadastrar_full"))&&(<>
       <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:22,flexWrap:"wrap",gap:12}}>
         <div className="ph">
           <div className="ph-icon" style={{background:"var(--fx-inbg,#1A1E2E)",border:"2px solid "+BLUE}}><span style={{fontSize:24}}>📞</span></div>
@@ -1689,7 +1696,7 @@ export default function App(){
       </div>
     </>)}
     {/* CONSULTAR */}
-    {tab==="consultar"&&(hasRole(session,"comercial")||hasRole(session,"admin")||hasRole(session,"cadastrar2"))&&(<>
+    {tab==="consultar"&&(hasRole(session,"comercial")||hasRole(session,"admin")||hasRole(session,"cadastrar2")||hasRole(session,"consultar"))&&(<>
       <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:22,flexWrap:"wrap",gap:12}}>
         <div className="ph">
           <div className="ph-icon" style={{background:"#2E2A1A",border:"2px solid "+AMBER}}><span style={{fontSize:24}}>🤝</span></div>
@@ -1717,7 +1724,7 @@ export default function App(){
             <span className="rt">{isExp(result.validade)?"⚠ EXPIRADO":"✓ VÁLIDO"}</span>
             {vendeuSemLib(result)&&<span style={{background:"var(--fx-okbg,#0E2A1F)",color:"var(--fx-oktx,#4ADE80)",border:"1px solid #22C55E",borderRadius:6,padding:"5px 12px",fontSize:12,fontWeight:800,letterSpacing:.5}}>✅ VENDA CONCLUÍDA (MOVERE){result.vendaMovereEm?" · "+fmtDate(result.vendaMovereEm):""}</span>}
             <span className={`badge ${result.tipo==="os"?"b-os":"b-orc"}`}>{result.tipo==="os"?"Ordem de Serviço":"Orçamento"}</span>
-              {!result.liberado&&<button onClick={()=>doEdit(result)} style={{background:"rgba(0,0,0,0.4)",color:"var(--fx-tx0,#fff)",border:"1px solid rgba(255,255,255,0.4)",borderRadius:6,padding:"5px 14px",fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:12,cursor:"pointer",marginTop:4}}>✏ Editar</button>}
+              {mexe&&!result.liberado&&<button onClick={()=>doEdit(result)} style={{background:"rgba(0,0,0,0.4)",color:"var(--fx-tx0,#fff)",border:"1px solid rgba(255,255,255,0.4)",borderRadius:6,padding:"5px 14px",fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:12,cursor:"pointer",marginTop:4}}>✏ Editar</button>}
               {session.role==="admin"&&!result.perdida&&(
                 <button onClick={()=>{setPerdidaModal(result);setMotivoInput("");}} style={{background:"rgba(139,0,0,.25)",color:"var(--fx-ertx,#f87171)",border:"1px solid rgba(139,0,0,.6)",borderRadius:6,padding:"5px 14px",fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:12,cursor:"pointer",marginTop:4}}><svg width="16" height="16" viewBox="0 0 28 28" fill="none" style={{display:"inline-block",verticalAlign:"middle",marginRight:4}}><circle cx="14" cy="14" r="13" fill="#1A0000" stroke="#8B0000" strokeWidth="1.5"/><line x1="8" y1="8" x2="20" y2="20" stroke="#CC2222" strokeWidth="3" strokeLinecap="round"/><line x1="20" y1="8" x2="8" y2="20" stroke="#CC2222" strokeWidth="3" strokeLinecap="round"/><path d="M14 1 L13 5 L15.5 4 L14.5 8" stroke="#8B0000" strokeWidth="1" strokeLinecap="round" fill="none"/><path d="M25 9 L27 13" stroke="#8B0000" strokeWidth="1" strokeLinecap="round" fill="none"/><path d="M1 18 L3 16" stroke="#8B0000" strokeWidth="1" strokeLinecap="round" fill="none"/></svg>Perdida</button>
               )}
@@ -1729,7 +1736,7 @@ export default function App(){
               )}
               {session.role==="admin"&&<button onClick={()=>{if(window.confirm("Excluir esta negociação? Esta ação não pode ser desfeita.")){doDel({numero:result.numero,tipo:result.tipo});setResult(null);setSearch("");}}} style={{background:"rgba(0,0,0,0.5)",color:"var(--fx-ertx,#E57373)",border:"1px solid rgba(229,115,115,0.5)",borderRadius:6,padding:"5px 14px",fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:12,cursor:"pointer",marginTop:4}}>🗑 Excluir</button>}
               {result.anexoBase64&&session.role==="admin"&&<span style={{background:"rgba(0,0,0,0.35)",color:"var(--fx-tx0,#fff)",borderRadius:5,padding:"3px 10px",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:4}}>{result.anexoTipo&&result.anexoTipo.startsWith("audio")?"🎵":"🖼️"} {result.anexoTipo&&result.anexoTipo.startsWith("audio")?"Áudio anexado":"Imagem anexada"}</span>}
-            {(!result.liberado||(result.liberado&&session.role==="admin"))&&<button onClick={()=>doLiberar(result,null)} style={{background:result.liberado?"rgba(0,0,0,.5)":"rgba(0,0,0,.5)",color:result.liberado?GREEN:"#fff",border:"2px solid "+(result.liberado?GREEN:"rgba(255,255,255,.5)"),borderRadius:7,padding:"7px 16px",fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:12,cursor:"pointer",marginTop:4}}>
+            {mexe&&(!result.liberado||(result.liberado&&session.role==="admin"))&&<button onClick={()=>doLiberar(result,null)} style={{background:result.liberado?"rgba(0,0,0,.5)":"rgba(0,0,0,.5)",color:result.liberado?GREEN:"#fff",border:"2px solid "+(result.liberado?GREEN:"rgba(255,255,255,.5)"),borderRadius:7,padding:"7px 16px",fontFamily:"'Inter',sans-serif",fontWeight:700,fontSize:12,cursor:"pointer",marginTop:4}}>
               {result.liberado?"✓ LIBERADO · Remover":"Liberar Desconto"}
             </button>}
             {result.liberado&&result.liberadorNome&&<div style={{background:"rgba(0,0,0,.3)",borderRadius:5,padding:"4px 10px",display:"flex",alignItems:"center",gap:5}}>

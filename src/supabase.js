@@ -36,10 +36,15 @@ export const NIVEIS = [
   ["gerente", "📊", "Gerente", "Relatórios (Dashboard)"],
   ["televendas", "📞", "Televendas", "Cadastrar pedidos de desconto"],
 ];
-const MAPA = { comercial: "cadastrar2", gerente: "gerente", televendas: "televendas" };
+// Permissões do App de descontos (TI, 20/12/2026): marcadas uma a uma no 🔐 Acessos.
+// desc_cadastrar = aba Cadastrar (formulário completo) · desc_consultar = aba Consultar SÓ VER · desc_liberar = Liberar,
+// editar e marcar perdida (abre o Consultar junto) · gerente = Dashboard · televendas = pedido do televendas.
+// "comercial" (o nível antigo) = as três juntas, igual a antes.
+const MAPA = { comercial: "cadastrar2,liberar", gerente: "gerente", televendas: "televendas",
+  desc_cadastrar: "cadastrar_full", desc_consultar: "consultar", desc_liberar: "liberar,consultar" };
 export function papelLegado(funcoes = []) {
   if (funcoes.includes("admin")) return "admin";
-  return funcoes.map((f) => MAPA[f]).filter(Boolean).join(",");
+  return [...new Set(funcoes.map((f) => MAPA[f]).filter(Boolean).join(",").split(",").filter(Boolean))].join(",");
 }
 
 export async function carregarPerfil(userId) {
