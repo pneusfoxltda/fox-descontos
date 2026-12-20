@@ -23,7 +23,8 @@
  *       domínio dos sistemas: SISTEMAS_URL (fox-descontos.vercel.app).
  *   fox-descontos.vercel.app → continua com todos os sistemas, como antes.
  *   /descontos → App de descontos (no domínio dos sistemas).
- *   /admin     → Administração do FOXNET (acessos das Ligações das lojas).
+ *   /admin     → vai para /admin/acessos (a Administração antiga foi toda para lá).
+ *   /admin/acessos e /admin/monitor → Acessos e Monitor (só o admin), também no domínio da intranet.
  */
 import { ipAddress, next, rewrite } from '@vercel/functions';
 
@@ -94,7 +95,8 @@ export function ehDominioFoxnet(hostname) {
 export function ehDaIntranet(caminho) {
   return caminho === '/' || caminho === '/foxnet' || caminho.startsWith('/foxnet/') ||
     caminho === '/fernanda.js' || caminho === '/fernanda-ajuda.js' || caminho.startsWith('/vendor/') || caminho === '/favicon.svg' ||
-    caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js';
+    caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js' ||
+    caminho === '/paleta.js' || caminho === '/admin/acessos' || caminho === '/admin/monitor';   // páginas do admin (TI, 20/12/2026)
 }
 
 function encaminhar(url, request) {
@@ -104,12 +106,18 @@ function encaminhar(url, request) {
       return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
     }
     if (caminho === '/') return rewrite(new URL('/foxnet/', request.url));
+    if (caminho === '/admin/acessos') return rewrite(new URL('/acessos.html', request.url));
+    if (caminho === '/admin/monitor') return rewrite(new URL('/monitor.html', request.url));
     return next();
   }
   // App de descontos com endereço próprio
   if (caminho === '/descontos') return rewrite(new URL('/index.html', request.url));
   // Administração do FOXNET (acessos das Ligações das lojas)
-  if (caminho === '/admin') return rewrite(new URL('/admin.html', request.url));
+  // /admin antigo (TI, 20/12/2026): tudo foi para o 🔐 Acessos
+  if (caminho === '/admin' || caminho === '/admin.html') return Response.redirect(new URL('/admin/acessos' + url.search, request.url), 307);
+  // 🔐 Acessos de todos os sistemas (TI, 20/12/2026): o único lugar para criar e mudar o acesso de qualquer pessoa
+  if (caminho === '/admin/acessos') return rewrite(new URL('/acessos.html', request.url));
+  if (caminho === '/admin/monitor') return rewrite(new URL('/monitor.html', request.url));
   // 🩺 Monitor do sistema (só o admin; a página pede o login e o banco só responde ao admin)
   if (caminho === '/monitor') return rewrite(new URL('/monitor.html', request.url));
   // 🏆 Resultados Fox Pneus (Televendas, Varejo · Geral; Atacado e Truck no futuro). Pede o login.

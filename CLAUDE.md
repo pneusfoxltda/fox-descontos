@@ -22,6 +22,8 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
+| **🔐 Acessos** (só admin) | https://foxnet-intranet.vercel.app/admin/acessos (também em fox-descontos) | `public/acessos.html` |
+| 🩺 Monitor (só admin) | https://foxnet-intranet.vercel.app/admin/monitor (e `/monitor`) | `public/monitor.html` |
 
 Hospedagem: **Vercel** (projeto `fox-descontos`, plano Hobby, publica a branch `main`).
 Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
@@ -249,6 +251,36 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **provisória**: em QUALQUER tela de login, `FoxLogin.entrar` (tema-comum.js) mostra a janela "Crie a sua senha" (≥ 8, diferente da provisória
   e do e-mail) → `updateUser` + `senha_trocada()`. Quem já tem senha própria não muda nada.
 
+## 🔐 Acessos · todos os sistemas (TI, 20/12/2026)
+
+- **Único lugar** para criar e mudar o acesso de qualquer pessoa: **`/admin/acessos`** (`public/acessos.html`; no domínio da intranet
+  `foxnet-intranet.vercel.app/admin/acessos` e também em fox-descontos; o `middleware.js` libera `/admin/acessos`, `/admin/monitor` e `/paleta.js`
+  no domínio foxnet). O botão 🔐 Acessos do FOXNET abre ele; o 🩺 Monitor abre `/admin/monitor`. Só o admin (login próprio por domínio: no
+  foxnet-intranet a 1ª vez pede o e-mail e a senha). A aba **Usuários do App de descontos saiu** (virou "🔐 Acessos ↗"); no **/admin** antigo as
+  seções de pessoas ficam escondidas (`#sec-senhas, #sec-cad, #sec-truck, #sec-acl`) e ficam só os ajustes das Ligações (cotações do
+  televendas, nomes do Movere, dividir clientes) + o aviso "Abrir 🔐 Acessos".
+- **Função** (as MESMAS colunas de sempre do `perfis`): **Vendedor** → pergunta a loja (`papel_ligacoes` vendedor + `loja`), ou "🚛 Só Carteira
+  Truck" (sem loja, exige o código) · **Gerente** → pergunta a loja (`papel_ligacoes` gerente + `dash_ligacoes` + `loja`) · **Supervisor** →
+  pergunta o(s) sistema(s), pode mais de um: 📞 Ligações e Varejo (= gerente de todas: gerente sem loja; Jonathan) · 🚛 Carteira Truck
+  (`gerente_truck`; Belizia) · 📦 Atacado e Venda GM (`gerente_atacado`; Kleber) · Nenhuma. **App de descontos**: os 4 níveis de sempre
+  (Admin, Comercial, Gerente, Televendas em `funcoes`). **Carteira Truck · vendedor** (`cod_movere`). Também primeiro nome, "Aqui é o/a",
+  nome no Movere e férias com data de volta (`vendedor_ferias`; vendedor que sai da divisão passa os clientes do dia antes; depois
+  `distribuir_ligacoes`). Pessoa nova: senha inicial = e-mail e troca no 1º acesso. "Cadastrar várias" (Nome; e-mail; LOJA; função; supervisor
+  com "supervisor ligações truck atacado").
+- **Criado em · Último uso · 🟢 Online** (SQL **`78_acessos_uso.sql`**: tabela `acessos_uso`, `registrar_uso(p_tela)` e `admin_acessos_uso()`
+  só do admin): o `tema-comum.js` (todas as telas) avisa o banco a cada 1 min enquanto a tela está à vista e a pessoa logada (quem, hora e o
+  nome da tela; nada de cliente; sem o SQL 78 para sozinho). Online = aviso há menos de 3 min. Sem aviso ainda, mostra o último login
+  (`last_sign_in_at`, só muda quando digita a senha). Senha "⚠️ definida por outra pessoa" = nunca entrou e não está obrigada a trocar (use 🔑
+  com "pedir para trocar"). Cartões: ativos · online agora · usaram hoje · senha provisória · nunca entrou (clicar filtra).
+- **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
+  **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
+  `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.
+  **O /admin antigo acabou**: `/admin` e `/admin.html` redirecionam para `/admin/acessos` (o arquivo `admin.html` ficou só de referência).
+- **"Aqui é o / a" sugerido pelo nome** (TI, 20/12/2026, muda a decisão antiga "não adivinha"): `sugerirArtigo` (lista de nomes femininos e
+  masculinos + final do nome: -a → a, -o/-son/-el/-or → o, -ane/-ele/-ely → a; nome completo primeiro, depois o primeiro nome cadastrado: "Bel"
+  = Belizia); sem saber = ❓. **Nada é gravado sem o TI ver**: a lista mostra "o (sugestão)" e o "✔ Conferir o/a" salva todas de uma vez; na
+  pessoa nova e no ✏️ Editar vem pré-escolhido com "sugestão pelo nome: confira". Quem já tem o/a não muda. Conferido com as equipes: só Ideu ❓.
+
 ## Consultar (App de descontos)
 
 - Abas (cada desconto em UMA só; decisão do TI): **Todos** · **Válidos** (no prazo, não
@@ -468,7 +500,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **WhatsApp em 2 mensagens** (texto do TI, 24/11/2026): botão WA = mensagem 1 ("Olá, {cliente}! Aqui é {vendedor},
   da Fox Pneus {loja}. Vi que você fez um orçamento ontem/antes de ontem/no dia X do pneu {medida}… o que faltou para
   fecharmos…"; "Aqui é **o** Gilcimar / **a** Sabrina" pela coluna "Aqui é" do /admin, `perfis.artigo`, SQL `24_artigo_o_a.sql`;
-  sem escolha fica sem artigo: o sistema NÃO adivinha pelo nome); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
+  sem escolha fica sem artigo; desde 20/12/2026 o 🔐 Acessos SUGERE pelo primeiro nome e o TI confere em "✔ Conferir o/a"); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
   XAPURI = Rio Branco, C.AUTO VLH = Vilhena), pisca depois da 1ª. O link do WhatsApp só leva 1 mensagem e
   precisa do clique em enviar (o botão WA é só o símbolo do WhatsApp; links por `api.whatsapp.com/send`, porque o `wa.me` estragava os emojis 📍 👇🏼): envio automático só com a API oficial do WhatsApp Business (paga) ou pelo Kommo.
   **Nunca prometer pneu separado nem horário reservado** (o estoque pode acabar; decisão do TI). Mensagens curtas.
