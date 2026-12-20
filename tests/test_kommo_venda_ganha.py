@@ -59,6 +59,34 @@ def t_escolher():
     assert kv.escolher([c], D(2026, 12, 10))["id"] == 3 and kv.escolher([], D(2026, 12, 10)) is None
 
 
+def t_caminhao_anota():
+    """TI 20/12/2026: venda com pneu de caminhão vai como VENDA GANHA e ganha a anotação "Venda com pneu de caminhão" (uma vez só)."""
+    class K:
+        def __init__(s): s.chamadas = []
+        def pedir(s, metodo, rota, **kw): s.chamadas.append((metodo, rota, kw.get("json")))
+    class Conv:
+        def sem_resposta(s, lead_id): return None
+    orig = kv.buscar_cartoes, kv.conversas
+    kv.buscar_cartoes = lambda k, ids, contatos=False: [lead()]
+    kv.conversas = lambda: Conv()
+    try:
+        base = {"loja_cod": "5", "os": "87630", "nota": "83514", "dia": "2026-12-10", "valor": 3678, "kommo_lead": 26740893}
+        k = K()
+        kv._rodar(k, [dict(base, caminhao=True)], {}, "sim", lambda *a, **kw: None, "teste")
+        notas = [c for c in k.chamadas if c[1] == "/leads/notes"]
+        assert [c[1] for c in k.chamadas] == ["/leads", "/leads/notes"] and notas[0][2][0]["entity_id"] == 26740893
+        assert "Venda com pneu de caminhão" in notas[0][2][0]["params"]["text"] and "83514" in notas[0][2][0]["params"]["text"]
+        k = K()                                                                    # venda normal: sem anotação
+        kv._rodar(k, [dict(base, caminhao=False)], {}, "sim", lambda *a, **kw: None, "teste")
+        assert [c[1] for c in k.chamadas] == ["/leads"]
+        kv.buscar_cartoes = lambda k, ids, contatos=False: [lead(status=kv.GANHA, datas=[D(2026, 12, 10)])]
+        k = K()                                                                    # a data já estava: não anota de novo
+        kv._rodar(k, [dict(base, caminhao=True)], {}, "sim", lambda *a, **kw: None, "teste")
+        assert not [c for c in k.chamadas if c[1] == "/leads/notes"]
+    finally:
+        kv.buscar_cartoes, kv.conversas = orig
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
