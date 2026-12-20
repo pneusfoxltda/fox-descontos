@@ -500,7 +500,32 @@ def test_mesma_venda_juntar():
     assert [(m["id"], m["de"]) for m in mesmas] == [(2, "099")], mesmas
     mud2 = [{"id": i, "status": ll.STATUS_COMPROU, "comprou_em": "2026-12-17", "quem": ll.ROBO_MOVERE} for i in (1, 2)]
     m2, mesmas = ll.juntar_mesma_venda([dict(ab[0], medida="205/55R16"), ab[1]], [], mud2)
-    assert sorted(m["id"] for m in m2) == [1, 2] and mesmas == []
+    assert [m["id"] for m in m2] == [2] and mesmas == [], m2     # a 205/55R16 (outra medida) continua aberta
+
+
+def test_mesma_venda_exemplo_do_ti():
+    """Cotação 1 175/75R14 · 2 265/65R18 · 3 265/65R18 e comprou com a 3: a 3 é a venda, a 2 é a mesma venda, a 1 fica PENDENTE."""
+    T = "55554444"
+    ab = [{"id": 1, "cotacao": "301", "tel_chave": T, "data_cotacao": "2026-12-10", "status": "pendente", "medida": "175/75R14"},
+          {"id": 2, "cotacao": "302", "tel_chave": T, "data_cotacao": "2026-12-12", "status": "pendente", "medida": "265/65R18"},
+          {"id": 3, "cotacao": "303", "tel_chave": T, "data_cotacao": "2026-12-14", "status": "pendente", "medida": "265/65R18"}]
+    mud = [{"id": i, "status": ll.STATUS_COMPROU, "comprou_em": "2026-12-15", "quem": ll.ROBO_MOVERE} for i in (1, 2, 3)]
+    for cv_ in ({"303"}, set()):        # sabendo qual virou a O.S. ou não (a mais nova)
+        m2, mesmas = ll.juntar_mesma_venda(ab, [], mud, cv_)
+        assert [m["id"] for m in m2] == [3], m2
+        assert [(m["id"], m["de"]) for m in mesmas] == [(2, "303")], mesmas
+    # a loja já marcou "Venda ganha" na 3: a 2 junta, a 1 continua pendente (o robô não marca venda nela)
+    vend = [{"cotacao": "303", "tel_chave": T, "status": "venda_ganha", "status_em": "2026-12-15T15:00:00+00:00", "medida": "265/65R18"}]
+    mud1 = [{"id": i, "status": ll.STATUS_COMPROU, "comprou_em": "2026-12-15", "quem": ll.ROBO_MOVERE} for i in (1, 2)]
+    m2, mesmas = ll.juntar_mesma_venda(ab[:2], vend, mud1)
+    assert m2 == [] and [(m["id"], m["de"]) for m in mesmas] == [(2, "303")]
+    # a cotação 1 chega atrasada depois disso: entra PENDENTE (não "comprou")
+    c = {"cotacao": "301", "telefone": "(69) 9 5555-4444", "loja": "MATRIZ", "data": ll.date(2026, 12, 10), "medida": "175/75R14",
+         "cliente": "x", "valor": 1, "operador": ""}
+    tv = ll.mapa_vendidos(vend)
+    vendas = {k: [(ll.date(2026, 12, 15), 100)] for k in cv.chaves_tel(c["telefone"])}
+    novas, motivos = ll.escolher_novas([c], vendas, set(), set(), set(), set(), {k: tv.get(T, []) for k in cv.chaves_tel(c["telefone"])})
+    assert [x["cotacao"] for x in novas] == ["301"] and not novas[0].get("mesma_venda_de") and motivos["comprou"] == 0
 
 
 def test_mesma_venda_cotacao_atrasada_entra_fechada():

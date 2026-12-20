@@ -593,7 +593,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   A lista vem do BI 782403 porque a cotação aberta na API não traz nome/telefone (só ~19%). **Cliente com várias cotações que comprou = 1 venda só**
   (`juntar_mesma_venda`, `venda_da_irma`, `mapa_vendidos` no `ligacoes_lojas.py`): o robô deixa "Venda ganha televendas" só na cotação que virou a
   O.S. (ou a mais nova) e as outras do mesmo telefone **e da MESMA medida** (TI, 20/12/2026: cotou 175/70R14 3 vezes e comprou 175/70R14 → junta;
-  medida diferente ou sem medida = outra necessidade, fica como estava; `mesma_medida`) feitas ATÉ o dia da venda viram "✅ Mesma venda da cotação N" (também quando a LOJA marcou
+  medida diferente = outra necessidade e CONTINUA PENDENTE: o robô não marca "Venda televendas" nela, nem quando chega atrasada,
+  `outra_medida_comprada`; sem medida = como antes; `mesma_medida`. Ex. do TI: 1 175/75R14 · 2 265/65R18 · 3 265/65R18 comprou → 3 venda,
+  2 "✅ Venda realizada no orçamento 3 · O.S. X" (a O.S. quando a loja marcou), 1 pendente) feitas ATÉ o dia da venda viram "✅ Mesma venda da cotação N" (também quando a LOJA marcou
   "Venda ganha"); cotação atrasada desse cliente já entra fechada (`escolher_novas(..., tel_vendidos)`, motivo `mesma_venda`); cotação feita DEPOIS
   da compra é negociação nova e fica aberta. Só o robô marca; travada na tela (`travadoSt`); fora do Dashboard (`ehMesma`) e em `FECHADOS`.
   **Cotação atrasada no dia de hoje** (`marcarDiaLista`/`diaL`/`chegouTxt` no ligacoes.html): o normal é o dia D entrar no D+1 (sábado entra no

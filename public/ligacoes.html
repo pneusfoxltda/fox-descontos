@@ -459,7 +459,7 @@ const STATUS = {
   venda_perdida:    {nome: "Venda perdida"},
   venda_televendas: {nome: "Venda ganha televendas"},
   comprou:          {nome: "Venda ganha televendas"},
-  mesma_venda:      {nome: "Mesma venda de outra cotação"},
+  mesma_venda:      {nome: "Venda realizada em outro orçamento"},
   anotacao:         {nome: "Anotação"},
   nome_cliente:     {nome: "Nome / orçamento corrigido"},
 };
@@ -477,7 +477,11 @@ const ehTv = s => s === "venda_televendas" || s === "comprou";
 // "Mesma venda da cotação N" (SQL 77, TI 20/12/2026): o cliente comprou com outra cotação; só o robô marca e não conta no Dashboard
 const ehMesma = l => l.status === "mesma_venda";
 const travadoSt = s => ehTv(s) || s === "mesma_venda";
-const mesmaTxt = l => "✅ Mesma venda da cotação " + (l.mesma_venda_de || "");
+// "✅ Venda realizada no orçamento N · O.S. X" (a O.S. quando a loja marcou "Venda ganha" na cotação que virou a venda)
+function mesmaTxt(l) {
+  const v = todas.find(x => x.cotacao === l.mesma_venda_de);
+  return "✅ Venda realizada no orçamento " + (l.mesma_venda_de || "") + (v && v.os_venda ? " · O.S. " + v.os_venda : "");
+}
 // Cotação que chegou atrasada (o BI falhou ou demorou, TI 20/12/2026): o normal é a cotação do dia D entrar no dia seguinte
 // (sábado entra no domingo). A que entrou 2 dias ou mais depois aparece no dia em que ENTROU, com "🆕 chegou hoje · cotação de DD/MM".
 // A data da cotação não muda (WhatsApp, Dashboard e o prazo do preço continuam por ela). Ligação não atendida fica no dia da ligação.
@@ -980,7 +984,7 @@ function cartao(l) {
   const st = STATUS[l.status] || STATUS.pendente;
   let linhaStatus;
   if (l.status === "venda_ganha") linhaStatus = `<span class="selo ganha">✅ Venda ganha · O.S. ${esc(l.os_venda || "")}</span> · ${esc(l.status_por || "")}${l.status_em ? " · " + fmtQuando(l.status_em) : ""}`;
-  else if (ehMesma(l)) linhaStatus = `<span class="selo tv">${esc(mesmaTxt(l))}</span> <span style="color:#888">(o cliente comprou com ela: conta 1 venda só)</span>`;
+  else if (ehMesma(l)) linhaStatus = `<span class="selo tv">${esc(mesmaTxt(l))}</span> <span style="color:#888">(mesma medida: conta 1 venda só)</span>`;
   else if (ehTv(l.status)) linhaStatus = `<span class="selo tv">${nomeTv(l) ? "🤖 " + nomeTv(l) : "📞 Venda ganha televendas"}${l.comprou_em ? " · comprou em " + fmtDataLonga(l.comprou_em) : ""}</span> <span style="color:#888">(a loja não registrou a venda)</span>`;
   else if (l.status === "venda_perdida") linhaStatus = `<span class="selo perdida">❌ Venda perdida · ${esc(l.motivo_perda || "")}</span> · ${esc(l.status_por || "")}${l.status_em ? " · " + fmtQuando(l.status_em) : ""}`;
   else if (l.status === "agendou" && l.agendado_para) linhaStatus = `<span class="selo agendou">📅 Agendado para ${fmtDataLonga(l.agendado_para)} (${diaSemana(l.agendado_para)})</span>${atrasado(l) ? '<span class="selo atraso">atrasado, dê o resultado</span>' : ""} · ${esc(ehRobo(l.status_por) ? quemFez(l) : l.status_por || "")}`;

@@ -295,7 +295,8 @@ def escolher_novas(cots: list, vendas: dict, agendados: set, ja_existem: set, te
             novas.append({**c, "mesma_venda_de": irma["cotacao"], "mesma_venda_resp": irma.get("responsavel_id"),
                           "mesma_venda_resp_nome": irma.get("responsavel_nome")})
             continue
-        if c["cotacao"] in cot_vendidas or comprou_desde(c["telefone"], c["data"], vendas):
+        if c["cotacao"] in cot_vendidas or (not outra_medida_comprada(chaves, c["data"], c.get("medida"), tel_vendidos or {})
+                                            and comprou_desde(c["telefone"], c["data"], vendas)):
             motivos["comprou"] += 1
             continue
         if usa_kommo(c) and chaves & agendados:
@@ -352,38 +353,57 @@ def venda_da_irma(chaves, data_cot: date, cotacao: str, tel_vendidos: dict, medi
 
 
 def juntar_mesma_venda(abertas: list, vendidas: list, mudancas: list, cot_vendidas=frozenset()):
-    """Cliente com várias cotações que comprou: conta UMA venda só (TI, 20/12/2026).
-    Só junta cotações da MESMA medida (TI, 20/12/2026); sem medida ou medida diferente, cada uma fica como estava.
-    · Várias cotações abertas do mesmo cliente que o robô achou compradas na mesma compra: fica "Venda ganha televendas"
-      só a cotação que virou a O.S. (cot_vendidas) ou, sem saber, a mais nova; as outras da mesma medida viram "Mesma venda da cotação N".
-    · Cotação aberta de um cliente que já comprou com outra cotação da lista (o robô ou a loja marcou a venda), feita até o
-      dia da venda → "Mesma venda da cotação N". Cotação feita DEPOIS da compra é negociação nova: continua aberta.
-    Devolve (mudancas sem as que viraram mesma venda, [{"id", "de"}])."""
+    """Cliente com várias cotações que comprou: conta UMA venda só, por MEDIDA (TI, 20/12/2026).
+    Ex.: cotação 1 175/75R14 · cotação 2 265/65R18 · cotação 3 265/65R18 e comprou com a 3:
+      a 3 vira a venda, a 2 vira "Mesma venda da cotação 3" e a 1 (outra medida) CONTINUA PENDENTE.
+    · Compra achada pelo robô (pelo telefone): a venda é a cotação que virou a O.S. (cot_vendidas) ou, sem saber, a mais nova;
+      se a venda já estava na lista (a loja marcou ou o robô achou antes), vale aquela.
+    · As outras cotações abertas do mesmo telefone feitas até o dia da venda: mesma medida → "Mesma venda da cotação N";
+      medida diferente → continuam abertas (o robô não marca "Venda televendas"); sem medida → como antes.
+    · Cotação feita DEPOIS da compra é negociação nova: continua aberta.
+    Devolve (mudancas sem as que viraram mesma venda nem as de outra medida, [{"id", "de"}])."""
     por_id = {l["id"]: l for l in abertas}
+    ja = mapa_vendidos(vendidas)
     comp = [m for m in mudancas if m["status"] == STATUS_COMPROU and por_id.get(m["id"], {}).get("tel_chave")]
     grupos = {}
     for m in comp:
         grupos.setdefault((por_id[m["id"]]["tel_chave"], m["comprou_em"]), []).append(m)
-    mesmas, vend = {}, list(vendidas)
+    mesmas, tirar, vend = {}, set(), list(vendidas)
     for (tel, dia), ms in grupos.items():
-        resto = [por_id[m["id"]] for m in ms]
-        while resto:     # um grupo por medida: cada medida comprada fica com 1 venda
-            ganha = max(resto, key=lambda l: (l["cotacao"] in cot_vendidas, l["data_cotacao"], l["cotacao"]))
-            vend.append({"cotacao": ganha["cotacao"], "tel_chave": tel, "comprou_em": dia, "medida": ganha.get("medida"),
-                         "responsavel_id": ganha.get("responsavel_id"), "responsavel_nome": ganha.get("responsavel_nome")})
-            juntas = [l for l in resto if l is not ganha and mesma_medida(l.get("medida"), ganha.get("medida"))]
-            for l in juntas:
-                mesmas[l["id"]] = ganha["cotacao"]
-            resto = [l for l in resto if l is not ganha and l not in juntas]
+        ls = [por_id[m["id"]] for m in ms]
+        d = date.fromisoformat(str(dia)[:10])
+        existentes = [v for v in ja.get(tel, []) if v["dia"] >= d]       # a venda já está na lista
+        ganhas = [l for l in ls if l["cotacao"] in cot_vendidas]
+        if not ganhas and not existentes:
+            ganhas = [max(ls, key=lambda l: (l["data_cotacao"], l["cotacao"]))]
+        refs = [{"cotacao": l["cotacao"], "medida": l.get("medida")} for l in ganhas] + existentes
+        for l in ganhas:
+            vend.append({"cotacao": l["cotacao"], "tel_chave": tel, "comprou_em": dia, "medida": l.get("medida"),
+                         "responsavel_id": l.get("responsavel_id"), "responsavel_nome": l.get("responsavel_nome")})
+        for l in ls:
+            if l in ganhas:
+                continue
+            igual = next((r for r in refs if mesma_medida(l.get("medida"), r.get("medida"))), None)
+            if igual:
+                mesmas[l["id"]] = igual["cotacao"]
+            elif _medidas(l.get("medida")) and any(_medidas(r.get("medida")) for r in refs):
+                tirar.add(l["id"])          # outra medida: o cliente não comprou ESTE pneu, continua aberta
     tv = mapa_vendidos(vend)
-    ja_vendida = {m["id"] for m in comp if m["id"] not in mesmas}
+    em_comp = {m["id"] for m in comp}
     for l in abertas:
-        if l["id"] in mesmas or l["id"] in ja_vendida or not l.get("tel_chave"):
+        if l["id"] in em_comp or not l.get("tel_chave"):
             continue
         irma = venda_da_irma({l["tel_chave"]}, date.fromisoformat(l["data_cotacao"]), l["cotacao"], tv, l.get("medida"))
         if irma:
             mesmas[l["id"]] = irma["cotacao"]
-    return [m for m in mudancas if m["id"] not in mesmas], [{"id": i, "de": d} for i, d in mesmas.items()]
+    return ([m for m in mudancas if m["id"] not in mesmas and m["id"] not in tirar],
+            [{"id": i, "de": d} for i, d in mesmas.items()])
+
+
+def outra_medida_comprada(chaves, data_cot: date, medida, tel_vendidos: dict) -> bool:
+    """O cliente comprou depois desta cotação, mas a venda na lista é de OUTRA medida: esta cotação continua valendo."""
+    vs = [v for k in chaves for v in tel_vendidos.get(k, []) if v["dia"] >= data_cot]
+    return bool(_medidas(medida) and vs and all(_medidas(v.get("medida")) and not mesma_medida(medida, v.get("medida")) for v in vs))
 
 
 def _palavras(nome) -> list:
