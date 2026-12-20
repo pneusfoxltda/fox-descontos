@@ -19,7 +19,6 @@ with httpx.Client(timeout=180) as cli:
     ini, fim = date(2026, 12, 1), date(2026, 12, 19)
     notas, os_ = ta.buscar(cli, tok, ini, fim)
     os_op = ta.operador_das_os(os_, {o["codigo"] for o in OPERADORES})
-    nomes_lojas = {str(l.get("codigo") or l.get("id") or l.get("codigoLoja")): (l.get("nome") or l.get("descricao") or l.get("fantasia")) for l in ma.lojas(cli, tok)} if True else {}
     tot = collections.Counter(); val = collections.Counter(); exemplos = collections.defaultdict(list)
     for x in notas:
         nf = x.get("NF") or x
