@@ -272,6 +272,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   nome da tela; nada de cliente; sem o SQL 78 para sozinho). Online = aviso há menos de 3 min. Sem aviso ainda, mostra o último login
   (`last_sign_in_at`, só muda quando digita a senha). Senha "⚠️ definida por outra pessoa" = nunca entrou e não está obrigada a trocar (use 🔑
   com "pedir para trocar"). Cartões: ativos · online agora · usaram hoje · senha provisória · nunca entrou (clicar filtra).
+- **Salvar pela função** (TI, 20/12/2026: "TypeError: Failed to fetch" ao salvar o Alex e o o/a; o navegador do TI barra o PATCH, igual à
+  Cotação rápida em 11/12): SQL **`79_acessos_salvar.sql`** `admin_salvar_perfil(p_id, p_dados jsonb)` (só admin, pedido POST; muda só nome,
+  apelido, ativo, funcoes, papel_ligacoes, dash_ligacoes, loja, artigo, nome_movere, cod_movere, ferias; recusa função/o-a inválidos; o admin não tira
+  o próprio Admin nem se desativa). `salvarPerfil` no acessos.html usa ela; sem o SQL 79 tenta o update e avisa "falta rodar o SQL 79". O aviso de
+  uso do `tema-comum.js` saiu do `keepalive` (o Chrome recusa keepalive com esse tipo de pedido; o Online ficava 0).
+- **Permissões conferidas** (TI, 20/12/2026, análise de cada opção × regras do banco × tela de cada sistema): Vendedor loja → Ligações só os dele ·
+  Gerente loja → a loja inteira (`loja_que_gerencio`) · Supervisor Ligações = gerente sem loja → `ve_todas_ligacoes` (todas as lojas, metas do
+  Varejo, mercado, preços "todas as lojas"; também metas do Atacado por `edita_metas_atacado`) · Supervisor Truck → `ve_carteira_truck_tudo` ·
+  Supervisor Atacado → `edita_metas_atacado` · Vendedor só Truck → `meu_cod_truck` (Ligações recusa "sem loja", de propósito) · Descontos: admin
+  tudo, comercial/gerente/televendas no App; **o nível "Gerente" do App também abre o painel do Televendas e o Funil** (`NIVEIS_TV`, `ve_funil`).
 - **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
   **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
   `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.
