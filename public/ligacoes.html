@@ -80,7 +80,7 @@ a{color:inherit;}
 .card.st-sem_interesse{border-left-color:#777;}
 .card.st-agendou{border-left-color:#8B5CF6;}
 .card.st-venda_ganha{border-left-color:#22C55E;}
-.card.st-venda_televendas,.card.st-comprou{border-left-color:#14B8A6;}
+.card.st-venda_televendas,.card.st-comprou,.card.st-mesma_venda{border-left-color:#14B8A6;}
 .card.st-venda_perdida{border-left-color:#EF4444;}
 .card.atrasado{background:var(--atr);}
 .c1{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;}
@@ -102,6 +102,9 @@ a{color:inherit;}
 .selo{display:inline-block;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;}
 .selo.ganha{background:#0E2A1F;color:#4ADE80;border:1px solid #22C55E;}
 .selo.tv{background:#06292A;color:#5EEAD4;border:1px solid #14B8A6;}
+.chegou{color:#F59E0B;font-weight:700;font-size:11px;margin-top:2px;line-height:1.3}
+.meta.chegou{font-size:12px}
+body.claro .chegou{color:#B45309}
 .selo.agendou{background:#1F1535;color:#C4B5FD;border:1px solid #8B5CF6;}
 .selo.perdida{background:#2A1010;color:#FCA5A5;border:1px solid #EF4444;}
 .selo.atraso{background:#3A1010;color:#FCA5A5;border:1px solid #EF4444;margin-left:6px;}
@@ -208,7 +211,7 @@ tr.pisca-lig>td{animation:piscaLig 1.2s ease-in-out infinite}
 tr.pisca-lig>td:first-child{box-shadow:inset 4px 0 0 #FF003C}
 @media (prefers-reduced-motion:reduce){tr.pisca-lig>td,.card.pisca-lig{animation:none;background-color:rgba(255,0,60,.30)}}
 .quem.lig-perdida{font-size:11px;font-weight:700;color:var(--ac2,#F59E0B)}
-.c-venda_perdida{background:#3A0F0F;color:#F87171;} .c-venda_televendas,.c-comprou{background:#06292A;color:#5EEAD4;}
+.c-venda_perdida{background:#3A0F0F;color:#F87171;} .c-venda_televendas,.c-comprou,.c-mesma_venda{background:#06292A;color:#5EEAD4;}
 .quem{font-size:10px;color:var(--tx3);margin-top:3px;}
 .cel{background:var(--in);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;color:var(--tx);font-size:12px;outline:none;color-scheme:var(--cs);}
 .cel:focus{border-color:var(--ac);} .cel:disabled{opacity:.6;}
@@ -285,7 +288,7 @@ input.cel.os.falta{border-color:#F59E0B}
 /* Modo claro: selos e botões coloridos em tons claros */
 body.claro .c-pendente{background:#FEF3C7;color:#92400E;} body.claro .c-nao_atende{background:#FEE2E2;color:#B91C1C;} body.claro .c-retornar{background:#DBEAFE;color:#1D4ED8;} body.claro .c-aguardando_wa{background:#DCFCE7;color:#15803D;}
 body.claro .c-sem_interesse{background:#EEEEEE;color:#555;} body.claro .c-agendou{background:#EDE9FE;color:#6D28D9;} body.claro .c-venda_ganha{background:#DCFCE7;color:#15803D;}
-body.claro .c-venda_perdida{background:#FEE2E2;color:#B91C1C;} body.claro .c-venda_televendas,body.claro .c-comprou{background:#CCFBF1;color:#0F766E;}
+body.claro .c-venda_perdida{background:#FEE2E2;color:#B91C1C;} body.claro .c-venda_televendas,body.claro .c-comprou,body.claro .c-mesma_venda{background:#CCFBF1;color:#0F766E;}
 body.claro .mini.lig,body.claro .bt-lig{background:#DCFCE7;color:#15803D;} body.claro .mini.wa,body.claro .bt-wa{background:#DCFCE7;color:#15803D;} body.claro .mini.wa2,body.claro .bt-wa2{background:#DCFCE7;color:#15803D;}
 body.claro .mini.wa.forte,body.claro .bt-wa.forte{background:#16A34A;color:#fff;}
 body.claro .selo.ganha{background:#DCFCE7;color:#15803D;} body.claro .selo.tv{background:#CCFBF1;color:#0F766E;} body.claro .selo.agendou{background:#EDE9FE;color:#6D28D9;}
@@ -456,6 +459,7 @@ const STATUS = {
   venda_perdida:    {nome: "Venda perdida"},
   venda_televendas: {nome: "Venda ganha televendas"},
   comprou:          {nome: "Venda ganha televendas"},
+  mesma_venda:      {nome: "Mesma venda de outra cotação"},
   anotacao:         {nome: "Anotação"},
   nome_cliente:     {nome: "Nome / orçamento corrigido"},
 };
@@ -466,10 +470,31 @@ const ICONE_PIN = '<svg class="ico-pin" viewBox="0 0 24 24" width="13" height="1
 const ICONE_TEL = '<svg class="ico-tel" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
 const ICONE_WA = '<svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
 const MANUAIS = ["pendente", "nao_atende", "retornar", "aguardando_wa", "sem_interesse", "agendou", "venda_ganha", "venda_perdida"];
-const FECHADOS = ["venda_ganha", "venda_perdida", "venda_televendas", "comprou"];
+const FECHADOS = ["venda_ganha", "venda_perdida", "venda_televendas", "comprou", "mesma_venda"];
 const MOTIVOS_PERDA = ["Preço (achou mais barato)", "Comprou na concorrência", "Desistiu da compra", "Não temos a medida/produto",
   "Prazo de entrega", "Condição de pagamento", "Não compareceu ao agendamento", "Já resolveu o problema", "Outro motivo"];
 const ehTv = s => s === "venda_televendas" || s === "comprou";
+// "Mesma venda da cotação N" (SQL 77, TI 20/12/2026): o cliente comprou com outra cotação; só o robô marca e não conta no Dashboard
+const ehMesma = l => l.status === "mesma_venda";
+const travadoSt = s => ehTv(s) || s === "mesma_venda";
+const mesmaTxt = l => "✅ Mesma venda da cotação " + (l.mesma_venda_de || "");
+// Cotação que chegou atrasada (o BI falhou ou demorou, TI 20/12/2026): o normal é a cotação do dia D entrar no dia seguinte
+// (sábado entra no domingo). A que entrou 2 dias ou mais depois aparece no dia em que ENTROU, com "🆕 chegou hoje · cotação de DD/MM".
+// A data da cotação não muda (WhatsApp, Dashboard e o prazo do preço continuam por ela). Ligação não atendida fica no dia da ligação.
+const PRAZO_PRECO = {loja: 3, televendas: 7};
+function marcarDiaLista(l) {
+  l.dia_lista = l.data_cotacao; l.chegou_em = null;
+  if (ehLigacao(l) || !l.criado_em || !l.data_cotacao) return;
+  const entrou = diaPVH(l.criado_em);
+  if ((new Date(entrou + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5 >= 2) { l.dia_lista = entrou; l.chegou_em = entrou; }
+}
+const diaL = l => l.dia_lista || l.data_cotacao;
+function chegouTxt(l) {
+  if (!l.chegou_em) return "";
+  const prazo = PRAZO_PRECO[origemDe(l)], dias = Math.round((new Date(hojeISO() + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5);
+  return `🆕 chegou ${l.chegou_em === hojeISO() ? "hoje" : "em " + fmtData(l.chegou_em)} · cotação de ${fmtData(l.data_cotacao)}` +
+    (prazo && dias > prazo && !FECHADOS.includes(l.status) ? " · preço vencido, cotar de novo" : "");
+}
 const ABAS = [
   ["pendentes", "Pendentes",          "#F39C12", l => l.status === "pendente"],
   ["liguei",    "Já liguei",          "#3498DB", l => ["nao_atende", "retornar", "aguardando_wa", "sem_interesse"].includes(l.status)],
@@ -675,6 +700,8 @@ async function carregar() {
   const COLS = "id,cotacao,cliente,telefone,loja,operador,valor,data_cotacao,status,status_em,status_por,obs,os_venda,comprou_em,criado_em,agendado_para,motivo_perda";
   const ordem = q => q.gte("data_cotacao", desde).order("data_cotacao", {ascending: false}).order("cotacao");
   try {
+    try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle,ligacao_tipo,ligacao_hora,orcamento_informado,mesma_venda_de", ordem); }
+    catch (e77) {   // SQL 77 ainda não rodou
     try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle,ligacao_tipo,ligacao_hora,orcamento_informado", ordem); }
     catch (e42) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem,fora_controle", ordem); }   // SQL 42 ainda não rodou
     catch (eF) { try { todas = await buscarTudo("ligacoes", COLS + ",medida,responsavel_id,responsavel_nome,tentativas,origem", ordem); }   // SQL 40 ainda não rodou
@@ -686,7 +713,9 @@ async function carregar() {
     }
     }
     }
+    }
   } catch (e) { $("lista").innerHTML = '<div class="vazio">Não consegui carregar a lista. Atualize a página.</div>'; return; }
+  todas.forEach(marcarDiaLista);
   porIdTodas = new Map(todas.map(l => [l.id, l]));
   atualizadoEm = Date.now();
   montarNomesCotou();
@@ -840,25 +869,25 @@ async function avisoRobo() {
 
 function escolherDiaInicial() {
   const dias = diasDaLista();
-  const daLoja = todas.filter(l => (!filtro.loja || l.loja === filtro.loja) && dias.includes(l.data_cotacao));
+  const daLoja = todas.filter(l => (!filtro.loja || l.loja === filtro.loja) && dias.includes(diaL(l)));
   const comPend = daLoja.find(l => l.status === "pendente");
-  filtro.data = (comPend || daLoja[0] || {}).data_cotacao || "";
+  filtro.data = diaL(comPend || daLoja[0] || {}) || "";
 }
 
 // Na LISTA ficam só os 5 dias de cotação mais recentes (os mais antigos somem),
 // menos os agendados, que ficam até alguém dar o resultado. O Dashboard usa tudo.
 const DIAS_NA_LISTA = 5;
 function diasDaLista() {
-  return [...new Set(todas.filter(l => !filtro.loja || l.loja === filtro.loja).map(l => l.data_cotacao))]
+  return [...new Set(todas.filter(l => !filtro.loja || l.loja === filtro.loja).map(diaL))]
     .sort().reverse().slice(0, DIAS_NA_LISTA);
 }
 // "Fora do controle" (SQL 40, TI 01/12/2026): sai da lista, mas o trabalho feito continua no Dashboard
-function naLista(l, dias) { return !l.fora_controle && (dias.includes(l.data_cotacao) || l.status === "agendou"); }
+function naLista(l, dias) { return !l.fora_controle && (dias.includes(diaL(l)) || l.status === "agendou"); }
 
 function daLojaEData(ignorarData = false) {
   const dias = diasDaLista();
   return todas.filter(l => (!filtro.loja || l.loja === filtro.loja) && naLista(l, dias) &&
-    (ignorarData || !filtro.data || l.data_cotacao === filtro.data));
+    (ignorarData || !filtro.data || diaL(l) === filtro.data));
 }
 
 // Mesmos filtros da lista (busca, quem cotou, responsável), sem a aba: a lista e os números das abas batem
@@ -895,7 +924,7 @@ function render() {
     return;
   }
   const dias = diasDaLista();
-  const pend = d => daLoja.filter(l => l.data_cotacao === d && l.status === "pendente").length;
+  const pend = d => daLoja.filter(l => diaL(l) === d && l.status === "pendente").length;
   $("datas").innerHTML = dias.length ? [...dias].sort().map(d =>   // em ordem crescente: 19/11, 20/11, 21/11
     `<button class="chip ${d === filtro.data ? "on" : ""}" data-d="${d}"><b>${fmtData(d)}</b> ${diaSemana(d)}<span class="n" title="pendentes">${pend(d)}</span></button>`
   ).join("") + `<button class="chip ${!filtro.data ? "on" : ""}" data-d="">${dias.length > 1 ? "Os " + dias.length + " dias" : "Todos"}<span class="n">${daLoja.filter(l => l.status === "pendente").length}</span></button>`
@@ -951,16 +980,18 @@ function cartao(l) {
   const st = STATUS[l.status] || STATUS.pendente;
   let linhaStatus;
   if (l.status === "venda_ganha") linhaStatus = `<span class="selo ganha">✅ Venda ganha · O.S. ${esc(l.os_venda || "")}</span> · ${esc(l.status_por || "")}${l.status_em ? " · " + fmtQuando(l.status_em) : ""}`;
+  else if (ehMesma(l)) linhaStatus = `<span class="selo tv">${esc(mesmaTxt(l))}</span> <span style="color:#888">(o cliente comprou com ela: conta 1 venda só)</span>`;
   else if (ehTv(l.status)) linhaStatus = `<span class="selo tv">${nomeTv(l) ? "🤖 " + nomeTv(l) : "📞 Venda ganha televendas"}${l.comprou_em ? " · comprou em " + fmtDataLonga(l.comprou_em) : ""}</span> <span style="color:#888">(a loja não registrou a venda)</span>`;
   else if (l.status === "venda_perdida") linhaStatus = `<span class="selo perdida">❌ Venda perdida · ${esc(l.motivo_perda || "")}</span> · ${esc(l.status_por || "")}${l.status_em ? " · " + fmtQuando(l.status_em) : ""}`;
   else if (l.status === "agendou" && l.agendado_para) linhaStatus = `<span class="selo agendou">📅 Agendado para ${fmtDataLonga(l.agendado_para)} (${diaSemana(l.agendado_para)})</span>${atrasado(l) ? '<span class="selo atraso">atrasado, dê o resultado</span>' : ""} · ${esc(ehRobo(l.status_por) ? quemFez(l) : l.status_por || "")}`;
   else if (l.status === "agendou" && ehRobo(l.status_por)) linhaStatus = `<span class="selo agendou">📅 Agendado no Kommo</span>`;
   else linhaStatus = (l.status_em ? `<b>${esc(nomeStatus(l))}</b> · ${esc(ehRobo(l.status_por) ? quemFez(l) : l.status_por || "")} · ${fmtQuando(l.status_em)}` : `<b>${esc(nomeStatus(l))}</b>`);
-  const editavel = podeEditar(l) && !ehTv(l.status);   // o vendedor pode mudar à vontade; só o que o robô marcou fica travado
+  const editavel = podeEditar(l) && !travadoSt(l.status);   // o vendedor pode mudar à vontade; só o que o robô marcou fica travado
   return `<div class="card st-${esc(l.status)} ${atrasado(l) ? "atrasado" : ""}${piscaLig(l) ? " pisca-lig" : ""}" id="c-${l.id}">
     <div class="c1">
       <div><div class="cli">${esc(nomeCli(l) || "Cliente sem nome")}${podeEditar(l) ? `<button class="ed-nome" onclick="editarNome(${l.id})" title="Corrigir o nome do cliente">✏️</button>` : ""}</div>
         <div class="meta">${ehLigacao(l) ? "<b>" + esc(ligacaoTxt(l)) + "</b> · " : l.medida ? "🛞 " + esc(l.medida) + " · " : ""}Cotação ${ehLigacao(l) ? "" : "nº "}${esc(cotacaoTela(l))}${ehLigacao(l) && podeEditar(l) ? `<button class="ed-nome" onclick="editarOrcamento(${l.id})" title="Escrever o nº do orçamento">✏️</button>` : ""} · ${fmtDataLonga(l.data_cotacao)}${l.operador || ehLigacao(l) ? " · Cotou: " + esc(cotou(l)) : ""}${temOrigemLoja() ? " · " + ORIGEM_NOME[origemDe(l)] : ""}${!filtro.loja ? " · " + esc(l.loja) : ""}</div>
+        ${l.chegou_em ? `<div class="meta chegou">${esc(chegouTxt(l))}</div>` : ""}
         ${(ehAdmin || ehGerente) ? `<div class="meta">Responsável: ${celulaResp(l)}</div>` : ""}</div>
       <div class="val">${fmtR(l.valor)}</div>
     </div>
@@ -1022,7 +1053,7 @@ async function historico(id) {
 // ── TABELA, GRAVAÇÃO AUTOMÁTICA, DESFAZER, TENTATIVAS, WHATSAPP ──
 const ehTabela = () => window.innerWidth >= 900;
 const CURTO = {pendente: "Pendente ligação", retornar: "Retornar depois", aguardando_wa: "Aguardando retorno WhatsApp", sem_interesse: "Sem interesse", agendou: "Agendou",
-  venda_ganha: "Venda ganha", venda_perdida: "Venda perdida", venda_televendas: "Venda televendas", comprou: "Venda televendas"};
+  venda_ganha: "Venda ganha", venda_perdida: "Venda perdida", venda_televendas: "Venda televendas", comprou: "Venda televendas", mesma_venda: "Mesma venda"};
 let mapaHist = new Map(), abertos = new Set(), salvoId = null, desfazer = null;
 function montarMapaHist() {
   mapaHist = new Map();
@@ -1280,9 +1311,9 @@ function tabela(lista) {
 }
 function linhaTabela(l) {
   // O vendedor muda o status à vontade (salva sozinho, como numa planilha). Só o que o robô marcou fica travado.
-  const id = l.id, ed = podeEditar(l), fechado = FECHADOS.includes(l.status), travado = ehTv(l.status), dis = (!ed || travado) ? "disabled" : "";
+  const id = l.id, ed = podeEditar(l), fechado = FECHADOS.includes(l.status), travado = travadoSt(l.status), dis = (!ed || travado) ? "disabled" : "";
   const d = dig(l.telefone), wa = linkWa(l), t = tentativas(id), forte = t >= 2 && !fechado;
-  const opcoes = (ehTv(l.status) ? [l.status] : MANUAIS).map(s => `<option value="${s}" ${s === l.status ? "selected" : ""}>${s === "nao_atende" ? "Não atendeu" + (t > 1 ? ` (${t}x)` : "") : (ehTv(s) && nomeTv(l)) || CURTO[s] || (STATUS[s] || {}).nome}</option>`).join("") +
+  const opcoes = (travadoSt(l.status) ? [l.status] : MANUAIS).map(s => `<option value="${s}" ${s === l.status ? "selected" : ""}>${s === "mesma_venda" ? esc(mesmaTxt(l)) : s === "nao_atende" ? "Não atendeu" + (t > 1 ? ` (${t}x)` : "") : (ehTv(s) && nomeTv(l)) || CURTO[s] || (STATUS[s] || {}).nome}</option>`).join("") +
     (l.status === "nao_atende" && t < MAX_TENT ? `<option value="nao_atende_mais">📞 Liguei de novo, não atendeu (${t + 1}ª tentativa)</option>` : "");
   const hs = histDe(id), dias = Math.max(0, Math.round((new Date(hojeISO() + "T12:00:00") - new Date(l.data_cotacao + "T12:00:00")) / 864e5));
   const quem = l.status_em ? `<div class="quem">${esc(quemFez(l))} · ${fmtQuando(l.status_em)}</div>` : "";
@@ -1294,12 +1325,12 @@ function linhaTabela(l) {
     ${temOrigemLoja() ? `<td class="origem o-${origemDe(l)}">${ORIGEM_NOME[origemDe(l)]}</td>` : ""}
     <td>${celulaResp(l)}</td>
     <td class="r">${fmtR(l.valor)}</td>
-    <td title="${fmtDataLonga(l.data_cotacao)}">${fmtDataCurta(l.data_cotacao)}<div class="quem">${dias ? "há " + dias + " dia" + (dias > 1 ? "s" : "") : "hoje"}</div></td>
+    <td title="${fmtDataLonga(l.data_cotacao)}">${fmtDataCurta(l.data_cotacao)}<div class="quem">${dias ? "há " + dias + " dia" + (dias > 1 ? "s" : "") : "hoje"}</div>${l.chegou_em ? `<div class="chegou" title="${esc(chegouTxt(l))}">${esc(chegouTxt(l))}</div>` : ""}</td>
     <td><select id="tst-${id}" class="stsel c-${esc(l.status)}" ${dis} onchange="mudouStatus(${id}, this.value)">${opcoes}</select>${quem}</td>
     <td>${travado || !ed ? `<span class="txt-fixo">${esc(l.os_venda || "")}</span>` : `<input id="tos-${id}" class="cel os ${l.status === "venda_ganha" && l.os_venda ? "ok" : osEsperando.has(id) ? "falta" : ""}" value="${esc(osEsperando.get(id) || (l.status === "venda_ganha" ? l.os_venda || "" : ""))}" placeholder="Nº O.S." maxlength="30" onchange="mudouOS(${id}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`}</td>
     <td>${travado || !ed ? `<span class="txt-fixo">${l.agendado_para ? fmtDataLonga(l.agendado_para) : ""}</span>` : `<input id="tdt-${id}" type="date" class="cel dt ${l.status === "agendou" && l.agendado_para ? (atrasado(l) ? "atr" : "ok") : ""}" value="${l.status === "agendou" ? l.agendado_para || "" : ""}" onchange="mudouData(${id}, this.value)" title="${atrasado(l) ? "Agendamento atrasado: dê o resultado" : "Data do agendamento"}">${atrasado(l) ? '<div class="quem" style="color:#F87171">⚠️ atrasado</div>' : ""}`}</td>
     <td>${travado || !ed ? `<span class="txt-fixo">${esc(l.motivo_perda || "")}</span>` : `<select id="tmp-${id}" class="cel mt${l.status === "venda_perdida" && l.motivo_perda ? " ok" : ""}" onchange="mudouMotivo(${id}, this.value)" title="Motivo da venda perdida"><option value="">Escolher motivo…</option>${MOTIVOS_PERDA.map(m => `<option ${l.status === "venda_perdida" && m === l.motivo_perda ? "selected" : ""}>${m}</option>`).join("")}</select>`}</td>
-    <td>${!ed || ehTv(l.status) ? `<span class="txt-fixo">${esc(l.obs || (ehTv(l.status) && l.comprou_em ? "comprou em " + fmtDataLonga(l.comprou_em) + " (robô)" : ""))}</span>` : `<input id="tan-${id}" class="cel an" value="${esc(l.obs || "")}" placeholder="Anotação" maxlength="300" onchange="mudouAnotacao(${id}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`}${salvoId === id ? '<span class="salvo">✓ salvo</span>' : ""}</td>
+    <td>${!ed || travadoSt(l.status) ? `<span class="txt-fixo">${esc(l.obs || (ehMesma(l) ? "o cliente comprou com a cotação " + (l.mesma_venda_de || "") + " (robô)" : "") || (ehTv(l.status) && l.comprou_em ? "comprou em " + fmtDataLonga(l.comprou_em) + " (robô)" : ""))}</span>` : `<input id="tan-${id}" class="cel an" value="${esc(l.obs || "")}" placeholder="Anotação" maxlength="300" onchange="mudouAnotacao(${id}, this.value)" onkeydown="if(event.key==='Enter')this.blur()">`}${salvoId === id ? '<span class="salvo">✓ salvo</span>' : ""}</td>
     ${veHistorico() ? `<td><button class="hbt ${abertos.has(id) ? "on" : ""}" onclick="abrirHist(${id})" title="Ver histórico">🕘 ${hs.length}</button></td>` : ""}
     ${!filtro.loja ? `<td>${esc(l.loja)}</td>` : ""}
   </tr>`;
@@ -1374,7 +1405,7 @@ async function renderDash() {
     $("dash-origem").onchange = e => { filtro.origem = e.target.value; renderDash(); };
   }
   const fim = fimPeriodo();
-  const L0 = todas.filter(l => l.data_cotacao >= ini && l.data_cotacao <= fim && (!filtro.loja || l.loja === filtro.loja));
+  const L0 = todas.filter(l => !ehMesma(l) && l.data_cotacao >= ini && l.data_cotacao <= fim && (!filtro.loja || l.loja === filtro.loja));
   const L = L0.filter(daOrigem);
   const porId = new Map(L.map(l => [l.id, l]));
   const H = historicoTodo.filter(h => porId.has(h.ligacao_id) && !ehSistema(h));   // só o trabalho de pessoas com o cliente
@@ -1543,7 +1574,7 @@ function previsao(baseLoja, abertos) {
 function visaoLoja({L, H, tocados, primeiro, rank, fmtHoras, barra, corP, soma}) {
   const loja = filtro.loja || (perfil && perfil.loja) || "";
   const hoje = hojeISO(), agora = horaPVH();
-  const baseLoja = todas.filter(l => (!loja || l.loja === loja) && !l.fora_controle && daOrigem(l));
+  const baseLoja = todas.filter(l => (!loja || l.loja === loja) && !l.fora_controle && !ehMesma(l) && daOrigem(l));
   // Placar do dia: clientes que ENTRARAM hoje na lista
   const doDia = baseLoja.filter(l => diaPVH(l.criado_em) === hoje);
   const cHoje = contas(doDia, new Set((historicoTodo || []).filter(h => !ehSistema(h)).map(h => h.ligacao_id)), primeiro);
@@ -1615,7 +1646,7 @@ function visaoRede({L, H, tocados, primeiro, linhasLoja, rank, fmtHoras}) {
   const de7 = new Date(Date.now() - 4 * 36e5 - 6 * 864e5).toISOString().slice(0, 10), de14 = new Date(Date.now() - 4 * 36e5 - 13 * 864e5).toISOString().slice(0, 10);
   const Hall = (historicoTodo || []).filter(h => !ehSistema(h)), tocAll = new Set(Hall.map(h => h.ligacao_id));
   const prim = new Map(); Hall.forEach(h => { if (!prim.has(h.ligacao_id)) prim.set(h.ligacao_id, h.quando); });
-  const base = todas.filter(l => !l.fora_controle && daOrigem(l) && l.data_cotacao >= DASH_DESDE);
+  const base = todas.filter(l => !l.fora_controle && !ehMesma(l) && daOrigem(l) && l.data_cotacao >= DASH_DESDE);
   const linhas = lojas.map(loja => {
     const arr = L.filter(l => l.loja === loja), c = contas(arr, tocados, primeiro), nota = notaDe(c);
     const bl = base.filter(l => l.loja === loja);

@@ -587,6 +587,18 @@ vendas para o televendas; `apps-script/` tem o do painel).
   servem para "atendida depois". Cada telefonia é decidida sozinha (`escolher` por fonte). Tronco interno `DIRECTCALL_XAPURI` → loja XAPURI.
   Sem os segredos, Rio Branco fica de fora sem erro. **Desde 09/12/2026 pela API oficial** (o TI contratou o recurso "ligações perdidas" na Directcall, R$ 19,90): `/extrato/list` tipoFiltro=3 (não atendidas) e 2 (atendidas), `buscar_extrato_dc` (data_inicio na hora de Brasília, −2 h); se a API falhar, o robô usa o relatório do HELPER de reserva e o registro mostra "Rio Branco: N dia(s) pela API oficial, N pelo relatório do painel". Teste sem gravar: diag-api-varejo.yml parte **24**. 1º teste (02 a 04/12): 9/15/14
   recebidas não atendidas → 3/5/3 entram. Hora: o painel mostra Brasília; o robô tira 2 h (`DC_FUSO`, hora de Rio Branco, TI 05/12/2026) e pede o dia de Rio Branco (02:00 a 01:59 de Brasília). Falta Parintins/Manaus.
+- **Mesma venda + cotação atrasada** (TI, 20/12/2026; SQL **`77_ligacoes_mesma_venda.sql`**: status `mesma_venda` + coluna `mesma_venda_de`):
+  as lojas achavam pendências "voltando" em dias já zerados (14/12, 15/12). Diagnóstico (08–18/12): 128 de 1.509 cotações da loja entraram 2+ dias
+  depois; 104 do BI parado em 09–10/12, 16 do MESMO cliente (a cotação irmã só entrava depois que a outra virava venda) e 8 atrasos pequenos do BI.
+  A lista vem do BI 782403 porque a cotação aberta na API não traz nome/telefone (só ~19%). **Cliente com várias cotações que comprou = 1 venda só**
+  (`juntar_mesma_venda`, `venda_da_irma`, `mapa_vendidos` no `ligacoes_lojas.py`): o robô deixa "Venda ganha televendas" só na cotação que virou a
+  O.S. (ou a mais nova) e as outras do mesmo telefone feitas ATÉ o dia da venda viram "✅ Mesma venda da cotação N" (também quando a LOJA marcou
+  "Venda ganha"); cotação atrasada desse cliente já entra fechada (`escolher_novas(..., tel_vendidos)`, motivo `mesma_venda`); cotação feita DEPOIS
+  da compra é negociação nova e fica aberta. Só o robô marca; travada na tela (`travadoSt`); fora do Dashboard (`ehMesma`) e em `FECHADOS`.
+  **Cotação atrasada no dia de hoje** (`marcarDiaLista`/`diaL`/`chegouTxt` no ligacoes.html): o normal é o dia D entrar no D+1 (sábado entra no
+  domingo, normal); a que entrou 2+ dias depois aparece no chip do dia em que ENTROU com "🆕 chegou hoje · cotação de DD/MM" (+ "preço vencido,
+  cotar de novo" se passou do prazo: loja 3 dias, televendas 7). A data da cotação não muda (WhatsApp, Dashboard). Ligação não atendida fica no dia
+  da ligação. Sem o SQL 77 o robô segue como antes. Testes: `test_mesma_venda_*` em `tests/test_ligacoes_lojas.py`.
 - **Agendamento do Kommo só vale para o televendas** (TI, 11/12/2026; `usa_kommo` no `ligacoes_lojas.py`): cotação da loja e ligação não
   atendida NÃO saem da lista nem viram "Agendou" pelo Kommo (nem a data da visita); só o "Agendou" que o próprio vendedor marcar. As que o robô
   do Kommo já tinha marcado voltam para Pendente (passo 1a, `status_por` "Robô (Kommo)" → "Robô (Sistema)", histórico; 7 em 11/12/2026).

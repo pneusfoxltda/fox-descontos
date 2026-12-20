@@ -49,7 +49,7 @@ def test_escolher_novas_regras():
     agendados = {cv.chave_tel("69 98888-0003")}
     novas, motivos = ll.escolher_novas(ll.cotacoes(ler(COT)), vendas, agendados, set(), set())
     assert [c["cotacao"] for c in novas] == ["5001", "5006"]
-    assert motivos == {"comprou": 1, "agendou": 1, "repetido": 1, "ja_importada": 0, "loja_ignorada": 1}
+    assert motivos == {"comprou": 1, "agendou": 1, "repetido": 1, "ja_importada": 0, "loja_ignorada": 1, "mesma_venda": 0}
     # já importada e telefone que já está aberto na lista
     novas2, m2 = ll.escolher_novas(ll.cotacoes(ler(COT)), vendas, agendados, {"5001"}, {cv.chave_tel("69 98888-0006")})
     assert [c["cotacao"] for c in novas2] == ["5004"] and m2["ja_importada"] == 1
@@ -90,7 +90,7 @@ def test_dias_para_importar():
 
 
 def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultima="2026-11-19", ja_na_lista=(),
-                    sql31=False, cot_loja="", perfis=(), ja_loja=(), kommo_loja=()):
+                    sql31=False, cot_loja="", perfis=(), ja_loja=(), kommo_loja=(), sql77=False, vendidas=()):
     reg = {"post_ligacoes": [], "patch": [], "hist": [], "rodadas": [], "logs": [], "divisao": 0, "nomes": [], "cot_execs": 0}
 
     def responder(req: httpx.Request):
@@ -103,6 +103,10 @@ def _rodar_com_rede(dias_no_analytics, dry=False, hora=9, sem_sql15=False, ultim
                 return httpx.Response(404, json={}) if sem_sql15 else httpx.Response(200, json=2)
             if "/ligacoes_nomes_movere" in u:
                 reg["nomes"] += json.loads(req.content); return httpx.Response(201)
+            if "select=mesma_venda_de&limit=1" in u:
+                return httpx.Response(200, json=[]) if sql77 else httpx.Response(400, json={})
+            if "status=in.(venda_ganha" in u:
+                return httpx.Response(200, json=list(vendidas))
             if "select=origem&limit=1" in u:
                 return httpx.Response(200, json=[]) if sql31 else httpx.Response(400, json={})
             if "/perfis?" in u:
@@ -468,6 +472,60 @@ def test_tenta_de_novo_quando_o_servidor_cai():
         assert ll.rodar() == 1 and len(n) == 1 and reg == [False]
     finally:
         ll.main, ll.registrar_rodada, ll.ESPERA_QUEDA = orig
+
+
+def test_mesma_venda_juntar():
+    """Cliente com 3 cotações que comprou: 1 venda só, as outras "Mesma venda da cotação N"; a feita depois da compra fica aberta."""
+    T = "12345678"
+    ab = [{"id": 1, "cotacao": "100", "tel_chave": T, "data_cotacao": "2026-12-10", "status": "pendente"},
+          {"id": 2, "cotacao": "101", "tel_chave": T, "data_cotacao": "2026-12-13", "status": "nao_atende"},
+          {"id": 3, "cotacao": "102", "tel_chave": T, "data_cotacao": "2026-12-17", "status": "pendente"},
+          {"id": 4, "cotacao": "103", "tel_chave": T, "data_cotacao": "2026-12-20", "status": "pendente"},
+          {"id": 9, "cotacao": "900", "tel_chave": "99990000", "data_cotacao": "2026-12-10", "status": "pendente"}]
+    # o robô achou a compra (17/12) nas cotações 1, 2 e 3: fica só a que virou a O.S.
+    mud = [{"id": i, "status": ll.STATUS_COMPROU, "comprou_em": "2026-12-17", "quem": ll.ROBO_MOVERE} for i in (1, 2, 3)]
+    m2, mesmas = ll.juntar_mesma_venda(ab, [], mud, {"101"})
+    assert [m["id"] for m in m2] == [2], m2
+    assert sorted((m["id"], m["de"]) for m in mesmas) == [(1, "101"), (3, "101")], mesmas
+    # sem saber qual virou a O.S.: fica a mais nova até a venda
+    m2, mesmas = ll.juntar_mesma_venda(ab, [], mud)
+    assert [m["id"] for m in m2] == [3] and sorted(m["id"] for m in mesmas) == [1, 2]
+    # a loja marcou "Venda ganha" em outra cotação (16/12): as abertas até 16/12 saem; a de 17/12 e a de 20/12 ficam
+    vend = [{"cotacao": "099", "tel_chave": T, "status": "venda_ganha", "status_em": "2026-12-16T15:00:00+00:00"}]
+    m2, mesmas = ll.juntar_mesma_venda(ab, vend, [])
+    assert sorted((m["id"], m["de"]) for m in mesmas) == [(1, "099"), (2, "099")] and m2 == []
+
+
+def test_mesma_venda_cotacao_atrasada_entra_fechada():
+    """Cotação que chegou atrasada de um cliente que já comprou com outra cotação da lista: entra já fechada."""
+    cots = ll.cotacoes(ler(COT))
+    c = cots[0]
+    chave = cv.chave_tel(c["telefone"])
+    vend = ll.mapa_vendidos([{"cotacao": "777", "tel_chave": chave, "status": "venda_televendas", "comprou_em": c["data"].isoformat(),
+                              "responsavel_id": "u1", "responsavel_nome": "Ana"}])
+    novas, motivos = ll.escolher_novas(cots, {}, set(), set(), set(), set(), vend)
+    n = [x for x in novas if x["cotacao"] == c["cotacao"]][0]
+    assert n["mesma_venda_de"] == "777" and n["mesma_venda_resp"] == "u1" and motivos["mesma_venda"] >= 1
+    # venda ANTES da cotação: é negociação nova, entra normal
+    vend2 = ll.mapa_vendidos([{"cotacao": "777", "tel_chave": chave, "status": "venda_televendas",
+                               "comprou_em": (c["data"] - ll.timedelta(days=1)).isoformat()}])
+    novas, motivos = ll.escolher_novas(cots, {}, set(), set(), set(), set(), vend2)
+    assert not [x for x in novas if x.get("mesma_venda_de")]
+
+
+
+def test_mesma_venda_no_fluxo():
+    """Com o SQL 77: a cotação aberta de um cliente que comprou com outra cotação da lista sai como "Mesma venda"."""
+    codigo, reg = _rodar_com_rede({"2026-11-19", "2026-11-20"}, sql77=True,
+                                  vendidas=[{"cotacao": "4000", "tel_chave": "33330010", "status": "venda_ganha",
+                                             "status_em": "2026-11-20T15:00:00+00:00"}])
+    assert codigo == 0
+    mv = [b for (u, b) in reg["patch"] if b.get("status") == "mesma_venda"]
+    assert mv and mv[0]["mesma_venda_de"] == "4000", reg["patch"]
+    assert any(h.get("status") == "mesma_venda" for h in reg["hist"])
+    # sem o SQL 77 nada muda
+    codigo, reg = _rodar_com_rede({"2026-11-19", "2026-11-20"})
+    assert codigo == 0 and not [b for (u, b) in reg["patch"] if b.get("status") == "mesma_venda"]
 
 
 if __name__ == "__main__":
