@@ -286,6 +286,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Varejo, mercado, preços "todas as lojas"; também metas do Atacado por `edita_metas_atacado`) · Supervisor Truck → `ve_carteira_truck_tudo` ·
   Supervisor Atacado → `edita_metas_atacado` · Vendedor só Truck → `meu_cod_truck` (Ligações recusa "sem loja", de propósito) · Descontos: admin
   tudo, comercial/gerente/televendas no App; **o nível "Gerente" do App também abre o painel do Televendas e o Funil** (`NIVEIS_TV`, `ve_funil`).
+- **App de descontos · permissões uma a uma** (TI, 20/12/2026: "gerente que só consulta e libera × gerente que cadastra"; SQL
+  **`80_descontos_permissoes.sql`**, rodar DEPOIS de publicar): no Acessos, **📝 Cadastrar** (`desc_cadastrar`, aba Cadastrar completa e a página
+  Cadastrar desconto) · **🔎 Consultar** (`desc_consultar`, aba Consultar **só ver**, sem editar) · **✅ Liberar** (`desc_liberar`: liberar, editar e
+  marcar perdida; marca o Consultar junto) · **📊 Dashboard** (`gerente`) · **📞 Cadastro do televendas** (`televendas`) · **🛡️ Admin**. O antigo
+  **Comercial** = as três (o SQL 80 converte quem tinha; `comercial` continua valendo). No App, `papelLegado` (src/supabase.js) vira os papéis das telas
+  (`cadastrar_full`, `consultar`, `liberar`); `podeMexer` (liberar ou Comercial) mostra os botões Liberar/Editar e trava `doLiberar`/`doSaveEdit`/`doPerdida`.
+  **O banco obedece** (regras da tabela `descontos`): ver = qualquer uma das permissões; cadastrar = Cadastrar/Televendas/Comercial; alterar = só
+  Liberar/Comercial. Testado no Postgres local (só consulta não altera nem cadastra; consulta+libera não cadastra; só cadastra não libera).
 - **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
   **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
   `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.

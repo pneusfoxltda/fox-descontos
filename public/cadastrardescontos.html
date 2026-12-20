@@ -246,7 +246,7 @@ const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const sbAuth = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxnet-auth", persistSession: true, autoRefreshToken: true } });
 let TOKEN = null;
 sbAuth.auth.onAuthStateChange((_e, sessao) => { TOKEN = sessao ? sessao.access_token : null; });
-const NIVEIS_CAD = ["admin", "comercial", "televendas"];   // quem pode cadastrar desconto
+const NIVEIS_CAD = ["admin", "comercial", "televendas", "desc_cadastrar"];   // quem pode cadastrar desconto (desc_cadastrar: TI, 20/12/2026)
 
 const H = () => ({"apikey": SUPA_KEY, "Authorization": "Bearer " + (TOKEN || SUPA_KEY)});
 const HJ = () => ({...H(), "Content-Type": "application/json", "Prefer": "return=minimal"});

@@ -229,12 +229,14 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
     </fieldset>
 
     <fieldset>
-      <legend>🏷️ APP DE DESCONTOS · NÍVEL</legend>
+      <legend>🏷️ APP DE DESCONTOS · O QUE A PESSOA PODE FAZER</legend>
       <div class="ops" id="ed-niveis">
-        <label class="op"><input type="checkbox" value="admin"> <span>🛡️ Admin<small>tudo (só o TI)</small></span></label>
-        <label class="op"><input type="checkbox" value="comercial"> <span>🤝 Comercial<small>cadastrar, consultar e liberar</small></span></label>
-        <label class="op"><input type="checkbox" value="gerente"> <span>📊 Gerente<small>relatórios (Dashboard)</small></span></label>
-        <label class="op"><input type="checkbox" value="televendas"> <span>📞 Televendas<small>cadastrar pedidos de desconto</small></span></label>
+        <label class="op"><input type="checkbox" value="desc_cadastrar"> <span>📝 Cadastrar desconto<small>aba Cadastrar (formulário completo)</small></span></label>
+        <label class="op"><input type="checkbox" value="desc_consultar"> <span>🔎 Consultar descontos<small>só ver os descontos já feitos</small></span></label>
+        <label class="op"><input type="checkbox" value="desc_liberar"> <span>✅ Liberar desconto<small>liberar, editar e marcar perdida (já inclui consultar)</small></span></label>
+        <label class="op"><input type="checkbox" value="gerente"> <span>📊 Dashboard<small>relatórios do App e painel do Televendas</small></span></label>
+        <label class="op"><input type="checkbox" value="televendas"> <span>📞 Cadastro do televendas<small>pedido de desconto do televendas</small></span></label>
+        <label class="op"><input type="checkbox" value="admin"> <span>🛡️ Admin<small>tudo, em todos os sistemas (só o TI)</small></span></label>
       </div>
     </fieldset>
 
@@ -317,9 +319,11 @@ const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxn
 const avulso = () => supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "foxnet-avulso" } });
 
 const LOJAS = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "PARINTINS", "XAPURI"];
-const NIVEIS = {admin: "🛡️ Admin", comercial: "🤝 Comercial", gerente: "📊 Gerente", televendas: "📞 Televendas"};
+// App de descontos (TI, 20/12/2026): permissões uma a uma. "comercial" (o nível antigo) = cadastrar + consultar + liberar
+const NIVEIS = {admin: "🛡️ Admin", comercial: "📝🔎✅ Cadastrar, consultar e liberar", desc_cadastrar: "📝 Cadastrar", desc_consultar: "🔎 Consultar",
+  desc_liberar: "✅ Liberar", gerente: "📊 Dashboard", televendas: "📞 Cadastro do televendas"};
 const SUPS = {lig: "📞 Ligações e Varejo", truck: "🚛 Carteira Truck", atac: "📦 Atacado"};
-const FIXAS = ["admin", "comercial", "gerente", "televendas", "gerente_truck", "gerente_atacado"];
+const FIXAS = ["admin", "comercial", "desc_cadastrar", "desc_consultar", "desc_liberar", "gerente", "televendas", "gerente_truck", "gerente_atacado"];
 const ONLINE_MIN = 3;   // aviso há menos de 3 min = online
 
 const $ = id => document.getElementById(id);
@@ -411,7 +415,7 @@ function textoFuncao(p) {
 }
 function sistemasDe(p) {
   const c = [];
-  const nv = (p.funcoes || []).filter(f => NIVEIS[f]);
+  const nv = (p.funcoes || []).filter(f => NIVEIS[f] && !(temF(p, "comercial") && /^desc_/.test(f)));
   if (nv.length) c.push(`<span class="chip" title="App de descontos">🏷️ Descontos · ${nv.map(f => NIVEIS[f].split(" ").slice(1).join(" ")).join(", ")}</span>`);
   if (p.papel_ligacoes || p.dash_ligacoes || p.loja) c.push(`<span class="chip">📞 Ligações das lojas</span>`);
   if (p.cod_movere) { const v = TRUCK.find(x => x.cod === p.cod_movere); c.push(`<span class="chip">🚛 Truck · vendedor ${esc(p.cod_movere)}${v ? "" : " (?)"}</span>`); }
@@ -592,7 +596,8 @@ function abrirEd(p) {
   // Pessoa com loja E supervisor ao mesmo tempo (raro): avisa que salvar deixa só a função escolhida
   const dupla = p && (f === "vendedor" || f === "gerente") && (s.truck || s.atac);
   $("ed-aviso-fn").innerHTML = dupla ? `<div class="aviso">Esta pessoa hoje é ${f === "gerente" ? "gerente" : "vendedor"} da loja E supervisor (${[s.truck && "Truck", s.atac && "Atacado"].filter(Boolean).join(", ")}). Ao salvar, fica só a função marcada acima.</div>` : "";
-  document.querySelectorAll("#ed-niveis input").forEach(c => c.checked = !!(p && temF(p, c.value)));
+  const comercial = p && temF(p, "comercial");   // nível antigo = as três permissões
+  document.querySelectorAll("#ed-niveis input").forEach(c => c.checked = !!(p && (temF(p, c.value) || (comercial && /^desc_/.test(c.value)))));
   $("fs-truck").style.display = TEM.truck ? "" : "none";
   $("ed-truck").innerHTML = '<option value="">Não é vendedor do Truck</option>' + TRUCK.map(v => `<option value="${esc(v.cod)}" ${p && p.cod_movere === v.cod ? "selected" : ""}>${esc(v.cod)} · ${esc(v.nome)}${v.ativo === false ? " (inativo)" : ""}</option>`).join("")
     + (p && p.cod_movere && !TRUCK.some(v => v.cod === p.cod_movere) ? `<option value="${esc(p.cod_movere)}" selected>${esc(p.cod_movere)} (código fora da lista)</option>` : "");
@@ -620,12 +625,17 @@ $("ed-cancelar").onclick = fecharEd;
 $("m-ed").addEventListener("click", e => { if (e.target.id === "m-ed") fecharEd(); });
 $("ed-senha").onclick = () => { const id = ED && ED.id; fecharEd(); if (id) abrirSenha(id); };
 $("btn-nova").onclick = () => abrirEd(null);
+$("ed-niveis").addEventListener("change", e => {
+  if (e.target.value === "desc_liberar" && e.target.checked) document.querySelector('#ed-niveis input[value="desc_consultar"]').checked = true;
+  if (e.target.value === "desc_consultar" && !e.target.checked) document.querySelector('#ed-niveis input[value="desc_liberar"]').checked = false;
+});
 
 // Campos do perfil a partir do formulário (as MESMAS colunas que as Ligações, o Truck e o App já usam)
 function camposDoForm(p) {
   const f = fnEscolhida(), soTruck = f === "vendedor" && $("ed-loja").value === "__truck", loja = soTruck ? null : ($("ed-loja").value || null);
   const sup = {lig: f === "supervisor" && $("sup-lig").checked, truck: f === "supervisor" && $("sup-truck").checked, atac: f === "supervisor" && $("sup-atac").checked};
   const niveis = [...document.querySelectorAll("#ed-niveis input:checked")].map(c => c.value);
+  if (niveis.includes("desc_liberar") && !niveis.includes("desc_consultar")) niveis.push("desc_consultar");   // liberar = também consulta
   const outras = ((p && p.funcoes) || []).filter(x => !FIXAS.includes(x));
   const c = {
     nome: $("ed-nome").value.trim(), apelido: $("ed-apelido").value.trim() || primeiroNome($("ed-nome").value), ativo: $("ed-ativo").checked,
