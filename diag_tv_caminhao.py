@@ -1,52 +1,36 @@
-"""Diagnóstico (só leitura): vendas do televendas pela API (O.S. com operador) que o BI não tem. Produtos, loja e tipo de preço.
-Sem nome nem telefone de cliente."""
+"""Diagnóstico (só leitura): itens de pneu de caminhão / nome estranho (regra do Varejo) nas vendas do televendas pela API
+e o que a conferência com o BI diz dessas notas. Sem nome nem telefone de cliente."""
 import os, collections, httpx
 from datetime import date
-import movere_api as ma, televendas_api as ta, varejo_filtros as vf
+import movere_api as ma, televendas_api as ta, varejo_filtros as vf, resultados_varejo as rv
 from televendas_config import OPERADORES
 SU = "https://dxwkiaxpygibzmwzvcuz.supabase.co"; k = os.environ["SUPABASE_SERVICE_KEY"]; h = {"apikey": k, "Authorization": f"Bearer {k}"}
 with httpx.Client(timeout=180) as cli:
-    rows = cli.get(f"{SU}/rest/v1/conferencia_bi", params={"select": "grupo,ate,api,bi,motivos", "sistema": "eq.televendas", "mes": "eq.2026-12-01"}, headers=h).json()
-    fora_bi = {}
+    rows = cli.get(f"{SU}/rest/v1/conferencia_bi", params={"select": "grupo,motivos", "sistema": "eq.televendas", "mes": "eq.2026-12-01"}, headers=h).json()
+    mot = collections.defaultdict(list)
     for r in rows:
-        print("GRUPO", r["grupo"], "até", r["ate"], "API", r["api"], "BI", r["bi"])
         for m in r["motivos"]:
-            if "não foi para o BI" in m.get("motivo", ""):
-                for n in str(m.get("nota") or "").split(", "):
-                    fora_bi[n] = (r["grupo"], m.get("dia"), m.get("valor") or m.get("api"))
-    print("NOTAS 'não foi para o BI':", len(fora_bi))
+            for n in str(m.get("nota") or "").split(", "):
+                if n: mot[n].append(f"{m.get('motivo')} (API {m.get('api')} BI {m.get('bi')} dif {m.get('diferenca')})")
+    print("MOTIVOS 'não foi para o BI':")
+    for n, ms in mot.items():
+        if any("não foi para o BI" in x for x in ms): print("   nota", n, ms)
     tok = ma.login(cli)
-    ini, fim = date(2026, 12, 1), date(2026, 12, 19)
-    notas, os_ = ta.buscar(cli, tok, ini, fim)
+    cad = rv.cadastro_carro(cli, tok)
+    print("cadastro de carro:", len(cad))
+    notas, os_ = ta.buscar(cli, tok, date(2026, 12, 1), date(2026, 12, 19))
     os_op = ta.operador_das_os(os_, {o["codigo"] for o in OPERADORES})
-    tot = collections.Counter(); val = collections.Counter(); exemplos = collections.defaultdict(list)
+    n_fora, v_fora = 0, 0.0
     for x in notas:
-        nf = x.get("NF") or x
-        cm = nf.get("Comercial") or {}
-        op = os_op.get(ta.chave_os(x.get("_loja"), cm.get("idorcamento")))
-        if not op or ma.tipo_nota(nf) != "venda":
+        nf = x.get("NF") or x; cm = nf.get("Comercial") or {}
+        if not os_op.get(ta.chave_os(x.get("_loja"), cm.get("idorcamento"))) or ma.tipo_nota(nf) != "venda":
             continue
         nota = str(nf.get("idnotafiscal") or nf.get("numeronota") or "")
         prods = nf.get("Produtos") or []
-        cam = [p for p in prods if vf.eh_caminhao(p.get("descricao"))]
-        loja = str(x.get("_loja"))
-        fora_loja = loja not in vf.LOJAS_VAREJO
-        tp = str(cm.get("tipopreco") or "")
-        chave = ("caminhão" if cam else "") + (" loja fora do varejo" if fora_loja else "") + ("" if tp in ("1", "11") else f" tipo {tp}")
-        chave = chave.strip() or "normal"
-        v = float(nf.get("valortotalnota") or 0)
-        nobi = nota in fora_bi
-        tot[(chave, nobi)] += 1; val[(chave, nobi)] += v
-        if (cam or fora_loja or tp not in ("1", "11")) and len(exemplos[chave]) < 12:
-            exemplos[chave].append(f"nota {nota} · loja {loja} {vf.LOJAS_VAREJO.get(loja, '')} · dia {ma._dia(nf.get('dtaemissao'))} · tipo {tp} · R$ {v:,.2f} · {'NÃO está no BI' if nobi else 'está no BI'} · itens: " + " | ".join(str(p.get('descricao'))[:50] for p in prods[:4]))
-    print("RESUMO (tipo, falta no BI) → quantas notas, valor")
-    for (c, nb), n in sorted(tot.items()):
-        print(f"   {c:40} {'FALTA NO BI' if nb else 'no BI      '} {n:5} R$ {val[(c, nb)]:>12,.2f}")
-    for c, ex in exemplos.items():
-        print("EXEMPLOS", c)
-        for e in ex: print("    ", e)
-    alvo = [x for x in notas if str((x.get("NF") or x).get("idnotafiscal") or (x.get("NF") or x).get("numeronota")) == "83514"]
-    for x in alvo:
-        nf = x.get("NF") or x; cm = nf.get("Comercial") or {}
-        print("NOTA 83514 loja", x.get("_loja"), "tipopreco", cm.get("tipopreco"), "O.S.", cm.get("idorcamento"), "operador", os_op.get(ta.chave_os(x.get("_loja"), cm.get("idorcamento"))))
-        for p in nf.get("Produtos") or []: print("    item", p.get("codigo"), str(p.get("descricao"))[:70], p.get("quantidade"), p.get("valortotalitem"), "caminhão" if vf.eh_caminhao(p.get("descricao")) else "")
+        fora = [p for p in prods if vf.fora_do_varejo(str(p.get("codigo") or "").strip(), p.get("descricao"), cad)]
+        if not fora: continue
+        vf_ = sum(float(p.get("valortotalitem") or 0) for p in fora)
+        n_fora += 1; v_fora += vf_
+        print(f"FORA nota {nota} · loja {x.get('_loja')} {vf.LOJAS_VAREJO.get(str(x.get('_loja')), '')} · dia {ma._dia(nf.get('dtaemissao'))} · tipo {cm.get('tipopreco')} · nota R$ {float(nf.get('valortotalnota') or 0):,.2f} · fora R$ {vf_:,.2f} · {len(fora)}/{len(prods)} itens: "
+              + " | ".join(f"{p.get('codigo')} {str(p.get('descricao'))[:45]}" for p in fora[:3]) + f" · conferência: {mot.get(nota, ['bate com o BI'])}")
+    print("TOTAL notas com item fora:", n_fora, "R$", round(v_fora, 2))
