@@ -1032,6 +1032,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   domingo já vem vermelho; clicar no dia marca/desmarca o que NÃO conta (gravado em `carteira_truck_metas` com `vendedor_cod` = 'feriado_DD', meta 0;
   o SQL 76 deixa todo vendedor ler essas linhas). O cartão 💰 mostra o **% desejado do dia** = dias úteis fechados (até ontem) ÷ dias úteis do mês
   (`duMeta`), o % da meta em verde (no ritmo) ou vermelho, e a marca do desejado na barra. A distribuição do robô continua com seg–sex.
+  **Mais rápido** (TI, 20/12/2026: lentidão ao logar/abrir e ao clicar no orçamento; a tela NÃO mudou, conferido pixel a pixel): `carregar` pede
+  tudo ao mesmo tempo e mostra a lista assim que os clientes chegam (faturamento, orçamentos, pneus e quadros se completam depois; `undefined` =
+  carregando); `emPartes` lê as partes de 1000 juntas (o faturamento `carteira_truck_resumo` uma de cada vez: o banco calcula tudo a cada parte).
+  Orçamento: a janela abre no clique ("Carregando orçamento…") e os do quadro 4 dias já ficam guardados (`guardarOrcs4`). Atualização de 5 em 5 min
+  por trás (`atualizar`/`carregar(true)`): não apaga a lista nem mexe na rolagem; espera se tem janela aberta, um status/campo em uso ou a aba
+  escondida. **⏱ Medidor só do admin** no fim da página ("carregou em X s: faturamento… · clientes…", `TEMPOS`): se o faturamento for o mais
+  lento, o próximo passo é um SQL que acelere o `carteira_truck_resumo`. Teste com carteira inventada: lista em ~1,5 s (antes 4,5 s vendedor, 7,5 s
+  gerente), janela do orçamento em ~0,1 s (antes ~1,4 s).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

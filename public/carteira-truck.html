@@ -421,24 +421,64 @@ async function buscarCampos(campos) {
   }
   return out;
 }
-async function carregar() {
-  $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Carregando…</td></tr>';
+// Lê uma lista em partes de 1000: a 1ª sozinha (o vendedor quase sempre cabe nela); se vier cheia, as outras 4 ao mesmo
+// tempo (antes uma de cada vez). pedir(de, ate) devolve a consulta. Erro: null. juntas = quantas partes ao mesmo tempo
+// (o faturamento é calculado inteiro pelo banco a cada parte: lá vai 1 de cada vez para não pedir parte vazia à toa)
+async function emPartes(pedir, juntas) {
+  juntas = juntas || 4;
+  const r0 = await pedir(0, 999);
+  if (r0.error) return null;
+  let out = r0.data || [];
+  if (out.length < 1000) return out;
+  for (let de = 1000; ; de += juntas * 1000) {
+    const r = await Promise.all([...Array(juntas).keys()].map(k => pedir(de + k * 1000, de + k * 1000 + 999)));
+    for (const x of r) { if (x.error) return null; out = out.concat(x.data || []); }
+    if (r.some(x => (x.data || []).length < 1000)) return out;
+  }
+}
+// ⏱ Medidor (TI, 20/12/2026: lentidão ao abrir): quanto cada parte levou. Só o admin vê, embaixo da página.
+let TEMPOS = {};
+const medir = (nome, pr) => { const t0 = performance.now(); return pr.finally(() => TEMPOS[nome] = (performance.now() - t0) / 1000); };
+let CARREGANDO = false, CARGA1 = true;
+// silencioso = a atualização de 5 em 5 min: não apaga a lista nem volta a tela para cima; os números trocam todos juntos no fim
+async function carregar(silencioso) {
+  if (CARREGANDO) return;
+  CARREGANDO = true; TEMPOS = {}; const t0 = performance.now();
+  if (!silencioso) $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Carregando…</td></tr>';
+  // tudo pedido ao mesmo tempo (antes: clientes primeiro, o resto depois)
+  const pCli = medir("clientes", Promise.all([buscarTudo(), sb.from("carteira_truck_vendedores").select("cod,nome,apelido,loja,ativo"), carregarMetas()]));
+  const pExtra = Promise.all([medir("compras do mês", comprasDoMes()), medir("faturamento e orç. 30 dias", carregarResumo()), medir("pneus", carregarPneus()),
+    medir("orçamentos 4 dias", carregarO3()), medir("avulsas", carregarAvulsas())]);
+  pExtra.catch(() => {});
   try {
-    const [cli, vend] = await Promise.all([buscarTudo(), sb.from("carteira_truck_vendedores").select("cod,nome,apelido,loja,ativo")]);
-    CLI = cli; VEND = Object.fromEntries((vend.data || []).map(v => [v.cod, v]));
+    const [cli, vend, metas] = await pCli;
+    CLI = cli; VEND = Object.fromEntries((vend.data || []).map(v => [v.cod, v])); METAS = metas;
     for (const k in IDX) delete IDX[k];
     CLI.forEach(c => IDX[c.cod_cliente] = c);
     CARREGADO_EM = new Date();
-    [COMPRAS_MES, RESU, PNEUS, O3, AVULSAS, METAS] = await Promise.all([comprasDoMes(), carregarResumo(), carregarPneus(), carregarO3(), carregarAvulsas(), carregarMetas()]);
   } catch (e) {
+    CARREGANDO = false;
+    if (silencioso) return;   // a atualização automática falhou: fica a lista que já está na tela
     $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_truck/.test(e.message || "") ? " (rodou o SQL 69?)" : "") + '</td></tr>';
     return;
   }
+  // 1ª carga: a lista aparece já; faturamento, orçamentos, pneus e os quadros se completam quando chegarem (undefined = carregando)
+  if (CARGA1) { COMPRAS_MES = RESU = PNEUS = O3 = AVULSAS = undefined; montarTela(silencioso); }
+  try { [COMPRAS_MES, RESU, PNEUS, O3, AVULSAS] = await pExtra; }
+  catch (e) { [COMPRAS_MES, RESU, PNEUS, O3, AVULSAS] = [COMPRAS_MES ?? null, RESU ?? null, PNEUS ?? null, O3 ?? null, AVULSAS ?? null]; }
+  TEMPOS.total = (performance.now() - t0) / 1000;
+  CARREGANDO = false; CARGA1 = false;
+  montarTela(true);
+  guardarOrcs4();
+}
+function montarTela(silencioso) {
   const meu = EU.cod_movere && VEND[EU.cod_movere];
   $("quem").textContent = TUDO ? "Gerente · todos os vendedores do Truck" : (primeiro((meu && meu.apelido) || EU.apelido || EU.nome) + " · " + CLI.length + " clientes na carteira");
   if (TUDO) {
+    const v = $("f-vend").value;
     const vs = Object.values(VEND).sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome));
     $("f-vend").innerHTML = '<option value="">Todos os vendedores</option>' + vs.map(v => `<option value="${esc(v.cod)}">${esc(v.apelido || v.nome)} (${CLI.filter(c => c.vendedor_cod === v.cod).length})</option>`).join("");
+    $("f-vend").value = v;   // a atualização não desfaz o vendedor escolhido
     $("f-vend").style.display = "";
   }
   if (!CLI.length) {
@@ -446,38 +486,39 @@ async function carregar() {
   } else $("aviso").style.display = "none";
   if (!DIA) DIA = hojePVH();   // TI, 18/12/2026: abre sempre nos clientes de hoje
   desenhar();
-  pedirRetorno();
+  if (!silencioso) pedirRetorno();
+  else if (!$("j-ret").classList.contains("on")) pedirRetorno();
+}
+// Orçamentos do quadro "4 dias" já guardados com os produtos: o clique abre na hora (TI, 20/12/2026)
+async function guardarOrcs4() {
+  if (!O3) return;
+  const ds = new Set(dias3(4)), nums = O3.filter(o => ds.has(o.dia) && !ORCS[o.numero]).map(o => o.numero);
+  for (let i = 0; i < nums.length; i += 150) {
+    const r = await sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens").in("numero", nums.slice(i, i + 150));
+    if (r.error) return;
+    (r.data || []).forEach(o => ORCS[o.numero] = o);
+  }
 }
 
 // Faturamento dos 3 meses + orçamentos de 30 dias por cliente (SQL 72). Sem o SQL: null (as colunas ficam em branco)
 async function carregarResumo() {
-  const out = {};
-  for (let de = 0; ; de += 1000) {
-    const r = await sb.rpc("carteira_truck_resumo", {p_hoje: hojePVH()}).range(de, de + 999);
-    if (r.error) return null;
-    (r.data || []).forEach(x => out[x.cod_cliente] = x);
-    if ((r.data || []).length < 1000) return out;
-  }
+  const l = await emPartes((de, ate) => sb.rpc("carteira_truck_resumo", {p_hoje: hojePVH()}).range(de, ate), 1);
+  if (!l) return null;
+  const out = {}; l.forEach(x => out[x.cod_cliente] = x); return out;
 }
 async function carregarPneus() {
-  const out = {};
-  for (let de = 0; ; de += 1000) {
-    const r = await sb.from("carteira_truck_pneus").select("cod_cliente,medida,fonte").order("cod_cliente").order("medida").range(de, de + 999);
-    if (r.error) return null;
-    (r.data || []).forEach(x => (out[x.cod_cliente] = out[x.cod_cliente] || []).push(x.medida));
-    if ((r.data || []).length < 1000) return out;
-  }
+  const l = await emPartes((de, ate) => sb.from("carteira_truck_pneus").select("cod_cliente,medida,fonte").order("cod_cliente").order("medida").range(de, ate));
+  if (!l) return null;
+  const out = {}; l.forEach(x => (out[x.cod_cliente] = out[x.cod_cliente] || []).push(x.medida)); return out;
 }
 // Cotação avulsa = orçamento do vendedor do Truck sem o cadastro da empresa (SQL 73); últimos 30 dias, só vendedor e dia
 const diaMenos = n => new Date(new Date(hojePVH() + "T12:00:00").getTime() - n * 864e5).toISOString().slice(0, 10);
 async function carregarAvulsas(semAberta) {
-  let out = [];
-  for (let de = 0; ; de += 1000) {
-    const r = await sb.from("carteira_truck_avulsas").select("numero,vendedor_cod,dia" + (semAberta ? "" : ",aberta")).gte("dia", diaMenos(29)).order("numero").range(de, de + 999);
-    if (r.error) return !semAberta && /aberta/.test(r.error.message || "") ? carregarAvulsas(true) : null;   // sem o SQL 75: conta todas
-    out = out.concat(r.data || []);
-    if ((r.data || []).length < 1000) return out;
-  }
+  const r = await sb.from("carteira_truck_avulsas").select("numero,vendedor_cod,dia" + (semAberta ? "" : ",aberta")).gte("dia", diaMenos(29)).order("numero").range(0, 999);
+  if (r.error) return !semAberta && /aberta/.test(r.error.message || "") ? carregarAvulsas(true) : null;   // sem o SQL 75: conta todas
+  if ((r.data || []).length < 1000) return r.data || [];
+  const resto = await emPartes((de, ate) => sb.from("carteira_truck_avulsas").select("numero,vendedor_cod,dia" + (semAberta ? "" : ",aberta")).gte("dia", diaMenos(29)).order("numero").range(de + 1000, ate + 1000));
+  return resto ? r.data.concat(resto) : null;
 }
 // Dia da lista: hoje e os 2 dias antes (domingo não conta). dias3(4) = os 4 dias do quadro dos orçamentos
 function dias3(n) {
@@ -530,13 +571,7 @@ function metaAtual() {
 // Compras do mês (faturamento e positivados no topo). Sem o SQL 70: null (os quadros usam o Cont.)
 async function comprasDoMes() {
   const ini = hojePVH().slice(0, 8) + "01";
-  let out = [];
-  for (let de = 0; ; de += 1000) {
-    const r = await sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, de + 999);
-    if (r.error) return null;
-    out = out.concat(r.data || []);
-    if ((r.data || []).length < 1000) return out;
-  }
+  return emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, ate));
 }
 function desenharKpis(base) {
   const meus = new Set(base.map(c => c.cod_cliente)), mes = hojePVH().slice(5, 7) + "/" + hojePVH().slice(0, 4);
@@ -545,7 +580,7 @@ function desenharKpis(base) {
     const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
     fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
     pos = new Set(cmp.map(x => x.cod_cliente)).size;
-  } else pos = base.filter(c => c.cont === 0).length;
+  } else pos = COMPRAS_MES === undefined ? "…" : base.filter(c => c.cont === 0).length;
   const ina = base.filter(c => c.cont != null && c.cont >= 4).length;
   const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
@@ -557,11 +592,11 @@ function desenharKpis(base) {
       <span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
-      <span class="sub">${fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
+      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4)</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>
-    <div class="kpi av"><small>⚠️ Orç. sem cadastro 30D</small><b>${av == null ? "…" : av}</b><span class="sub">${av == null ? "aguardando o robô (SQL 73)" : "cotações abertas sem o cadastro da empresa · últimos 30 dias"}</span></div>`;
+    <div class="kpi av"><small>⚠️ Orç. sem cadastro 30D</small><b>${av == null ? "…" : av}</b><span class="sub">${AVULSAS === undefined ? "carregando…" : av == null ? "aguardando o robô (SQL 73)" : "cotações abertas sem o cadastro da empresa · últimos 30 dias"}</span></div>`;
 }
 
 // ---------- tela ----------
@@ -607,8 +642,8 @@ function desenhar() {
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
     const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
     // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente
-    $("abas").style.display = PNEUS === null ? "none" : "";
-    $("abas").innerHTML = PNEUS === null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">🛞 Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
+    $("abas").style.display = PNEUS == null ? "none" : "";
+    $("abas").innerHTML = PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">🛞 Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
         [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
       }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`;
     lista = doDia;
@@ -628,8 +663,10 @@ function desenhar() {
   }
   desenharO3();
   $("meta").textContent = (CARREGADO_EM ? "Atualizado às " + CARREGADO_EM.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) + "." : "")
-    + (RESU === null ? " Faturamento dos 3 meses e orçamentos de 30 dias aparecem depois do SQL 72." : "");
+    + (RESU === null ? " Faturamento dos 3 meses e orçamentos de 30 dias aparecem depois do SQL 72." : "")
+    + (ADMIN && TEMPOS.total ? " ⏱ (só o admin vê) carregou em " + seg(TEMPOS.total) + ": " + Object.entries(TEMPOS).filter(([k]) => k !== "total").sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + seg(v)).join(" · ") : "");
 }
+const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 function linha(c) {
   const cont = c.cont, hoje = hojePVH(), r = (RESU || {})[c.cod_cliente] || {}, pn = (PNEUS || {})[c.cod_cliente] || [];
   const ag = agHoje(c), agFut = c.status === "agendou" && !ag && c.agendado_para;
@@ -639,7 +676,7 @@ function linha(c) {
     + (cont != null && cont >= 4 ? '<span class="tag ina" title="4 meses ou mais sem comprar">💤 Inativo</span>' : "");   // TI, 18/12/2026: só a etiqueta Inativo
   const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
-  const fat = (x, i) => `<td class="fat mes m${i}">${x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
+  const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
   // amarelo até mudar o status. Na busca (TI, 18/12/2026): amarelo também, se o cliente já entrou na distribuição (5%) e ainda está pendente
   const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
@@ -668,6 +705,7 @@ function feitoPeloDono(o, c) {
 }
 // ---------- 🧾 Orçamentos: Atual, 1 dia, 2 dias, 3 dias (TI, 18/12/2026; o 4º dia some sozinho) ----------
 function desenharO3() {
+  if (O3 === undefined) { $("o3-corpo").innerHTML = '<div class="vazio">Carregando os orçamentos…</div>'; return; }
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 70).</div>'; return; }
   const v = $("f-vend").value, ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
@@ -853,18 +891,22 @@ function desenharHist() {
 }
 
 // ---------- imagem do orçamento (como na cotação do Movere) ----------
-let LOGO = null;
+let LOGO = null, VER_ORC = null;
 function carregarLogo() { return LOGO ? Promise.resolve(LOGO) : new Promise(ok => { const i = new Image(); i.onload = () => ok(LOGO = i); i.onerror = () => ok(null); i.src = "/logo-fox.png"; }); }
 async function verOrc(numero) {
   if (!numero) return;
+  // TI, 20/12/2026: a janela abre no clique (antes só abria depois de buscar e montar a imagem)
+  $("o-num").textContent = numero; $("o-corpo").innerHTML = '<div class="sub">Carregando orçamento…</div>'; $("j-orc").classList.add("on");
+  VER_ORC = numero;
   let o = ORCS[numero];
   if (!o) {
     const { data } = await sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens").eq("numero", numero).maybeSingle();
-    if (!data) { toast("Orçamento nº " + numero + " ainda não foi copiado do Movere", true); return; }
+    if (VER_ORC !== numero) return;   // clicou em outro enquanto carregava
+    if (!data) { $("j-orc").classList.remove("on"); toast("Orçamento nº " + numero + " ainda não foi copiado do Movere", true); return; }
     o = ORCS[numero] = data;
   }
-  $("o-num").textContent = numero; $("o-corpo").innerHTML = '<div class="sub">Montando…</div>'; $("j-orc").classList.add("on");
   const url = await imagemOrc(o, IDX[o.cod_cliente] || {});
+  if (VER_ORC !== numero) return;
   $("o-corpo").innerHTML = `<img class="orc-img" src="${url}" alt="Orçamento ${esc(numero)}">`;
   $("o-baixar").href = url; $("o-baixar").download = "orcamento-" + numero + ".png";
 }
@@ -959,6 +1001,7 @@ const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace("
 let PC = null;
 async function pneus(cod) {
   PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia; $("pn-q").value = "";
+  if (PNEUS === undefined) { toast("Ainda carregando os pneus, tente de novo em instantes"); return; }
   if (PNEUS === null) { toast("O pneu do cliente aparece depois do SQL 72", true); return; }
   desenharPneus(); abrir("j-pneu");
   // Sugestão: as medidas que ele mais comprou em 12 meses
@@ -1025,6 +1068,7 @@ async function modoMed(m) {
   $("md-parou-l").style.display = m === "parou" ? "" : "none";
   if (m === "pri") {
     $("md-exp").textContent = "Medidas cadastradas como pneu do cliente (pelos vendedores ou pela planilha do Caio). Clique para ver os clientes com potencial para ela:";
+    if (PNEUS === undefined) { $("md-lista").innerHTML = '<span class="sub">Carregando…</span>'; MEDS = []; return; }
     if (PNEUS === null) { $("md-lista").innerHTML = '<span class="sub">O pneu do cliente aparece depois do SQL 72.</span>'; MEDS = []; return; }
     const v = $("f-vend").value, cont = {};
     Object.entries(PNEUS).forEach(([cod, ms]) => { const c = IDX[cod]; if (!c || (v && c.vendedor_cod !== v)) return; ms.forEach(x => cont[x] = (cont[x] || 0) + 1); });
@@ -1185,7 +1229,15 @@ async function dashboard() {
 }
 
 sb.auth.getSession().then(({ data }) => entrar(data.session));
-setInterval(() => { if (EU && !document.querySelector(".fundo.on")) carregar(); }, 5 * 60 * 1000);
+setTimeout(carregarLogo, 3000);
+// C) atualização de 5 em 5 min por trás: não apaga a lista; espera se a pessoa estiver com uma janela aberta,
+// escolhendo um status/escrevendo, ou com a aba escondida (tenta de novo em 1 min)
+function atualizar() {
+  const a = document.activeElement, mexendo = a && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName) && a.id !== "busca";
+  if (!EU || document.hidden || mexendo || document.querySelector(".fundo.on")) return setTimeout(atualizar, 60 * 1000);
+  carregar(true).finally(() => setTimeout(atualizar, 5 * 60 * 1000));
+}
+setTimeout(atualizar, 5 * 60 * 1000);
 </script>
 <script src="/fernanda.js" defer></script>
 </body>
