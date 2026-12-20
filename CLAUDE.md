@@ -272,6 +272,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   nome da tela; nada de cliente; sem o SQL 78 para sozinho). Online = aviso há menos de 3 min. Sem aviso ainda, mostra o último login
   (`last_sign_in_at`, só muda quando digita a senha). Senha "⚠️ definida por outra pessoa" = nunca entrou e não está obrigada a trocar (use 🔑
   com "pedir para trocar"). Cartões: ativos · online agora · usaram hoje · senha provisória · nunca entrou (clicar filtra).
+- **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
+  **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
+  `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.
+  **O /admin antigo acabou**: `/admin` e `/admin.html` redirecionam para `/admin/acessos` (o arquivo `admin.html` ficou só de referência).
+- **"Aqui é o / a" sugerido pelo nome** (TI, 20/12/2026, muda a decisão antiga "não adivinha"): `sugerirArtigo` (lista de nomes femininos e
+  masculinos + final do nome: -a → a, -o/-son/-el/-or → o, -ane/-ele/-ely → a; nome completo primeiro, depois o primeiro nome cadastrado: "Bel"
+  = Belizia); sem saber = ❓. **Nada é gravado sem o TI ver**: a lista mostra "o (sugestão)" e o "✔ Conferir o/a" salva todas de uma vez; na
+  pessoa nova e no ✏️ Editar vem pré-escolhido com "sugestão pelo nome: confira". Quem já tem o/a não muda. Conferido com as equipes: só Ideu ❓.
 
 ## Consultar (App de descontos)
 
@@ -492,7 +500,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **WhatsApp em 2 mensagens** (texto do TI, 24/11/2026): botão WA = mensagem 1 ("Olá, {cliente}! Aqui é {vendedor},
   da Fox Pneus {loja}. Vi que você fez um orçamento ontem/antes de ontem/no dia X do pneu {medida}… o que faltou para
   fecharmos…"; "Aqui é **o** Gilcimar / **a** Sabrina" pela coluna "Aqui é" do /admin, `perfis.artigo`, SQL `24_artigo_o_a.sql`;
-  sem escolha fica sem artigo: o sistema NÃO adivinha pelo nome); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
+  sem escolha fica sem artigo; desde 20/12/2026 o 🔐 Acessos SUGERE pelo primeiro nome e o TI confere em "✔ Conferir o/a"); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
   XAPURI = Rio Branco, C.AUTO VLH = Vilhena), pisca depois da 1ª. O link do WhatsApp só leva 1 mensagem e
   precisa do clique em enviar (o botão WA é só o símbolo do WhatsApp; links por `api.whatsapp.com/send`, porque o `wa.me` estragava os emojis 📍 👇🏼): envio automático só com a API oficial do WhatsApp Business (paga) ou pelo Kommo.
   **Nunca prometer pneu separado nem horário reservado** (o estoque pode acabar; decisão do TI). Mensagens curtas.

@@ -107,6 +107,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
 .campo{margin-bottom:0}
 .mod .sub{font-size:12px;color:var(--fx-tx3,#999);line-height:1.45}
 .mod select{background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#3A3A3A);border-radius:7px;color:var(--fx-tx,#F0F0F0);font-size:14px;padding:10px 12px;width:100%}
+.tag.sg{background:transparent;color:var(--fx-avtx,#FBBF24);border:1px dashed #8a6a00;font-weight:600}
 .mod .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 </style>
 <script src="/tema-comum.js"></script>
@@ -132,7 +133,6 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
     <div><div class="tt">🔐 Acessos · todos os sistemas</div><div class="ts" id="ts-user"></div></div>
     <div class="sp"></div>
     <a class="btn-out" id="lk-monitor" href="/admin/monitor">🩺 Monitor</a>
-    <a class="btn-out" id="lk-admin" href="https://fox-descontos.vercel.app/admin" title="Ligações das lojas: cotações do televendas, nomes do Movere, dividir clientes">⚙️ Ligações (ajustes)</a>
     <button class="btn-out" id="btn-sair">Sair</button>
   </div>
 
@@ -162,6 +162,12 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
         <select id="f-ordem"><option value="nome">Ordem: nome</option><option value="uso">Ordem: último uso</option></select>
         <button class="btn-red" id="btn-nova">+ Nova pessoa</button>
       </div>
+      <div class="barra" id="barra2">
+        <button class="btn-out" id="bt-tv" style="display:none">📞 Televendas nas Ligações: …</button>
+        <button class="btn-out" id="bt-mov" style="display:none">⚠️ Vendedores do Movere não reconhecidos</button>
+        <button class="btn-out" id="bt-art" style="display:none">✔ Conferir o/a</button>
+        <button class="btn-out" id="bt-dividir" title="Clientes das Ligações que ficaram sem vendedor responsável são divididos entre os vendedores ativos da loja">🔀 Dividir clientes sem responsável agora</button>
+      </div>
       <div class="scroll"><table class="tbl" id="tb"></table></div>
       <details style="margin-top:14px" id="det-lote">
         <summary style="cursor:pointer;font-size:13px;color:var(--fx-tx2,#ddd);font-weight:600">Cadastrar várias pessoas de uma vez</summary>
@@ -182,7 +188,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="campo"><label>Nome completo</label><input id="ed-nome"></div>
       <div class="campo"><label>E-mail (login)</label><input id="ed-email" type="email" placeholder="nome@redefox.com.br"></div>
       <div class="campo"><label>Primeiro nome (como aparece nas telas)</label><input id="ed-apelido" maxlength="20"></div>
-      <div class="campo"><label title="Como a pessoa se apresenta na mensagem do WhatsApp">Aqui é… (WhatsApp)</label><select id="ed-artigo"><option value="">(sem)</option><option value="o">Aqui é o …</option><option value="a">Aqui é a …</option></select></div>
+      <div class="campo"><label title="Como a pessoa se apresenta na mensagem do WhatsApp">Aqui é… (WhatsApp)</label><select id="ed-artigo"><option value="">(sem)</option><option value="o">Aqui é o …</option><option value="a">Aqui é a …</option></select><span class="sub" id="ed-art-sg" style="color:var(--fx-avtx,#FBBF24)"></span></div>
     </div>
     <label class="op" style="margin-top:10px;display:inline-flex"><input type="checkbox" id="ed-ativo"> Acesso ativo</label>
 
@@ -244,6 +250,37 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
   </div>
 </div>
 
+<!-- 📞 Cotações do televendas nas Ligações (SQL 45) -->
+<div class="mod" id="m-tv" role="dialog" aria-modal="true"><div class="cx">
+  <h3>📞 Cotações do televendas vão para as Ligações?</h3>
+  <div class="sub">Cotação do televendas = a que tem o <b>Operador Telemarketing</b> preenchido no Movere. Desde 01/12/2026 elas <b>não entram</b> nas Ligações (só cotações das lojas e ligações não atendidas).
+    Com <b>Sim</b>, na próxima rodada do robô voltam a entrar as cotações do televendas a partir de ontem, divididas entre os vendedores da loja. Com <b>Não</b>, as novas param de entrar (as que já estão na lista continuam).</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px">
+    <button class="btn-out" id="tv-sim">Sim</button><button class="btn-out" id="tv-nao">Não</button><span class="sub" id="tv-info"></span>
+  </div>
+  <div class="bts"><button class="btn-out" data-fechar>Fechar</button></div>
+</div></div>
+
+<!-- ⚠️ Vendedores do Movere que o sistema não reconheceu (SQL 31/44/65) -->
+<div class="mod" id="m-mov" role="dialog" aria-modal="true"><div class="cx" style="max-width:900px">
+  <h3>⚠️ Vendedores do Movere que o sistema não reconheceu</h3>
+  <div class="sub">Estes nomes fizeram cotações nas lojas, mas não são <b>vendedores nem gerentes da loja</b> nas Ligações (ex.: atacado, televendas, outro setor). Por isso as cotações deles <b>não entram nas Ligações</b> (regra do TI, 03/12/2026).
+    Cotação do <b>vendedor da loja</b> vai para ele; do <b>gerente da loja</b>, é dividida entre os vendedores. Se algum destes for da equipe da loja, escolha a pessoa em "É quem?": as cotações dos últimos 5 dias entram na próxima rodada.
+    Se ainda não tem acesso, feche, crie em <b>+ Nova pessoa</b> e volte aqui.</div>
+  <div class="scroll" style="margin-top:10px"><table class="tbl" id="t-mov"></table></div>
+  <div class="bts"><button class="btn-out" data-fechar>Fechar</button></div>
+</div></div>
+
+<!-- ✔ Conferir o/a (Aqui é o… / Aqui é a… no WhatsApp) -->
+<div class="mod" id="m-art" role="dialog" aria-modal="true"><div class="cx">
+  <h3>✔ Conferir o/a do WhatsApp</h3>
+  <div class="sub">Como a pessoa se apresenta na mensagem do WhatsApp: "Aqui é <b>o</b> Felipe" / "Aqui é <b>a</b> Ana". O sistema sugeriu pelo primeiro nome; <b>confira</b>, troque o que estiver errado e clique em <b>Salvar todas</b>.
+    ❓ = não deu para saber pelo nome: escolha. Deixando "(sem)", fica "Aqui é Felipe".</div>
+  <div class="scroll" style="margin-top:10px"><table class="tbl" id="t-art"></table></div>
+  <div class="msg-err" id="art-err" style="margin-top:10px"></div>
+  <div class="bts"><button class="btn-out" data-fechar>Cancelar</button><button class="btn-red" id="art-salvar">Salvar todas</button></div>
+</div></div>
+
 <!-- 🔑 Definir senha -->
 <div class="senha-m" id="m-senha" role="dialog" aria-modal="true">
   <div class="cx">
@@ -303,9 +340,10 @@ function normLoja(l) {
 
 // No domínio da intranet (foxnet-intranet) o Monitor e os ajustes das Ligações ficam nos endereços certos
 if (/^foxnet[.-]/i.test(location.hostname)) { $("lk-foxnet").href = "/"; }
-else { $("lk-foxnet").href = location.hostname === "fox-descontos.vercel.app" ? "https://foxnet-intranet.vercel.app/?monitor=1" : "/foxnet/"; $("lk-admin").href = "/admin"; }
+else { $("lk-foxnet").href = location.hostname === "fox-descontos.vercel.app" ? "https://foxnet-intranet.vercel.app/?monitor=1" : "/foxnet/"; }
 
 // ── DADOS ──
+let TVC = null;
 let P = [], USO = {}, TRUCK = [], NOMES = [], TEM = {artigo: false, movere: false, truck: false, uso: false, ferias: false};
 const CAMPOS = "id,nome,email,funcoes,ativo,loja,dash_ligacoes,trocar_senha,papel_ligacoes,apelido,ferias,ferias_ate";
 async function opcional(campo) {   // coluna de um passo SQL (24, 31, 69): busca à parte, sem atrapalhar se faltar
@@ -321,7 +359,7 @@ async function carregar() {
   const lista = r.data || [];
   const [art, mov, cod, ac, tv, nm] = await Promise.all([opcional("artigo"), opcional("nome_movere"), opcional("cod_movere"),
     sb.rpc("admin_acessos"), sb.from("carteira_truck_vendedores").select("cod,nome,apelido,ativo").order("nome"),
-    sb.from("ligacoes_nomes_movere").select("loja,nome")]);
+    sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id,ignorar").order("loja").order("nome")]);
   TEM.artigo = !!art; TEM.movere = !!mov; TEM.truck = !!cod && !tv.error;
   const acs = new Map(((ac && ac.data) || []).map(x => [x.id, x]));
   lista.forEach(p => {
@@ -334,6 +372,10 @@ async function carregar() {
   P = lista;
   TRUCK = tv.error ? [] : (tv.data || []);
   NOMES = nm.error ? [] : (nm.data || []);
+  TEM.ignorar = !nm.error;
+  if (nm.error) { const n2 = await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id").order("loja").order("nome"); NOMES = n2.error ? [] : (n2.data || []); }
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  TVC = tc.error ? null : ((tc.data || [])[0] || {ligado: false});
   await carregarUso();
   desenhar();
 }
@@ -378,6 +420,29 @@ const usoDe = p => USO[p.id] || null;
 const online = p => { const u = usoDe(p); return !!u && Date.now() - new Date(u.ultimo_uso).getTime() < ONLINE_MIN * 60000; };
 const ultimoUso = p => { const u = usoDe(p); return (u && u.ultimo_uso) || p.ultimo_login || null; };
 
+// ── "Aqui é o / a" sugerido pelo primeiro nome (TI, 20/12/2026: o sistema sugere, o TI confere e pode mudar) ──
+const NOMES_A = "beatriz lurdes lourdes raquel isabel mabel ines ruth rute miriam carmen ester liz ingrid kelly keli sueli suely nicole michele michelle gisele giseli daniele danielle jaqueline jacqueline caroline carol rosane solange denise alice aline eliane cristiane viviane simone tatiane juliane luciane cleide ivone ione adriane josiane fabiane gabriele gabrielle yasmin jasmin kaylane rayane camile kamile elaine ellen helen karen iris lais thais doris abigail rosimeire rosemeire sirlei cirlei marlene arlete odete claudete ivete bernadete edite judite deise deisy kely nely neide mercedes dolores ivanete marinete elizete lizete cleonice eunice berenice nilce rosilene marilene jucilene darlene gislene joseane roseane luane ariane tamires taynara graziele isabelle elizabete elisabete lucimar rosimar raquel ester natchely jennifer jenifer evelyn evelin raquel vivian raissa"
+  .split(" ");
+const NOMES_O = "felipe filipe jorge alex wagner jederson vinicius matheus mateus lucas handerson jeferson jeffeson jefferson carlos nalbert gilcimar gil jonathan kleber marcos jose luiz luis rafael gabriel daniel samuel miguel manoel manuel emanuel israel michel abel joel natanael davi david levi henrique andre alexandre guilherme jean anderson emerson edson nelson wilson gerson adilson edilson robson jackson everton wellington ailton milton hamilton denis moises ulisses elias tobias thomas tomas nicolas jonas matias isaac isaque josue rui igor vitor victor heitor artur arthur cesar oscar edgar valdir waldir osmar ademar gilmar wilmar aldair adair jair nilmar renan ruan wesley weslley breno kauan cauan diego thiago tiago ivan"
+  .split(" ");
+function sugerirArtigo(nome) {
+  const n = norm(String(nome || "").trim().split(/\s+/)[0]).replace(/[^a-z]/g, "");
+  if (!n) return null;
+  if (NOMES_A.includes(n)) return "a";
+  if (NOMES_O.includes(n)) return "o";
+  if (/a$/.test(n)) return "a";
+  if (/o$/.test(n)) return "o";
+  if (/(son|ton|el|mar|ir|or|ur|us|os)$/.test(n)) return "o";
+  if (/(ane|ene|ine|ele|ely|eli|ice|ete|ide|ise|is|lle)$/.test(n)) return "a";
+  return null;   // não dá para saber: o TI escolhe
+}
+const sugerirP = p => sugerirArtigo(p.nome) || sugerirArtigo(p.apelido);   // o nome completo primeiro ("Bel" = Belizia)
+const semArtigo = () => P.filter(p => p.ativo && !p.artigo);
+
+// ⚠️ Nome do Movere já ligado a alguém? (pelo robô na última rodada ou escolhido aqui)
+const normNome = t => norm(t).replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w && !["da", "de", "do", "das", "dos", "e"].includes(w)).join(" ");
+const donoDoNome = n => P.find(p => p.nome_movere && normNome(p.nome_movere) === normNome(n.nome)) || (n.perfil_id && P.find(p => p.id === n.perfil_id));
+
 // ── TELA ──
 let FILTRO = "";
 function filtrar() {
@@ -415,8 +480,25 @@ function desenharCards() {
     + card("p", "provisoria", "⏳ Senha provisória", n.prov, "falta a pessoa criar a dela")
     + card("n", "nunca", "🚫 Nunca entrou", n.nunca, "ativos que nunca usaram");
 }
+function celArtigo(p) {
+  if (p.artigo) return `<b>${esc(p.artigo)}</b>`;
+  const s = sugerirP(p);
+  return s ? `<span class="tag sg" title="Sugestão pelo primeiro nome: confira em ✔ Conferir o/a">${s} (sugestão)</span>` : '<span class="tag sg" title="Não deu para saber pelo nome: escolha em ✔ Conferir o/a">❓</span>';
+}
+function desenharBotoes() {
+  if (TVC) { $("bt-tv").style.display = ""; $("bt-tv").innerHTML = `📞 Televendas nas Ligações: <b>${TVC.ligado ? "Sim" : "Não"}</b>`; }
+  if (TEM.movere) {
+    const n = NOMES.filter(x => !donoDoNome(x) && !x.ignorar).length;
+    $("bt-mov").style.display = ""; $("bt-mov").className = n ? "btn-red" : "btn-out";
+    $("bt-mov").textContent = n ? `⚠️ Vendedores do Movere não reconhecidos (${n})` : "✅ Vendedores do Movere: todos reconhecidos";
+  }
+  if (TEM.artigo) {
+    const n = semArtigo().length;
+    $("bt-art").style.display = n ? "" : "none"; $("bt-art").textContent = `✔ Conferir o/a do WhatsApp (${n})`;
+  }
+}
 function desenhar() {
-  desenharCards();
+  desenharCards(); desenharBotoes();
   const l = filtrar();
   const senha = p => p.trocar_senha
     ? `<span class="tag am" title="${p.senha_em ? "Definida em " + esc(quandoBR(p.senha_em)) : "Senha inicial = e-mail"}">⏳ provisória</span>`
@@ -428,14 +510,14 @@ function desenhar() {
     return '<span class="sub">nunca entrou</span>';
   };
   const on = p => online(p) ? `<span class="on-dot"></span><b style="color:#22C55E">Online</b><span class="s">${esc((usoDe(p) || {}).tela || "")}</span>` : '<span class="off-dot"></span><span class="sub">fora</span>';
-  $("tb").innerHTML = `<tr><th>Nome</th><th>E-mail</th><th>Função</th><th>Sistemas</th><th>Situação</th><th>Senha</th><th>Criado em</th><th>Último uso</th><th>Online</th><th></th></tr>` +
+  $("tb").innerHTML = `<tr><th>Nome</th>${TEM.artigo ? '<th title="Como se apresenta no WhatsApp">Aqui é</th>' : ""}<th>E-mail</th><th>Função</th><th>Sistemas</th><th>Situação</th><th>Senha</th><th>Criado em</th><th>Último uso</th><th>Online</th><th></th></tr>` +
     (l.length ? l.map(p => `<tr style="${p.ativo ? "" : "opacity:.55"}">
-      <td><b>${esc(p.nome)}</b><span class="s">${esc(p.apelido || "")}</span></td><td>${esc(p.email)}</td>
+      <td><b>${esc(p.nome)}</b><span class="s">${esc(p.apelido || "")}</span></td>${TEM.artigo ? `<td>${celArtigo(p)}</td>` : ""}<td>${esc(p.email)}</td>
       <td class="fn">${textoFuncao(p)}</td><td>${sistemasDe(p)}</td>
       <td>${p.ativo ? '<span class="tag vd">ativo</span>' : '<span class="tag am">desativado</span>'}</td>
       <td>${senha(p)}</td><td>${esc(diaBR(p.criado_em))}</td><td>${uso(p)}</td><td>${on(p)}</td>
       <td><div class="acoes"><button class="btn-out" data-ed="${esc(p.id)}">✏️ Editar</button><button class="btn-out" data-senha="${esc(p.id)}">🔑 Senha</button></div></td></tr>`).join("")
-      : `<tr><td colspan="10" class="sub" style="padding:12px">Ninguém com esse filtro.</td></tr>`);
+      : `<tr><td colspan="11" class="sub" style="padding:12px">Ninguém com esse filtro.</td></tr>`);
 }
 $("cards").onclick = e => { const c = e.target.closest("[data-f]"); if (!c) return; $("f-tipo").value = c.dataset.f; desenhar(); };
 $("tb").onclick = e => {
@@ -467,14 +549,20 @@ document.querySelectorAll('input[name="fn"]').forEach(r => r.onchange = () => {
 });
 $("ed-loja").onchange = mostrarPerguntas;
 $("ed-ferias").onchange = mostrarPerguntas;
-$("ed-nome").oninput = () => { if (!ED && !$("ed-apelido").dataset.mexeu) $("ed-apelido").value = primeiroNome($("ed-nome").value); };
+$("ed-nome").oninput = () => {
+  if (!ED && !$("ed-apelido").dataset.mexeu) $("ed-apelido").value = primeiroNome($("ed-nome").value);
+  if (!ED && !$("ed-artigo").dataset.mexeu) $("ed-artigo").value = sugerirArtigo($("ed-nome").value) || "";
+};
+$("ed-artigo").onchange = () => { $("ed-artigo").dataset.mexeu = "1"; $("ed-art-sg").textContent = ""; };
 $("ed-apelido").oninput = () => $("ed-apelido").dataset.mexeu = "1";
 function abrirEd(p) {
   ED = p || null;
   $("ed-tit").textContent = p ? "✏️ " + p.nome : "+ Nova pessoa";
   $("ed-nome").value = p ? p.nome || "" : ""; $("ed-email").value = p ? p.email || "" : ""; $("ed-email").disabled = !!p;
   $("ed-apelido").value = p ? p.apelido || primeiroNome(p.nome) : ""; delete $("ed-apelido").dataset.mexeu;
-  $("ed-artigo").value = p ? p.artigo || "" : ""; $("ed-artigo").disabled = !TEM.artigo;
+  const sgA = p && !p.artigo ? sugerirP(p) : null;
+  $("ed-artigo").value = p ? (p.artigo || sgA || "") : ""; $("ed-artigo").disabled = !TEM.artigo; delete $("ed-artigo").dataset.mexeu;
+  $("ed-art-sg").textContent = sgA ? "sugestão pelo nome: confira" : (p && !p.artigo ? "não deu para saber pelo nome: escolha" : "");
   $("ed-ativo").checked = p ? !!p.ativo : true;
   const f = p ? funcaoDe(p) : "vendedor";
   document.querySelectorAll('input[name="fn"]').forEach(r => r.checked = r.value === f);
@@ -612,6 +700,94 @@ $("btn-lote").onclick = async () => {
   $("btn-lote").disabled = false; await carregar();
 };
 
+// ── 📞 Televendas nas Ligações ──
+function desenharTv() {
+  const on = !!(TVC && TVC.ligado), br = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+  $("tv-sim").className = on ? "btn-red" : "btn-out"; $("tv-nao").className = on ? "btn-out" : "btn-red";
+  $("tv-info").innerHTML = on ? `✅ <b>Sim</b>: entram as cotações do televendas de ${br(TVC.desde)} em diante.` : `🚫 <b>Não</b>: as cotações do televendas não entram nas Ligações.`;
+}
+async function mudarTv(sim) {
+  if (!TVC || !!TVC.ligado === sim) return;
+  if (!confirm(sim ? "As cotações do televendas voltam a entrar nas Ligações na próxima rodada do robô (a partir de ontem). Confirmar?" : "As cotações do televendas param de entrar nas Ligações. Confirmar?")) return;
+  const { error } = await sb.rpc("admin_televendas_ligacoes", { p_sim: sim });
+  if (error) return toast("Não consegui mudar: " + error.message, false);
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  TVC = (tc.data || [])[0] || {ligado: sim};
+  desenharTv(); desenharBotoes();
+  toast(sim ? "Pronto: as cotações do televendas voltam a entrar na próxima rodada." : "Pronto: as cotações do televendas não entram mais.");
+}
+$("bt-tv").onclick = () => { desenharTv(); $("m-tv").classList.add("on"); };
+$("tv-sim").onclick = () => mudarTv(true);
+$("tv-nao").onclick = () => mudarTv(false);
+
+// ── ⚠️ Vendedores do Movere não reconhecidos ──
+function desenharMov() {
+  const sem = NOMES.filter(n => !donoDoNome(n) && !n.ignorar), nao = NOMES.filter(n => !donoDoNome(n) && n.ignorar);
+  const opcoes = n => `<option value="">Escolha…</option>${TEM.ignorar && !n.ignorar ? '<option value="__nao">🚫 Não vai para os vendedores</option>' : ""}`
+    + P.filter(p => p.loja === n.loja && p.ativo).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}${funcaoDe(p) === "gerente" ? " (gerente)" : ""}</option>`).join("");
+  const linha = n => `<tr><td>${esc(n.loja)}</td><td><b>${esc(n.nome)}</b></td><td>${esc(n.cotacoes ?? "")}</td><td>${n.ultima ? esc(n.ultima.split("-").reverse().join("/")) : ""}</td>
+    <td><select class="s-quem" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}" style="width:auto">${opcoes(n)}</select>
+    ${n.ignorar ? `<button class="btn-out s-desfaz" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}" style="padding:5px 10px;font-size:12px">↩ Desfazer</button>` : ""}</td></tr>`;
+  const cab = `<tr><th>Loja</th><th>Nome no Movere</th><th>Cotações</th><th>Última</th><th>É quem?</th></tr>`;
+  $("t-mov").innerHTML = (sem.length ? cab + sem.map(linha).join("") : `<tr><td class="sub" style="padding:10px">Nenhum nome novo para conferir. ✅</td></tr>`)
+    + (nao.length ? `<tr><td colspan="5" style="padding:14px 8px 6px"><details><summary style="cursor:pointer;font-weight:600">🚫 Marcados como "não vai para os vendedores" (${nao.length})</summary>
+      <table class="tbl" style="margin-top:8px">${cab}${nao.map(linha).join("")}</table></details></td></tr>` : "");
+}
+async function marcarNaoVai(loja, nome, valor, quieto) {
+  let { error } = await sb.rpc("admin_nome_nao_vai", { p_loja: loja, p_nome: nome, p_valor: valor });
+  if (error && /admin_nome_nao_vai|function|PGRST202/i.test(error.message + " " + (error.code || "")))
+    ({ error } = await sb.from("ligacoes_nomes_movere").update({ ignorar: valor }).eq("loja", loja).eq("nome", nome));
+  if (error) { toast("Não salvei: " + error.message, false); return desenharMov(); }
+  NOMES.forEach(n => { if (n.loja === loja && n.nome === nome) n.ignorar = valor; });
+  if (!quieto) toast(valor ? `"${nome}" não vai para os vendedores (saiu do aviso)` : `"${nome}" voltou para o aviso: escolha quem é`);
+  desenharMov(); desenharBotoes();
+}
+$("bt-mov").onclick = () => { desenharMov(); $("m-mov").classList.add("on"); };
+$("t-mov").addEventListener("change", async e => {
+  const s = e.target.closest(".s-quem"); if (!s || !s.value) return;
+  if (s.value === "__nao") return marcarNaoVai(s.dataset.loja, s.dataset.nome, true);
+  const p = P.find(x => x.id === s.value); if (!p) return;
+  const { error } = await sb.from("perfis").update({nome_movere: s.dataset.nome}).eq("id", p.id);
+  if (error) return toast("Não salvei: " + error.message, false);
+  p.nome_movere = s.dataset.nome;
+  if (NOMES.some(n => n.nome === s.dataset.nome && n.loja === s.dataset.loja && n.ignorar)) await marcarNaoVai(s.dataset.loja, s.dataset.nome, false, true);
+  toast(`${p.apelido || primeiroNome(p.nome)} = "${s.dataset.nome}" no Movere: as próximas cotações vão direto para ele(a)`);
+  desenharMov(); desenhar();
+});
+$("t-mov").addEventListener("click", e => { const b = e.target.closest(".s-desfaz"); if (b) marcarNaoVai(b.dataset.loja, b.dataset.nome, false); });
+
+// ── ✔ Conferir o/a ──
+function desenharArt() {
+  const l = semArtigo().sort((a, c) => (a.loja || "~").localeCompare(c.loja || "~") || (a.nome || "").localeCompare(c.nome || ""));
+  $("t-art").innerHTML = `<tr><th>Nome</th><th>Loja</th><th>Aqui é…</th></tr>` + l.map(p => { const s = sugerirP(p);
+    return `<tr><td><b>${esc(p.nome)}</b><span class="s">${esc(p.apelido || "")}</span></td><td>${esc(p.loja || "")}</td>
+      <td><select data-art="${esc(p.id)}" style="width:auto"><option value="" ${s ? "" : "selected"}>${s ? "(sem)" : "❓ escolha…"}</option><option value="o" ${s === "o" ? "selected" : ""}>Aqui é o ${esc(p.apelido || primeiroNome(p.nome))}</option><option value="a" ${s === "a" ? "selected" : ""}>Aqui é a ${esc(p.apelido || primeiroNome(p.nome))}</option></select></td></tr>`; }).join("");
+}
+$("bt-art").onclick = () => { desenharArt(); $("art-err").style.display = "none"; $("m-art").classList.add("on"); };
+$("art-salvar").onclick = async () => {
+  const sel = [...document.querySelectorAll("[data-art]")].filter(s => s.value);
+  if (!sel.length) { $("m-art").classList.remove("on"); return; }
+  $("art-salvar").disabled = true; let ok = 0, er = "";
+  for (const s of sel) {
+    const { error } = await sb.from("perfis").update({artigo: s.value}).eq("id", s.dataset.art);
+    if (error) er = error.message; else { ok++; const p = P.find(x => x.id === s.dataset.art); if (p) p.artigo = s.value; }
+  }
+  $("art-salvar").disabled = false;
+  if (er) { $("art-err").textContent = `Salvei ${ok}, mas deu erro: ${er}`; $("art-err").style.display = "block"; }
+  else { $("m-art").classList.remove("on"); toast(`✅ ${ok} pessoa(s) com o/a salvo`); }
+  desenhar();
+};
+
+// ── 🔀 Dividir clientes sem responsável ──
+$("bt-dividir").onclick = async () => {
+  $("bt-dividir").disabled = true;
+  try { const n = await rpc("distribuir_ligacoes", {}); toast(n ? n + " cliente(s) divididos entre os vendedores" : "Nenhum cliente sem responsável"); }
+  catch (e) { toast("Não consegui dividir: " + e.message, false); }
+  $("bt-dividir").disabled = false;
+};
+document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => b.closest(".mod").classList.remove("on"));
+["m-tv", "m-mov", "m-art"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
+
 // ── 🔑 SENHA (SQL 43) ──
 let senhaPara = null;
 function gerarSenha() {   // fácil de ditar: sem letras parecidas (0/O, 1/l/I)
@@ -657,6 +833,8 @@ async function entrar(sessao) {
   $("login-screen").style.display = "none"; $("main-screen").style.display = "block";
   $("ts-user").textContent = "Admin · " + (p.nome || p.email);
   await carregar();
+  const abrir = new URLSearchParams(location.search).get("abrir");   // ex.: a faixa amarela das Ligações abre direto os nomes do Movere
+  if (abrir === "movere" && TEM.movere) $("bt-mov").click();
   setInterval(async () => { if (document.hidden || $("m-ed").classList.contains("on")) return; await carregarUso(); desenhar(); }, 60000);   // online de minuto em minuto
   return {ok: true};
 }

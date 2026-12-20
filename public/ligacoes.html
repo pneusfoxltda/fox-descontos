@@ -845,7 +845,7 @@ async function avisoMovere() {
   box.style.display = sem.length ? "" : "none";
   if (sem.length) box.innerHTML = `⚠️ <b>${sem.length} vendedor(es) do Movere fizeram cotações e o sistema não reconheceu</b> ` +
     `(${sem.slice(0, 3).map(n => esc(n.nome.split(" ")[0]) + " · " + esc(n.loja)).join(", ")}${sem.length > 3 ? "…" : ""}): as cotações deles <b>não entram nas Ligações</b> (não são vendedores nem gerentes da loja). Se alguém for da equipe da loja, ` +
-    `<a href="/admin" style="color:inherit;font-weight:700">abra a Administração e diga quem é →</a>`;
+    `<a href="/admin/acessos?abrir=movere" style="color:inherit;font-weight:700">abra 🔐 Acessos e diga quem é →</a>`;
 }
 
 async function avisoRobo() {
