@@ -1108,6 +1108,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   escondida. **⏱ Medidor só do admin** no fim da página ("carregou em X s: faturamento… · clientes…", `TEMPOS`): se o faturamento for o mais
   lento, o próximo passo é um SQL que acelere o `carteira_truck_resumo`. Teste com carteira inventada: lista em ~1,5 s (antes 4,5 s vendedor, 7,5 s
   gerente), janela do orçamento em ~0,1 s (antes ~1,4 s).
+  **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
+  `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,
+  Fernanda, vendor, logo) ficam lá, o resto vai para fox-descontos; no FOXNET `/carteira-truck` leva para o endereço novo (com a cor escolhida).
+  `fox-descontos.vercel.app/carteira-truck` continua. A raposa volta para foxnet-intranet. Login guardado por endereço: 1ª vez entra de novo.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 
