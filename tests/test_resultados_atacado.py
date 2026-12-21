@@ -16,8 +16,12 @@ def t_dias_a_ler():
     ult = ra.dias_uteis(date(2026, 11, 25), set())
     ja = {date(2026, 11, 20), date(2026, 11, 21), date(2026, 11, 23), date(2026, 11, 24)}
     # hoje e o dia útil anterior sempre; 20/11, 21/11 e 23/11 já lidos
-    assert ra.dias_a_ler(ult, date(2026, 11, 25), ja) == [date(2026, 11, 24), date(2026, 11, 25)]
-    assert ra.dias_a_ler(ult, date(2026, 11, 25), set()) == ult
+    # o domingo 22/11 (sem expediente) também entra enquanto não foi lido (TI, 21/12/2026: venda em dia sem expediente conta)
+    assert ra.dias_a_ler(ult, date(2026, 11, 25), ja) == [date(2026, 11, 22), date(2026, 11, 24), date(2026, 11, 25)]
+    assert ra.dias_a_ler(ult, date(2026, 11, 25), ja | {date(2026, 11, 22)}) == [date(2026, 11, 24), date(2026, 11, 25)]
+    assert ra.dias_a_ler(ult, date(2026, 11, 25), set()) == [date(2026, 11, d) for d in range(20, 26)]
+    # hoje é domingo: lê sexta, sábado e domingo
+    assert ra.dias_a_ler(ra.dias_uteis(date(2026, 11, 29), set()), date(2026, 11, 29), set(ra.dias_uteis(date(2026, 11, 29), set()))) == [date(2026, 11, 27), date(2026, 11, 28), date(2026, 11, 29)]
 
 
 def t_relatorio_e_pneus():

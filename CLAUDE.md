@@ -133,6 +133,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Painel do televendas · login vencido** (27/11/2026): com a página aberta muito tempo o token vencia e o painel mostrava
     "Erro ao carregar: Supabase 401". `lerTV()` pega a sessão atual antes de cada busca, tenta renovar no 401 e, se não der,
     lê sem login (resumo e metas são abertos); salvar metas/feriados renova o token antes (`renovarTokenTV`).
+  · **Nomes das metas do Televendas** (TI, 21/12/2026): **Meta · Super Meta (+10%) · Mega Meta (+20%)** (antes Meta 1/2/3; `META_NOMES` no
+    televendas.html); a Fernanda entende "super meta"/"mega meta" (e ainda "meta 2/3").
   · **Painel do televendas**: "sou a Kessya" fica guardado no navegador (`fe_tv_quem`) e ela
     responde só os números dessa pessoa (`window.FE_TV`, exposto no `render()` do mês).
     Não é segurança de verdade (qualquer um pode dizer que é a Kessya) — o painel já é aberto.
@@ -396,6 +398,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
     **No Kommo a venda continua indo como VENDA GANHA** (TI) com a anotação **"🚛 Venda com pneu de caminhão · nota · O.S. · dia"** no cartão
     (`anotar_caminhao` no kommo_venda_ganha.py, POST `/leads/notes`, uma vez só, quando a data da venda entra; `caminhao` vem de `com_caminhao` das
     notas no validacao_televendas.py). Testes: `t_sem_pneu_de_caminhao` (televendas_api) e `t_caminhao_anota` (kommo_venda_ganha).
+    **Venda em dia SEM expediente conta** (TI, 21/12/2026: "o televendas faz o orçamento e o cliente vai à loja"; sábado 19/12 marcado em
+    vermelho teve R$ 15.553 e o painel não mostrava o dia): o `televendas_api.py` lê TODOS os dias (`janela` e `dias_desta_rodada`: domingo e
+    feriado também; antes pulava e a venda nem entrava no total do mês; na rodada "hoje" de segunda lê sábado + domingo + segunda). Nas telas
+    (Televendas, Atacado e Venda GM) o dia sem expediente (domingo, feriado/folga marcado) que TEVE venda aparece como coluna "DD/MM · sem
+    expediente" (`semExp`/`comSemExpediente`, `thDia`, título "Últimos 5 dias úteis + N sem expediente"); não conta como dia útil (meta por dia
+    e % desejado iguais). O robô do Atacado também lê esses dias (`dias_a_ler`). O `sync_televendas.py` (reserva 553) ainda pula domingo.
   · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
@@ -775,6 +783,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`nivel`): vermelho abaixo do desejado · verde no ritmo da Meta · azul no ritmo da Super · roxo no ritmo da Mega (valor ÷ alvo ≥ % desejado). Venda:
   Super = Meta + 10%, Mega = Meta + 20% (como o Televendas); pneus: Meta/Super/Mega do ✏️ Metas. Mouse no número mostra o % e as metas. Na faixa do
   ontem, "Ticket médio" e "Melhor loja" viraram **🏆 Melhor faturamento loja** e **Melhor loja venda de pneus** (mais pneus ontem).
+- **Super e Mega do faturamento opcionais** (TI, 21/12/2026; SQL **`81_varejo_super_mega_venda.sql`**: `varejo_metas.super_venda`/`mega_venda`):
+  no ✏️ Metas, embaixo da meta de cada loja, 2 caixinhas "Faturamento: Super · Mega" (o vazio mostra o padrão como dica). Vazio = como antes
+  (Super = Meta + 10%, Mega = Meta + 20%); Mega vazia nunca fica abaixo da Super escolhida (`megV` = maior entre Meta + 20% e Super + 10% da Meta).
+  A cor do Mês (ranking, total e cartão "Vendido no mês") e o "passe o mouse" usam esses valores (`supV`/`megV`, `T.sup`/`T.mega`). Sem o SQL 81
+  salva a meta e avisa que falta rodar o 81.
 - **Selo do cartão "Pneus no mês"** (TI, 18/12/2026; `pneus-card.js`): antes da Meta batida mostra "67% da Meta · desejado 63%", **verde** no ritmo
   (% ≥ desejado) e vermelho abaixo (antes ficava sempre vermelho e parecia erro). As contas não mudaram.
 - **Linha entre as colunas do ranking** (TI, 18/12/2026): `.rank th/td:nth-child(n+3)` com borda à esquerda (da coluna Hoje em diante, lojas e vendedores).
@@ -1102,6 +1115,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   escondida. **⏱ Medidor só do admin** no fim da página ("carregou em X s: faturamento… · clientes…", `TEMPOS`): se o faturamento for o mais
   lento, o próximo passo é um SQL que acelere o `carteira_truck_resumo`. Teste com carteira inventada: lista em ~1,5 s (antes 4,5 s vendedor, 7,5 s
   gerente), janela do orçamento em ~0,1 s (antes ~1,4 s).
+  **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
+  `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,
+  Fernanda, vendor, logo) ficam lá, o resto vai para fox-descontos; no FOXNET `/carteira-truck` leva para o endereço novo (com a cor escolhida).
+  `fox-descontos.vercel.app/carteira-truck` continua. A raposa volta para foxnet-intranet. Login guardado por endereço: 1ª vez entra de novo.
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

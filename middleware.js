@@ -25,10 +25,13 @@
  *   /descontos → App de descontos (no domínio dos sistemas).
  *   /admin     → vai para /admin/acessos (a Administração antiga foi toda para lá).
  *   /admin/acessos e /admin/monitor → Acessos e Monitor (só o admin), também no domínio da intranet.
+ *   carteira-fox-truck.vercel.app (TI, 21/12/2026) → endereço próprio da 🚛 Carteira Ativa Truck: a raiz abre a carteira;
+ *     o resto vai para SISTEMAS_URL. No FOXNET, /carteira-truck leva para lá. fox-descontos.vercel.app/carteira-truck continua.
  */
 import { ipAddress, next, rewrite } from '@vercel/functions';
 
 export const SISTEMAS_URL = 'https://fox-descontos.vercel.app';
+export const TRUCK_URL = 'https://carteira-fox-truck.vercel.app';
 
 export const config = {
   // Vale para todas as páginas e arquivos do site.
@@ -99,9 +102,26 @@ export function ehDaIntranet(caminho) {
     caminho === '/paleta.js' || caminho === '/admin/acessos' || caminho === '/admin/monitor';   // páginas do admin (TI, 20/12/2026)
 }
 
+export function ehDominioTruck(hostname) {
+  return /^carteira-fox-truck[.-]/i.test(String(hostname || ''));
+}
+
+// No endereço do Truck só a carteira e o que ela carrega (login, paleta, Fernanda, logo).
+export function ehDoTruck(caminho) {
+  return caminho === '/' || caminho === '/carteira-truck' || caminho === '/carteira-truck.html' ||
+    /^\/fernanda[a-z-]*\.js$/.test(caminho) || caminho.startsWith('/vendor/') || caminho === '/favicon.svg' ||
+    caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js' || caminho === '/paleta.js';
+}
+
 function encaminhar(url, request) {
   const caminho = url.pathname.replace(/\/+$/, '') || '/';
+  if (ehDominioTruck(url.hostname)) {
+    if (!ehDoTruck(caminho)) return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
+    if (caminho === '/' || caminho === '/carteira-truck') return rewrite(new URL('/carteira-truck.html', request.url));
+    return next();
+  }
   if (ehDominioFoxnet(url.hostname)) {
+    if (caminho === '/carteira-truck') return Response.redirect(TRUCK_URL + '/' + url.search, 307);
     if (!ehDaIntranet(caminho)) {
       return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
     }
