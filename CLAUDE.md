@@ -407,6 +407,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
+  · **Remessa de venda para entrega futura NUNCA conta** (TI, 21/12/2026): nota "VENDA P/ ENTREGA FUTURA - REMESSA FÍSICA DA MERCADORIA" é só a
+    saída física de uma venda já faturada (a nota de faturamento conta no dia dela) → `ma.tipo_nota` = "outra" quando a descrição tem REMESSA.
+    Vale para todos os painéis. Achado: nota 16071 de GM (11/12, R$ 100.000, 80 pneus 235/75R17.5, ref. venda 15852 de 25/11) contava para a
+    Niorrana na região Cacoal. Conferido (diag 94, 01–19/12): Cacoal Niorrana R$ 404.398,20 e Natchely R$ 14.274,14, Vilhena Niorrana
+    R$ 141.807,18 = BI do Kleber no centavo.
   · **Busca em paralelo** (`ma.buscar_paralelo`, 29/11/2026): a API leva alguns segundos por página; o período é dividido em pedaços de
     3 dias × loja, pedidos 8 ao mesmo tempo (o mês inteiro de 13 lojas levava ~12 min, uma loja de cada vez). Usada no Televendas e no
     Atacado pela API. Teste: `python tests/test_movere_api_paralelo.py`.
