@@ -101,6 +101,8 @@ def tipo_nota(nf: dict) -> str:
     d = str(nf.get("descricaoentradaesaida") or "").upper()
     if "DEVOLU" in d and "VENDA" in d:
         return "devolucao"
+    if "REMESSA" in d:   # "VENDA P/ ENTREGA FUTURA - REMESSA FÍSICA DA MERCADORIA" (TI, 21/12/2026): só a saída dos pneus de uma venda
+        return "outra"   # já faturada antes (nota de faturamento); nunca conta no faturamento do vendedor
     if "VENDA" in d:
         return "venda"
     return "outra"
