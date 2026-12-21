@@ -294,6 +294,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`cadastrar_full`, `consultar`, `liberar`); `podeMexer` (liberar ou Comercial) mostra os botões Liberar/Editar e trava `doLiberar`/`doSaveEdit`/`doPerdida`.
   **O banco obedece** (regras da tabela `descontos`): ver = qualquer uma das permissões; cadastrar = Cadastrar/Televendas/Comercial; alterar = só
   Liberar/Comercial. Testado no Postgres local (só consulta não altera nem cadastra; consulta+libera não cadastra; só cadastra não libera).
+  **Entrada no App** (TI, 21/12/2026): só entra quem tem alguma permissão do App (`papelLegado` não vazio: 📝 🔎 ✅ 📊 📞 🛡️); antes bastava ter
+  qualquer função (ex.: supervisor do Truck/Atacado entrava e não via nada). Os outros: "Seu acesso não inclui o App de descontos. Fale com o TI."
+  A página Cadastrar desconto já era só Cadastrar/Televendas/Admin (+ Comercial antigo).
 - **🚛 Colar a lista dos vendedores do Truck** (TI, 20/12/2026: "já tem o usuário, é só inserir o e-mail"; no fim do Acessos, `planoTruck`): cada
   linha com o código do vendedor (de `carteira_truck_vendedores`) e o e-mail → **Conferir** mostra o que acontece com cada um (🆕 cria o login com senha
   do 1º acesso = o e-mail e liga à carteira · 🔗 já tem login: só liga o `cod_movere` · ✅ já ligado · ⚠️ código fora da lista, sem e-mail, repetido ou
