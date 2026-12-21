@@ -412,9 +412,14 @@ def juntar_pneus(linhas: list, pneus: list, chave: str):
 
 
 def dias_a_ler(ultimos: list, hoje: date, ja_lidos: set) -> list:
-    """Hoje e o dia útil anterior sempre; os outros só se ainda não estão no banco."""
-    sempre = set(ultimos[-2:]) | {hoje}
-    return [d for d in ultimos if d in sempre or d not in ja_lidos]
+    """Hoje e o dia útil anterior sempre; os outros só se ainda não estão no banco. Os dias SEM expediente do meio (domingo,
+    feriado; TI, 21/12/2026: o cliente compra na loja e conta para o setor) entram do mesmo jeito; a página só mostra os que
+    tiveram venda."""
+    if not ultimos:
+        return [hoje]
+    todos = [ultimos[0] + timedelta(days=i) for i in range((hoje - ultimos[0]).days + 1)]
+    sempre = {d for d in todos if d >= ultimos[-2]} | {hoje} if len(ultimos) > 1 else {hoje}
+    return [d for d in todos if d in sempre or d not in ja_lidos]
 
 
 # ── Rotina 553 ────────────────────────────────────────────────────────────────

@@ -396,6 +396,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
     **No Kommo a venda continua indo como VENDA GANHA** (TI) com a anotação **"🚛 Venda com pneu de caminhão · nota · O.S. · dia"** no cartão
     (`anotar_caminhao` no kommo_venda_ganha.py, POST `/leads/notes`, uma vez só, quando a data da venda entra; `caminhao` vem de `com_caminhao` das
     notas no validacao_televendas.py). Testes: `t_sem_pneu_de_caminhao` (televendas_api) e `t_caminhao_anota` (kommo_venda_ganha).
+    **Venda em dia SEM expediente conta** (TI, 21/12/2026: "o televendas faz o orçamento e o cliente vai à loja"; sábado 19/12 marcado em
+    vermelho teve R$ 15.553 e o painel não mostrava o dia): o `televendas_api.py` lê TODOS os dias (`janela` e `dias_desta_rodada`: domingo e
+    feriado também; antes pulava e a venda nem entrava no total do mês; na rodada "hoje" de segunda lê sábado + domingo + segunda). Nas telas
+    (Televendas, Atacado e Venda GM) o dia sem expediente (domingo, feriado/folga marcado) que TEVE venda aparece como coluna "DD/MM · sem
+    expediente" (`semExp`/`comSemExpediente`, `thDia`, título "Últimos 5 dias úteis + N sem expediente"); não conta como dia útil (meta por dia
+    e % desejado iguais). O robô do Atacado também lê esses dias (`dias_a_ler`). O `sync_televendas.py` (reserva 553) ainda pula domingo.
   · **Atacado** (`ler_api` no `resultados_atacado.py`): todas as vendas da equipe (`apelido`), qualquer tipo de preço (até 29/11 só o 4 ATACADO), código da 553 em `CODIGO_553`
     (as metas usam). Nov/2026: equipe +0,9% (Rafaela +8,4%: provável venda tipo ATACADO em tabela fora da 2/5). Pneus = itens com medida
     no nome (sem câmara). Se a API falhar, segue pela 553 (`FORCAR_553=1` força).
