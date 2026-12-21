@@ -194,7 +194,7 @@ const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America
 const LOJAS = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "PARINTINS", "XAPURI"];
 const NOME_LOJA = {"C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná", "PARINTINS": "Parintins (Manaus)", "XAPURI": "Xapuri (Rio Branco)"};
 const nomeLoja = l => NOME_LOJA[l] || (l.charAt(0) + l.slice(1).toLowerCase());
-let perfil = null, ehAdmin = false, podeMetas = false;
+let perfil = null, ehAdmin = false, podeMetas = false, podeRede = false;
 
 // ── LOGIN (qualquer pessoa com login ativo) ──
 async function entrar(sessao) {
@@ -207,6 +207,10 @@ async function entrar(sessao) {
   if (ehAdmin && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
   // Aba "📊 Análise de mercado": só o Jonathan e o admin (TI, 14/12/2026)
   try { if (podeMetas) localStorage.setItem("fox_mercado", "1"); else localStorage.removeItem("fox_mercado"); } catch (e) {}
+  // 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): admin e supervisores (Ligações/Varejo, Atacado, Truck), igual ao banco (ve_rede, SQL 82)
+  const fn = p.funcoes || [];
+  podeRede = ehAdmin || podeMetas || fn.includes("gerente_atacado") || fn.includes("gerente_truck");
+  try { if (podeRede) localStorage.setItem("fox_rede", "1"); else localStorage.removeItem("fox_rede"); } catch (e) {}
   if (window.FoxAbas) FoxAbas.desenhar();
   $("login").style.display = "none"; $("app").style.display = "block";
   rota();
@@ -224,12 +228,16 @@ $("bt-atualizar").onclick = () => carregarVarejo();
 sb.auth.getSession().then(({data}) => entrar(data.session));
 
 // ── ABAS: a barra é a mesma em todas as telas de Resultados (public/resultados-abas.js) ──
+// Endereço próprio (TI, 21/12/2026): fox-resultados.vercel.app/varejo · /redefoxpneus · /truck (o # continua valendo em /resultados)
+const PELO_CAMINHO = {"/varejo": "varejo", "/redefoxpneus": "rede", "/truck": "truck"};
 function rota() {
-  const r = (location.hash || "").replace("#", "");
+  const r = PELO_CAMINHO[location.pathname.replace(/\/+$/, "")] || (location.hash || "").replace("#", "");
   if (window.FoxAbas) FoxAbas.desenhar();   // barra única de Resultados (resultados-abas.js)
   $("bt-atualizar").style.display = r === "varejo" ? "" : "none";
   $("status-varejo").style.display = r === "varejo" ? "" : "none";   // situação da atualização (status-rodada.js)
   if (r === "varejo") return carregarVarejo();
+  if (r === "rede") return carregarRede();
+  if (r === "truck") { $("sub-top").textContent = "Resultado Truck"; $("tela").innerHTML = '<div class="vazio">🚚 <b>Resultado Truck</b>: em construção. Em breve aqui.</div>'; return; }
   inicio();
 }
 window.addEventListener("hashchange", () => perfil && rota());
@@ -243,7 +251,95 @@ function inicio() {
     <a class="card" href="#varejo"><div class="ic">🏪</div><h2>Resultado Varejo · Geral</h2><p>Ranking das lojas no dia e no mês, meta, e os vendedores de cada loja. Atualiza de hora em hora.</p></a>
     <a class="card" href="/atacado"><div class="ic">📦</div><h2>Resultado Atacado</h2><p>Vendas do Atacado por vendedor, com as 3 metas, os últimos 5 dias úteis, pneus e as lojas. No modelo do Televendas.</p></a>
     <div class="card breve"><div class="ic">🚚</div><h2>Resultado Truck</h2><p>Será feito no futuro.</p><span class="selo">em breve</span></div>
+    ${podeRede ? `<a class="card" href="${linkRede()}"><div class="ic">🌐</div><h2>Resultado Geral Rede Fox Pneus</h2><p>Faturamento de cada estabelecimento com as vendas de Guajará-Mirim, objetivo, % e venda diária necessária.</p></a>` : ""}
   </div>`;
+}
+
+// ── 🌐 RESULTADO GERAL REDE FOX PNEUS (TI, 21/12/2026) ──
+// Robô rede_fox.py: "Faturamento LOJAS" + regiões de Guajará-Mirim do BI do Kleber, até ontem (rede_resultado). Objetivos e dias que
+// não contam em rede_metas (SQL 82; só o admin muda). Sem metas de pneus: só faturamento.
+const linkRede = () => /^fox-resultados[.-]/i.test(location.hostname) ? "/redefoxpneus" : "/resultados#rede";
+const REDE_ORDEM = ["MATRIZ", "C.AUTO PVH", "JI-PARANA", "CACOAL", "ARIQUEMES", "C.AUTO VLH", "PARINTINS", "XAPURI", "MANAUS", "ATACADO", "RECAP-PVH", "RECAP-VLH"];
+let R = null, editandoRede = false, ferRedeEdit = null;
+async function carregarRede() {
+  $("sub-top").textContent = "Resultado Geral Rede Fox Pneus";
+  if (!podeRede) { $("tela").innerHTML = '<div class="vazio">Esta página é só do administrador e dos supervisores.</div>'; return; }
+  $("tela").innerHTML = '<div class="vazio">Carregando…</div>';
+  const ult = await sb.from("rede_resultado").select("mes").order("mes", {ascending: false}).limit(1);
+  if (ult.error) { $("tela").innerHTML = `<div class="vazio">${/rede_resultado|does not exist|schema cache/i.test(ult.error.message || "") ? "Falta rodar o SQL 82 no Supabase." : "Erro: " + esc(ult.error.message)}</div>`; return; }
+  const mes = (ult.data[0] || {}).mes || hojePVH().slice(0, 8) + "01";
+  const [l, m] = await Promise.all([sb.from("rede_resultado").select("*").eq("mes", mes), sb.from("rede_metas").select("*").eq("mes", mes)]);
+  R = {mes, lojas: l.data || [], metas: m.data || []};
+  desenharRede();
+}
+function desenharRede() {
+  const {mes, lojas, metas} = R;
+  const fer = new Set(metas.filter(x => /^feriado_\d+$/.test(x.loja)).map(x => Number(x.loja.slice(8))));
+  const obj = Object.fromEntries(metas.filter(x => !/^feriado_/.test(x.loja)).map(x => [x.loja, Number(x.objetivo || 0)]));
+  const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)), fim = new Date(a, m, 0).getDate(), hoje = hojePVH();
+  const mesAtual = hoje.slice(0, 7) === mes.slice(0, 7), diaHoje = mesAtual ? Number(hoje.slice(8, 10)) : fim + 1;
+  const du = []; for (let d = 1; d <= fim; d++) if (new Date(a, m - 1, d).getDay() !== 0 && !fer.has(d)) du.push(d);
+  const trab = du.filter(d => d < diaHoje).length, rest = Math.max(0, du.length - trab);
+  const desejado = du.length ? Math.round(trab / du.length * 100) : 0;
+  const ate = lojas.reduce((x, r) => (r.ate || "") > x ? r.ate : x, ""), atual = lojas.reduce((x, r) => (r.atualizado_em || "") > x ? r.atualizado_em : x, "");
+  const linhas = REDE_ORDEM.concat(lojas.map(x => x.loja).filter(x => !REDE_ORDEM.includes(x))).map(loja => {
+    const x = lojas.find(r => r.loja === loja) || {}, lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv, o = obj[loja] || 0;
+    return {loja, lv, gv, ac, o, pct: o ? ac / o * 100 : null, diaria: o && rest ? Math.max(0, o - ac) / rest : 0};
+  }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1) || y.ac - x.ac);
+  const T = {lv: linhas.reduce((s, x) => s + x.lv, 0), gv: linhas.reduce((s, x) => s + x.gv, 0), o: linhas.reduce((s, x) => s + x.o, 0)};
+  T.ac = T.lv + T.gv; T.pct = T.o ? T.ac / T.o * 100 : null; T.diaria = T.o && rest ? Math.max(0, T.o - T.ac) / rest : 0;
+  // % arredondado PARA CIMA, igual à planilha do TI (64,47% → 65%); verde se ≥ desejado
+  const cor = p => p == null ? "" : Math.ceil(p - 1e-9) >= desejado ? "vd" : "vm";
+  const pctTxt = p => p == null ? "sem objetivo" : Math.ceil(p - 1e-9) + "%";
+  const kpis = `<div class="kpis">
+    <div class="k dest"><span>Acumulado da rede</span><b>${fmtR0(T.ac)}</b><small>Lojas ${fmtR0(T.lv)} · Guajará-Mirim ${fmtR0(T.gv)}</small></div>
+    <div class="k"><span>Objetivo do mês</span><b>${T.o ? fmtR0(T.o) : "sem objetivo"}</b>${T.o ? `<div class="prog"><i class="${cor(T.pct)}" style="width:${Math.min(100, T.pct)}%"></i></div><small><i class="${cor(T.pct)}" style="font-style:normal;font-weight:800">${pctTxt(T.pct)} atingido</i> · desejado hoje: ${desejado}%</small>` : `<small>${ehAdmin ? "clique em ✏️ Objetivos" : "ainda não lançado"}</small>`}</div>
+    <div class="k"><span>Falta para o objetivo</span><b>${T.o ? fmtR0(Math.max(0, T.o - T.ac)) : ""}</b><small>${T.o ? fmtR0(T.diaria) + " por dia útil" : ""}</small></div>
+    <div class="k"><span>Dias úteis</span><b>${du.length}</b><small>${trab} trabalhados · ${rest} restante${rest === 1 ? "" : "s"}</small></div>
+  </div>`;
+  const tr = (x, i) => `<tr class="loja"><td class="medalha">${i + 1}º</td><td><b>${esc(x.loja)}</b></td>
+    <td class="r">${fmtR(x.lv)}</td><td class="r">${x.gv ? fmtR(x.gv) : ""}</td><td class="r"><b>${fmtR(x.ac)}</b></td>
+    <td class="r">${x.o ? fmtR0(x.o) : ""}</td><td class="r"><b class="nv ${cor(x.pct)}">${x.pct == null ? "" : pctTxt(x.pct)}</b></td>
+    <td class="r">${x.o ? rest : ""}</td><td class="r">${x.o ? fmtR(x.diaria) : ""}</td></tr>`;
+  const editor = !ehAdmin ? "" : `<div class="sec"><h2>🎯 Objetivos de ${esc(fmtMes(mes))} <button class="btn cz" onclick="editandoRede=!editandoRede;ferRedeEdit=null;desenharRede()">${editandoRede ? "Fechar" : "✏️ Objetivos"}</button></h2>
+    ${editandoRede ? `<div class="sub">Só o administrador vê este quadro. Objetivo de faturamento de cada estabelecimento, em reais, sem centavos (ex.: 950000). Sem metas de pneus.</div>
+    <div class="metas">${REDE_ORDEM.map(l => `<label>${esc(l)}<input type="number" min="0" step="1000" data-rede="${esc(l)}" value="${obj[l] || ""}"></label>`).join("")}</div>
+    <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(mes))}</b>: clique num dia para marcar que <b>não conta</b> (feriado, sábado de folga). Domingo já não conta. <span id="du-rede"></span></div>
+    <div class="cal" id="cal-rede">${calRede(fer)}</div>
+    <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
+  $("tela").innerHTML = kpis + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus <span class="atu">${ate ? "Vendas até " + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
+    <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th><th class="r">Guajará-Mirim</th><th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
+    ${linhas.map(tr).join("")}
+    <tr class="total"><td></td><td>TOTAL</td><td class="r">${fmtR(T.lv)}</td><td class="r">${fmtR(T.gv)}</td><td class="r">${fmtR(T.ac)}</td><td class="r">${T.o ? fmtR0(T.o) : ""}</td>
+      <td class="r"><b class="nv ${cor(T.pct)}">${T.pct == null ? "" : pctTxt(T.pct)}</b></td><td class="r">${T.o ? rest : ""}</td><td class="r">${T.o ? fmtR(T.diaria) : ""}</td></tr></table></div>
+    <div class="leg-nv">% em <span class="nv vd">verde</span>: no ritmo (≥ ${desejado}%, o desejado de hoje = ${trab} de ${du.length} dias úteis já fechados) · em <span class="nv vm">vermelho</span>: abaixo.
+      Loja = "Faturamento LOJAS" do BI do Kleber · Guajará-Mirim = as vendas da FOX-GM na região de cada loja ("Vendas Guajará Região …") · Venda diária = (Objetivo − Acumulado) ÷ dias úteis restantes.
+      Os números vão até ontem: o BI atualiza de madrugada.</div></div>` + editor;
+}
+function calRede(fer) {
+  if (!ferRedeEdit) ferRedeEdit = new Set(fer);
+  const a = Number(R.mes.slice(0, 4)), m = Number(R.mes.slice(5, 7)), fim = new Date(a, m, 0).getDate();
+  let h = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map(d => `<b>${d}</b>`).join("") + "<span></span>".repeat(new Date(a, m - 1, 1).getDay()), uteis = 0;
+  for (let d = 1; d <= fim; d++) {
+    const dom = new Date(a, m - 1, d).getDay() === 0, f = ferRedeEdit.has(d);
+    if (!dom && !f) uteis++;
+    h += dom ? `<span class="d">${d}</span>` : `<span class="${f ? "f" : "u"}" onclick="trocaFerRede(${d})" title="${f ? "Não conta: clique para voltar a contar" : "Clique para marcar que não conta"}">${d}</span>`;
+  }
+  setTimeout(() => { const e = $("du-rede"); if (e) e.textContent = `· ${uteis} dias úteis`; });
+  return h;
+}
+function trocaFerRede(d) { ferRedeEdit.has(d) ? ferRedeEdit.delete(d) : ferRedeEdit.add(d); $("cal-rede").innerHTML = calRede(); }
+async function salvarRede() {
+  const quem = perfil.nome || perfil.email, agora = new Date().toISOString();
+  const linhas = [...document.querySelectorAll(".metas input[data-rede]")].filter(i => i.value !== "")
+    .map(i => ({mes: R.mes, loja: i.dataset.rede, objetivo: Number(i.value), alterado_por: quem, alterado_em: agora}));
+  let r = linhas.length ? await sb.from("rede_metas").upsert(linhas, {onConflict: "mes,loja"}) : {};
+  if (!r.error && ferRedeEdit) {
+    r = await sb.from("rede_metas").delete().eq("mes", R.mes).like("loja", "feriado_%");
+    if (!r.error && ferRedeEdit.size) r = await sb.from("rede_metas").insert([...ferRedeEdit].map(d => ({mes: R.mes, loja: "feriado_" + String(d).padStart(2, "0"), objetivo: 0, alterado_por: quem, alterado_em: agora})));
+  }
+  if (r.error) { $("rede-msg").textContent = "Não consegui salvar: " + r.error.message; return; }
+  editandoRede = false; ferRedeEdit = null; carregarRede();
 }
 
 // ── VAREJO ──
