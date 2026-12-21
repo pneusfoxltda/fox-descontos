@@ -160,10 +160,10 @@ def conferir(notas: list, nomes: dict, cod_gm: str, regioes: list, ini: date, fi
     with httpx.Client(timeout=180) as cli:
         tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"], os.environ["ANALYTICS_SENHA"])
         bi = cb.bi_por_cliente_dia(cli, tt, REL_LOJAS, ini, fim, attr_grupo=cb.A_ESTAB)
-    bi = [b for b in bi if b["grupo"].upper() in ESTAB]
-    for b in bi:
-        b["grupo"] = b["grupo"].upper()
-    conf = cb.comparar(api, bi)
+    bi = [dict(b, grupo=b["grupo"].upper()) for b in bi if b["grupo"].upper() in ESTAB and abs(b["valor"]) >= 0.005]
+    conf = {}
+    for loja in ESTAB:   # loja por loja: o mesmo cliente pode comprar em 2 lojas no mesmo dia (cliente × dia não pode misturar)
+        conf.update(cb.comparar([x for x in api if x["grupo"] == loja], [b for b in bi if b["grupo"] == loja]))
     gm_api = gm_por_loja(notas, cod_gm, ini, fim, regioes)
     for loja in ESTAB:
         c = conf.setdefault(loja, {"api": 0.0, "bi": 0.0, "diferenca": 0.0, "motivos": []})
