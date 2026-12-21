@@ -399,9 +399,10 @@ export default function App(){
   const entrarComSessao=async(sess)=>{
     if(!sess){setSession(null);return null;}
     const p=await carregarPerfil(sess.user.id);
-    if(!p||!p.ativo||!(p.funcoes||[]).length){
+    // TI, 21/12/2026: só entra quem tem alguma permissão do App de descontos (antes bastava ter qualquer função, ex.: supervisor do Truck)
+    if(!p||!p.ativo||!papelLegado(p.funcoes||[])){
       await sb.auth.signOut();setSession(null);
-      setLoginErr(p&&!p.ativo?"Seu acesso está desativado. Fale com o TI.":"Seu usuário ainda não tem nível de acesso. Fale com o TI.");
+      setLoginErr(p&&!p.ativo?"Seu acesso está desativado. Fale com o TI.":"Seu acesso não inclui o App de descontos. Fale com o TI.");
       return null;
     }
     const s={username:p.nome||p.email,email:p.email,role:papelLegado(p.funcoes),funcoes:p.funcoes,foto:p.foto||null};
