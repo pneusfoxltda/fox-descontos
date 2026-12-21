@@ -92,6 +92,55 @@ def tel_generico(k8: str) -> bool:
     return not k8 or len(set(k8)) == 1 or k8 in ("12345678", "87654321", "01234567")
 
 
+# Produtos e Segmento pela COTAÇÃO do televendas (TI, 21/12/2026: "mais seguro do que ler as mensagens"): cotações de
+# 01/10/2026 em diante; o segmento vem do nome do item orçado.
+COT_DESDE = date(2026, 10, 1)
+COT_ITENS = {}                                # nº da cotação → [(medida, segmento do Kommo ou None)] (itens com medida)
+SEG_COT = {"LISO": "Liso", "MISTO": "Misto", "MISTO A/T": "Misto", "MISTO T/A": "Misto", "MISTO H/T": "Misto", "MISTO R/T": "Misto",
+           "H/T": "Misto", "A/T": "Misto", "T/A": "Misto", "R/T": "Misto", "MUD": "Lameiro", "M/T": "Lameiro", "CARGA": "Carga"}
+SEGS_COT = ("Liso", "Misto", "Lameiro", "Carga")
+
+
+def item_da_cotacao(desc):
+    """'PNEU 185/65R15 LISO …' → ('185/65R15', 'Liso'); segmento desconhecido → (medida, None); sem medida → None."""
+    import conversao_cotacoes as cc
+    med, seg = cc.medida_segmento(desc)
+    if not med or not medidas(med):
+        return None
+    return medidas(med)[0], SEG_COT.get(seg)
+
+
+def preenchimento_cotacao(entrou: date, tels, cot_tel: dict, itens: dict, ate: date = None, desde: date = COT_DESDE):
+    """Produtos/Segmento pela 1ª cotação do televendas do cliente (pelo telefone) feita no dia em que o cartão entrou ou
+    depois (até `ate` = antes do próximo cartão do mesmo telefone). Várias cotações no mesmo dia: junta os itens. Segmento =
+    os segmentos orçados (ex.: "Liso / Misto"); item sem segmento conhecido só dá a medida. None = nada a gravar."""
+    if not entrou:
+        return None
+    cands = {(d, n) for t in tels or () for d, n in cot_tel.get(t, []) if d >= max(entrou, desde) and (ate is None or d < ate)
+             and itens.get(n)}
+    if not cands:
+        return None
+    d0 = min(d for d, _ in cands)
+    pares = [x for _, n in sorted(c for c in cands if c[0] == d0) for x in itens[n]]
+    meds = list(dict.fromkeys(m for m, _ in pares))
+    segs = [s for s in SEGS_COT if any(sg == s for _, sg in pares)]
+    return {"produtos": " / ".join(meds), "segmento": " / ".join(segs) or None} if meds else None
+
+
+def proximo_cartao(leads) -> dict:
+    """{id do cartão: dia em que entrou o PRÓXIMO cartão com algum telefone igual} (a cotação depois dele é dele)."""
+    por_tel = defaultdict(list)
+    for l in leads:
+        for t in l.get("tels") or ():
+            if l.get("entrou"):
+                por_tel[t].append(l["entrou"])
+    out = {}
+    for l in leads:
+        prox = [d for t in l.get("tels") or () for d in por_tel[t] if l.get("entrou") and d > l["entrou"]]
+        out[l["id"]] = min(prox) if prox else None
+    return out
+
+
 def tels_validos(texto) -> set:
     return {k for k in cv.chaves_tel(texto) if not tel_generico(k)}
 
@@ -466,7 +515,13 @@ def ler_analytics(cli, seg, ini: date, fim: date):
         els = _filtro(cli, tt, a, b)
         if not els:
             continue
-        for c in ll.cotacoes(cv.relatorio(cli, tt, REL_COT, DASH_COT, ll.filtro_dias(els))):
+        linhas_cot = cv.relatorio(cli, tt, REL_COT, DASH_COT, ll.filtro_dias(els))
+        for r in (linhas_cot or [])[1:]:
+            if len(r) >= 8 and r[0].strip():
+                it = item_da_cotacao(r[7])
+                if it and it not in COT_ITENS.setdefault(r[0].strip(), []):
+                    COT_ITENS[r[0].strip()].append(it)
+        for c in ll.cotacoes(linhas_cot):
             COT_TV.add(str(c["cotacao"]))
             for kk in tels_validos(c["telefone"]):
                 cot_tel[kk].append((c["data"], str(c["cotacao"])))
@@ -955,13 +1010,7 @@ def main() -> int:
                 p = preenchimento(_campo(l, C_PRODUTOS), _campo(l, C_SEGMENTO), conv.get(l["id"]))
                 if p:
                     mud.append((l["id"], p))
-            DETALHES["kommo_para_preencher"] = len(mud)
-            if mud and PREENCHER and not DRY:
-                DETALHES["kommo_preenchidos"] = preencher_kommo(k, mud)
-                print(f"✍️ Produtos/Segmento preenchidos no Kommo: {DETALHES['kommo_preenchidos']} cartões")
-            else:
-                print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(mud)} ({'teste' if DRY else 'desligado'})" if mud else "✍️ Nenhum cartão novo para preencher")
-            preenchido = dict(mud)
+            preenchido = dict(mud)          # pela conversa; a cotação (lida mais abaixo) vale mais e o Kommo é gravado depois dela
             try:
                 marc = marcacoes_preco(k, INICIO)
                 print(f"💲 Cartões marcados como cotação (hora do preço): {len(marc)}")
@@ -972,6 +1021,7 @@ def main() -> int:
             for l in brutos:
                 c = conv.get(l["id"])
                 prod, segc = _campo(l, C_PRODUTOS), _campo(l, C_SEGMENTO)
+                vazio = not str(prod or "").strip() and not str(segc or "").strip()
                 if l["id"] in preenchido:
                     prod, segc = preenchido[l["id"]]["produtos"], preenchido[l["id"]]["segmento"]
                 meds = medidas_do_lead(prod, c)
@@ -985,7 +1035,7 @@ def main() -> int:
                               "preco_em": max([x for x in (_dt((c or {}).get("preco_em")), marc.get(l["id"])) if x], default=None),
                               "cli_ult": _dt((c or {}).get("cliente_ult")),
                               "frases": (c or {}).get("frases") or [],
-                              "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
+                              "_vazio": vazio, "_cids": [x["id"] for x in (l.get("_embedded") or {}).get("contacts") or []]})
             com = [l for l in leads if l["medidas"]]
             print(f"📏 Com medida: {len(com)} · com a conversa lida: {sum(1 for l in com if l['conversa'])}")
             # telefones de TODOS os cartões (também os sem medida: para separar as vendas sem cartão, TI 07/12/2026)
@@ -994,6 +1044,30 @@ def main() -> int:
                 l["tels"] = set().union(*[tel.get(c, set()) for c in l.pop("_cids")] or [set()])
             print(f"📞 Telefones lidos de {len(tel)} contatos (genéricos fora)")
             cot_tel, v_tel, v_cod, tel_por_cod = ler_analytics(cli, seg, INICIO - timedelta(days=1), hoje)
+            # Produtos/Segmento pela cotação do televendas (vale mais que a conversa) e grava no Kommo
+            prox, pela_cot = proximo_cartao(leads), {}
+            for l in leads:
+                if l.pop("_vazio"):
+                    p = preenchimento_cotacao(l["entrou"], l["tels"], cot_tel, COT_ITENS, prox.get(l["id"]))
+                    if p:
+                        pela_cot[l["id"]] = p
+                        c = conv.get(l["id"])
+                        l["medidas"] = medidas_do_lead(p["produtos"], c)
+                        l["segs"] = segmentos_por_medida(l["medidas"], p["segmento"], c)
+            com = [l for l in leads if l["medidas"]]
+            final = {**preenchido, **pela_cot}
+            n_seg = Counter(s for p in pela_cot.values() for s in segs_texto(p["segmento"]) + (["Carga"] if "Carga" in str(p["segmento"]) else []))
+            print(f"🧾 Produtos pela cotação do televendas (desde {COT_DESDE:%d/%m}): {len(pela_cot)} cartões · pela conversa: "
+                  f"{len(set(preenchido) - set(pela_cot))} · sem segmento: {sum(1 for p in pela_cot.values() if not p['segmento'])} · "
+                  f"segmentos {dict(n_seg)}")
+            for lid, p in list(pela_cot.items())[:25]:
+                print(f"   cartão {lid}: {p['produtos']} · {p['segmento'] or '(sem segmento)'}")
+            DETALHES.update(kommo_para_preencher=len(final), kommo_pela_cotacao=len(pela_cot))
+            if final and PREENCHER and not DRY:
+                DETALHES["kommo_preenchidos"] = preencher_kommo(k, list(final.items()))
+                print(f"✍️ Produtos/Segmento preenchidos no Kommo: {DETALHES['kommo_preenchidos']} cartões")
+            else:
+                print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(final)} ({'teste' if DRY else 'desligado'})" if final else "✍️ Nenhum cartão novo para preencher")
             os_lista = ler_os(INICIO, hoje)
             nc = tirar_canceladas(v_tel, v_cod)
             if nc:

@@ -258,6 +258,30 @@ def t_codigo_generico():
     assert not l["fechou"]
 
 
+def t_produtos_pela_cotacao():
+    from datetime import date
+    import inteligencia_mercado as im
+    assert im.item_da_cotacao("PNEU 185/65R15 LISO 88H XBRI") == ("185/65R15", "Liso")
+    assert im.item_da_cotacao("PNEU 265/65R17 MISTO A/T 112T") == ("265/65R17", "Misto")
+    assert im.item_da_cotacao("PNEU 245/75R16 MUD 120Q") == ("245/75R16", "Lameiro")
+    assert im.item_da_cotacao("PNEU 195/75R16C CARGA 107R") == ("195/75R16", "Carga")
+    assert im.item_da_cotacao("BALANCEAMENTO") is None
+    itens = {"10": [("185/65R15", "Liso"), ("185/65R15", "Misto")], "11": [("175/70R14", "Liso")], "12": [("205/55R16", None)],
+             "09": [("195/55R15", "Liso")]}
+    cot = {"11111111": [(date(2026, 10, 5), "10"), (date(2026, 10, 5), "11"), (date(2026, 11, 20), "12"), (date(2026, 9, 20), "09")]}
+    p = im.preenchimento_cotacao(date(2026, 10, 3), {"11111111"}, cot, itens)
+    assert p == {"produtos": "185/65R15 / 175/70R14", "segmento": "Liso / Misto"}, p
+    # cotação antes do cartão ou antes de 01/10 não vale; depois do próximo cartão também não
+    assert im.preenchimento_cotacao(date(2026, 10, 6), {"11111111"}, cot, itens, ate=date(2026, 11, 1)) is None
+    assert im.preenchimento_cotacao(date(2026, 9, 1), {"11111111"}, {"11111111": [(date(2026, 9, 20), "09")]}, itens) is None
+    # item sem segmento conhecido: só a medida
+    assert im.preenchimento_cotacao(date(2026, 11, 1), {"11111111"}, cot, itens) == {"produtos": "205/55R16", "segmento": None}
+    assert im.preenchimento_cotacao(date(2026, 10, 3), {"22222222"}, cot, itens) is None
+    lds = [{"id": 1, "entrou": date(2026, 10, 1), "tels": {"a"}}, {"id": 2, "entrou": date(2026, 11, 1), "tels": {"a", "b"}},
+           {"id": 3, "entrou": date(2026, 10, 9), "tels": {"c"}}]
+    assert im.proximo_cartao(lds) == {1: date(2026, 11, 1), 2: None, 3: None}
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
