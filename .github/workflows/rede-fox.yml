@@ -1,0 +1,37 @@
+name: Resultado Geral Rede Fox Pneus
+
+# 🌐 Página /redefoxpneus (TI, 21/12/2026): por estabelecimento, o "Faturamento LOJAS" e as regiões de Guajará-Mirim do BI do Kleber,
+# até ontem. Acordado pelo Sync em toda rodada de resultados (o BI atualiza de madrugada; as outras rodadas só confirmam). ~1 min.
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '50 11 * * 1-6'   # reserva: 7h50 de Porto Velho
+
+concurrency:
+  group: rede-fox
+  cancel-in-progress: false
+
+jobs:
+  rede:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar dependências
+        run: pip install httpx
+      - name: BI do Kleber → Resultado Geral Rede Fox Pneus
+        env:
+          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
+          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+          PYTHONUNBUFFERED: '1'
+        run: python rede_fox.py

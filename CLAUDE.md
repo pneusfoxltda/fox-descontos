@@ -814,6 +814,26 @@ vendas para o televendas; `apps-script/` tem o do painel).
   7h45…11h45 (`proxima()`; mudou horário dos robôs: mudar lá também). Sem o SQL 41 não aparece nada.
   **Varejo · coluna "Pneus mês"** de volta, só o número (TI, 02/12/2026), ao lado do "Mês" (loja, vendedor e total).
 
+## 🌐 Resultado Geral Rede Fox Pneus + endereço fox-resultados — branch `resultado-rede`
+
+- Pedido do TI (21/12/2026, a planilha "FATURAMENTO MÊS DEZEMBRO/26"): aba **"🌐 Resultado Geral Rede Fox Pneus"** nos Resultados, por
+  ESTABELECIMENTO (não por vendedor): Ranking · Estabelecimento · **Loja** · **Guajará-Mirim** · Acumulado · Objetivo · % · Dias úteis restantes ·
+  Venda diária necessária (= (Objetivo − Acumulado) ÷ dias úteis restantes) + TOTAL e 4 cartões. **Sem metas de pneus**, só faturamento. % arredondado
+  PARA CIMA como a planilha, verde se ≥ desejado do dia (dias úteis fechados até ontem ÷ dias úteis do mês), vermelho abaixo; ordem pelo %.
+  **Quem vê**: admin e supervisores (Ligações/Varejo, Atacado, Truck) · **objetivos e dias úteis**: só o admin (✏️ Objetivos, calendário igual ao Varejo).
+- **Números = BI do Kleber até ontem** (robô **`rede_fox.py`**, workflow `rede-fox.yml`, acordado pelo Sync em toda rodada de resultados + cron de
+  reserva 7h50; ~1 min): **Loja** = relatório **"Faturamento LOJAS" (1186672)** por Nome Estabelecimento (o relatório já tem um filtro NOT no atributo
+  1539); **Guajará-Mirim** = soma de cada relatório "Vendas Guajará Região …" do painel 1186670, ligado à loja por `loja_da_regiao` (Cacoal, Ji Paraná,
+  Ariquemes, Porto Velho - Atacado → ATACADO, Porto Velho - Recap - PVH → RECAP-PVH, Vilhena - Auto Center VLH → C.AUTO VLH, Vilhena - Recap. VLH →
+  RECAP-VLH). FOX-GM não é linha da tabela. No dia 1º lê o mês anterior inteiro. Conferido 21/12/2026 (01–20/12): igual à planilha do TI no centavo
+  (lojas R$ 6.555.775,16 · GM R$ 1.727.259,32). SQL **`82_resultado_rede.sql`**: `rede_resultado` (mes, loja, loja_valor, gm_valor, ate), `rede_metas`
+  (objetivo; `feriado_DD`), `ve_rede()`; objetivos de dez/2026 da planilha e dias que não contam 19/12 e 25/12. Testes: `python tests/test_rede_fox.py`.
+- **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
+  `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
+  o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
+  `resultados.html` lê a página pelo caminho (`PELO_CAMINHO`) ou pelo #; `resultados-abas.js` usa os caminhos no domínio novo (`CAMINHO`) e mostra a aba
+  da Rede só com a marca `fox_rede` (posta pelo /resultados para quem pode ver).
+
 ## 🏷️ Preços e estoque — branch `precos-estoque`
 
 - Pedido do TI (09/12/2026, Movere fora do ar): página **`/precos`** (`public/precos.html`, rewrite no `middleware.js`, bloco "Preços e estoque"

@@ -9,11 +9,17 @@
     {id: "televendas", t: "💰 Resultado Televendas", href: "/televendas.html?resultados=1"},
     {id: "varejo", t: "🏪 Resultado Varejo · Geral", href: "/resultados#varejo"},
     {id: "atacado", t: "📦 Resultado Atacado", href: "/atacado"},
-    {id: "truck", t: "🚚 Resultado Truck", breve: true},
+    {id: "truck", t: "🚚 Resultado Truck", href: "/resultados#truck", breve: true},
     // Análise de mercado (TI, 14/12/2026): só o Jonathan (gerente de todas as lojas) e o admin. A marca "fox_mercado" é posta
     // pelo /resultados e pelo /mercado quando a pessoa logada pode ver (o banco também só responde a eles: SQL 68).
     {id: "mercado", t: "📊 Análise de mercado", href: "/mercado", gestao: true},
+    // 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): admin e supervisores (marca "fox_rede" posta pelo /resultados; o banco também: SQL 82)
+    {id: "rede", t: "🌐 Resultado Geral Rede Fox Pneus", href: "/resultados#rede", rede: true},
   ];
+  // Endereço próprio (TI, 21/12/2026): fox-resultados.vercel.app/varejo · /atacado · /truck · /redefoxpneus (cada aba é um caminho)
+  const DOMINIO = /^fox-resultados[.-]/i.test(location.hostname);
+  const CAMINHO = {inicio: "/", televendas: "/televendas?resultados=1", varejo: "/varejo", atacado: "/atacado", truck: "/truck",
+                   mercado: "/mercado", rede: "/redefoxpneus"};
   const css = `
   #abas-resultados{position:sticky;top:0;z-index:30;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;margin-bottom:6px;
     background:var(--fx-bg,transparent)}
@@ -30,7 +36,11 @@
     if (p === "/atacado") return "atacado";
     if (p === "/televendas") return "televendas";
     if (p === "/mercado") return "mercado";
-    if (p === "/resultados") return location.hash === "#varejo" ? "varejo" : "inicio";
+    if (p === "/varejo") return "varejo";
+    if (p === "/redefoxpneus") return "rede";
+    if (p === "/truck") return "truck";
+    if (p === "" || p === "/") return "inicio";
+    if (p === "/resultados") return {"#varejo": "varejo", "#rede": "rede", "#truck": "truck"}[location.hash] || "inicio";
     return "";
   }
   function desenhar() {
@@ -39,11 +49,12 @@
     const sob = el.dataset.sob && document.querySelector(el.dataset.sob);   // fica logo abaixo de um cabeçalho que já é fixo
     if (sob) el.style.top = sob.offsetHeight + "px";
     const ag = atual(), naPagina = location.pathname.replace(/\.html$/, "") === "/resultados";
-    let gestao = false;
-    try { gestao = localStorage.getItem("fox_mercado") === "1"; } catch (e) {}
-    el.innerHTML = ABAS.filter(a => !a.gestao || gestao).map(a => a.breve
-      ? `<span title="Será feito no futuro">${a.t}<small>em breve</small></span>`
-      : `<a class="${a.id === ag ? "on" : ""}" href="${naPagina && a.href.startsWith("/resultados") ? (a.href.split("#")[1] ? "#" + a.href.split("#")[1] : "#") : a.href}">${a.t}</a>`).join("");
+    let gestao = false, rede = false;
+    try { gestao = localStorage.getItem("fox_mercado") === "1"; rede = localStorage.getItem("fox_rede") === "1"; } catch (e) {}
+    const link = a => DOMINIO ? CAMINHO[a.id] : naPagina && a.href.startsWith("/resultados") ? (a.href.split("#")[1] ? "#" + a.href.split("#")[1] : "#") : a.href;
+    el.innerHTML = ABAS.filter(a => (!a.gestao || gestao) && (!a.rede || rede)).map(a => a.breve
+      ? `<a class="${a.id === ag ? "on" : ""}" href="${link(a)}" title="Em construção" style="opacity:.6">${a.t}<small>em construção</small></a>`
+      : `<a class="${a.id === ag ? "on" : ""}" href="${link(a)}">${a.t}</a>`).join("");
   }
   function iniciar() {
     const el = document.getElementById("abas-resultados");

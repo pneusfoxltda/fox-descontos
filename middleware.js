@@ -27,11 +27,14 @@
  *   /admin/acessos e /admin/monitor → Acessos e Monitor (só o admin), também no domínio da intranet.
  *   carteira-fox-truck.vercel.app (TI, 21/12/2026) → endereço próprio da 🚛 Carteira Ativa Truck: a raiz abre a carteira;
  *     o resto vai para SISTEMAS_URL. No FOXNET, /carteira-truck leva para lá. fox-descontos.vercel.app/carteira-truck continua.
+ *   fox-resultados.vercel.app (TI, 21/12/2026) → endereço dos 🏆 Resultados: / (início) · /varejo · /atacado · /truck · /redefoxpneus ·
+ *     /televendas · /mercado; o resto vai para SISTEMAS_URL. No FOXNET, /resultados leva para lá. fox-descontos.vercel.app/resultados continua.
  */
 import { ipAddress, next, rewrite } from '@vercel/functions';
 
 export const SISTEMAS_URL = 'https://fox-descontos.vercel.app';
 export const TRUCK_URL = 'https://carteira-fox-truck.vercel.app';
+export const RESULTADOS_URL = 'https://fox-resultados.vercel.app';
 
 export const config = {
   // Vale para todas as páginas e arquivos do site.
@@ -113,8 +116,28 @@ export function ehDoTruck(caminho) {
     caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js' || caminho === '/paleta.js';
 }
 
+export function ehDominioResultados(hostname) {
+  return /^fox-resultados[.-]/i.test(String(hostname || ''));
+}
+
+// Páginas do endereço dos Resultados → arquivo (os outros caminhos dele são os arquivos que essas páginas carregam)
+export const PAGINAS_RESULTADOS = {'/': '/resultados.html', '/resultados': '/resultados.html', '/varejo': '/resultados.html',
+  '/redefoxpneus': '/resultados.html', '/truck': '/resultados.html', '/atacado': '/atacado.html', '/televendas': '/televendas.html',
+  '/mercado': '/mercado.html'};
+export function ehDosResultados(caminho) {
+  return caminho in PAGINAS_RESULTADOS || ['/resultados.html', '/atacado.html', '/televendas.html', '/mercado.html', '/tema-comum.js',
+    '/paleta.js', '/resultados-abas.js', '/status-rodada.js', '/pneus-card.js', '/conferencia-bi.js', '/funil-televendas.js',
+    '/validacao-televendas.js', '/favicon.png', '/favicon.svg', '/logo-fox.png'].includes(caminho) ||
+    /^\/fernanda[a-z-]*\.js$/.test(caminho) || caminho.startsWith('/vendor/');
+}
+
 function encaminhar(url, request) {
   const caminho = url.pathname.replace(/\/+$/, '') || '/';
+  if (ehDominioResultados(url.hostname)) {
+    if (!ehDosResultados(caminho)) return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
+    if (PAGINAS_RESULTADOS[caminho]) return rewrite(new URL(PAGINAS_RESULTADOS[caminho] + url.search, request.url));
+    return next();
+  }
   if (ehDominioTruck(url.hostname)) {
     if (!ehDoTruck(caminho)) return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
     if (caminho === '/' || caminho === '/carteira-truck') return rewrite(new URL('/carteira-truck.html', request.url));
@@ -122,6 +145,7 @@ function encaminhar(url, request) {
   }
   if (ehDominioFoxnet(url.hostname)) {
     if (caminho === '/carteira-truck') return Response.redirect(TRUCK_URL + '/' + url.search, 307);
+    if (caminho === '/resultados') return Response.redirect(RESULTADOS_URL + '/' + url.search, 307);
     if (!ehDaIntranet(caminho)) {
       return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
     }

@@ -156,7 +156,7 @@
   const noFoxnet = /^foxnet[.-]/i.test(location.hostname) || /^\/foxnet(\/|$)/.test(location.pathname);
   if (!noFoxnet) {
     const RAPOSA = 'img[src$="/logo-fox.png"], .header .logo';
-    const destino = () => (location.hostname === "fox-descontos.vercel.app" || /^carteira-fox-truck[.-]/i.test(location.hostname))
+    const destino = () => (location.hostname === "fox-descontos.vercel.app" || /^(carteira-fox-truck|fox-resultados)[.-]/i.test(location.hostname))
       ? FoxTema.link("https://foxnet-intranet.vercel.app/" + (FoxTema.ehAdminAqui() ? "?monitor=1" : ""))
       : "/foxnet/";                                      // links de teste e computador local: o FOXNET do mesmo endereço
     const st = document.createElement("style");
@@ -182,7 +182,7 @@
       [/ligacoes/, "Ligações das lojas"], [/carteira-truck/, "Carteira Truck"], [/televendas/, "Televendas"], [/resultados/, "Resultados"],
       [/atacado/, "Atacado"], [/cotacao/, "Cotação rápida"], [/precos/, "Preços e estoque"], [/mercado/, "Análise de mercado"],
       [/monitor/, "Monitor"], [/acessos/, "Acessos"], [/admin/, "Administração"], [/foxnet/, "FOXNET"]];
-    const tela = () => { const c = location.pathname; if (/^foxnet[.-]/i.test(location.hostname) && !/admin/.test(c)) return "FOXNET"; if (/^carteira-fox-truck[.-]/i.test(location.hostname)) return "Carteira Truck"; const t = TELAS.find(x => x[0].test(c)); return t ? t[1] : (document.title || c).slice(0, 60); };
+    const tela = () => { const c = location.pathname; if (/^foxnet[.-]/i.test(location.hostname) && !/admin/.test(c)) return "FOXNET"; if (/^carteira-fox-truck[.-]/i.test(location.hostname)) return "Carteira Truck"; if (/^fox-resultados[.-]/i.test(location.hostname) && c === "/") return "Resultados"; const t = TELAS.find(x => x[0].test(c)); return t ? t[1] : (document.title || c).slice(0, 60); };
     const token = () => {
       try { const s = JSON.parse(localStorage.getItem("foxnet-auth") || "null");
         if (s && s.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now() + 5000)) return s.access_token; } catch (e) {}

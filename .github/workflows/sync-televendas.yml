@@ -527,3 +527,5 @@ jobs:
           # Carteira Ativa Truck (TI, 18/12/2026): o cron de hora em hora do GitHub pulou a manhã inteira e a distribuição do dia não
           # aconteceu. Agora acorda em toda rodada de resultados; a distribuição sai na 1ª rodada a partir das 6h (6h40) e só 1x por dia.
           if [ "$RES" = "true" ]; then acordar carteira-truck.yml; fi
+          # 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): BI do Kleber até ontem, ~1 min, em toda rodada de resultados
+          if [ "$RES" = "true" ]; then acordar rede-fox.yml; fi
