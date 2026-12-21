@@ -821,7 +821,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Venda diária necessária (= (Objetivo − Acumulado) ÷ dias úteis restantes) + TOTAL e 4 cartões. **Sem metas de pneus**, só faturamento. % arredondado
   PARA CIMA como a planilha, verde se ≥ desejado do dia (dias úteis fechados até ontem ÷ dias úteis do mês), vermelho abaixo; ordem pelo %.
   **Quem vê**: admin e supervisores (Ligações/Varejo, Atacado, Truck) · **objetivos e dias úteis**: só o admin (✏️ Objetivos, calendário igual ao Varejo).
-- **Números = BI do Kleber até ontem** (robô **`rede_fox.py`**, workflow `rede-fox.yml`, acordado pelo Sync em toda rodada de resultados + cron de
+- **Números pela API do Movere ATÉ HOJE; o BI só confere** (TI, 21/12/2026: "o painel real com todas as vendas" tinha as de hoje; "ATÉ HOJE VENDI
+  100 MIL NO BI, NO MEU SISTEMA TEM QUE BATER ATÉ ONTEM; se diferente, lá embaixo o porquê, venda, nota"). Robô **`rede_fox.py`** (~11 min):
+  **Loja** = notas de venda − devoluções do estabelecimento (`somar_api`/`conta_nota`: canceladas, remessa, transferência e tipo de preço **7 INTERNO**
+  fora; o "Faturamento LOJAS" do BI tem o filtro NOT "Segmento Venda" = INTERNO) · **Guajará-Mirim** = notas da FOX-GM pelas regiões (`gm_por_loja` =
+  `montar_regioes` da Venda GM: vendedor + cidade do cliente). `ate` = hoje. **Conferência até ontem** (`conferir`): API × BI cliente × dia × nota,
+  LOJA POR LOJA (o mesmo cliente compra em 2 lojas no mesmo dia), + a diferença do Guajará-Mirim pelo total das regiões; motivos informativos
+  "Venda INTERNO (não conta)"; grava `conferencia_bi` sistema **'rede'** (SQL **`83_conferencia_rede.sql`**: libera 'rede' e só `ve_rede()` lê). Tela:
+  quadro "🔎 Conferência com o BI do Kleber" no fim (clicar no estabelecimento mostra as notas). 1º teste (01–20/12): 11 de 12 batem no centavo,
+  XAPURI R$ 462 "No BI e não na API". O texto abaixo era a versão 1 (tudo pelo BI até ontem):
+- (versão 1) **Números = BI do Kleber até ontem** (robô **`rede_fox.py`**, workflow `rede-fox.yml`, acordado pelo Sync em toda rodada de resultados + cron de
   reserva 7h50; ~1 min): **Loja** = relatório **"Faturamento LOJAS" (1186672)** por Nome Estabelecimento (o relatório já tem um filtro NOT no atributo
   1539); **Guajará-Mirim** = soma de cada relatório "Vendas Guajará Região …" do painel 1186670, ligado à loja por `loja_da_regiao` (Cacoal, Ji Paraná,
   Ariquemes, Porto Velho - Atacado → ATACADO, Porto Velho - Recap - PVH → RECAP-PVH, Vilhena - Auto Center VLH → C.AUTO VLH, Vilhena - Recap. VLH →

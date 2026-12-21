@@ -10,7 +10,8 @@
   const DEPOIS = (eu && eu.dataset.depois) || "";
   // data-rota="varejo": só aparece na aba com esse #endereço (TI, 30/11/2026: aparecia também no Início do /resultados)
   const ROTA = (eu && eu.dataset.rota) || "";
-  const naRota = () => !ROTA || (location.hash || "").replace("#", "") === ROTA;
+  // no endereço fox-resultados a página vem pelo caminho (/varejo), sem o #
+  const naRota = () => !ROTA || ((location.hash || "").replace("#", "") || ({"/varejo": "varejo"})[location.pathname.replace(/\/+$/, "")] || "") === ROTA;
   function mostrar() { const b = document.getElementById("conf-bi"); if (b) b.style.display = naRota() ? "" : "none"; }
   window.addEventListener("hashchange", mostrar);
   const ROTULO = {televendas: "Operadora", varejo: "Loja", atacado: "Vendedor"}[SISTEMA] || "Grupo";

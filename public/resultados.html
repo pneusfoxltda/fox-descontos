@@ -140,6 +140,9 @@ th.on,td.on,th.pn.on,td.pn.on,tr.vend td.on,.soma td.on{background:rgba(239,68,6
 .mot:first-child{border-top:none}
 .mot small{color:var(--fx-tx3,#999);display:block}
 @media(max-width:700px){.wrap{padding:10px}.top{padding:8px 10px}.k b{font-size:19px}td,th{padding:7px 6px}}
+.conf-mot td,.conf-mot th{font-size:12.5px!important;white-space:normal;vertical-align:top}
+.conf-exp{font-size:11px;opacity:.7;margin-top:3px;line-height:1.35;max-width:420px}
+.cb-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
 </style>
 <script src="/tema-comum.js"></script>
 <script src="/pneus-card.js"></script>
@@ -256,8 +259,9 @@ function inicio() {
 }
 
 // ── 🌐 RESULTADO GERAL REDE FOX PNEUS (TI, 21/12/2026) ──
-// Robô rede_fox.py: "Faturamento LOJAS" + regiões de Guajará-Mirim do BI do Kleber, até ontem (rede_resultado). Objetivos e dias que
-// não contam em rede_metas (SQL 82; só o admin muda). Sem metas de pneus: só faturamento.
+// Robô rede_fox.py: todas as vendas do mês ATÉ HOJE pela API do Movere (Loja + FOX-GM pelas regiões) em rede_resultado; o BI do Kleber só
+// confere (até ontem, nota por nota) em conferencia_bi sistema 'rede' (SQL 83). Objetivos e dias que não contam em rede_metas (SQL 82;
+// só o admin muda). Sem metas de pneus: só faturamento.
 const linkRede = () => /^fox-resultados[.-]/i.test(location.hostname) ? "/redefoxpneus" : "/resultados#rede";
 const REDE_ORDEM = ["MATRIZ", "C.AUTO PVH", "JI-PARANA", "CACOAL", "ARIQUEMES", "C.AUTO VLH", "PARINTINS", "XAPURI", "MANAUS", "ATACADO", "RECAP-PVH", "RECAP-VLH"];
 let R = null, editandoRede = false, ferRedeEdit = null;
@@ -268,8 +272,10 @@ async function carregarRede() {
   const ult = await sb.from("rede_resultado").select("mes").order("mes", {ascending: false}).limit(1);
   if (ult.error) { $("tela").innerHTML = `<div class="vazio">${/rede_resultado|does not exist|schema cache/i.test(ult.error.message || "") ? "Falta rodar o SQL 82 no Supabase." : "Erro: " + esc(ult.error.message)}</div>`; return; }
   const mes = (ult.data[0] || {}).mes || hojePVH().slice(0, 8) + "01";
-  const [l, m] = await Promise.all([sb.from("rede_resultado").select("*").eq("mes", mes), sb.from("rede_metas").select("*").eq("mes", mes)]);
-  R = {mes, lojas: l.data || [], metas: m.data || []};
+  const [l, m, c] = await Promise.all([sb.from("rede_resultado").select("*").eq("mes", mes), sb.from("rede_metas").select("*").eq("mes", mes),
+    sb.from("conferencia_bi").select("*").eq("sistema", "rede").order("mes", {ascending: false})]);
+  const cs = c.data || [], cm = (cs[0] || {}).mes;
+  R = {mes, lojas: l.data || [], metas: m.data || [], conf: cs.filter(x => x.mes === cm)};
   desenharRede();
 }
 function desenharRede() {
@@ -307,14 +313,45 @@ function desenharRede() {
     <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(mes))}</b>: clique num dia para marcar que <b>não conta</b> (feriado, sábado de folga). Domingo já não conta. <span id="du-rede"></span></div>
     <div class="cal" id="cal-rede">${calRede(fer)}</div>
     <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
-  $("tela").innerHTML = kpis + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus <span class="atu">${ate ? "Vendas até " + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
+  $("tela").innerHTML = kpis + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus <span class="atu">${ate ? "Vendas até " + (ate === hoje ? "hoje, " : "") + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
     <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th><th class="r">Guajará-Mirim</th><th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
     ${linhas.map(tr).join("")}
     <tr class="total"><td></td><td>TOTAL</td><td class="r">${fmtR(T.lv)}</td><td class="r">${fmtR(T.gv)}</td><td class="r">${fmtR(T.ac)}</td><td class="r">${T.o ? fmtR0(T.o) : ""}</td>
       <td class="r"><b class="nv ${cor(T.pct)}">${T.pct == null ? "" : pctTxt(T.pct)}</b></td><td class="r">${T.o ? rest : ""}</td><td class="r">${T.o ? fmtR(T.diaria) : ""}</td></tr></table></div>
     <div class="leg-nv">% em <span class="nv vd">verde</span>: no ritmo (≥ ${desejado}%, o desejado de hoje = ${trab} de ${du.length} dias úteis já fechados) · em <span class="nv vm">vermelho</span>: abaixo.
-      Loja = "Faturamento LOJAS" do BI do Kleber · Guajará-Mirim = as vendas da FOX-GM na região de cada loja ("Vendas Guajará Região …") · Venda diária = (Objetivo − Acumulado) ÷ dias úteis restantes.
-      Os números vão até ontem: o BI atualiza de madrugada.</div></div>` + editor;
+      Loja = todas as vendas do estabelecimento pela API do Movere (vendas − devoluções; canceladas, remessas, transferências e o tipo INTERNO fora) · Guajará-Mirim = as vendas da FOX-GM na região de cada loja (vendedor e cidade do cliente, como os relatórios "Vendas Guajará Região …" do BI) · Venda diária = (Objetivo − Acumulado) ÷ dias úteis restantes.
+      Os números vão até HOJE e atualizam de hora em hora. O BI do Kleber só confere (até ontem): quadro lá embaixo.</div></div>` + editor + confRede();
+}
+// 🔎 Conferência com o BI (até ontem): painel (API) × BI por estabelecimento; clicar mostra o porquê, nota por nota
+let confAberta = "";
+function confRede() {
+  const cs = R.conf || [];
+  if (!cs.length) return `<div class="sec"><h2>🔎 Conferência com o BI do Kleber</h2><div class="sub">Aguardando a 1ª conferência do robô (ou falta rodar o SQL 83).</div></div>`;
+  const ate = cs[0].ate, ord = REDE_ORDEM.filter(l => cs.some(x => x.grupo === l));
+  const T = {api: cs.reduce((s, x) => s + Number(x.api || 0), 0), bi: cs.reduce((s, x) => s + Number(x.bi || 0), 0)};
+  const ok = d => Math.abs(d) < 0.05;
+  const COR = {"Venda INTERNO (não conta)": "#64748b", "Guajará-Mirim diferente": "#7c3aed", "Cancelada no Movere e ainda no BI": "#b45309",
+    "Venda no Movere que não foi para o BI": "#1d4ed8", "No BI e não na API": "#7c3aed", "Frete": "#0f766e", "Devolução": "#0369a1", "Valor diferente": "#475569"};
+  const linha = l => {
+    const x = cs.find(c => c.grupo === l), d = Number(x.diferenca || 0), ms = (x.motivos || []);
+    const aberto = confAberta === l;
+    return `<tr class="loja" style="cursor:pointer" onclick="confAberta=confAberta==='${esc(l)}'?'':'${esc(l)}';desenharRede()">
+      <td><b>${esc(l)}</b> ${ms.length ? `<small style="opacity:.7">${aberto ? "▲" : "▼"} ${ms.length} nota${ms.length === 1 ? "" : "s"}</small>` : ""}</td>
+      <td class="r">${fmtR(x.api)}</td><td class="r">${fmtR(x.bi)}</td>
+      <td class="r"><b class="nv ${ok(d) ? "vd" : "vm"}">${ok(d) ? "✅ bate" : fmtR(d)}</b></td></tr>` + (!aberto ? "" : `<tr><td colspan="4" style="padding:0 8px 12px">
+      ${ms.length ? `<div class="tabw"><table class="rank conf-mot"><tr><th>Motivo</th><th>Dia</th><th>Nota</th><th>O.S.</th><th>Cliente</th><th class="r">Painel</th><th class="r">BI</th><th class="r">Diferença</th></tr>
+      ${ms.map(m => `<tr><td><span class="cb-tag" style="background:${COR[m.motivo] || "#475569"}">${esc(m.motivo)}</span><div class="conf-exp">${esc(m.explica || "")}</div></td>
+        <td>${m.dia ? esc(m.dia.slice(8, 10) + "/" + m.dia.slice(5, 7)) : ""}</td><td>${esc(m.nota || "")}</td><td>${esc(m.os || "")}</td>
+        <td>${esc(m.nome || "")}${m.cliente ? `<div class="conf-exp">cód. ${esc(m.cliente)}${m.vendedor ? " · " + esc(m.vendedor) : ""}</div>` : ""}</td>
+        <td class="r">${fmtR(m.api)}</td><td class="r">${fmtR(m.bi)}</td><td class="r"><b>${ok(m.diferenca) ? "0" : fmtR(m.diferenca)}</b></td></tr>`).join("")}</table></div>`
+      : `<div class="sub">Tudo bate, nota por nota.</div>`}</td></tr>`);
+  };
+  const dT = T.api - T.bi;
+  return `<div class="sec"><h2>🔎 Conferência com o BI do Kleber <span class="atu">de ${fmtD(cs[0].mes)} até ${fmtD(ate)} (o BI só tem até ontem)</span></h2>
+    <div class="sub">Painel = as vendas pela API do Movere até ${fmtD(ate)} (Loja + Guajará-Mirim). BI = "Faturamento LOJAS" + "Vendas Guajará Região …". Clique no estabelecimento para ver o porquê de cada diferença, nota por nota.</div>
+    <div class="tabw"><table class="rank"><tr><th>Estabelecimento</th><th class="r">Painel (API)</th><th class="r">BI</th><th class="r">Diferença</th></tr>
+    ${ord.map(linha).join("")}
+    <tr class="total"><td>TOTAL</td><td class="r">${fmtR(T.api)}</td><td class="r">${fmtR(T.bi)}</td><td class="r"><b class="nv ${ok(dT) ? "vd" : "vm"}">${ok(dT) ? "✅ bate" : fmtR(dT)}</b></td></tr></table></div></div>`;
 }
 function calRede(fer) {
   if (!ferRedeEdit) ferRedeEdit = new Set(fer);
