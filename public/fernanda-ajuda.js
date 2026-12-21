@@ -634,10 +634,11 @@
     const op = D.operadores.find(o => o.nome === quem);
     if (!op) { gravarQuem(null); bot("Não te achei no painel deste mês. Me diga de novo quem é você:"); chips(nomesChips); return true; }
 
-    const mMeta = n.match(/meta\s*(1|2|3|um|dois|tres)/);
-    const idxMeta = mMeta ? ({ "1": 0, um: 0, "2": 1, dois: 1, "3": 2, tres: 2 })[mMeta[1]] : null;
+    const mMeta = n.match(/meta\s*(1|2|3|um|dois|tres)/) || n.match(/\b(super|mega)\s*meta|\bmeta\s*(super|mega)\b/);
+    const idxMeta = mMeta ? ({ "1": 0, um: 0, "2": 1, dois: 1, "3": 2, tres: 2, super: 1, mega: 2 })[mMeta[1] || mMeta[2]] : null;
+    const NOMES_META = ["Meta", "Super Meta", "Mega Meta"];   // TI, 21/12/2026
     const num = numerosDe(D, op, idxMeta != null ? D.metaMult[idxMeta] : null);
-    const nomeMeta = idxMeta != null ? `Meta ${idxMeta + 1}` : (D.mult === 1 ? "Meta 1" : `Meta ${D.metaMult.indexOf(D.mult) + 1}`);
+    const nomeMeta = idxMeta != null ? NOMES_META[idxMeta] : (NOMES_META[D.metaMult.indexOf(D.mult)] || "Meta");
     const nome = primeiroNome(quem);
     const iso = d => `${D.ano}-${String(D.mes).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     const nomeMes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][D.mes - 1];
@@ -693,7 +694,7 @@
     if (!op) return;
     const num = numerosDe(D, op, mult), nome = primeiroNome(op.nome);
     const noRitmo = num.pct >= num.desejado;
-    nomeMeta = nomeMeta || (num.mult === 1 ? "Meta 1" : `Meta ${D.metaMult.indexOf(num.mult) + 1}`);
+    nomeMeta = nomeMeta || (["Meta", "Super Meta", "Mega Meta"][D.metaMult.indexOf(num.mult)] || "Meta");
     bot(`📊 Seu resultado, ${nome}:\n• Vendido no mês: ${brl(num.total)}\n• ${nomeMeta}: ${brl(num.meta)} → ${num.pct.toFixed(1).replace(".", ",")}%\n` +
         `• Esperado para hoje: ${num.desejado}% (${D.duPassados} de ${D.duTotal} dias úteis)\n` +
         (num.falta > 0 ? `• Falta: ${brl(num.falta)} → ${brl(num.porDia)} por dia útil (${D.duRestantes} restantes)\n` : "• Meta batida! 🎉\n") +
@@ -727,7 +728,7 @@
   }
   function planoMeta(D, op, mult, nomeMeta) {
     const num = numerosDe(D, op, mult), nome = primeiroNome(op.nome), E = estatDias(D, op);
-    nomeMeta = nomeMeta || (num.mult === 1 ? "Meta 1" : `Meta ${D.metaMult.indexOf(num.mult) + 1}`);
+    nomeMeta = nomeMeta || (["Meta", "Super Meta", "Mega Meta"][D.metaMult.indexOf(num.mult)] || "Meta");
     const pct = v => v.toFixed(0) + "%";
     if (num.falta <= 0) {
       const prox = D.metaMult.find(x => x > num.mult);

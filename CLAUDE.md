@@ -133,6 +133,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   · **Painel do televendas · login vencido** (27/11/2026): com a página aberta muito tempo o token vencia e o painel mostrava
     "Erro ao carregar: Supabase 401". `lerTV()` pega a sessão atual antes de cada busca, tenta renovar no 401 e, se não der,
     lê sem login (resumo e metas são abertos); salvar metas/feriados renova o token antes (`renovarTokenTV`).
+  · **Nomes das metas do Televendas** (TI, 21/12/2026): **Meta · Super Meta (+10%) · Mega Meta (+20%)** (antes Meta 1/2/3; `META_NOMES` no
+    televendas.html); a Fernanda entende "super meta"/"mega meta" (e ainda "meta 2/3").
   · **Painel do televendas**: "sou a Kessya" fica guardado no navegador (`fe_tv_quem`) e ela
     responde só os números dessa pessoa (`window.FE_TV`, exposto no `render()` do mês).
     Não é segurança de verdade (qualquer um pode dizer que é a Kessya) — o painel já é aberto.

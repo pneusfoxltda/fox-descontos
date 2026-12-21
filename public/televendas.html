@@ -285,15 +285,15 @@ td.meta-col{color:var(--fx-tx3,#6b7280);}
   <!-- Metas -->
   <div class="metas-row" id="metas-row">
     <div class="meta-btn active" onclick="setMeta(0)" id="meta-btn-0">
-      <div class="meta-label">Meta 1</div>
+      <div class="meta-label">Meta</div>
       <div class="meta-valor" id="meta-btn-val-0"></div>
     </div>
     <div class="meta-btn" onclick="setMeta(1)" id="meta-btn-1">
-      <div class="meta-label">Meta 2 (+10%)</div>
+      <div class="meta-label">Super Meta (+10%)</div>
       <div class="meta-valor" id="meta-btn-val-1"></div>
     </div>
     <div class="meta-btn" onclick="setMeta(2)" id="meta-btn-2">
-      <div class="meta-label">Meta 3 (+20%)</div>
+      <div class="meta-label">Mega Meta (+20%)</div>
       <div class="meta-valor" id="meta-btn-val-2"></div>
     </div>
     <button class="btn-editar-meta" onclick="abrirModal()" id="btn-admin" style="display:none">✏️ Editar metas</button>
@@ -604,6 +604,7 @@ let metas = {...METAS_DEFAULT}; // metas do mês visível (derivado de metasPorM
 let metaIdx = 0; // 0=100%, 1=110%, 2=120%
 let feriados = {}; // { "YYYY-MM": [dia, dia, ...] }
 const META_MULT = [1, 1.1, 1.2];
+const META_NOMES = ['Meta', 'Super Meta', 'Mega Meta'];   // nomes das 3 metas (TI, 21/12/2026)
 let mesVisaoAno = null;  // null = mês atual; número = mês específico (visão mensal de mês passado)
 let mesVisaoMes = null;  // 1-12
 
@@ -1030,7 +1031,7 @@ function render(rows) {
 
   // Botões de meta
   META_MULT.forEach((m,i) => {
-    const label = i===0 ? 'Meta 1' : `Meta ${i+1} (+${Math.round((m-1)*100)}%)`;
+    const label = i===0 ? META_NOMES[0] : `${META_NOMES[i]} (+${Math.round((m-1)*100)}%)`;
     document.getElementById(`meta-btn-val-${i}`).textContent = brl(metaTotal(m));
     document.getElementById(`meta-btn-${i}`).classList.toggle('active', i===metaIdx);
   });
@@ -1111,7 +1112,7 @@ function render(rows) {
     <div class="kpi">
       <div class="kpi-label">Meta do setor</div>
       <div class="kpi-valor">${brl(metaSetorTotal)}</div>
-      <div class="kpi-sub">Meta 1 definida</div>
+      <div class="kpi-sub">Meta definida</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Dias úteis no mês</div>
@@ -1121,7 +1122,7 @@ function render(rows) {
     <div class="kpi">
       <div class="kpi-label">Meta diária do setor</div>
       <div class="kpi-valor">${brl(metaSetorTotal/duTotal)}</div>
-      <div class="kpi-sub">para atingir Meta 1</div>
+      <div class="kpi-sub">para atingir a Meta</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Faturamento do setor</div>
@@ -1382,7 +1383,7 @@ function renderModal() {
       <div style="display:flex;flex-direction:column;gap:4px;">
         <input type="number" id="inp-${op.codigo}" value="${metasMod[op.codigo]||0}" step="10000" oninput="previewMetas()" style="width:100%;">
         <div id="prev-${op.codigo}" style="font-size:11px;color:var(--fx-tx4,#9aabb8);padding:0 2px;">
-          Meta 2: ${brl((metasMod[op.codigo]||0)*1.1)} &nbsp;·&nbsp; Meta 3: ${brl((metasMod[op.codigo]||0)*1.2)}
+          Super Meta: ${brl((metasMod[op.codigo]||0)*1.1)} &nbsp;·&nbsp; Mega Meta: ${brl((metasMod[op.codigo]||0)*1.2)}
         </div>
       </div>
     </div>
@@ -1421,7 +1422,7 @@ function previewMetas() {
     const prev = document.getElementById(`prev-${op.codigo}`);
     if(!inp || !prev) return;
     const v = parseFloat(inp.value) || 0;
-    prev.innerHTML = `Meta 2: ${brl(v*1.1)} &nbsp;·&nbsp; Meta 3: ${brl(v*1.2)}`;
+    prev.innerHTML = `Super Meta: ${brl(v*1.1)} &nbsp;·&nbsp; Mega Meta: ${brl(v*1.2)}`;
   });
 }
 
