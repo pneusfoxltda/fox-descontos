@@ -172,4 +172,35 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", titulo); else titulo();
     setTimeout(titulo, 2500);                              // telas que aparecem depois (App, login)
   }
+  // ── 🟢 Último uso e online (TI, 20/12/2026; SQL 78) ──
+  // Com a pessoa logada e a tela à vista, avisa o banco a cada 1 minuto: quem, a hora e o nome da tela (nada de cliente).
+  // O admin vê em /admin/acessos: "Último uso" e 🟢 online (aviso há menos de 3 minutos). Sem o SQL 78, para sozinho.
+  (function () {
+    const URL_SB = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
+    const CHAVE_PUB = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";   // chave pública (anon), a mesma das páginas
+    const TELAS = [[/^\/(descontos)?$|index\.html/, "App de descontos"], [/cadastrardescontos/, "Cadastrar desconto"], [/consulta/, "Consulta"],
+      [/ligacoes/, "Ligações das lojas"], [/carteira-truck/, "Carteira Truck"], [/televendas/, "Televendas"], [/resultados/, "Resultados"],
+      [/atacado/, "Atacado"], [/cotacao/, "Cotação rápida"], [/precos/, "Preços e estoque"], [/mercado/, "Análise de mercado"],
+      [/monitor/, "Monitor"], [/acessos/, "Acessos"], [/admin/, "Administração"], [/foxnet/, "FOXNET"]];
+    const tela = () => { const c = location.pathname; if (/^foxnet[.-]/i.test(location.hostname) && !/admin/.test(c)) return "FOXNET"; const t = TELAS.find(x => x[0].test(c)); return t ? t[1] : (document.title || c).slice(0, 60); };
+    const token = () => {
+      try { const s = JSON.parse(localStorage.getItem("foxnet-auth") || "null");
+        if (s && s.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now() + 5000)) return s.access_token; } catch (e) {}
+      return null;
+    };
+    let ult = 0, parado = false;
+    async function sinal() {
+      if (parado || document.hidden) return;
+      const t = token(); if (!t || Date.now() - ult < 50000) return;
+      ult = Date.now();
+      try {
+        const r = await fetch(URL_SB + "/rest/v1/rpc/registrar_uso", {method: "POST",
+          headers: {apikey: CHAVE_PUB, Authorization: "Bearer " + t, "Content-Type": "application/json"}, body: JSON.stringify({p_tela: tela()})});
+        if (r.status === 404) parado = true;   // SQL 78 ainda não rodou
+      } catch (e) {}
+    }
+    setInterval(sinal, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) sinal(); });
+    setTimeout(sinal, 4000);
+  })();
 })();

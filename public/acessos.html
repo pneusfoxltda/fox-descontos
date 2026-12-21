@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<link rel="icon" type="image/png" href="/favicon.png">
+<title>Acessos · FOXNET</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--fx-bg,#0D0D0D);color:var(--fx-tx,#F0F0F0);font-family:'Inter',sans-serif;min-height:100vh;}
+button,select,input,textarea{font-family:inherit;}
+a{color:inherit;}
+.tela-centro{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-card{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#2E2E2E);border-radius:14px;padding:34px 30px;width:100%;max-width:380px;}
+.login-logo{display:flex;justify-content:center;margin-bottom:16px;}
+.login-logo img{width:64px;height:64px;object-fit:contain;}
+.login-t{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;color:var(--fx-tx0,#fff);text-align:center;margin-bottom:4px;}
+.login-s{font-size:12px;color:var(--fx-tx3,#999);text-align:center;margin-bottom:22px;}
+.msg-err{background:var(--fx-erbg,#2E1A1A);border:1px solid #4A2E2E;color:var(--fx-ertx,#E57373);border-radius:7px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:none;}
+.lf{margin-bottom:12px;}
+.lf label,.campo label{display:block;font-size:11px;font-weight:700;color:var(--fx-tx3,#888);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;}
+.lf input,.campo input,.campo select,textarea{background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#3A3A3A);border-radius:7px;color:var(--fx-tx,#F0F0F0);font-size:14px;padding:11px 12px;outline:none;width:100%;}
+.lf input:focus,.campo input:focus,textarea:focus{border-color:var(--fx-ac,#CC1F1F);}
+.btn-red{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;padding:12px 18px;cursor:pointer;}
+.btn-red:hover{background:var(--fx-ac2,#E02020);}
+.btn-red:disabled{opacity:.6;cursor:default;}
+.btn-out{background:transparent;border:1px solid var(--fx-bd,#3A3A3A);color:var(--fx-tx2,#ddd);border-radius:8px;font-size:13px;font-weight:600;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block;}
+
+#main-screen{display:none;}
+.top{background:var(--fx-bg,#111);border-bottom:1px solid var(--fx-bd,#222);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50;}
+.top img{width:34px;height:34px;object-fit:contain;}
+.top .tt{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1.5px;color:var(--fx-tx0,#fff);line-height:1;}
+.top .ts{font-size:11px;color:var(--fx-tx3,#888);}
+.top .sp{flex:1;}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px 40px;}
+.atalhos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:18px;}
+.atalho{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#262626);border-radius:12px;padding:16px;text-decoration:none;display:block;}
+.atalho:hover{border-color:var(--fx-ac,#CC1F1F);}
+.atalho b{display:block;font-size:15px;color:var(--fx-tx0,#fff);margin-bottom:4px;}
+.atalho span{font-size:12px;color:var(--fx-tx3,#888);}
+.sec{background:var(--fx-s1,#141414);border:1px solid var(--fx-bd,#262626);border-radius:12px;padding:18px;margin-bottom:16px;}
+.sec h3{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1.5px;color:var(--fx-tx0,#fff);margin-bottom:4px;}
+.sec .sub{font-size:12px;color:var(--fx-tx3,#999);margin-bottom:14px;line-height:1.5;}
+.linha5{display:grid;grid-template-columns:1.3fr .8fr .55fr 1.4fr 1.1fr 1fr auto;gap:10px;align-items:end;}
+@media(max-width:900px){.linha5{grid-template-columns:1fr;}}
+.tbl input.ap{background:var(--fx-bg,#0D0D0D);color:var(--fx-tx0,#fff);border:1px solid var(--fx-bd,#333);border-radius:6px;padding:5px 6px;font-size:12px;width:100px;}
+textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;}
+.log{margin-top:10px;font-size:12px;line-height:1.7;}
+.log .ok{color:var(--fx-oktx,#4ADE80);} .log .er{color:var(--fx-ertx,#F87171);} .log .av{color:var(--fx-avtx,#FBBF24);}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.tbl th{text-align:left;font-size:10px;font-weight:700;color:var(--fx-tx3,#888);letter-spacing:1px;text-transform:uppercase;padding:8px;border-bottom:1px solid var(--fx-bd,#2A2A2A);white-space:nowrap;}
+.tbl td{padding:9px 8px;border-bottom:1px solid var(--fx-bd,#1F1F1F);vertical-align:middle;}
+.tbl select{background:var(--fx-bg,#0D0D0D);color:var(--fx-tx0,#fff);border:1px solid var(--fx-bd,#333);border-radius:6px;padding:5px 6px;font-size:12px;}
+.tag{display:inline-block;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:700;}
+.tag.am{background:var(--fx-avbg,#2A2000);color:var(--fx-avtx,#FBBF24);border:1px solid #5C4000;}
+.tag.vd{background:var(--fx-okbg,#0E2A1F);color:var(--fx-oktx,#4ADE80);border:1px solid #1A5C32;}
+.tag.cz{background:var(--fx-s2,#222);color:var(--fx-tx3,#999);border:1px solid var(--fx-bd,#333);}
+.scroll{overflow-x:auto;}
+.filtro{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.filtro input{flex:1;min-width:200px;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#333);border-radius:7px;color:var(--fx-tx0,#fff);font-size:13px;padding:9px 11px;outline:none;}
+.chip{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;margin:1px 2px 1px 0;background:var(--fx-s2,#262626);color:var(--fx-tx2,#ddd);border:1px solid var(--fx-bd,#3A3A3A)}
+.senha-m{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:150;padding:16px}
+.senha-m .cx{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#333);border-radius:14px;max-width:460px;width:100%;padding:22px}
+.senha-m h3{margin:0 0 4px}.senha-m .sub{margin-bottom:12px}
+.senha-m input[type=text]{width:100%;box-sizing:border-box;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#333);border-radius:8px;color:var(--fx-tx0,#fff);font-size:16px;padding:10px 11px;font-family:monospace;letter-spacing:.5px}
+.senha-m .ln{display:flex;gap:8px;align-items:center}.senha-m .ln input{flex:1}
+.senha-m .ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:14px 0;color:var(--fx-tx2,#ddd);line-height:1.4}
+.senha-m .pronto{background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;border-radius:10px;padding:12px;font-size:13px;line-height:1.5;margin-top:10px;white-space:pre-wrap}
+.senha-m .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;color:var(--fx-oktx,#E8F5E9);border-radius:9px;padding:12px 18px;font-size:13px;font-weight:600;display:none;z-index:200;max-width:92vw;}
+.toast.err{background:var(--fx-erbg,#2E1A1A);border-color:var(--fx-ac,#CC1F1F);color:var(--fx-ertx,#FFCDD2);}
+
+
+.wrap{max-width:1400px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#262626);border-radius:12px;padding:12px 14px;cursor:pointer}
+.card:hover,.card.on{border-color:var(--fx-ac,#CC1F1F)}
+.card small{display:block;font-size:11px;color:var(--fx-tx3,#999);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.card b{font-size:26px;color:var(--fx-tx0,#fff)}
+.card .sub{font-size:12px;color:var(--fx-tx3,#999)}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.barra input,.barra select{background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#333);border-radius:7px;color:var(--fx-tx0,#fff);font-size:13px;padding:9px 11px;outline:none}
+.barra input{flex:1;min-width:220px}
+.on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #22c55e33;margin-right:5px;vertical-align:middle}
+.off-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--fx-bd,#444);margin-right:5px;vertical-align:middle}
+.tbl td .s{display:block;font-size:11px;color:var(--fx-tx3,#999);margin-top:2px}
+.acoes{display:flex;gap:6px;flex-wrap:wrap}
+.acoes .btn-out{padding:6px 10px;font-size:12px}
+.fn{font-weight:700;font-size:12px}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-start;justify-content:center;z-index:160;padding:24px 14px;overflow:auto}
+.mod.on{display:flex}
+.mod .cx{background:var(--fx-s1,#161616);border:1px solid var(--fx-bd,#333);border-radius:14px;max-width:720px;width:100%;padding:22px}
+.mod h3{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1.5px;color:var(--fx-tx0,#fff);margin-bottom:12px}
+.mod .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.mod .g2{grid-template-columns:1fr}}
+.mod fieldset{border:1px solid var(--fx-bd,#2E2E2E);border-radius:10px;padding:12px 14px;margin-top:14px}
+.mod legend{font-size:12px;font-weight:800;color:var(--fx-tx0,#fff);padding:0 6px;letter-spacing:.5px}
+.ops{display:flex;gap:8px;flex-wrap:wrap}
+.op{display:flex;align-items:center;gap:7px;border:1px solid var(--fx-bd,#3A3A3A);border-radius:9px;padding:9px 12px;cursor:pointer;font-size:13px;font-weight:600;color:var(--fx-tx2,#ddd);background:var(--fx-bg,#0D0D0D)}
+.op:has(input:checked){border-color:var(--fx-ac,#CC1F1F);background:var(--fx-erbg,#2a1414);color:var(--fx-tx0,#fff)}
+.op input{accent-color:var(--fx-ac,#CC1F1F)}
+.op small{display:block;font-weight:400;font-size:11px;color:var(--fx-tx3,#999)}
+.pergunta{margin-top:12px;padding:10px 12px;border-left:3px solid var(--fx-ac,#CC1F1F);background:var(--fx-bg,#0D0D0D);border-radius:0 8px 8px 0}
+.pergunta>b{display:block;font-size:13px;margin-bottom:8px;color:var(--fx-tx0,#fff)}
+.aviso{background:var(--fx-avbg,#2A2000);border:1px solid #5C4000;color:var(--fx-avtx,#FBBF24);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-top:10px;line-height:1.5}
+.campo{margin-bottom:0}
+.mod .sub{font-size:12px;color:var(--fx-tx3,#999);line-height:1.45}
+.mod select{background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#3A3A3A);border-radius:7px;color:var(--fx-tx,#F0F0F0);font-size:14px;padding:10px 12px;width:100%}
+.tag.sg{background:transparent;color:var(--fx-avtx,#FBBF24);border:1px dashed #8a6a00;font-weight:600}
+.mod .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+</style>
+<script src="/tema-comum.js"></script>
+<script src="/paleta.js" data-padrao="escuro,#CC1F1F" data-antes="#btn-sair"></script>
+</head>
+<body>
+
+<div id="login-screen" class="tela-centro">
+  <div class="login-card">
+    <div class="login-logo"><img src="/logo-fox.png" alt="Fox Pneus"></div>
+    <div class="login-t">🔐 Acessos</div>
+    <div class="login-s">Somente o administrador</div>
+    <div class="msg-err" id="login-err"></div>
+    <div class="lf"><label>E-mail</label><input type="email" id="l-email" autocomplete="username"></div>
+    <div class="lf"><label>Senha</label><input type="password" id="l-pass" autocomplete="current-password"></div>
+    <button class="btn-red" id="btn-login" style="width:100%">Entrar</button>
+  </div>
+</div>
+
+<div id="main-screen">
+  <div class="top">
+    <a href="/" id="lk-foxnet" title="Voltar para a intranet (FOXNET)"><img src="/logo-fox.png" alt="FOXNET"></a>
+    <div><div class="tt">🔐 Acessos · todos os sistemas</div><div class="ts" id="ts-user"></div></div>
+    <div class="sp"></div>
+    <a class="btn-out" id="lk-monitor" href="/admin/monitor">🩺 Monitor</a>
+    <button class="btn-out" id="btn-sair">Sair</button>
+  </div>
+
+  <div class="wrap">
+    <div class="cards" id="cards"></div>
+    <div class="sec">
+      <h3>Pessoas e acessos</h3>
+      <div class="sub">O <b>único lugar</b> para criar e mudar o acesso de qualquer pessoa, em qualquer sistema. Todos entram com o <b>mesmo e-mail e a mesma senha</b> em todos os sistemas.<br>
+        <b>Função:</b> Vendedor e Gerente pertencem a uma <b>loja</b>; Supervisor acompanha um ou mais <b>sistemas</b> inteiros (ex.: Jonathan nas Ligações e Varejo, Belizia na Carteira Truck, Kleber no Atacado).
+        <b>Último uso</b> = a última vez que a pessoa abriu qualquer sistema (mesmo já logada). <span class="on-dot"></span><b>Online</b> = está com um sistema aberto na tela agora.</div>
+      <div class="barra">
+        <input id="f-busca" placeholder="Buscar por nome, e-mail ou loja…">
+        <select id="f-tipo">
+          <option value="">Todos</option>
+          <option value="online">🟢 Online agora</option>
+          <option value="hoje">Usaram hoje</option>
+          <option value="vendedor">Vendedores</option>
+          <option value="gerente">Gerentes</option>
+          <option value="supervisor">Supervisores</option>
+          <option value="descontos">App de descontos</option>
+          <option value="truck">Carteira Truck</option>
+          <option value="provisoria">⏳ Senha provisória</option>
+          <option value="nunca">Nunca entrou</option>
+          <option value="inativo">Desativados</option>
+        </select>
+        <select id="f-loja"><option value="">Todas as lojas</option></select>
+        <select id="f-ordem"><option value="nome">Ordem: nome</option><option value="uso">Ordem: último uso</option></select>
+        <button class="btn-red" id="btn-nova">+ Nova pessoa</button>
+      </div>
+      <div class="barra" id="barra2">
+        <button class="btn-out" id="bt-tv" style="display:none">📞 Televendas nas Ligações: …</button>
+        <button class="btn-out" id="bt-mov" style="display:none">⚠️ Vendedores do Movere não reconhecidos</button>
+        <button class="btn-out" id="bt-art" style="display:none">✔ Conferir o/a</button>
+        <button class="btn-out" id="bt-dividir" title="Clientes das Ligações que ficaram sem vendedor responsável são divididos entre os vendedores ativos da loja">🔀 Dividir clientes sem responsável agora</button>
+      </div>
+      <div class="scroll"><table class="tbl" id="tb"></table></div>
+      <details style="margin-top:14px" id="det-lote">
+        <summary style="cursor:pointer;font-size:13px;color:var(--fx-tx2,#ddd);font-weight:600">Cadastrar várias pessoas de uma vez</summary>
+        <div class="sub" style="margin-top:10px">Uma pessoa por linha: <code>Nome; e-mail; LOJA; função</code>. Função: <b>vendedor</b> ou <b>gerente</b> (da loja). Supervisor: deixe a loja em branco e escreva <b>supervisor ligações</b>, <b>supervisor truck</b> ou <b>supervisor atacado</b> (pode juntar: "supervisor ligações truck"). Senha inicial = o próprio e-mail; no 1º acesso a pessoa cria a dela. Lojas: <span id="lista-lojas"></span>.</div>
+        <textarea id="lote" placeholder="Maria Souza; maria.souza@redefox.com.br; CACOAL; vendedor&#10;Carlos Lima; carlos.lima@redefox.com.br; CACOAL; gerente"></textarea>
+        <div style="margin-top:10px"><button class="btn-red" id="btn-lote">Cadastrar todos</button></div>
+        <div class="log" id="log-lote"></div>
+      </details>
+      <details style="margin-top:10px" id="det-truck">
+        <summary style="cursor:pointer;font-size:13px;color:var(--fx-tx2,#ddd);font-weight:600">🚛 Colar a lista dos vendedores do Truck (código + e-mail) e criar os logins</summary>
+        <div class="sub" style="margin-top:10px">Cole a lista do jeito que veio: em cada linha o <b>código do vendedor</b> e o <b>e-mail</b> (ex.: <code>311580: JERILEE DEIZIELLE DA SILVA ROCHA — nome@redefox.com.br</code>).
+          Clique em <b>Conferir</b>: aparece o que vai acontecer com cada um. Em <b>Criar os acessos</b>, quem ainda não tem login ganha um (senha do 1º acesso = o próprio e-mail; no 1º acesso a pessoa cria a dela)
+          e já fica ligado à carteira dele (Vendedor · Só Carteira Truck). Quem já tem login só é ligado ao código. Os e-mails não ficam guardados em lugar nenhum além do login.</div>
+        <textarea id="truck-lista" placeholder="311580: NOME DO VENDEDOR — nome@redefox.com.br"></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-out" id="truck-conferir">Conferir</button><button class="btn-red" id="truck-criar" disabled>Criar os acessos</button></div>
+        <div class="scroll"><table class="tbl" id="truck-tb" style="margin-top:10px"></table></div>
+        <div class="log" id="log-truck"></div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ✏️ Editar / criar pessoa -->
+<div class="mod" id="m-ed" role="dialog" aria-modal="true">
+  <div class="cx">
+    <h3 id="ed-tit">Pessoa</h3>
+    <div class="g2">
+      <div class="campo"><label>Nome completo</label><input id="ed-nome"></div>
+      <div class="campo"><label>E-mail (login)</label><input id="ed-email" type="email" placeholder="nome@redefox.com.br"></div>
+      <div class="campo"><label>Primeiro nome (como aparece nas telas)</label><input id="ed-apelido" maxlength="20"></div>
+      <div class="campo"><label title="Como a pessoa se apresenta na mensagem do WhatsApp">Aqui é… (WhatsApp)</label><select id="ed-artigo"><option value="">(sem)</option><option value="o">Aqui é o …</option><option value="a">Aqui é a …</option></select><span class="sub" id="ed-art-sg" style="color:var(--fx-avtx,#FBBF24)"></span></div>
+    </div>
+    <label class="op" style="margin-top:10px;display:inline-flex"><input type="checkbox" id="ed-ativo"> Acesso ativo</label>
+
+    <fieldset>
+      <legend>FUNÇÃO</legend>
+      <div class="ops" id="ed-funcao">
+        <label class="op"><input type="radio" name="fn" value="vendedor"> 🧑‍💼 Vendedor</label>
+        <label class="op"><input type="radio" name="fn" value="gerente"> 🏪 Gerente</label>
+        <label class="op"><input type="radio" name="fn" value="supervisor"> 👑 Supervisor</label>
+        <label class="op"><input type="radio" name="fn" value=""> Nenhuma</label>
+      </div>
+      <div class="pergunta" id="q-loja" style="display:none">
+        <b id="q-loja-t">De qual loja?</b>
+        <select id="ed-loja" style="max-width:260px"></select>
+        <div id="q-movere" style="margin-top:10px">
+          <div id="mov-info" style="font-size:13px;line-height:1.5"></div>
+          <div id="mov-campo" style="display:none;margin-top:8px">
+          <label class="sub" style="display:block;margin:0 0 4px">Nome da pessoa no Movere, escolhido à mão (só se o robô errou ou não achou)</label>
+          <input id="ed-movere" list="dl-movere" style="max-width:420px;width:100%;background:var(--fx-bg,#0D0D0D);border:1px solid var(--fx-bd,#3A3A3A);border-radius:7px;color:var(--fx-tx,#F0F0F0);font-size:14px;padding:10px 12px"><datalist id="dl-movere"></datalist>
+          <button class="btn-out" type="button" id="mov-auto" style="margin-top:6px;padding:5px 10px;font-size:12px">↩ Voltar ao automático (o robô reconhece)</button>
+          </div>
+        </div>
+        <div id="q-ferias" style="margin-top:10px">
+          <label class="op" style="display:inline-flex"><input type="checkbox" id="ed-ferias"> 🏖️ De férias</label>
+          <span id="q-volta" style="margin-left:8px"><span class="sub">volta em</span> <input type="date" id="ed-volta" style="width:auto"></span>
+          <div class="sub" style="margin-top:6px">De férias: os clientes do dia passam para os colegas e a pessoa não recebe novos. Folga de 1 ou 2 dias: não usar.</div>
+        </div>
+      </div>
+      <div class="pergunta" id="q-sist" style="display:none">
+        <b>Supervisor de qual sistema? (pode marcar mais de um)</b>
+        <div class="ops">
+          <label class="op"><input type="checkbox" id="sup-lig"> <span>📞 Ligações das lojas e Varejo<small>vê e muda todas as lojas; metas do Varejo</small></span></label>
+          <label class="op"><input type="checkbox" id="sup-truck"> <span>🚛 Carteira Truck<small>vê e muda todos os vendedores; metas</small></span></label>
+          <label class="op"><input type="checkbox" id="sup-atac"> <span>📦 Atacado e Venda GM<small>metas do Atacado</small></span></label>
+        </div>
+      </div>
+      <div id="ed-aviso-fn"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>🏷️ APP DE DESCONTOS · O QUE A PESSOA PODE FAZER</legend>
+      <div class="ops" id="ed-niveis">
+        <label class="op"><input type="checkbox" value="desc_cadastrar"> <span>📝 Cadastrar desconto<small>aba Cadastrar (formulário completo)</small></span></label>
+        <label class="op"><input type="checkbox" value="desc_consultar"> <span>🔎 Consultar descontos<small>só ver os descontos já feitos</small></span></label>
+        <label class="op"><input type="checkbox" value="desc_liberar"> <span>✅ Liberar desconto<small>liberar, editar e marcar perdida (já inclui consultar)</small></span></label>
+        <label class="op"><input type="checkbox" value="gerente"> <span>📊 Dashboard<small>relatórios do App e painel do Televendas</small></span></label>
+        <label class="op"><input type="checkbox" value="televendas"> <span>📞 Cadastro do televendas<small>pedido de desconto do televendas</small></span></label>
+        <label class="op"><input type="checkbox" value="admin"> <span>🛡️ Admin<small>tudo, em todos os sistemas (só o TI)</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset id="fs-truck">
+      <legend>🚛 CARTEIRA TRUCK · VENDEDOR</legend>
+      <select id="ed-truck" style="max-width:420px"></select>
+      <div class="sub" style="margin-top:6px">O vendedor do Truck vê só os clientes em que ele é o Vendedor 1 no Movere.</div>
+    </fieldset>
+
+    <div class="msg-err" id="ed-err" style="margin-top:12px"></div>
+    <div class="bts">
+      <button class="btn-out" id="ed-senha" type="button">🔑 Definir senha</button>
+      <span style="flex:1"></span>
+      <button class="btn-out" id="ed-cancelar" type="button">Cancelar</button>
+      <button class="btn-red" id="ed-salvar" type="button">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📞 Cotações do televendas nas Ligações (SQL 45) -->
+<div class="mod" id="m-tv" role="dialog" aria-modal="true"><div class="cx">
+  <h3>📞 Cotações do televendas vão para as Ligações?</h3>
+  <div class="sub">Cotação do televendas = a que tem o <b>Operador Telemarketing</b> preenchido no Movere. Desde 01/12/2026 elas <b>não entram</b> nas Ligações (só cotações das lojas e ligações não atendidas).
+    Com <b>Sim</b>, na próxima rodada do robô voltam a entrar as cotações do televendas a partir de ontem, divididas entre os vendedores da loja. Com <b>Não</b>, as novas param de entrar (as que já estão na lista continuam).</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px">
+    <button class="btn-out" id="tv-sim">Sim</button><button class="btn-out" id="tv-nao">Não</button><span class="sub" id="tv-info"></span>
+  </div>
+  <div class="bts"><button class="btn-out" data-fechar>Fechar</button></div>
+</div></div>
+
+<!-- ⚠️ Vendedores do Movere que o sistema não reconheceu (SQL 31/44/65) -->
+<div class="mod" id="m-mov" role="dialog" aria-modal="true"><div class="cx" style="max-width:900px">
+  <h3>⚠️ Vendedores do Movere que o sistema não reconheceu</h3>
+  <div class="sub">Estes nomes fizeram cotações nas lojas, mas não são <b>vendedores nem gerentes da loja</b> nas Ligações (ex.: atacado, televendas, outro setor). Por isso as cotações deles <b>não entram nas Ligações</b> (regra do TI, 03/12/2026).
+    Cotação do <b>vendedor da loja</b> vai para ele; do <b>gerente da loja</b>, é dividida entre os vendedores. Se algum destes for da equipe da loja, escolha a pessoa em "É quem?": as cotações dos últimos 5 dias entram na próxima rodada.
+    Se ainda não tem acesso, feche, crie em <b>+ Nova pessoa</b> e volte aqui.</div>
+  <div class="scroll" style="margin-top:10px"><table class="tbl" id="t-mov"></table></div>
+  <div class="bts"><button class="btn-out" data-fechar>Fechar</button></div>
+</div></div>
+
+<!-- ✔ Conferir o/a (Aqui é o… / Aqui é a… no WhatsApp) -->
+<div class="mod" id="m-art" role="dialog" aria-modal="true"><div class="cx">
+  <h3>✔ Conferir o/a do WhatsApp</h3>
+  <div class="sub">Como a pessoa se apresenta na mensagem do WhatsApp: "Aqui é <b>o</b> Felipe" / "Aqui é <b>a</b> Ana". O sistema sugeriu pelo primeiro nome; <b>confira</b>, troque o que estiver errado e clique em <b>Salvar todas</b>.
+    ❓ = não deu para saber pelo nome: escolha. Deixando "(sem)", fica "Aqui é Felipe".</div>
+  <div class="scroll" style="margin-top:10px"><table class="tbl" id="t-art"></table></div>
+  <div class="msg-err" id="art-err" style="margin-top:10px"></div>
+  <div class="bts"><button class="btn-out" data-fechar>Cancelar</button><button class="btn-red" id="art-salvar">Salvar todas</button></div>
+</div></div>
+
+<!-- 🔑 Definir senha -->
+<div class="senha-m" id="m-senha" role="dialog" aria-modal="true">
+  <div class="cx">
+    <h3>🔑 Definir senha</h3>
+    <div class="sub" id="ms-quem"></div>
+    <div id="ms-form">
+      <label class="sub" style="display:block;margin:0 0 4px">Senha (8 letras ou números, ou mais)</label>
+      <div class="ln"><input type="text" id="ms-senha" autocomplete="off" spellcheck="false" maxlength="40"><button class="btn-out" id="ms-gerar" type="button">🎲 Gerar</button></div>
+      <label class="ck"><input type="checkbox" id="ms-trocar" checked> <span><b>Pedir para a pessoa criar a própria senha no próximo acesso</b> (recomendado). A senha acima vira provisória.</span></label>
+      <div class="sub">A pessoa sai dos outros aparelhos e entra de novo com esta senha.</div>
+      <div class="msg-err" id="ms-err"></div>
+      <div class="bts"><button class="btn-out" id="ms-cancelar" type="button">Cancelar</button><button class="btn-red" id="ms-salvar" type="button">Salvar senha</button></div>
+    </div>
+    <div id="ms-ok" style="display:none">
+      <div class="pronto" id="ms-msg"></div>
+      <div class="bts"><button class="btn-out" id="ms-copiar" type="button">📋 Copiar mensagem</button><button class="btn-red" id="ms-fechar" type="button">Fechar</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SUPA_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
+// Chave pública (anon): quem protege os dados são as regras do banco (só o admin altera perfis e lê os acessos).
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "foxnet-auth", persistSession: true, autoRefreshToken: true } });
+// Cliente avulso (sem guardar sessão): cria o login novo sem tirar o admin da conta dele.
+const avulso = () => supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "foxnet-avulso" } });
+
+const LOJAS = ["MATRIZ", "C.AUTO PVH", "ARIQUEMES", "JI-PARANA", "CACOAL", "C.AUTO VLH", "PARINTINS", "XAPURI"];
+// App de descontos (TI, 20/12/2026): permissões uma a uma. "comercial" (o nível antigo) = cadastrar + consultar + liberar
+const NIVEIS = {admin: "🛡️ Admin", comercial: "📝🔎✅ Cadastrar, consultar e liberar", desc_cadastrar: "📝 Cadastrar", desc_consultar: "🔎 Consultar",
+  desc_liberar: "✅ Liberar", gerente: "📊 Dashboard", televendas: "📞 Cadastro do televendas"};
+const SUPS = {lig: "📞 Ligações e Varejo", truck: "🚛 Carteira Truck", atac: "📦 Atacado"};
+const FIXAS = ["admin", "comercial", "desc_cadastrar", "desc_consultar", "desc_liberar", "gerente", "televendas", "gerente_truck", "gerente_atacado"];
+const ONLINE_MIN = 3;   // aviso há menos de 3 min = online
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const primeiroNome = n => { const w = String(n || "").trim().split(/\s+/)[0] || ""; return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""; };
+const quandoBR = iso => iso ? new Date(iso).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Porto_Velho"}).replace(",", "") : "";
+const diaBR = iso => iso ? new Date(iso).toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Porto_Velho"}) : "";
+const hojePVH = () => new Date().toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"});
+const diaPVH = iso => new Date(iso).toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"});
+function toast(msg, ok = true) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast" + (ok ? "" : " err"); t.style.display = "block";
+  clearTimeout(t._t); t._t = setTimeout(() => t.style.display = "none", ok ? 3000 : 7000);
+}
+function logar(id, cls, msg) { $(id).insertAdjacentHTML("beforeend", `<div class="${cls}">${msg}</div>`); }
+function normLoja(l) {
+  const n = norm(l).replace(/[.\s-]/g, "").toUpperCase();
+  return LOJAS.find(x => norm(x).replace(/[.\s-]/g, "").toUpperCase() === n) || "";
+}
+
+// No domínio da intranet (foxnet-intranet) o Monitor e os ajustes das Ligações ficam nos endereços certos
+if (/^foxnet[.-]/i.test(location.hostname)) { $("lk-foxnet").href = "/"; }
+else { $("lk-foxnet").href = location.hostname === "fox-descontos.vercel.app" ? "https://foxnet-intranet.vercel.app/?monitor=1" : "/foxnet/"; }
+
+// ── DADOS ──
+let TVC = null;
+let P = [], USO = {}, TRUCK = [], NOMES = [], TEM = {artigo: false, movere: false, truck: false, uso: false, ferias: false};
+const CAMPOS = "id,nome,email,funcoes,ativo,loja,dash_ligacoes,trocar_senha,papel_ligacoes,apelido,ferias,ferias_ate";
+async function opcional(campo) {   // coluna de um passo SQL (24, 31, 69): busca à parte, sem atrapalhar se faltar
+  const r = await sb.from("perfis").select("id," + campo);
+  if (r.error) return null;
+  return new Map((r.data || []).map(x => [x.id, x[campo]]));
+}
+async function carregar() {
+  let r = await sb.from("perfis").select(CAMPOS).order("nome");
+  TEM.ferias = !r.error;
+  if (r.error) r = await sb.from("perfis").select("id,nome,email,funcoes,ativo,loja,dash_ligacoes,trocar_senha,papel_ligacoes,apelido").order("nome");
+  if (r.error) { $("tb").innerHTML = `<tr><td class="sub" style="padding:12px">Não consegui carregar: ${esc(r.error.message)}</td></tr>`; return; }
+  const lista = r.data || [];
+  const [art, mov, cod, ac, tv, nm] = await Promise.all([opcional("artigo"), opcional("nome_movere"), opcional("cod_movere"),
+    sb.rpc("admin_acessos"), sb.from("carteira_truck_vendedores").select("cod,nome,apelido,ativo").order("nome"),
+    sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id,ignorar").order("loja").order("nome")]);
+  TEM.artigo = !!art; TEM.movere = !!mov; TEM.truck = !!cod && !tv.error;
+  const acs = new Map(((ac && ac.data) || []).map(x => [x.id, x]));
+  lista.forEach(p => {
+    if (art) p.artigo = art.get(p.id) || null;
+    if (mov) p.nome_movere = mov.get(p.id) || null;
+    if (cod) p.cod_movere = cod.get(p.id) || null;
+    const a = acs.get(p.id) || {};
+    p.ultimo_login = a.ultimo_acesso || null; p.criado_em = a.criado_em || null; p.senha_em = a.senha_mudada_em || null;
+  });
+  P = lista;
+  TRUCK = tv.error ? [] : (tv.data || []);
+  NOMES = nm.error ? [] : (nm.data || []);
+  TEM.ignorar = !nm.error;
+  if (nm.error) { const n2 = await sb.from("ligacoes_nomes_movere").select("loja,nome,cotacoes,ultima,perfil_id").order("loja").order("nome"); NOMES = n2.error ? [] : (n2.data || []); }
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  TVC = tc.error ? null : ((tc.data || [])[0] || {ligado: false});
+  await carregarUso();
+  desenhar();
+}
+async function carregarUso() {
+  const r = await sb.rpc("admin_acessos_uso");
+  TEM.uso = !r.error;
+  USO = {}; (r.data || []).forEach(x => USO[x.id] = x);
+}
+
+// ── FUNÇÃO E SISTEMAS DE CADA PESSOA (os mesmos campos de sempre do perfil) ──
+const temF = (p, f) => (p.funcoes || []).includes(f);
+const supLig = p => (p.papel_ligacoes === "gerente" || (!p.papel_ligacoes && p.dash_ligacoes)) && !p.loja;
+function funcaoDe(p) {
+  if (p.papel_ligacoes === "vendedor") return "vendedor";
+  if (p.papel_ligacoes === "gerente" || (!p.papel_ligacoes && p.dash_ligacoes)) return p.loja ? "gerente" : "supervisor";
+  if (temF(p, "gerente_truck") || temF(p, "gerente_atacado")) return "supervisor";
+  if (!p.papel_ligacoes && p.loja) return "vendedor";
+  if (p.cod_movere) return "vendedor";   // vendedor só da Carteira Truck (sem loja das Ligações)
+  return "";
+}
+const supsDe = p => ({lig: supLig(p), truck: temF(p, "gerente_truck"), atac: temF(p, "gerente_atacado")});
+function textoFuncao(p) {
+  const f = funcaoDe(p);
+  if (f === "vendedor" && !p.loja) return `🧑‍💼 Vendedor<span class="s">🚛 Carteira Truck</span>`;
+  if (f === "vendedor") return `🧑‍💼 Vendedor<span class="s">${esc(p.loja || "")}${p.ferias ? " · 🏖️ férias" + (p.ferias_ate ? " até " + p.ferias_ate.split("-").reverse().join("/") : "") : ""}</span>`;
+  if (f === "gerente") return `🏪 Gerente<span class="s">${esc(p.loja || "")}</span>`;
+  if (f === "supervisor") { const s = supsDe(p); return `👑 Supervisor<span class="s">${Object.keys(SUPS).filter(k => s[k]).map(k => SUPS[k]).join(" · ")}</span>`; }
+  return temF(p, "admin") ? "🛡️ Admin" : '<span class="sub">sem função</span>';
+}
+function sistemasDe(p) {
+  const c = [];
+  const nv = (p.funcoes || []).filter(f => NIVEIS[f] && !(temF(p, "comercial") && /^desc_/.test(f)));
+  if (nv.length) c.push(`<span class="chip" title="App de descontos">🏷️ Descontos · ${nv.map(f => NIVEIS[f].split(" ").slice(1).join(" ")).join(", ")}</span>`);
+  if (p.papel_ligacoes || p.dash_ligacoes || p.loja) c.push(`<span class="chip">📞 Ligações das lojas</span>`);
+  if (p.cod_movere) { const v = TRUCK.find(x => x.cod === p.cod_movere); c.push(`<span class="chip">🚛 Truck · vendedor ${esc(p.cod_movere)}${v ? "" : " (?)"}</span>`); }
+  if (temF(p, "gerente_truck")) c.push(`<span class="chip">🚛 Truck · supervisor</span>`);
+  if (temF(p, "gerente_atacado")) c.push(`<span class="chip">📦 Atacado · supervisor</span>`);
+  (p.funcoes || []).filter(f => !FIXAS.includes(f)).forEach(f => c.push(`<span class="chip">${esc(f)}</span>`));
+  return c.join("") || '<span class="sub">nenhum</span>';
+}
+// Nome no Movere (TI, 20/12/2026: "já não sabe quem é?"): o robô das Ligações reconhece sozinho todo dia e guarda em
+// ligacoes_nomes_movere.perfil_id; a caixa só serve para corrigir à mão (perfis.nome_movere)
+function movereDe(p) {
+  const l = NOMES.filter(n => n.perfil_id === p.id || (p.nome_movere && normNome(n.nome) === normNome(p.nome_movere) && n.loja === p.loja));
+  return {nomes: [...new Set(l.map(n => n.nome))], cot: l.reduce((t, n) => t + (Number(n.cotacoes) || 0), 0), ult: l.map(n => n.ultima).filter(Boolean).sort().pop() || null};
+}
+const usoDe = p => USO[p.id] || null;
+const online = p => { const u = usoDe(p); return !!u && Date.now() - new Date(u.ultimo_uso).getTime() < ONLINE_MIN * 60000; };
+const ultimoUso = p => { const u = usoDe(p); return (u && u.ultimo_uso) || p.ultimo_login || null; };
+
+// ── "Aqui é o / a" sugerido pelo primeiro nome (TI, 20/12/2026: o sistema sugere, o TI confere e pode mudar) ──
+const NOMES_A = "beatriz lurdes lourdes raquel isabel mabel ines ruth rute miriam carmen ester liz ingrid kelly keli sueli suely nicole michele michelle gisele giseli daniele danielle jaqueline jacqueline caroline carol rosane solange denise alice aline eliane cristiane viviane simone tatiane juliane luciane cleide ivone ione adriane josiane fabiane gabriele gabrielle yasmin jasmin kaylane rayane camile kamile elaine ellen helen karen iris lais thais doris abigail rosimeire rosemeire sirlei cirlei marlene arlete odete claudete ivete bernadete edite judite deise deisy kely nely neide mercedes dolores ivanete marinete elizete lizete cleonice eunice berenice nilce rosilene marilene jucilene darlene gislene joseane roseane luane ariane tamires taynara graziele isabelle elizabete elisabete lucimar rosimar raquel ester natchely jennifer jenifer evelyn evelin raquel vivian raissa"
+  .split(" ");
+const NOMES_O = "felipe filipe jorge alex wagner jederson vinicius matheus mateus lucas handerson jeferson jeffeson jefferson carlos nalbert gilcimar gil jonathan kleber marcos jose luiz luis rafael gabriel daniel samuel miguel manoel manuel emanuel israel michel abel joel natanael davi david levi henrique andre alexandre guilherme jean anderson emerson edson nelson wilson gerson adilson edilson robson jackson everton wellington ailton milton hamilton denis moises ulisses elias tobias thomas tomas nicolas jonas matias isaac isaque josue rui igor vitor victor heitor artur arthur cesar oscar edgar valdir waldir osmar ademar gilmar wilmar aldair adair jair nilmar renan ruan wesley weslley breno kauan cauan diego thiago tiago ivan"
+  .split(" ");
+function sugerirArtigo(nome) {
+  const n = norm(String(nome || "").trim().split(/\s+/)[0]).replace(/[^a-z]/g, "");
+  if (!n) return null;
+  if (NOMES_A.includes(n)) return "a";
+  if (NOMES_O.includes(n)) return "o";
+  if (/a$/.test(n)) return "a";
+  if (/o$/.test(n)) return "o";
+  if (/(son|ton|el|mar|ir|or|ur|us|os)$/.test(n)) return "o";
+  if (/(ane|ene|ine|ele|ely|eli|ice|ete|ide|ise|is|lle)$/.test(n)) return "a";
+  return null;   // não dá para saber: o TI escolhe
+}
+const sugerirP = p => sugerirArtigo(p.nome) || sugerirArtigo(p.apelido);   // o nome completo primeiro ("Bel" = Belizia)
+const semArtigo = () => P.filter(p => p.ativo && !p.artigo);
+
+// ⚠️ Nome do Movere já ligado a alguém? (pelo robô na última rodada ou escolhido aqui)
+const normNome = t => norm(t).replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w && !["da", "de", "do", "das", "dos", "e"].includes(w)).join(" ");
+const donoDoNome = n => P.find(p => p.nome_movere && normNome(p.nome_movere) === normNome(n.nome)) || (n.perfil_id && P.find(p => p.id === n.perfil_id));
+
+// ── TELA ──
+let FILTRO = "";
+function filtrar() {
+  const b = norm($("f-busca").value.trim()), t = $("f-tipo").value, lj = $("f-loja").value, hoje = hojePVH();
+  return P.filter(p => {
+    if (b && !norm(`${p.nome} ${p.email} ${p.loja || ""} ${p.apelido || ""}`).includes(b)) return false;
+    if (lj && p.loja !== lj) return false;
+    const f = funcaoDe(p);
+    if (t === "online") return online(p);
+    if (t === "hoje") { const u = ultimoUso(p); return !!u && diaPVH(u) === hoje; }
+    if (t === "vendedor" || t === "gerente" || t === "supervisor") return f === t;
+    if (t === "descontos") return (p.funcoes || []).some(x => NIVEIS[x]);
+    if (t === "truck") return !!p.cod_movere || temF(p, "gerente_truck");
+    if (t === "provisoria") return !!p.trocar_senha;
+    if (t === "nunca") return !ultimoUso(p);
+    if (t === "inativo") return !p.ativo;
+    return true;
+  }).sort($("f-ordem").value === "uso"
+    ? (a, c) => (online(c) - online(a)) || String(ultimoUso(c) || "").localeCompare(String(ultimoUso(a) || "")) || (a.nome || "").localeCompare(c.nome || "")
+    : (a, c) => (a.nome || "").localeCompare(c.nome || ""));
+}
+function desenharCards() {
+  const at = P.filter(p => p.ativo), hoje = hojePVH();
+  const n = {
+    ativos: at.length,
+    online: P.filter(online).length,
+    hoje: P.filter(p => { const u = ultimoUso(p); return u && diaPVH(u) === hoje; }).length,
+    prov: at.filter(p => p.trocar_senha).length,
+    nunca: at.filter(p => !ultimoUso(p)).length,
+  };
+  const card = (k, filtro, rot, v, sub) => `<div class="card${$("f-tipo").value === filtro ? " on" : ""}" data-f="${filtro}"><small>${rot}</small><b>${v}</b>${sub ? `<div class="sub" style="margin:0">${sub}</div>` : ""}</div>`;
+  $("cards").innerHTML = card("a", "", "👥 Pessoas ativas", n.ativos, `${P.length - n.ativos} desativada(s)`)
+    + card("o", "online", "🟢 Online agora", TEM.uso ? n.online : "…", TEM.uso ? "com um sistema aberto na tela" : "falta rodar o SQL 78")
+    + card("h", "hoje", "📅 Usaram hoje", TEM.uso ? n.hoje : "…", "abriram algum sistema hoje")
+    + card("p", "provisoria", "⏳ Senha provisória", n.prov, "falta a pessoa criar a dela")
+    + card("n", "nunca", "🚫 Nunca entrou", n.nunca, "ativos que nunca usaram");
+}
+function movTag(p) {
+  if (!TEM.movere || !(p.papel_ligacoes || p.dash_ligacoes) || !p.loja) return "";
+  const m = movereDe(p);
+  return m.nomes.length ? ` <span title="Reconhecido no Movere: ${esc(m.nomes.join(" · "))}${p.nome_movere ? " (escolhido à mão)" : " (pelo robô)"}" style="color:#22C55E;font-weight:800">✓</span>` : "";
+}
+function celArtigo(p) {
+  if (p.artigo) return `<b>${esc(p.artigo)}</b>`;
+  const s = sugerirP(p);
+  return s ? `<span class="tag sg" title="Sugestão pelo primeiro nome: confira em ✔ Conferir o/a">${s} (sugestão)</span>` : '<span class="tag sg" title="Não deu para saber pelo nome: escolha em ✔ Conferir o/a">❓</span>';
+}
+function desenharBotoes() {
+  if (TVC) { $("bt-tv").style.display = ""; $("bt-tv").innerHTML = `📞 Televendas nas Ligações: <b>${TVC.ligado ? "Sim" : "Não"}</b>`; }
+  if (TEM.movere) {
+    const n = NOMES.filter(x => !donoDoNome(x) && !x.ignorar).length;
+    $("bt-mov").style.display = ""; $("bt-mov").className = n ? "btn-red" : "btn-out";
+    $("bt-mov").textContent = n ? `⚠️ Vendedores do Movere não reconhecidos (${n})` : "✅ Vendedores do Movere: todos reconhecidos";
+  }
+  if (TEM.artigo) {
+    const n = semArtigo().length;
+    $("bt-art").style.display = n ? "" : "none"; $("bt-art").textContent = `✔ Conferir o/a do WhatsApp (${n})`;
+  }
+}
+function desenhar() {
+  desenharCards(); desenharBotoes();
+  const l = filtrar();
+  const senha = p => p.trocar_senha
+    ? `<span class="tag am" title="${p.senha_em ? "Definida em " + esc(quandoBR(p.senha_em)) : "Senha inicial = e-mail"}">⏳ provisória</span>`
+    : (!ultimoUso(p) ? '<span class="tag am" title="Nunca entrou e não está obrigada a trocar: a senha é a que foi digitada ao criar o acesso. Defina uma senha provisória.">⚠️ definida por outra pessoa</span>' : '<span class="tag vd">✅ própria</span>');
+  const uso = p => {
+    const u = usoDe(p);
+    if (u) return `${esc(quandoBR(u.ultimo_uso))}<span class="s">${esc(u.tela || "")}</span>`;
+    if (p.ultimo_login) return `${esc(quandoBR(p.ultimo_login))}<span class="s">último login</span>`;
+    return '<span class="sub">nunca entrou</span>';
+  };
+  const on = p => online(p) ? `<span class="on-dot"></span><b style="color:#22C55E">Online</b><span class="s">${esc((usoDe(p) || {}).tela || "")}</span>` : '<span class="off-dot"></span><span class="sub">fora</span>';
+  $("tb").innerHTML = `<tr><th>Nome</th>${TEM.artigo ? '<th title="Como se apresenta no WhatsApp">Aqui é</th>' : ""}<th>E-mail</th><th>Função</th><th>Sistemas</th><th>Situação</th><th>Senha</th><th>Criado em</th><th>Último uso</th><th>Online</th><th></th></tr>` +
+    (l.length ? l.map(p => `<tr style="${p.ativo ? "" : "opacity:.55"}">
+      <td><b>${esc(p.nome)}</b>${movTag(p)}<span class="s">${esc(p.apelido || "")}</span></td>${TEM.artigo ? `<td>${celArtigo(p)}</td>` : ""}<td>${esc(p.email)}</td>
+      <td class="fn">${textoFuncao(p)}</td><td>${sistemasDe(p)}</td>
+      <td>${p.ativo ? '<span class="tag vd">ativo</span>' : '<span class="tag am">desativado</span>'}</td>
+      <td>${senha(p)}</td><td>${esc(diaBR(p.criado_em))}</td><td>${uso(p)}</td><td>${on(p)}</td>
+      <td><div class="acoes"><button class="btn-out" data-ed="${esc(p.id)}">✏️ Editar</button><button class="btn-out" data-senha="${esc(p.id)}">🔑 Senha</button></div></td></tr>`).join("")
+      : `<tr><td colspan="11" class="sub" style="padding:12px">Ninguém com esse filtro.</td></tr>`);
+}
+$("cards").onclick = e => { const c = e.target.closest("[data-f]"); if (!c) return; $("f-tipo").value = c.dataset.f; desenhar(); };
+$("tb").onclick = e => {
+  const ed = e.target.closest("[data-ed]"); if (ed) return abrirEd(P.find(p => p.id === ed.dataset.ed));
+  const s = e.target.closest("[data-senha]"); if (s) return abrirSenha(s.dataset.senha);
+};
+["f-busca", "f-tipo", "f-loja", "f-ordem"].forEach(id => $(id).addEventListener(id === "f-busca" ? "input" : "change", desenhar));
+$("f-loja").innerHTML = '<option value="">Todas as lojas</option>' + LOJAS.map(l => `<option>${l}</option>`).join("");
+$("lista-lojas").textContent = LOJAS.join(", ");
+
+// ── ✏️ EDITAR / CRIAR ──
+let ED = null;   // pessoa aberta (null = nova)
+const fnEscolhida = () => (document.querySelector('input[name="fn"]:checked') || {}).value || "";
+function mostrarPerguntas() {
+  const f = fnEscolhida(), soTruck = $("ed-loja").value === "__truck";
+  $("q-loja").style.display = f === "vendedor" || f === "gerente" ? "" : "none";
+  $("q-loja-t").textContent = f === "gerente" ? "Gerente de qual loja?" : "Vendedor de qual loja?";
+  $("q-ferias").style.display = f === "vendedor" && !soTruck && TEM.ferias && ED ? "" : "none";
+  $("q-volta").style.display = $("ed-ferias").checked ? "" : "none";
+  $("q-movere").style.display = TEM.movere && !soTruck ? "" : "none";
+  $("q-sist").style.display = f === "supervisor" ? "" : "none";
+  const lj = $("ed-loja").value;
+  $("dl-movere").innerHTML = [...new Set(NOMES.filter(n => n.loja === lj).map(n => n.nome))].sort().map(n => `<option value="${esc(n)}">`).join("");
+}
+document.querySelectorAll('input[name="fn"]').forEach(r => r.onchange = () => {
+  const g = fnEscolhida() === "gerente"; [...$("ed-loja").options].forEach(o => o.hidden = o.value === "__truck" && g);
+  if (g && $("ed-loja").value === "__truck") $("ed-loja").value = "";
+  mostrarPerguntas();
+});
+$("ed-loja").onchange = mostrarPerguntas;
+$("ed-ferias").onchange = mostrarPerguntas;
+$("ed-nome").oninput = () => {
+  if (!ED && !$("ed-apelido").dataset.mexeu) $("ed-apelido").value = primeiroNome($("ed-nome").value);
+  if (!ED && !$("ed-artigo").dataset.mexeu) $("ed-artigo").value = sugerirArtigo($("ed-nome").value) || "";
+};
+$("ed-artigo").onchange = () => { $("ed-artigo").dataset.mexeu = "1"; $("ed-art-sg").textContent = ""; };
+$("ed-apelido").oninput = () => $("ed-apelido").dataset.mexeu = "1";
+function abrirEd(p) {
+  ED = p || null;
+  $("ed-tit").textContent = p ? "✏️ " + p.nome : "+ Nova pessoa";
+  $("ed-nome").value = p ? p.nome || "" : ""; $("ed-email").value = p ? p.email || "" : ""; $("ed-email").disabled = !!p;
+  $("ed-apelido").value = p ? p.apelido || primeiroNome(p.nome) : ""; delete $("ed-apelido").dataset.mexeu;
+  const sgA = p && !p.artigo ? sugerirP(p) : null;
+  $("ed-artigo").value = p ? (p.artigo || sgA || "") : ""; $("ed-artigo").disabled = !TEM.artigo; delete $("ed-artigo").dataset.mexeu;
+  $("ed-art-sg").textContent = sgA ? "sugestão pelo nome: confira" : (p && !p.artigo ? "não deu para saber pelo nome: escolha" : "");
+  $("ed-ativo").checked = p ? !!p.ativo : true;
+  const f = p ? funcaoDe(p) : "vendedor";
+  document.querySelectorAll('input[name="fn"]').forEach(r => r.checked = r.value === f);
+  $("ed-loja").innerHTML = '<option value="">Escolha a loja…</option>' + LOJAS.map(l => `<option ${p && p.loja === l ? "selected" : ""}>${l}</option>`).join("")
+    + (TEM.truck ? `<option value="__truck" ${p && f === "vendedor" && !p.loja ? "selected" : ""}>🚛 Só Carteira Truck (sem loja das Ligações)</option>` : "");
+  [...$("ed-loja").options].forEach(o => o.hidden = o.value === "__truck" && f === "gerente");
+  $("ed-movere").value = p ? p.nome_movere || "" : "";
+  desenharMovInfo(p);
+  $("ed-ferias").checked = !!(p && p.ferias); $("ed-volta").value = p && p.ferias_ate ? p.ferias_ate : "";
+  const s = p ? supsDe(p) : {};
+  $("sup-lig").checked = !!s.lig; $("sup-truck").checked = !!s.truck; $("sup-atac").checked = !!s.atac;
+  // Pessoa com loja E supervisor ao mesmo tempo (raro): avisa que salvar deixa só a função escolhida
+  const dupla = p && (f === "vendedor" || f === "gerente") && (s.truck || s.atac);
+  $("ed-aviso-fn").innerHTML = dupla ? `<div class="aviso">Esta pessoa hoje é ${f === "gerente" ? "gerente" : "vendedor"} da loja E supervisor (${[s.truck && "Truck", s.atac && "Atacado"].filter(Boolean).join(", ")}). Ao salvar, fica só a função marcada acima.</div>` : "";
+  const comercial = p && temF(p, "comercial");   // nível antigo = as três permissões
+  document.querySelectorAll("#ed-niveis input").forEach(c => c.checked = !!(p && (temF(p, c.value) || (comercial && /^desc_/.test(c.value)))));
+  $("fs-truck").style.display = TEM.truck ? "" : "none";
+  $("ed-truck").innerHTML = '<option value="">Não é vendedor do Truck</option>' + TRUCK.map(v => `<option value="${esc(v.cod)}" ${p && p.cod_movere === v.cod ? "selected" : ""}>${esc(v.cod)} · ${esc(v.nome)}${v.ativo === false ? " (inativo)" : ""}</option>`).join("")
+    + (p && p.cod_movere && !TRUCK.some(v => v.cod === p.cod_movere) ? `<option value="${esc(p.cod_movere)}" selected>${esc(p.cod_movere)} (código fora da lista)</option>` : "");
+  $("ed-senha").style.display = p ? "" : "none";
+  $("ed-err").style.display = "none";
+  mostrarPerguntas();
+  $("m-ed").classList.add("on");
+  setTimeout(() => (p ? $("ed-apelido") : $("ed-nome")).focus(), 50);
+}
+function desenharMovInfo(p) {
+  const br = d => d ? d.split("-").reverse().slice(0, 2).join("/") : "";
+  const m = p ? movereDe(p) : {nomes: []}, manual = p && p.nome_movere;
+  const det = m.nomes.length ? ` · ${m.cot} cotaç${m.cot === 1 ? "ão" : "ões"}${m.ult ? " · última " + br(m.ult) : ""}` : "";
+  $("mov-campo").style.display = "none";
+  $("mov-info").innerHTML = !p ? '<span class="sub">⏳ Pessoa nova: o robô reconhece o nome dela no Movere na 1ª cotação que ela fizer.</span>'
+    : manual ? `✍️ <b>Nome no Movere escolhido à mão:</b> ${esc(p.nome_movere)}${det} <a href="#" id="mov-corrigir" style="font-size:12px;margin-left:6px">trocar</a>`
+    : m.nomes.length ? `<span style="color:#22C55E;font-weight:800">✓</span> <b>Reconhecido sozinho pelo robô:</b> ${esc(m.nomes.join(" · "))}${det} <a href="#" id="mov-corrigir" style="font-size:12px;margin-left:6px">corrigir à mão</a>`
+    : `⏳ <span class="sub">Ainda sem cotação reconhecida no Movere: o robô reconhece na 1ª cotação da pessoa.</span> <a href="#" id="mov-corrigir" style="font-size:12px;margin-left:6px">escolher à mão</a>`;
+  const c = $("mov-corrigir");
+  if (c) c.onclick = e => { e.preventDefault(); $("mov-campo").style.display = ""; $("ed-movere").focus(); };
+}
+$("mov-auto").onclick = () => { $("ed-movere").value = ""; $("mov-info").innerHTML = '↩ <b>Volta ao automático</b> ao salvar: o robô reconhece sozinho.'; $("mov-campo").style.display = "none"; };
+function fecharEd() { $("m-ed").classList.remove("on"); ED = null; }
+$("ed-cancelar").onclick = fecharEd;
+$("m-ed").addEventListener("click", e => { if (e.target.id === "m-ed") fecharEd(); });
+$("ed-senha").onclick = () => { const id = ED && ED.id; fecharEd(); if (id) abrirSenha(id); };
+$("btn-nova").onclick = () => abrirEd(null);
+$("ed-niveis").addEventListener("change", e => {
+  if (e.target.value === "desc_liberar" && e.target.checked) document.querySelector('#ed-niveis input[value="desc_consultar"]').checked = true;
+  if (e.target.value === "desc_consultar" && !e.target.checked) document.querySelector('#ed-niveis input[value="desc_liberar"]').checked = false;
+});
+
+// Campos do perfil a partir do formulário (as MESMAS colunas que as Ligações, o Truck e o App já usam)
+function camposDoForm(p) {
+  const f = fnEscolhida(), soTruck = f === "vendedor" && $("ed-loja").value === "__truck", loja = soTruck ? null : ($("ed-loja").value || null);
+  const sup = {lig: f === "supervisor" && $("sup-lig").checked, truck: f === "supervisor" && $("sup-truck").checked, atac: f === "supervisor" && $("sup-atac").checked};
+  const niveis = [...document.querySelectorAll("#ed-niveis input:checked")].map(c => c.value);
+  if (niveis.includes("desc_liberar") && !niveis.includes("desc_consultar")) niveis.push("desc_consultar");   // liberar = também consulta
+  const outras = ((p && p.funcoes) || []).filter(x => !FIXAS.includes(x));
+  const c = {
+    nome: $("ed-nome").value.trim(), apelido: $("ed-apelido").value.trim() || primeiroNome($("ed-nome").value), ativo: $("ed-ativo").checked,
+    funcoes: [...niveis, ...(sup.truck ? ["gerente_truck"] : []), ...(sup.atac ? ["gerente_atacado"] : []), ...outras],
+  };
+  if (soTruck) Object.assign(c, {papel_ligacoes: null, dash_ligacoes: false, loja: null});
+  else if (f === "vendedor") Object.assign(c, {papel_ligacoes: "vendedor", dash_ligacoes: false, loja});
+  else if (f === "gerente") Object.assign(c, {papel_ligacoes: "gerente", dash_ligacoes: true, loja});
+  else if (sup.lig) Object.assign(c, {papel_ligacoes: "gerente", dash_ligacoes: true, loja: null});
+  else Object.assign(c, {papel_ligacoes: null, dash_ligacoes: false, loja: null});
+  if (TEM.artigo) c.artigo = $("ed-artigo").value || null;
+  if (TEM.movere) c.nome_movere = ((f === "vendedor" && !soTruck) || f === "gerente") ? ($("ed-movere").value.trim() || null) : ((p && p.nome_movere) || null);
+  if (TEM.truck) c.cod_movere = $("ed-truck").value || null;
+  return {c, f, sup, soTruck};
+}
+function erroEd(t) { $("ed-err").textContent = t; $("ed-err").style.display = "block"; }
+// Salvar a pessoa (SQL 79, TI 20/12/2026): pela função admin_salvar_perfil (pedido POST). No navegador do TI o PATCH é barrado
+// ("TypeError: Failed to fetch", igual à Cotação rápida). Sem o SQL 79, tenta como antes (update direto).
+async function salvarPerfil(id, campos) {
+  const r = await sb.rpc("admin_salvar_perfil", {p_id: id, p_dados: campos});
+  if (!r.error) return r;
+  if (/admin_salvar_perfil|PGRST202|Could not find the function/i.test((r.error.message || "") + " " + (r.error.code || ""))) {
+    const u = await sb.from("perfis").update(campos).eq("id", id);
+    if (u.error && /Failed to fetch/i.test(u.error.message || "")) u.error.message = "o navegador barrou o pedido. Falta rodar o SQL 79 (79_acessos_salvar.sql) no Supabase.";
+    return u;
+  }
+  return r;
+}
+async function rpc(nome, args) { const { data, error } = await sb.rpc(nome, args); if (error) throw new Error(error.message); return data; }
+async function salvarEd() {
+  const p = ED, {c, f, sup, soTruck} = camposDoForm(p), email = $("ed-email").value.trim().toLowerCase();
+  $("ed-err").style.display = "none";
+  if (!c.nome) return erroEd("Escreva o nome completo.");
+  if (!p && !emailOk(email)) return erroEd("E-mail inválido.");
+  if (soTruck && !c.cod_movere) return erroEd("Vendedor só da Carteira Truck: escolha o código dele em 🚛 Carteira Truck · Vendedor.");
+  if (!soTruck && (f === "vendedor" || f === "gerente") && !c.loja) return erroEd(f === "gerente" ? "Gerente de qual loja? Escolha a loja." : "Vendedor de qual loja? Escolha a loja.");
+  if (f === "supervisor" && !sup.lig && !sup.truck && !sup.atac) return erroEd("Supervisor de qual sistema? Marque pelo menos um.");
+  if (c.cod_movere) { const outro = P.find(x => x.cod_movere === c.cod_movere && (!p || x.id !== p.id)); if (outro) return erroEd(`O vendedor do Truck ${c.cod_movere} já está ligado a ${outro.nome}. Tire de lá primeiro.`); }
+  if (!p && P.some(x => (x.email || "").toLowerCase() === email)) return erroEd("Esse e-mail já tem acesso. Procure a pessoa na lista e clique em ✏️ Editar.");
+  $("ed-salvar").disabled = true;
+  try {
+    if (!p) await criar(email, c);
+    else await atualizar(p, c, f);
+    fecharEd();
+    await carregar();
+  } catch (e) { erroEd("Não salvei: " + e.message); }
+  finally { $("ed-salvar").disabled = false; }
+}
+$("ed-salvar").onclick = salvarEd;
+
+// Pessoa nova: login com senha inicial = e-mail e troca obrigatória no 1º acesso
+async function criar(email, c) {
+  const { data, error } = await avulso().auth.signUp({ email, password: email, options: { data: { nome: c.nome } } });
+  if (error) throw new Error(/rate|limit/i.test(error.message) ? "muitos cadastros seguidos: espere 5 minutos e tente de novo" : error.message);
+  const uid = data.user && data.user.id;
+  if (!uid || (data.user.identities && data.user.identities.length === 0)) throw new Error("esse e-mail já tem login, mas não achei o perfil. Fale com o suporte.");
+  const { error: e2 } = await sb.from("perfis").upsert({ id: uid, email, trocar_senha: true, ...c });
+  if (e2) throw new Error("login criado, mas não gravei o perfil: " + e2.message);
+  if (c.papel_ligacoes === "vendedor") await dividir();
+  toast(`✅ ${primeiroNome(c.nome)} criado(a) · senha inicial = o próprio e-mail (no 1º acesso cria a dela)`);
+}
+// Pessoa que já existe: o vendedor que sai da divisão (mudou de loja/função, desativado) passa os clientes do dia para os colegas antes
+async function atualizar(p, c, f) {
+  const eraVend = funcaoDe(p) === "vendedor" && p.loja && !p.ferias;
+  const saiu = eraVend && (f !== "vendedor" || c.loja !== p.loja || !c.ativo);
+  const daDivisao = f === "vendedor" && !!c.loja;
+  let n = 0;
+  if (saiu && TEM.ferias) n = await rpc("vendedor_ferias", {p_vendedor: p.id, p_ferias: true}) || 0;
+  const feriasQuer = daDivisao && $("ed-ferias").checked, volta = $("ed-volta").value || null;
+  if (TEM.ferias && daDivisao && saiu && c.ativo) c.ferias = false;     // mudou de loja: começa trabalhando
+  const { error } = await salvarPerfil(p.id, c);
+  if (error) throw new Error(error.message);
+  // Férias (só vendedor na mesma loja): pela função de sempre (os clientes do dia vão para os colegas; volta sozinho no dia)
+  if (TEM.ferias && daDivisao && c.ativo && !saiu && (feriasQuer !== !!p.ferias || (feriasQuer && volta !== (p.ferias_ate || null)))) {
+    try { n += await rpc("vendedor_ferias", volta && feriasQuer ? {p_vendedor: p.id, p_ferias: true, p_volta: volta} : {p_vendedor: p.id, p_ferias: feriasQuer}) || 0; }
+    catch (e) { toast("Salvei, mas as férias deram erro: " + e.message, false); }
+  }
+  if (saiu || daDivisao) await dividir();
+  toast(`✅ ${primeiroNome(c.nome)} salvo(a)` + (n ? ` · ${n} cliente(s) passaram para os colegas` : ""));
+}
+async function dividir() { try { await rpc("distribuir_ligacoes", {}); } catch (e) {} }
+
+// ── CADASTRAR VÁRIAS ──
+function lerLinha(linha) {
+  const [nome = "", email = "", lojaTxt = "", fnTxt = ""] = linha.split(/[;\t]/).map(x => x.trim());
+  const t = norm(fnTxt);
+  let f = !t || t.startsWith("vend") ? "vendedor" : t.startsWith("ger") ? "gerente" : t.startsWith("sup") ? "supervisor" : null;
+  const sup = {lig: /liga|varejo/.test(t), truck: /truck/.test(t), atac: /atac/.test(t)};
+  return {nome, email: email.toLowerCase(), loja: normLoja(lojaTxt), lojaTxt, f, sup, fnTxt};
+}
+$("btn-lote").onclick = async () => {
+  const linhas = $("lote").value.split("\n").map(l => l.trim()).filter(Boolean);
+  if (!linhas.length) return toast("Cole pelo menos uma linha.", false);
+  $("btn-lote").disabled = true; let ok = 0, er = 0;
+  for (const linha of linhas) {
+    const x = lerLinha(linha);
+    const falha = !x.nome || !emailOk(x.email) ? "nome ou e-mail inválido"
+      : !x.f ? `função "${x.fnTxt}" não existe (vendedor, gerente ou supervisor)`
+      : (x.f === "vendedor" || x.f === "gerente") && !x.loja ? `loja "${x.lojaTxt}" não existe`
+      : x.f === "supervisor" && !x.sup.lig && !x.sup.truck && !x.sup.atac ? "supervisor de qual sistema? (ligações, truck ou atacado)"
+      : P.some(p => (p.email || "").toLowerCase() === x.email) ? "já tem acesso (use ✏️ Editar)" : "";
+    if (falha) { er++; logar("log-lote", "er", `✗ ${esc(linha)} · ${esc(falha)}`); continue; }
+    const c = {nome: x.nome, apelido: primeiroNome(x.nome), ativo: true,
+      funcoes: [...(x.sup.truck && x.f === "supervisor" ? ["gerente_truck"] : []), ...(x.sup.atac && x.f === "supervisor" ? ["gerente_atacado"] : [])],
+      ...(x.f === "vendedor" ? {papel_ligacoes: "vendedor", dash_ligacoes: false, loja: x.loja}
+        : x.f === "gerente" ? {papel_ligacoes: "gerente", dash_ligacoes: true, loja: x.loja}
+        : x.sup.lig ? {papel_ligacoes: "gerente", dash_ligacoes: true, loja: null} : {papel_ligacoes: null, dash_ligacoes: false, loja: null})};
+    try { await criar(x.email, c); ok++; logar("log-lote", "ok", `✓ ${esc(x.nome)} &lt;${esc(x.email)}&gt;`); P.push({email: x.email}); }
+    catch (e) { er++; logar("log-lote", "er", `✗ ${esc(linha)} · ${esc(e.message)}`); if (/espere/.test(e.message)) break; }
+    await espera(700);
+  }
+  logar("log-lote", er ? "av" : "ok", `Fim: ${ok} ok, ${er} com problema.`);
+  $("btn-lote").disabled = false; await carregar();
+};
+
+// ── 📞 Televendas nas Ligações ──
+function desenharTv() {
+  const on = !!(TVC && TVC.ligado), br = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+  $("tv-sim").className = on ? "btn-red" : "btn-out"; $("tv-nao").className = on ? "btn-out" : "btn-red";
+  $("tv-info").innerHTML = on ? `✅ <b>Sim</b>: entram as cotações do televendas de ${br(TVC.desde)} em diante.` : `🚫 <b>Não</b>: as cotações do televendas não entram nas Ligações.`;
+}
+async function mudarTv(sim) {
+  if (!TVC || !!TVC.ligado === sim) return;
+  if (!confirm(sim ? "As cotações do televendas voltam a entrar nas Ligações na próxima rodada do robô (a partir de ontem). Confirmar?" : "As cotações do televendas param de entrar nas Ligações. Confirmar?")) return;
+  const { error } = await sb.rpc("admin_televendas_ligacoes", { p_sim: sim });
+  if (error) return toast("Não consegui mudar: " + error.message, false);
+  const tc = await sb.from("ligacoes_config").select("ligado,desde,mudado_em").eq("chave", "televendas_nas_ligacoes");
+  TVC = (tc.data || [])[0] || {ligado: sim};
+  desenharTv(); desenharBotoes();
+  toast(sim ? "Pronto: as cotações do televendas voltam a entrar na próxima rodada." : "Pronto: as cotações do televendas não entram mais.");
+}
+$("bt-tv").onclick = () => { desenharTv(); $("m-tv").classList.add("on"); };
+$("tv-sim").onclick = () => mudarTv(true);
+$("tv-nao").onclick = () => mudarTv(false);
+
+// ── ⚠️ Vendedores do Movere não reconhecidos ──
+function desenharMov() {
+  const sem = NOMES.filter(n => !donoDoNome(n) && !n.ignorar), nao = NOMES.filter(n => !donoDoNome(n) && n.ignorar);
+  const opcoes = n => `<option value="">Escolha…</option>${TEM.ignorar && !n.ignorar ? '<option value="__nao">🚫 Não vai para os vendedores</option>' : ""}`
+    + P.filter(p => p.loja === n.loja && p.ativo).map(p => `<option value="${esc(p.id)}">${esc(p.nome)}${funcaoDe(p) === "gerente" ? " (gerente)" : ""}</option>`).join("");
+  const linha = n => `<tr><td>${esc(n.loja)}</td><td><b>${esc(n.nome)}</b></td><td>${esc(n.cotacoes ?? "")}</td><td>${n.ultima ? esc(n.ultima.split("-").reverse().join("/")) : ""}</td>
+    <td><select class="s-quem" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}" style="width:auto">${opcoes(n)}</select>
+    ${n.ignorar ? `<button class="btn-out s-desfaz" data-nome="${esc(n.nome)}" data-loja="${esc(n.loja)}" style="padding:5px 10px;font-size:12px">↩ Desfazer</button>` : ""}</td></tr>`;
+  const cab = `<tr><th>Loja</th><th>Nome no Movere</th><th>Cotações</th><th>Última</th><th>É quem?</th></tr>`;
+  $("t-mov").innerHTML = (sem.length ? cab + sem.map(linha).join("") : `<tr><td class="sub" style="padding:10px">Nenhum nome novo para conferir. ✅</td></tr>`)
+    + (nao.length ? `<tr><td colspan="5" style="padding:14px 8px 6px"><details><summary style="cursor:pointer;font-weight:600">🚫 Marcados como "não vai para os vendedores" (${nao.length})</summary>
+      <table class="tbl" style="margin-top:8px">${cab}${nao.map(linha).join("")}</table></details></td></tr>` : "");
+}
+async function marcarNaoVai(loja, nome, valor, quieto) {
+  let { error } = await sb.rpc("admin_nome_nao_vai", { p_loja: loja, p_nome: nome, p_valor: valor });
+  if (error && /admin_nome_nao_vai|function|PGRST202/i.test(error.message + " " + (error.code || "")))
+    ({ error } = await sb.from("ligacoes_nomes_movere").update({ ignorar: valor }).eq("loja", loja).eq("nome", nome));
+  if (error) { toast("Não salvei: " + error.message, false); return desenharMov(); }
+  NOMES.forEach(n => { if (n.loja === loja && n.nome === nome) n.ignorar = valor; });
+  if (!quieto) toast(valor ? `"${nome}" não vai para os vendedores (saiu do aviso)` : `"${nome}" voltou para o aviso: escolha quem é`);
+  desenharMov(); desenharBotoes();
+}
+$("bt-mov").onclick = () => { desenharMov(); $("m-mov").classList.add("on"); };
+$("t-mov").addEventListener("change", async e => {
+  const s = e.target.closest(".s-quem"); if (!s || !s.value) return;
+  if (s.value === "__nao") return marcarNaoVai(s.dataset.loja, s.dataset.nome, true);
+  const p = P.find(x => x.id === s.value); if (!p) return;
+  const { error } = await salvarPerfil(p.id, {nome_movere: s.dataset.nome});
+  if (error) return toast("Não salvei: " + error.message, false);
+  p.nome_movere = s.dataset.nome;
+  if (NOMES.some(n => n.nome === s.dataset.nome && n.loja === s.dataset.loja && n.ignorar)) await marcarNaoVai(s.dataset.loja, s.dataset.nome, false, true);
+  toast(`${p.apelido || primeiroNome(p.nome)} = "${s.dataset.nome}" no Movere: as próximas cotações vão direto para ele(a)`);
+  desenharMov(); desenhar();
+});
+$("t-mov").addEventListener("click", e => { const b = e.target.closest(".s-desfaz"); if (b) marcarNaoVai(b.dataset.loja, b.dataset.nome, false); });
+
+// ── ✔ Conferir o/a ──
+function desenharArt() {
+  const l = semArtigo().sort((a, c) => (a.loja || "~").localeCompare(c.loja || "~") || (a.nome || "").localeCompare(c.nome || ""));
+  $("t-art").innerHTML = `<tr><th>Nome</th><th>Loja</th><th>Aqui é…</th></tr>` + l.map(p => { const s = sugerirP(p);
+    return `<tr><td><b>${esc(p.nome)}</b><span class="s">${esc(p.apelido || "")}</span></td><td>${esc(p.loja || "")}</td>
+      <td><select data-art="${esc(p.id)}" style="width:auto"><option value="" ${s ? "" : "selected"}>${s ? "(sem)" : "❓ escolha…"}</option><option value="o" ${s === "o" ? "selected" : ""}>Aqui é o ${esc(p.apelido || primeiroNome(p.nome))}</option><option value="a" ${s === "a" ? "selected" : ""}>Aqui é a ${esc(p.apelido || primeiroNome(p.nome))}</option></select></td></tr>`; }).join("");
+}
+$("bt-art").onclick = () => { desenharArt(); $("art-err").style.display = "none"; $("m-art").classList.add("on"); };
+$("art-salvar").onclick = async () => {
+  const sel = [...document.querySelectorAll("[data-art]")].filter(s => s.value);
+  if (!sel.length) { $("m-art").classList.remove("on"); return; }
+  $("art-salvar").disabled = true; let ok = 0, er = "";
+  for (const s of sel) {
+    const { error } = await salvarPerfil(s.dataset.art, {artigo: s.value});
+    if (error) er = error.message; else { ok++; const p = P.find(x => x.id === s.dataset.art); if (p) p.artigo = s.value; }
+  }
+  $("art-salvar").disabled = false;
+  if (er) { $("art-err").textContent = `Salvei ${ok}, mas deu erro: ${er}`; $("art-err").style.display = "block"; }
+  else { $("m-art").classList.remove("on"); toast(`✅ ${ok} pessoa(s) com o/a salvo`); }
+  desenhar();
+};
+
+// ── 🔀 Dividir clientes sem responsável ──
+$("bt-dividir").onclick = async () => {
+  $("bt-dividir").disabled = true;
+  try { const n = await rpc("distribuir_ligacoes", {}); toast(n ? n + " cliente(s) divididos entre os vendedores" : "Nenhum cliente sem responsável"); }
+  catch (e) { toast("Não consegui dividir: " + e.message, false); }
+  $("bt-dividir").disabled = false;
+};
+document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => b.closest(".mod").classList.remove("on"));
+["m-tv", "m-mov", "m-art"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.remove("on"); }));
+
+// ── 🚛 Lista dos vendedores do Truck (TI, 20/12/2026): código + e-mail → login com senha inicial = e-mail e ligado à carteira ──
+const titulo = n => String(n || "").toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E) /g, m => m.toLowerCase());
+let TRUCK_PLANO = [];
+function planoTruck(txt) {
+  const out = [], vistos = new Set();
+  for (const ln of String(txt || "").split(/\n/)) {
+    const em = ((ln.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0] || "").toLowerCase();
+    const cod = ((ln.replace(em, "").match(/(?:^|[^\d])(\d{4,7})(?!\d)/) || [])[1]) || "";
+    if (!cod && !em) continue;
+    const v = TRUCK.find(x => x.cod === cod), p = em && P.find(x => (x.email || "").toLowerCase() === em), dono = cod && P.find(x => x.cod_movere === cod);
+    let acao, ok = false;
+    if (!cod) acao = "⚠️ sem o código do vendedor nesta linha";
+    else if (!v) acao = `⚠️ o código ${cod} não está na lista dos vendedores do Truck`;
+    else if (!em) acao = "⚠️ sem e-mail nesta linha";
+    else if (vistos.has(cod)) acao = "⚠️ código repetido na lista";
+    else if (dono && (!p || dono.id !== p.id)) acao = `⚠️ o código já está ligado a ${dono.nome} (${dono.email}): tire de lá antes`;
+    else if (p && p.cod_movere === cod) { acao = "✅ já tem login e já está ligado: nada a fazer"; }
+    else if (p) { acao = `🔗 já tem login (${p.nome}): só liga à carteira ${cod}`; ok = true; }
+    else { acao = "🆕 cria o login (senha do 1º acesso = o e-mail) e liga à carteira"; ok = true; }
+    if (cod) vistos.add(cod);
+    out.push({cod, em, v, p, acao, ok});
+  }
+  return out;
+}
+$("truck-conferir").onclick = () => {
+  TRUCK_PLANO = planoTruck($("truck-lista").value);
+  const n = TRUCK_PLANO.filter(x => x.ok).length;
+  $("truck-tb").innerHTML = TRUCK_PLANO.length ? `<tr><th>#</th><th>Código</th><th>Vendedor (Movere)</th><th>E-mail</th><th>O que vai acontecer</th></tr>` + TRUCK_PLANO.map((x, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(x.cod)}</td><td>${esc(x.v ? x.v.nome : "")}</td><td>${esc(x.em)}</td><td>${esc(x.acao)}</td></tr>`).join("")
+    : '<tr><td class="sub" style="padding:10px">Nenhuma linha com código ou e-mail.</td></tr>';
+  $("truck-criar").disabled = !n; $("truck-criar").textContent = n ? `Criar os acessos (${n})` : "Criar os acessos";
+};
+$("truck-criar").onclick = async () => {
+  const fila = TRUCK_PLANO.filter(x => x.ok);
+  if (!fila.length || !confirm(`Criar/ligar ${fila.length} vendedor(es) do Truck? Quem é novo entra com a senha = o próprio e-mail e cria a dele no 1º acesso.`)) return;
+  $("truck-criar").disabled = true; let ok = 0, er = 0;
+  for (const x of fila) {
+    try {
+      if (x.p) { const r = await salvarPerfil(x.p.id, {cod_movere: x.cod, ativo: true}); if (r.error) throw new Error(r.error.message); logar("log-truck", "ok", `✓ ${esc(x.v.nome)} · já tinha login: ligado à carteira ${esc(x.cod)}`); }
+      else {
+        await criar(x.em, {nome: titulo(x.v.nome), apelido: x.v.apelido || primeiroNome(x.v.nome), ativo: true, funcoes: [], papel_ligacoes: null, dash_ligacoes: false, loja: null, cod_movere: x.cod});
+        logar("log-truck", "ok", `✓ ${esc(x.v.nome)} · login criado (senha do 1º acesso = ${esc(x.em)})`); P.push({email: x.em, cod_movere: x.cod});
+        await espera(700);
+      }
+      ok++;
+    } catch (e) { er++; logar("log-truck", "er", `✗ ${esc(x.v.nome)} · ${esc(e.message)}`); if (/espere/.test(e.message)) break; }
+  }
+  logar("log-truck", er ? "av" : "ok", `Fim: ${ok} pronto(s), ${er} com problema.`);
+  await carregar(); $("truck-conferir").click();
+};
+
+// ── 🔑 SENHA (SQL 43) ──
+let senhaPara = null;
+function gerarSenha() {   // fácil de ditar: sem letras parecidas (0/O, 1/l/I)
+  const L = "ABCDEFGHJKMNPQRSTUVWXYZ", l = "abcdefghjkmnpqrstuvwxyz", N = "23456789";
+  const r = s => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  return "Fox" + r(L) + r(l) + r(l) + r(N) + r(N) + r(N) + r(N);
+}
+function abrirSenha(id) {
+  senhaPara = P.find(p => p.id === id); if (!senhaPara) return;
+  $("ms-quem").innerHTML = `${esc(senhaPara.nome)} · ${esc(senhaPara.email)}`;
+  $("ms-senha").value = gerarSenha(); $("ms-trocar").checked = true; $("ms-err").style.display = "none";
+  $("ms-form").style.display = ""; $("ms-ok").style.display = "none"; $("ms-salvar").disabled = false;
+  $("m-senha").style.display = "flex"; setTimeout(() => $("ms-senha").select(), 50);
+}
+function fecharSenha() { $("m-senha").style.display = "none"; senhaPara = null; }
+$("ms-gerar").onclick = () => { $("ms-senha").value = gerarSenha(); };
+$("ms-cancelar").onclick = fecharSenha; $("ms-fechar").onclick = fecharSenha;
+$("m-senha").addEventListener("click", e => { if (e.target.id === "m-senha") fecharSenha(); });
+$("ms-salvar").onclick = async () => {
+  const senha = $("ms-senha").value.trim(), trocar = $("ms-trocar").checked, err = $("ms-err");
+  err.style.display = "none";
+  if (senha.length < 8) { err.textContent = "A senha precisa ter pelo menos 8 letras ou números."; err.style.display = "block"; return; }
+  if (/\s/.test(senha)) { err.textContent = "A senha não pode ter espaço."; err.style.display = "block"; return; }
+  $("ms-salvar").disabled = true;
+  const { error } = await sb.rpc("admin_definir_senha", { p_id: senhaPara.id, p_senha: senha, p_trocar: trocar });
+  $("ms-salvar").disabled = false;
+  if (error) { err.textContent = "Não consegui salvar: " + (error.message || ""); err.style.display = "block"; return; }
+  const pn = primeiroNome(senhaPara.nome);
+  $("ms-msg").textContent = `Olá, ${pn}! Sua senha ${trocar ? "provisória " : ""}do FOXNET:\n\nE-mail: ${senhaPara.email}\nSenha: ${senha}\n\n` +
+    (trocar ? "Ao entrar, o sistema vai pedir para você criar a sua senha pessoal (8 letras ou números, ou mais)." : "Guarde esta senha.");
+  $("ms-form").style.display = "none"; $("ms-ok").style.display = "";
+  toast(`Senha de ${pn} definida ✅`);
+  carregar();
+};
+$("ms-copiar").onclick = async () => { try { await navigator.clipboard.writeText($("ms-msg").textContent); toast("Mensagem copiada 📋"); } catch (e) { toast("Não consegui copiar: selecione o texto e copie.", false); } };
+
+// ── LOGIN (só o admin) ──
+async function entrar(sessao) {
+  if (!sessao) return null;
+  const { data: p } = await sb.from("perfis").select("nome,email,funcoes,ativo").eq("id", sessao.user.id).maybeSingle();
+  if (!p || !p.ativo || !(p.funcoes || []).includes("admin")) { await sb.auth.signOut(); return {erro: "Esta página é só do administrador."}; }
+  if (window.FoxTema && FoxTema.admin) FoxTema.admin();
+  $("login-screen").style.display = "none"; $("main-screen").style.display = "block";
+  $("ts-user").textContent = "Admin · " + (p.nome || p.email);
+  await carregar();
+  const abrir = new URLSearchParams(location.search).get("abrir");   // ex.: a faixa amarela das Ligações abre direto os nomes do Movere
+  if (abrir === "movere" && TEM.movere) $("bt-mov").click();
+  setInterval(async () => { if (document.hidden || $("m-ed").classList.contains("on")) return; await carregarUso(); desenhar(); }, 60000);   // online de minuto em minuto
+  return {ok: true};
+}
+async function doLogin() {
+  const email = $("l-email").value.trim().toLowerCase(), pass = $("l-pass").value, err = $("login-err");
+  err.style.display = "none";
+  const { data, error } = await (window.FoxLogin ? FoxLogin.entrar(sb, { email, password: pass }) : sb.auth.signInWithPassword({ email, password: pass }));
+  if (error) { err.textContent = error.mensagem || "E-mail ou senha incorretos."; err.style.display = "block"; return; }
+  const r = await entrar(data.session);
+  if (r && r.erro) { err.textContent = r.erro; err.style.display = "block"; }
+}
+$("btn-login").onclick = doLogin;
+$("l-pass").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+$("btn-sair").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+sb.auth.getSession().then(async ({ data }) => {
+  if (data.session) { const r = await entrar(data.session); if (r && r.erro) { $("login-err").textContent = r.erro; $("login-err").style.display = "block"; } }
+});
+</script>
+</body>
+</html>

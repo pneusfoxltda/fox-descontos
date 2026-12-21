@@ -69,6 +69,8 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
 .senha-m .pronto{background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;border-radius:10px;padding:12px;font-size:13px;line-height:1.5;margin-top:10px;white-space:pre-wrap}
 .senha-m .bts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fx-okbg,#1A2E1A);border:1px solid #27AE60;color:#E8F5E9;border-radius:9px;padding:12px 18px;font-size:13px;font-weight:600;display:none;z-index:200;max-width:92vw;}
+/* TI, 20/12/2026: as pessoas e os acessos ficam só em /admin/acessos; aqui ficam os ajustes das Ligações */
+#sec-senhas,#sec-cad,#sec-truck,#sec-acl{display:none!important}
 .toast.err{background:var(--fx-erbg,#2E1A1A);border-color:var(--fx-ac,#CC1F1F);color:var(--fx-ertx,#FFCDD2);}
 </style>
 <script src="/tema-comum.js"></script>
@@ -97,9 +99,15 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
   </div>
 
   <div class="wrap">
+    <div class="sec" style="border-color:var(--fx-ac,#CC1F1F)">
+      <h3>🔐 As pessoas e os acessos agora ficam em Acessos</h3>
+      <div class="sub" style="margin-bottom:10px">Criar pessoa, função (vendedor, gerente, supervisor), loja, férias, sistemas, nível do App de descontos, vendedor do Truck, senha, último uso e quem está online: tudo num lugar só. Aqui ficam só os ajustes das Ligações das lojas.</div>
+      <a class="btn-red" id="ir-acessos" href="https://foxnet-intranet.vercel.app/admin/acessos" style="text-decoration:none;display:inline-block">Abrir 🔐 Acessos</a>
+      <button class="btn-out" id="btn-dividir2" style="margin-left:6px">Dividir clientes sem responsável agora</button>
+    </div>
     <div class="atalhos">
       <a class="atalho" href="/ligacoes.html"><b>📊 Ligações das lojas</b><span>Lista de todas as lojas e o Dashboard completo</span></a>
-      <a class="atalho" href="/descontos"><b>🏷️ App de descontos</b><span>Descontos, usuários e níveis do sistema de descontos</span></a>
+      <a class="atalho" href="/descontos"><b>🏷️ App de descontos</b><span>Descontos (os níveis ficam em 🔐 Acessos)</span></a>
       <a class="atalho" href="/foxnet/"><b>🦊 FOXNET</b><span>Voltar para a intranet</span></a>
     </div>
 
@@ -112,7 +120,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="scroll"><table class="tbl" id="t-senhas"></table></div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="sec-cad">
       <h3>Cadastrar pessoa (Ligações das lojas)</h3>
       <div class="sub">A pessoa entra em <b>Ligações das lojas</b> com o <b>e-mail</b>. A <b>primeira senha é o próprio e-mail</b> e, no primeiro acesso, o sistema obriga a criar uma senha nova.<br>
         <b>Vendedor da loja</b>: vê só os clientes dele (os clientes da loja são divididos por igual entre os vendedores ativos).
@@ -172,7 +180,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
       <div class="log" id="log-truck"></div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="sec-acl">
       <h3>Acessos das Ligações</h3>
       <div class="sub">Mude aqui a função, o primeiro nome, a loja, as férias e o acesso. Ao colocar um vendedor de <b>férias</b>, desativar ou mudar de loja/função, os clientes em aberto dele passam para os outros vendedores da loja (fica registrado no histórico).</div>
       <div class="filtro"><input id="f-busca" placeholder="Buscar por nome, e-mail ou loja…"><button class="btn-out" id="btn-dividir">Dividir clientes sem responsável agora</button></div>
@@ -774,6 +782,8 @@ $("btn-vend").onclick = cadastrarVendedor;
 $("btn-lote").onclick = cadastrarLote;
 $("btn-matriz").onclick = () => { $("v-lote").value = EQUIPES.join("\n"); toast("Confira as linhas e clique em Cadastrar todos."); };
 $("btn-dividir").onclick = () => dividirAgora(false);
+$("btn-dividir2").onclick = () => dividirAgora(false);
+if (location.hostname !== "fox-descontos.vercel.app") $("ir-acessos").href = "/admin/acessos";   // links de teste: o mesmo endereço
 $("f-busca").oninput = renderTabela;
 sb.auth.getSession().then(async ({ data }) => {
   if (data.session) { const r = await entrar(data.session); if (r && r.erro) { $("login-err").textContent = r.erro; $("login-err").style.display = "block"; } }

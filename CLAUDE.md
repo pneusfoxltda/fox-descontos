@@ -22,6 +22,8 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
+| **🔐 Acessos** (só admin) | https://foxnet-intranet.vercel.app/admin/acessos (também em fox-descontos) | `public/acessos.html` |
+| 🩺 Monitor (só admin) | https://foxnet-intranet.vercel.app/admin/monitor (e `/monitor`) | `public/monitor.html` |
 
 Hospedagem: **Vercel** (projeto `fox-descontos`, plano Hobby, publica a branch `main`).
 Banco e login: **Supabase** (projeto `dxwkiaxpygibzmwzvcuz`).
@@ -249,6 +251,66 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **provisória**: em QUALQUER tela de login, `FoxLogin.entrar` (tema-comum.js) mostra a janela "Crie a sua senha" (≥ 8, diferente da provisória
   e do e-mail) → `updateUser` + `senha_trocada()`. Quem já tem senha própria não muda nada.
 
+## 🔐 Acessos · todos os sistemas (TI, 20/12/2026)
+
+- **Único lugar** para criar e mudar o acesso de qualquer pessoa: **`/admin/acessos`** (`public/acessos.html`; no domínio da intranet
+  `foxnet-intranet.vercel.app/admin/acessos` e também em fox-descontos; o `middleware.js` libera `/admin/acessos`, `/admin/monitor` e `/paleta.js`
+  no domínio foxnet). O botão 🔐 Acessos do FOXNET abre ele; o 🩺 Monitor abre `/admin/monitor`. Só o admin (login próprio por domínio: no
+  foxnet-intranet a 1ª vez pede o e-mail e a senha). A aba **Usuários do App de descontos saiu** (e o atalho "🔐 Acessos ↗" também saiu do menu do App em 21/12/2026, TI: acessos só no FOXNET); no **/admin** antigo as
+  seções de pessoas ficam escondidas (`#sec-senhas, #sec-cad, #sec-truck, #sec-acl`) e ficam só os ajustes das Ligações (cotações do
+  televendas, nomes do Movere, dividir clientes) + o aviso "Abrir 🔐 Acessos".
+- **Função** (as MESMAS colunas de sempre do `perfis`): **Vendedor** → pergunta a loja (`papel_ligacoes` vendedor + `loja`), ou "🚛 Só Carteira
+  Truck" (sem loja, exige o código) · **Gerente** → pergunta a loja (`papel_ligacoes` gerente + `dash_ligacoes` + `loja`) · **Supervisor** →
+  pergunta o(s) sistema(s), pode mais de um: 📞 Ligações e Varejo (= gerente de todas: gerente sem loja; Jonathan) · 🚛 Carteira Truck
+  (`gerente_truck`; Belizia) · 📦 Atacado e Venda GM (`gerente_atacado`; Kleber) · Nenhuma. **App de descontos**: os 4 níveis de sempre
+  (Admin, Comercial, Gerente, Televendas em `funcoes`). **Carteira Truck · vendedor** (`cod_movere`). Também primeiro nome, "Aqui é o/a",
+  nome no Movere e férias com data de volta (`vendedor_ferias`; vendedor que sai da divisão passa os clientes do dia antes; depois
+  `distribuir_ligacoes`). Pessoa nova: senha inicial = e-mail e troca no 1º acesso. "Cadastrar várias" (Nome; e-mail; LOJA; função; supervisor
+  com "supervisor ligações truck atacado").
+- **Criado em · Último uso · 🟢 Online** (SQL **`78_acessos_uso.sql`**: tabela `acessos_uso`, `registrar_uso(p_tela)` e `admin_acessos_uso()`
+  só do admin): o `tema-comum.js` (todas as telas) avisa o banco a cada 1 min enquanto a tela está à vista e a pessoa logada (quem, hora e o
+  nome da tela; nada de cliente; sem o SQL 78 para sozinho). Online = aviso há menos de 3 min. Sem aviso ainda, mostra o último login
+  (`last_sign_in_at`, só muda quando digita a senha). Senha "⚠️ definida por outra pessoa" = nunca entrou e não está obrigada a trocar (use 🔑
+  com "pedir para trocar"). Cartões: ativos · online agora · usaram hoje · senha provisória · nunca entrou (clicar filtra).
+- **Salvar pela função** (TI, 20/12/2026: "TypeError: Failed to fetch" ao salvar o Alex e o o/a; o navegador do TI barra o PATCH, igual à
+  Cotação rápida em 11/12): SQL **`79_acessos_salvar.sql`** `admin_salvar_perfil(p_id, p_dados jsonb)` (só admin, pedido POST; muda só nome,
+  apelido, ativo, funcoes, papel_ligacoes, dash_ligacoes, loja, artigo, nome_movere, cod_movere, ferias; recusa função/o-a inválidos; o admin não tira
+  o próprio Admin nem se desativa). `salvarPerfil` no acessos.html usa ela; sem o SQL 79 tenta o update e avisa "falta rodar o SQL 79". O aviso de
+  uso do `tema-comum.js` saiu do `keepalive` (o Chrome recusa keepalive com esse tipo de pedido; o Online ficava 0).
+- **Nome no Movere sem caixa vazia** (TI, 20/12/2026: "já não sabe quem é o pessoal do Movere?"): o robô das Ligações reconhece sozinho todo dia
+  (`ligacoes_nomes_movere.perfil_id`); a caixa (`perfis.nome_movere`) só corrige à mão. No ✏️ Editar (`desenharMovInfo`/`movereDe`): "✓ Reconhecido
+  sozinho pelo robô: NOME · N cotações · última dd/mm" + "corrigir à mão" (só aí abre a caixa) · "✍️ escolhido à mão" + "trocar" + "↩ Voltar ao
+  automático" · "⏳ ainda sem cotação". Na lista, ✓ verde ao lado do nome de quem já está ligado (`movTag`). Salvar sem mexer não muda o nome.
+- **Permissões conferidas** (TI, 20/12/2026, análise de cada opção × regras do banco × tela de cada sistema): Vendedor loja → Ligações só os dele ·
+  Gerente loja → a loja inteira (`loja_que_gerencio`) · Supervisor Ligações = gerente sem loja → `ve_todas_ligacoes` (todas as lojas, metas do
+  Varejo, mercado, preços "todas as lojas"; também metas do Atacado por `edita_metas_atacado`) · Supervisor Truck → `ve_carteira_truck_tudo` ·
+  Supervisor Atacado → `edita_metas_atacado` · Vendedor só Truck → `meu_cod_truck` (Ligações recusa "sem loja", de propósito) · Descontos: admin
+  tudo, comercial/gerente/televendas no App; **o nível "Gerente" do App também abre o painel do Televendas e o Funil** (`NIVEIS_TV`, `ve_funil`).
+- **App de descontos · permissões uma a uma** (TI, 20/12/2026: "gerente que só consulta e libera × gerente que cadastra"; SQL
+  **`80_descontos_permissoes.sql`**, rodar DEPOIS de publicar): no Acessos, **📝 Cadastrar** (`desc_cadastrar`, aba Cadastrar completa e a página
+  Cadastrar desconto) · **🔎 Consultar** (`desc_consultar`, aba Consultar **só ver**, sem editar) · **✅ Liberar** (`desc_liberar`: liberar, editar e
+  marcar perdida; marca o Consultar junto) · **📊 Dashboard** (`gerente`) · **📞 Cadastro do televendas** (`televendas`) · **🛡️ Admin**. O antigo
+  **Comercial** = as três (o SQL 80 converte quem tinha; `comercial` continua valendo). No App, `papelLegado` (src/supabase.js) vira os papéis das telas
+  (`cadastrar_full`, `consultar`, `liberar`); `podeMexer` (liberar ou Comercial) mostra os botões Liberar/Editar e trava `doLiberar`/`doSaveEdit`/`doPerdida`.
+  **O banco obedece** (regras da tabela `descontos`): ver = qualquer uma das permissões; cadastrar = Cadastrar/Televendas/Comercial; alterar = só
+  Liberar/Comercial. Testado no Postgres local (só consulta não altera nem cadastra; consulta+libera não cadastra; só cadastra não libera).
+  **Entrada no App** (TI, 21/12/2026): só entra quem tem alguma permissão do App (`papelLegado` não vazio: 📝 🔎 ✅ 📊 📞 🛡️); antes bastava ter
+  qualquer função (ex.: supervisor do Truck/Atacado entrava e não via nada). Os outros: "Seu acesso não inclui o App de descontos. Fale com o TI."
+  A página Cadastrar desconto já era só Cadastrar/Televendas/Admin (+ Comercial antigo).
+- **🚛 Colar a lista dos vendedores do Truck** (TI, 20/12/2026: "já tem o usuário, é só inserir o e-mail"; no fim do Acessos, `planoTruck`): cada
+  linha com o código do vendedor (de `carteira_truck_vendedores`) e o e-mail → **Conferir** mostra o que acontece com cada um (🆕 cria o login com senha
+  do 1º acesso = o e-mail e liga à carteira · 🔗 já tem login: só liga o `cod_movere` · ✅ já ligado · ⚠️ código fora da lista, sem e-mail, repetido ou
+  já ligado a outra pessoa) → **Criar os acessos** (um por vez, 0,7 s entre logins novos; nome em letra normal, primeiro nome = o apelido do Truck,
+  Vendedor · Só Carteira Truck). Os e-mails NÃO ficam no repositório. Testado com a lista do TI (17 códigos, todos no SQL 69, inclusive o 321149).
+- **Botões no topo do Acessos** (TI, 20/12/2026; saíram do fim do /admin): **📞 Televendas nas Ligações: Sim/Não** (janela do SQL 45) ·
+  **⚠️ Vendedores do Movere não reconhecidos (N)** (janela com "É quem?", "🚫 Não vai para os vendedores" e ↩ Desfazer; verde ✅ quando zera;
+  `?abrir=movere` abre direto, usado pela faixa amarela das Ligações) · **✔ Conferir o/a do WhatsApp (N)** · **🔀 Dividir clientes sem responsável**.
+  **O /admin antigo acabou**: `/admin` e `/admin.html` redirecionam para `/admin/acessos` (o arquivo `admin.html` ficou só de referência).
+- **"Aqui é o / a" sugerido pelo nome** (TI, 20/12/2026, muda a decisão antiga "não adivinha"): `sugerirArtigo` (lista de nomes femininos e
+  masculinos + final do nome: -a → a, -o/-son/-el/-or → o, -ane/-ele/-ely → a; nome completo primeiro, depois o primeiro nome cadastrado: "Bel"
+  = Belizia); sem saber = ❓. **Nada é gravado sem o TI ver**: a lista mostra "o (sugestão)" e o "✔ Conferir o/a" salva todas de uma vez; na
+  pessoa nova e no ✏️ Editar vem pré-escolhido com "sugestão pelo nome: confira". Quem já tem o/a não muda. Conferido com as equipes: só Ideu ❓.
+
 ## Consultar (App de descontos)
 
 - Abas (cada desconto em UMA só; decisão do TI): **Todos** · **Válidos** (no prazo, não
@@ -468,7 +530,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **WhatsApp em 2 mensagens** (texto do TI, 24/11/2026): botão WA = mensagem 1 ("Olá, {cliente}! Aqui é {vendedor},
   da Fox Pneus {loja}. Vi que você fez um orçamento ontem/antes de ontem/no dia X do pneu {medida}… o que faltou para
   fecharmos…"; "Aqui é **o** Gilcimar / **a** Sabrina" pela coluna "Aqui é" do /admin, `perfis.artigo`, SQL `24_artigo_o_a.sql`;
-  sem escolha fica sem artigo: o sistema NÃO adivinha pelo nome); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
+  sem escolha fica sem artigo; desde 20/12/2026 o 🔐 Acessos SUGERE pelo primeiro nome e o TI confere em "✔ Conferir o/a"); botão (ícone do WhatsApp + alfinete de localização, meio a meio) = mensagem 2 com endereço e link do mapa da loja (`ENDERECO_LOJA`; PARINTINS = Manaus,
   XAPURI = Rio Branco, C.AUTO VLH = Vilhena), pisca depois da 1ª. O link do WhatsApp só leva 1 mensagem e
   precisa do clique em enviar (o botão WA é só o símbolo do WhatsApp; links por `api.whatsapp.com/send`, porque o `wa.me` estragava os emojis 📍 👇🏼): envio automático só com a API oficial do WhatsApp Business (paga) ou pelo Kommo.
   **Nunca prometer pneu separado nem horário reservado** (o estoque pode acabar; decisão do TI). Mensagens curtas.
@@ -1032,6 +1094,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   domingo já vem vermelho; clicar no dia marca/desmarca o que NÃO conta (gravado em `carteira_truck_metas` com `vendedor_cod` = 'feriado_DD', meta 0;
   o SQL 76 deixa todo vendedor ler essas linhas). O cartão 💰 mostra o **% desejado do dia** = dias úteis fechados (até ontem) ÷ dias úteis do mês
   (`duMeta`), o % da meta em verde (no ritmo) ou vermelho, e a marca do desejado na barra. A distribuição do robô continua com seg–sex.
+  **Mais rápido** (TI, 20/12/2026: lentidão ao logar/abrir e ao clicar no orçamento; a tela NÃO mudou, conferido pixel a pixel): `carregar` pede
+  tudo ao mesmo tempo e mostra a lista assim que os clientes chegam (faturamento, orçamentos, pneus e quadros se completam depois; `undefined` =
+  carregando); `emPartes` lê as partes de 1000 juntas (o faturamento `carteira_truck_resumo` uma de cada vez: o banco calcula tudo a cada parte).
+  Orçamento: a janela abre no clique ("Carregando orçamento…") e os do quadro 4 dias já ficam guardados (`guardarOrcs4`). Atualização de 5 em 5 min
+  por trás (`atualizar`/`carregar(true)`): não apaga a lista nem mexe na rolagem; espera se tem janela aberta, um status/campo em uso ou a aba
+  escondida. **⏱ Medidor só do admin** no fim da página ("carregou em X s: faturamento… · clientes…", `TEMPOS`): se o faturamento for o mais
+  lento, o próximo passo é um SQL que acelere o `carteira_truck_resumo`. Teste com carteira inventada: lista em ~1,5 s (antes 4,5 s vendedor, 7,5 s
+  gerente), janela do orçamento em ~0,1 s (antes ~1,4 s).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

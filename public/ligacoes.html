@@ -334,7 +334,7 @@ body.claro .tabwrap{box-shadow:0 1px 3px rgba(0,0,0,.06);} body.claro .tema-pop{
     <div class="modos" id="modos" style="display:none">
       <button class="modo on" data-m="lista">📋 Lista</button>
       <button class="modo" data-m="dash">📊 Dashboard</button>
-      <a class="modo" id="btn-usuarios" href="/admin" style="display:none;text-decoration:none">👥 Usuários</a>
+      <a class="modo" id="btn-usuarios" href="/admin/acessos" style="display:none;text-decoration:none">👥 Usuários</a>
     </div>
     <div class="sp"></div>
     <select id="sel-loja" style="display:none" title="Loja"></select>
@@ -759,7 +759,7 @@ function painelVendedores() {
   box.innerHTML = `<span class="pv-t">Vendedores · ${esc(loja)}</span>` + (vs.length ? vs.map(v =>
     `<span class="vchip ${v.ferias ? "fer" : "atv"}">${esc(v.apelido)} <small>${v.ferias ? "🏖️ férias" + (v.ferias_ate ? " · volta " + fmtData(v.ferias_ate) : " · sem data de volta") : "✅ ativo · " + v.abertos + " em aberto"}</small>` +
     (gere ? `<button onclick="mudarFerias('${v.id}', ${!v.ferias})">${v.ferias ? "Voltou: ativar" : "Colocar de férias"}</button>` : "") + `</span>`).join("")
-    : `<span class="pv-s">Nenhum vendedor cadastrado nesta loja. ${ehAdmin ? 'Cadastre em <a href="/admin">👥 Usuários</a>.' : "Peça ao TI para cadastrar."}</span>`);
+    : `<span class="pv-s">Nenhum vendedor cadastrado nesta loja. ${ehAdmin ? 'Cadastre em <a href="/admin/acessos">🔐 Acessos</a>.' : "Peça ao TI para cadastrar."}</span>`);
 }
 // Férias: pergunta o dia da volta. Na hora, os clientes em aberto passam para os outros vendedores
 // ativos; no dia da volta ele(a) volta a receber sozinho(a) (SQL 16). "Voltou: ativar" ativa antes.
@@ -845,7 +845,7 @@ async function avisoMovere() {
   box.style.display = sem.length ? "" : "none";
   if (sem.length) box.innerHTML = `⚠️ <b>${sem.length} vendedor(es) do Movere fizeram cotações e o sistema não reconheceu</b> ` +
     `(${sem.slice(0, 3).map(n => esc(n.nome.split(" ")[0]) + " · " + esc(n.loja)).join(", ")}${sem.length > 3 ? "…" : ""}): as cotações deles <b>não entram nas Ligações</b> (não são vendedores nem gerentes da loja). Se alguém for da equipe da loja, ` +
-    `<a href="/admin" style="color:inherit;font-weight:700">abra 👥 Usuários e diga quem é →</a>`;
+    `<a href="/admin/acessos?abrir=movere" style="color:inherit;font-weight:700">abra 🔐 Acessos e diga quem é →</a>`;
 }
 
 async function avisoRobo() {
