@@ -99,7 +99,7 @@ tr.vend td:first-child{color:var(--fx-tx3,#777)}
 td.pn{min-width:128px}
 td.pn.on{min-width:96px}
 .k em{font-style:normal;font-weight:800}.k .pb,.k .faixa{display:inline-block}
-.metas .pm{display:flex;gap:4px}.metas .pm input{width:33%;font-size:12px;padding:6px}
+.metas .pm{display:flex;gap:4px}.metas .pm input{width:33%;font-size:12px;padding:6px}.metas .pm.pv input{width:50%}
 .pneu-ic{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 .pb{display:inline-block;min-width:46px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:800;font-size:12px}
 .pb.vd{background:var(--fx-okbg,#0C2A18);color:var(--fx-oktx,#4ADE80)}.pb.vm{background:var(--fx-erbg,#2A1212);color:var(--fx-ertx,#F87171)}
@@ -311,13 +311,17 @@ function desenharVarejo() {
   const ontemL = lojas.filter(x => x.periodo === "ontem" && x.dia === diaOntem), temOntem = ontemL.length > 0;
   if (!mesL.length) { $("tela").innerHTML = '<div class="vazio">Ainda não há números deste mês. O robô atualiza de hora em hora (seg a sex 8h às 18h, sábado 8h às 12h).</div>'; return; }
   const meta = Object.fromEntries(metas.map(x => [x.loja, Number(x.meta)]));
+  // Super e Mega do faturamento (TI, 21/12/2026; SQL 81): opcionais; vazio = Meta + 10% / + 20%
+  const metaV = Object.fromEntries(metas.map(x => [x.loja, {s: Number(x.super_venda) || 0, g: Number(x.mega_venda) || 0}]));
+  const supV = l => (metaV[l] && metaV[l].s) || (meta[l] || 0) * 1.1,
+    megV = l => (metaV[l] && metaV[l].g) || Math.max((meta[l] || 0) * 1.2, supV(l) + (meta[l] || 0) * 0.1);   // Mega vazia nunca fica abaixo da Super
   const metaP = Object.fromEntries(metas.filter(x => x.meta_pneus).map(x => [x.loja, {m: Number(x.meta_pneus), s: Number(x.super_pneus) || 0, g: Number(x.mega_pneus) || 0}]));
   const porLoja = {};
   for (const loja of new Set([...LOJAS, ...mesL.map(x => x.loja)])) {
     const a = mesL.find(x => x.loja === loja) || {venda: 0, clientes: 0, itens: 0, ticket: 0};
     const h = hojeL.find(x => x.loja === loja) || {venda: 0, clientes: 0};
     const o = ontemL.find(x => x.loja === loja) || {venda: 0, clientes: 0, pneus: 0, pneus_vendas: 0};
-    porLoja[loja] = {loja, mes: a, hoje: h, ontem: o, meta: meta[loja] || 0, mp: metaP[loja] || null};
+    porLoja[loja] = {loja, mes: a, hoje: h, ontem: o, meta: meta[loja] || 0, sup: supV(loja), mega: megV(loja), mp: metaP[loja] || null};
   }
   const ranking = Object.values(porLoja).sort((a, b) => b.mes.venda - a.mes.venda);
   const soma = (arr, f) => arr.reduce((s, x) => s + Number(f(x) || 0), 0);
@@ -327,7 +331,7 @@ function desenharVarejo() {
     ontem: soma(ranking, x => x.ontem.venda), cliOntem: soma(ranking, x => x.ontem.clientes),
     pneusOntem: soma(ranking, x => x.ontem.pneus), pneusVOntem: soma(ranking, x => x.ontem.pneus_vendas),
     mes: soma(ranking, x => x.mes.venda), cli: soma(ranking, x => x.mes.clientes), itens: soma(ranking, x => x.mes.itens),
-    meta: soma(ranking, x => x.meta),
+    meta: soma(ranking, x => x.meta), sup: soma(ranking, x => x.meta ? x.sup : 0), mega: soma(ranking, x => x.meta ? x.mega : 0),
     pneus: ranking.some(x => x.mes.pneus != null) ? soma(ranking, x => x.mes.pneus) : null, pneusV: soma(ranking, x => x.mes.pneus_vendas),
   };
   T.ticket = T.cli ? T.mes / T.cli : 0;
@@ -380,14 +384,14 @@ function desenharVarejo() {
         <div><span>${PNEU} Melhor loja venda de pneus</span><b>${melhorPnOntem && melhorPnOntem.ontem.pneus ? esc(nomeLoja(melhorPnOntem.loja)) : ""}</b><small>${melhorPnOntem && melhorPnOntem.ontem.pneus ? PNEU + " " + fmtN(melhorPnOntem.ontem.pneus) + " pneus · em " + fmtN(melhorPnOntem.ontem.pneus_vendas) + " vendas" : ""}</small></div>
       </div></div>` : "";
   // Cor do Mês (venda e pneus), pelo ritmo do dia (TI, 18/12/2026): roxo no ritmo da Mega · azul no ritmo da Super · verde no ritmo da Meta · vermelho abaixo.
-  // Venda: Super = Meta + 10% e Mega = Meta + 20% (como no Televendas). Pneus: Meta · Super · Mega lançadas no ✏️ Metas.
+  // Venda: Super e Mega do ✏️ Metas (SQL 81, opcionais; vazio = Meta + 10% e + 20%, como no Televendas). Pneus: Meta · Super · Mega lançadas no ✏️ Metas.
   const nivel = (v, m, sp, mg) => {
     if (!m || v == null) return "";
     const no = alvo => alvo && Number(v) / alvo * 100 >= desejado;
     return no(mg) ? "rx" : no(sp) ? "az" : no(m) ? "vd" : "vm";
   };
   const nomeNv = {rx: "no ritmo da Mega", az: "no ritmo da Super", vd: "no ritmo da Meta", vm: "abaixo do desejado"};
-  const nvMes = nivel(T.mes, T.meta, T.meta * 1.1, T.meta * 1.2), nvPn = TP ? nivel(T.pneus, TP.m, TP.s, TP.g) : "";
+  const nvMes = nivel(T.mes, T.meta, T.sup, T.mega), nvPn = TP ? nivel(T.pneus, TP.m, TP.s, TP.g) : "";
   const kpis = `<div class="kpis${temOntem ? " com-ontem" : ""}">
     <div class="k dest"><span>Vendido hoje</span><b>${temHoje ? fmtR0(T.hoje) : "…"}</b><small>${temHoje ? fmtN(T.cliHoje) + " vendas" + (T.pneusHoje != null ? " · " + PNEU + ' <span style="font-weight:700">' + fmtN(T.pneusHoje) + " pneus</span>" : "") : "ainda sem rodada hoje"}</small></div>
     <div class="k dest"><span>Vendido no mês</span><b class="${nvMes ? "nv " + nvMes : ""}" title="${nvMes ? esc(nomeNv[nvMes] + " (desejado hoje " + desejado + "%)") : ""}">${fmtR0(T.mes)}</b><small>${nvMes ? `<em class="nv ${nvMes}">● ${nomeNv[nvMes]}</em> · ` : ""}${fmtN(T.cli)} vendas${T.pneus != null && !TP ? " · " + PNEU + " " + fmtN(T.pneus) + " pneus" : ""}</small></div>
@@ -400,7 +404,7 @@ function desenharVarejo() {
   const med = i => ["🥇", "🥈", "🥉"][i] || (i + 1) + "º";
   let linhas = "";
   const celNv = (txt, nv, dica) => nv ? `<span class="nv ${nv}" title="${esc(dica + " · " + nomeNv[nv] + " (desejado hoje " + desejado + "%)")}">${txt}</span>` : txt;
-  const celVenda = (v, m) => celNv(fmtR(v), nivel(v, m, m * 1.1, m * 1.2), m ? `${(v / m * 100).toFixed(0)}% da meta · Meta ${fmtR0(m)} · Super ${fmtR0(m * 1.1)} · Mega ${fmtR0(m * 1.2)}` : "");
+  const celVenda = (v, m, sp, mg) => celNv(fmtR(v), nivel(v, m, sp, mg), m ? `${(v / m * 100).toFixed(0)}% da meta · Meta ${fmtR0(m)} · Super ${fmtR0(sp)} · Mega ${fmtR0(mg)}` : "");
   const celPn = (q, mp) => q == null ? "" : celNv(PNEU + " " + fmtN(q), mp ? nivel(q, mp.m, mp.s, mp.g) : "", mp ? `${(q / mp.m * 100).toFixed(0)}% da meta · Meta ${fmtN(mp.m)} · Super ${fmtN(mp.s)} · Mega ${fmtN(mp.g)}` : "");
   const metaPn = mp => mp ? `<span title="Super ${fmtN(mp.s)} · Mega ${fmtN(mp.g)}">${PNEU} ${fmtN(mp.m)}</span>` : "";
   ranking.forEach((x, i) => {
@@ -408,7 +412,7 @@ function desenharVarejo() {
       <td class="medalha">${med(i)}</td>
       <td><span class="seta">▸</span><b>${esc(nomeLoja(x.loja))}</b></td>
       <td class="r">${temHoje ? fmtR(x.hoje.venda) : ""}</td>
-      <td class="r"><b>${celVenda(x.mes.venda, x.meta)}</b></td>
+      <td class="r"><b>${celVenda(x.mes.venda, x.meta, x.sup, x.mega)}</b></td>
       <td class="r">${x.meta ? fmtR0(x.meta) : ""}</td>
       <td class="r pn">${temHoje && x.hoje.pneus != null ? PNEU + " " + fmtN(x.hoje.pneus) : ""}</td>
       <td class="r pn">${celPn(x.mes.pneus, x.mp)}</td>
@@ -417,13 +421,15 @@ function desenharVarejo() {
     if (aberta === x.loja) linhas += vendedoresDaLoja(x.loja, temHoje);
   });
   linhas += `<tr class="total"><td></td><td>Total Varejo</td><td class="r">${temHoje ? fmtR(T.hoje) : ""}</td>
-    <td class="r">${celVenda(T.mes, T.meta)}</td><td class="r">${T.meta ? fmtR0(T.meta) : ""}</td>
+    <td class="r">${celVenda(T.mes, T.meta, T.sup, T.mega)}</td><td class="r">${T.meta ? fmtR0(T.meta) : ""}</td>
     <td class="r pn">${temHoje && T.pneusHoje != null ? PNEU + " " + fmtN(T.pneusHoje) : ""}</td>
     <td class="r pn">${T.pneus != null ? celPn(T.pneus, TP) : ""}</td><td class="r pn">${metaPn(TP)}</td></tr>`;
 
   const metasHtml = podeMetas ? `<div class="sec"><h2>🎯 Metas de ${esc(fmtMes(V.mes))} <button class="btn cz" onclick="editandoMetas=!editandoMetas;feriadosEdit=null;desenharVarejo()">${editandoMetas ? "Fechar" : "✏️ Metas"}</button></h2>
     ${editandoMetas ? `<div class="sub">Só o administrador e o gerente de todas as lojas veem este quadro. Valor em reais, sem centavos (ex.: 650000).</div>
     <div class="metas">${LOJAS.map(l => `<label>${esc(nomeLoja(l))}<input type="number" min="0" step="1000" data-loja="${esc(l)}" value="${meta[l] || ""}">
+      <span style="font-size:11px;color:var(--fx-tx3,#999)">Faturamento: Super · Mega <i>(opcional; vazio = Meta + 10% / + 20%)</i></span>
+      <span class="pm pv"><input type="number" min="0" step="1000" data-vs="s" data-l="${esc(l)}" value="${metaV[l] && metaV[l].s ? metaV[l].s : ""}" placeholder="${meta[l] ? "Super " + Math.round(meta[l] * 1.1) : "Super"}"><input type="number" min="0" step="1000" data-vs="g" data-l="${esc(l)}" value="${metaV[l] && metaV[l].g ? metaV[l].g : ""}" placeholder="${meta[l] ? "Mega " + Math.round(megV(l)) : "Mega"}"></span>
       <span style="font-size:11px;color:var(--fx-tx3,#999)">${PNEU} Pneus: Meta · Super · Mega</span>
       <span class="pm"><input type="number" min="0" data-pn="m" data-l="${esc(l)}" value="${metaP[l] ? metaP[l].m : ""}" placeholder="Meta"><input type="number" min="0" data-pn="s" data-l="${esc(l)}" value="${metaP[l] ? metaP[l].s || "" : ""}" placeholder="Super"><input type="number" min="0" data-pn="g" data-l="${esc(l)}" value="${metaP[l] ? metaP[l].g || "" : ""}" placeholder="Mega"></span></label>`).join("")}</div>
     <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(V.mes))}</b>: clique num dia para marcar como <b>feriado</b> (não conta). Domingo já não conta.
@@ -436,7 +442,7 @@ function desenharVarejo() {
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
     <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje<br><small>faturamento</small></th><th class="r">Mês<br><small>venda</small></th><th class="r">Meta<br><small>vendas</small></th><th class="r pn">Hoje<br><small>pneus</small></th><th class="r pn">Mês<br><small>pneus</small></th><th class="r pn">Meta<br><small>pneus</small></th></tr>${linhas}</table></div>
     <div class="leg-nv">Cor do Mês (venda e pneus), pelo ritmo de hoje (desejado ${desejado}%): <span class="nv vm">● vermelho: abaixo do desejado</span><span class="nv vd">● verde: no ritmo da Meta</span><span class="nv az">● azul: no ritmo da Super</span><span class="nv rx">● roxo: no ritmo da Mega</span>
-      · venda: Super = Meta + 10%, Mega = Meta + 20% · passe o mouse no número para ver o % e as metas</div>
+      · venda: Super e Mega do ✏️ Metas (sem preencher = Meta + 10% e Meta + 20%) · passe o mouse no número para ver o % e as metas</div>
     </div>`
     + metasHtml
     + `<button class="info-bt" onclick="const c=$('info-corpo');c.style.display=c.style.display==='block'?'none':'block'">🔻 Mais informações sobre atualização</button>
@@ -450,7 +456,7 @@ function desenharVarejo() {
         <b>tipo de preço VAREJO</b>, sem pneu de caminhão. Venda líquida (vendas menos devoluções) com o frete; notas canceladas não contam. Vendas = quantidade de vendas (clientes atendidos).<br>
       · ${PNEU} Pneus = pneus de carro vendidos (hoje e no mês) e em quantas vendas. Com metas de pneus: o % é sobre a <b>Meta</b> (verde no ritmo do dia, vermelho abaixo),
         com as faixas ✅ Meta · ⭐ Super · 🏆 Mega.<br>
-      · Cor da letra do <b>Mês</b> (venda e pneus), pelo ritmo de hoje: <span class="nv vm">vermelho</span> abaixo do desejado · <span class="nv vd">verde</span> no ritmo da Meta · <span class="nv az">azul</span> no ritmo da Super · <span class="nv rx">roxo</span> no ritmo da Mega. Venda: Super = Meta + 10% e Mega = Meta + 20%; pneus: as 3 metas do ✏️ Metas. Hoje o desejado é ${desejado}% (${duFech} de ${du.length} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).
+      · Cor da letra do <b>Mês</b> (venda e pneus), pelo ritmo de hoje: <span class="nv vm">vermelho</span> abaixo do desejado · <span class="nv vd">verde</span> no ritmo da Meta · <span class="nv az">azul</span> no ritmo da Super · <span class="nv rx">roxo</span> no ritmo da Mega. Venda: Super e Mega do ✏️ Metas (sem preencher: Meta + 10% e Meta + 20%); pneus: as 3 metas do ✏️ Metas. Hoje o desejado é ${desejado}% (${duFech} de ${du.length} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).
     </div>`;
 }
 const fmtMes = iso => ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][Number(iso.slice(5, 7)) - 1] + "/" + iso.slice(0, 4);
@@ -486,8 +492,14 @@ function calFeriados() {
 function trocaFeriado(d) { feriadosEdit.has(d) ? feriadosEdit.delete(d) : feriadosEdit.add(d); $("cal-fer").innerHTML = calFeriados(); }
 async function salvarMetas() {
   const pn = l => { const v = k => { const e = document.querySelector(`.metas input[data-pn="${k}"][data-l="${l}"]`); return e && e.value !== "" ? Number(e.value) : null; }; return {meta_pneus: v("m"), super_pneus: v("s"), mega_pneus: v("g")}; };
-  const linhas = [...document.querySelectorAll(".metas input[data-loja]")].filter(i => i.value !== "").map(i => ({mes: V.mes, loja: i.dataset.loja, meta: Number(i.value), ...pn(i.dataset.loja), alterado_por: perfil.nome || perfil.email, alterado_em: new Date().toISOString()}));
-  const { error } = await sb.from("varejo_metas").upsert(linhas, {onConflict: "mes,loja"});
+  const vs = l => { const v = k => { const e = document.querySelector(`.metas input[data-vs="${k}"][data-l="${l}"]`); return e && e.value !== "" ? Number(e.value) : null; }; return {super_venda: v("s"), mega_venda: v("g")}; };
+  const linhas = [...document.querySelectorAll(".metas input[data-loja]")].filter(i => i.value !== "").map(i => ({mes: V.mes, loja: i.dataset.loja, meta: Number(i.value), ...pn(i.dataset.loja), ...vs(i.dataset.loja), alterado_por: perfil.nome || perfil.email, alterado_em: new Date().toISOString()}));
+  let { error } = await sb.from("varejo_metas").upsert(linhas, {onConflict: "mes,loja"});
+  if (error && /super_venda|mega_venda/.test(error.message || "")) {   // sem o SQL 81: salva o resto e avisa
+    const semVS = linhas.map(({super_venda, mega_venda, ...r}) => r);
+    ({ error } = await sb.from("varejo_metas").upsert(semVS, {onConflict: "mes,loja"}));
+    if (!error && linhas.some(x => x.super_venda || x.mega_venda)) alert("Metas salvas, mas a Super e a Mega do faturamento não: falta rodar o SQL 81 no Supabase.");
+  }
   if (error) { $("metas-msg").textContent = "Não consegui salvar: " + error.message; return; }
   if (feriadosEdit) {   // feriados: apaga os do mês e grava os marcados (loja = "feriado_DD")
     const del = await sb.from("varejo_metas").delete().eq("mes", V.mes).like("loja", "feriado_%");
