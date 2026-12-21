@@ -566,6 +566,16 @@ def test_mesma_venda_no_fluxo():
     assert codigo == 0 and not [b for (u, b) in reg["patch"] if b.get("status") == "mesma_venda"]
 
 
+def test_lotes_iguais_nao_mistura_campos():
+    import ligacoes_lojas as ll
+    linhas = [{"cotacao": "1", "loja": "MATRIZ"}, {"cotacao": "2", "loja": "MATRIZ", "status": "mesma_venda"},
+              {"cotacao": "3", "loja": "CACOAL"}]
+    lotes = list(ll.lotes_iguais(linhas))
+    assert all(len({tuple(sorted(l)) for l in lote}) == 1 for lote in lotes), lotes
+    assert sorted(l["cotacao"] for lote in lotes for l in lote) == ["1", "2", "3"]
+    assert [len(x) for x in ll.lotes_iguais([{"a": 1}] * 1200)] == [500, 500, 200]
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("test_"):

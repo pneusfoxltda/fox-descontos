@@ -314,6 +314,17 @@ STATUS_VENDIDO = ("venda_ganha", STATUS_COMPROU, "comprou")
 STATUS_MESMA = "mesma_venda"
 
 
+def lotes_iguais(linhas, tamanho=500):
+    """Separa as linhas em lotes em que todas têm os MESMOS campos (o PostgREST dá 400 "All object keys must
+    match" quando um lote mistura, ex.: as "Mesma venda" com status e as novas sem; erro de 20/12/2026)."""
+    grupos = {}
+    for l in linhas:
+        grupos.setdefault(tuple(sorted(l)), []).append(l)
+    for g in grupos.values():
+        for i in range(0, len(g), tamanho):
+            yield g[i:i + tamanho]
+
+
 def dia_da_venda(l: dict):
     """Dia da venda de uma linha vendida da lista: o dia da compra achada pelo robô ou o dia em que a loja marcou "Venda ganha"."""
     if l.get("comprou_em"):
@@ -754,10 +765,10 @@ def main() -> int:
                         b.update(status=STATUS_MESMA, status_por=ROBO_MOVERE, status_em=agora_iso, mesma_venda_de=c["mesma_venda_de"],
                                  responsavel_id=c.get("mesma_venda_resp"), responsavel_nome=c.get("mesma_venda_resp_nome"),
                                  distribuido_em=agora_iso if c.get("mesma_venda_resp") else None)
-                for i in range(0, len(corpo), 500):
+                for parte in lotes_iguais(corpo):   # o banco recusa (400) um lote com linhas de campos diferentes
                     r = cli.post(f"{cv.SUPABASE_URL}/rest/v1/ligacoes?on_conflict=cotacao",
                                  headers=cv._sb_headers(chave, {"Prefer": "resolution=ignore-duplicates,return=minimal"}),
-                                 json=corpo[i:i + 500])
+                                 json=parte)
                     r.raise_for_status()
         RESUMO["inseridas"] = len(novas)
         # Nomes de vendedores do Movere vistos nas cotações das lojas (o /admin avisa os não reconhecidos)
