@@ -41,27 +41,31 @@ def dia_util(d: date) -> bool:
 
 
 def janela(hoje: date) -> list:
-    """Dias úteis do mês até hoje + os últimos 5 dias úteis do mês anterior (igual ao sync)."""
-    atual = [date(hoje.year, hoje.month, d) for d in range(1, hoje.day + 1)]
+    """Do 5º último dia útil do mês anterior até hoje, TODOS os dias: domingo e feriado também (TI, 21/12/2026: o televendas
+    agenda e o cliente compra na loja num dia sem expediente; a venda conta para o setor)."""
     ini_ant = (hoje.replace(day=1) - timedelta(days=1)).replace(day=1)
     ant = [ini_ant + timedelta(days=i) for i in range((hoje.replace(day=1) - ini_ant).days)]
-    return [d for d in ant if dia_util(d)][-DIAS_MES_ANT_JANELA:] + [d for d in atual if dia_util(d)]
+    uteis = [d for d in ant if dia_util(d)][-DIAS_MES_ANT_JANELA:]
+    ini = uteis[0] if uteis else hoje.replace(day=1)
+    return [ini + timedelta(days=i) for i in range((hoje - ini).days + 1)]
 
 
 def dias_desta_rodada(hoje: date, hora_pvh: int, completo: bool) -> list:
-    """RODADA=completo (7h45 e última do dia): a janela toda · RODADA=hoje (as outras horas): hoje + o dia útil anterior (TI, 05/12/2026).
+    """RODADA=completo (7h45 e última do dia): a janela toda · RODADA=hoje (as outras horas): do dia útil anterior até hoje,
+    com os dias sem expediente do meio (segunda = sábado + domingo + segunda; TI, 05/12 e 21/12/2026).
     Sem RODADA (rodada à mão ou antiga): janela toda às 7h, 12h e 17h; senão os últimos DIAS_RAPIDO dias."""
-    mes = os.environ.get("MES", "").strip()   # à mão (TI, 01/12/2026): "2026-11" relê o mês inteiro (dias úteis)
+    mes = os.environ.get("MES", "").strip()   # à mão (TI, 01/12/2026): "2026-11" relê o mês inteiro (todos os dias)
     if mes:
         a = date(int(mes[:4]), int(mes[5:7]), 1)
         b = min((a.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1), hoje)
-        return [a + timedelta(days=i) for i in range((b - a).days + 1) if dia_util(a + timedelta(days=i))]
+        return [a + timedelta(days=i) for i in range((b - a).days + 1)]
     j = janela(hoje)
     rodada = os.environ.get("RODADA", "").strip()
     if completo or rodada == "completo":
         return j
-    if rodada == "hoje":   # hoje + o dia útil anterior (TI, 05/12/2026): ajuste de ontem (nota tarde, cancelamento, operador) entra na hora seguinte
-        return [d for d in j if d < hoje][-1:] + [hoje]
+    if rodada == "hoje":   # ajuste de ontem (nota tarde, cancelamento, operador) entra na hora seguinte
+        ant = [d for d in j if d < hoje and dia_util(d)][-1:]
+        return [d for d in j if d >= (ant[0] if ant else hoje)]
     if hora_pvh in (7, 12, 17):
         return j
     return [d for d in j if d >= hoje - timedelta(days=DIAS_RAPIDO)]

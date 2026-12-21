@@ -19,7 +19,8 @@ def nota(os_, dia, valor, tipo="VENDA", cli=10, itens=(("A1", "175/70R14", 2, 30
 def t_janela_e_dias():
     j = tv.janela(date(2026, 11, 29))   # domingo
     assert j[0] < date(2026, 11, 1) and len([d for d in j if d.month == 10]) == 5
-    assert date(2026, 11, 29) not in j and date(2026, 11, 28) in j and all(d.weekday() != 6 for d in j)
+    assert date(2026, 11, 29) in j and date(2026, 11, 22) in j and j[-1] == date(2026, 11, 29)   # domingo também (TI, 21/12/2026)
+    assert all((b - a).days == 1 for a, b in zip(j, j[1:]))
     rapido = tv.dias_desta_rodada(date(2026, 11, 27), 10, False)
     assert rapido[0] >= date(2026, 11, 20) and rapido[-1] == date(2026, 11, 27)
     assert tv.dias_desta_rodada(date(2026, 11, 27), 17, False) == tv.janela(date(2026, 11, 27))
@@ -27,7 +28,7 @@ def t_janela_e_dias():
     os.environ["RODADA"] = "hoje"     # de hora em hora: hoje + o dia útil anterior (TI, 05/12/2026)
     try:
         assert tv.dias_desta_rodada(date(2026, 12, 5), 9, False) == [date(2026, 12, 4), date(2026, 12, 5)]
-        assert tv.dias_desta_rodada(date(2026, 12, 7), 9, False) == [date(2026, 12, 5), date(2026, 12, 7)]   # segunda: sábado + segunda
+        assert tv.dias_desta_rodada(date(2026, 12, 7), 9, False) == [date(2026, 12, 5), date(2026, 12, 6), date(2026, 12, 7)]   # segunda: sábado + domingo + segunda
         assert tv.dias_desta_rodada(date(2026, 12, 1), 9, False) == [date(2026, 11, 30), date(2026, 12, 1)]  # dia 1º: o último do mês anterior
     finally:
         del os.environ["RODADA"]
@@ -89,7 +90,7 @@ def t_mes_inteiro_a_mao():
         d = tv.dias_desta_rodada(date(2026, 12, 1), 11, False)
     finally:
         del os.environ["MES"]
-    assert d[0].month == 11 and d[-1] == date(2026, 11, 30) and all(x.weekday() != 6 for x in d)
+    assert d[0] == date(2026, 11, 1) and d[-1] == date(2026, 11, 30) and len(d) == 30
 
 
 def t_sem_pneu_de_caminhao():
