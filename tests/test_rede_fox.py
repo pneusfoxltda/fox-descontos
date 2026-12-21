@@ -25,6 +25,29 @@ def t_somas():
     assert round(rf.total([["Vendedor", "Faturamento"], ["A", "14274.14"], ["B", "404398.20"]]), 2) == 418672.34
 
 
+def nota(loja, dia, valor, desc="VENDA DE MERCADORIA", tipopreco=1, cancelada=False):
+    nf = {"dtaemissao": dia + "T10:00:00", "valortotalnota": valor, "descricaoentradaesaida": desc, "Comercial": {"tipopreco": tipopreco}}
+    if cancelada:
+        nf["Cancelamento"] = {"dtacancelamento": dia}
+    return {"_loja": loja, "NF": nf}
+
+
+def t_somar_api():
+    nomes = {"1": "MATRIZ", "10": "FOX-GM", "202": "MANAUS"}
+    ns = [nota("1", "2026-12-20", 1000), nota("1", "2026-12-21", 500), nota("1", "2026-12-21", 200, "DEVOLUÇÃO DE VENDA"),
+          nota("1", "2026-12-21", 999, tipopreco=7),                                   # INTERNO: o BI tira
+          nota("1", "2026-12-21", 888, cancelada=True),
+          nota("1", "2026-12-21", 777, "VENDA P/ ENTREGA FUTURA - REMESSA FÍSICA DA MERCADORIA"),
+          nota("1", "2026-12-21", 666, "TRANSFERENCIA"),
+          nota("10", "2026-12-21", 5000),                                              # FOX-GM vai pelas regiões
+          nota("202", "2026-11-30", 300)]                                              # fora do período
+    r = rf.somar_api(ns, nomes, date(2026, 12, 1), date(2026, 12, 21))
+    assert r == {"MATRIZ": 1300.0}, r
+    assert rf.somar_api(ns, nomes, date(2026, 12, 21), date(2026, 12, 21)) == {"MATRIZ": 300.0}
+    print("ok somar_api")
+
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

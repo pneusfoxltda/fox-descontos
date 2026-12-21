@@ -1,7 +1,7 @@
 name: Resultado Geral Rede Fox Pneus
 
-# 🌐 Página /redefoxpneus (TI, 21/12/2026): por estabelecimento, o "Faturamento LOJAS" e as regiões de Guajará-Mirim do BI do Kleber,
-# até ontem. Acordado pelo Sync em toda rodada de resultados (o BI atualiza de madrugada; as outras rodadas só confirmam). ~1 min.
+# 🌐 Página /redefoxpneus (TI, 21/12/2026): por estabelecimento, todas as vendas do mês ATÉ HOJE pela API do Movere (Loja + as
+# vendas da FOX-GM pelas regiões) e a conferência com o BI do Kleber até ontem, nota por nota. Acordado pelo Sync em toda rodada.
 on:
   workflow_dispatch:
     inputs:
@@ -19,19 +19,22 @@ concurrency:
 jobs:
   rede:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Instalar dependências
-        run: pip install httpx
-      - name: BI do Kleber → Resultado Geral Rede Fox Pneus
+        run: pip install httpx beautifulsoup4 holidays
+      - name: API do Movere → Resultado Geral Rede Fox Pneus (+ conferência com o BI)
         env:
           ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
           ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
           PYTHONUNBUFFERED: '1'
         run: python rede_fox.py
