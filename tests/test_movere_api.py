@@ -17,6 +17,9 @@ def t_tipos_de_nota():
     assert ma.tipo_nota({"descricaoentradaesaida": "DEVOLUÇÃO DE VENDA"}) == "devolucao"
     assert ma.tipo_nota({"descricaoentradaesaida": "SAIDA DE TRANSFERENCIA"}) == "outra"
     assert ma.tipo_nota({"descricaoentradaesaida": "ENTRADA DE CARCAÇAS P/ REFORMA"}) == "outra"
+    # remessa da venda para entrega futura não conta (TI, 21/12/2026: nota 16071 de GM, R$ 100.000, referente à nota 15852)
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA P/ ENTREGA FUTURA - REMESSA FISICA DA MERCAD"}) == "outra"
+    assert ma.tipo_nota({"descricaoentradaesaida": "VENDA P/ ENTREGA FUTURA - SIMPLES FATURAMENTO"}) == "venda"
 
 
 def t_vendas_por_telefone_e_orcamento():
