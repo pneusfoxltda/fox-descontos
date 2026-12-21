@@ -256,7 +256,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Único lugar** para criar e mudar o acesso de qualquer pessoa: **`/admin/acessos`** (`public/acessos.html`; no domínio da intranet
   `foxnet-intranet.vercel.app/admin/acessos` e também em fox-descontos; o `middleware.js` libera `/admin/acessos`, `/admin/monitor` e `/paleta.js`
   no domínio foxnet). O botão 🔐 Acessos do FOXNET abre ele; o 🩺 Monitor abre `/admin/monitor`. Só o admin (login próprio por domínio: no
-  foxnet-intranet a 1ª vez pede o e-mail e a senha). A aba **Usuários do App de descontos saiu** (virou "🔐 Acessos ↗"); no **/admin** antigo as
+  foxnet-intranet a 1ª vez pede o e-mail e a senha). A aba **Usuários do App de descontos saiu** (e o atalho "🔐 Acessos ↗" também saiu do menu do App em 21/12/2026, TI: acessos só no FOXNET); no **/admin** antigo as
   seções de pessoas ficam escondidas (`#sec-senhas, #sec-cad, #sec-truck, #sec-acl`) e ficam só os ajustes das Ligações (cotações do
   televendas, nomes do Movere, dividir clientes) + o aviso "Abrir 🔐 Acessos".
 - **Função** (as MESMAS colunas de sempre do `perfis`): **Vendedor** → pergunta a loja (`papel_ligacoes` vendedor + `loja`), ou "🚛 Só Carteira
