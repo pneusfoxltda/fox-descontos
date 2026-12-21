@@ -781,6 +781,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (`nivel`): vermelho abaixo do desejado · verde no ritmo da Meta · azul no ritmo da Super · roxo no ritmo da Mega (valor ÷ alvo ≥ % desejado). Venda:
   Super = Meta + 10%, Mega = Meta + 20% (como o Televendas); pneus: Meta/Super/Mega do ✏️ Metas. Mouse no número mostra o % e as metas. Na faixa do
   ontem, "Ticket médio" e "Melhor loja" viraram **🏆 Melhor faturamento loja** e **Melhor loja venda de pneus** (mais pneus ontem).
+- **Super e Mega do faturamento opcionais** (TI, 21/12/2026; SQL **`81_varejo_super_mega_venda.sql`**: `varejo_metas.super_venda`/`mega_venda`):
+  no ✏️ Metas, embaixo da meta de cada loja, 2 caixinhas "Faturamento: Super · Mega" (o vazio mostra o padrão como dica). Vazio = como antes
+  (Super = Meta + 10%, Mega = Meta + 20%); Mega vazia nunca fica abaixo da Super escolhida (`megV` = maior entre Meta + 20% e Super + 10% da Meta).
+  A cor do Mês (ranking, total e cartão "Vendido no mês") e o "passe o mouse" usam esses valores (`supV`/`megV`, `T.sup`/`T.mega`). Sem o SQL 81
+  salva a meta e avisa que falta rodar o 81.
 - **Selo do cartão "Pneus no mês"** (TI, 18/12/2026; `pneus-card.js`): antes da Meta batida mostra "67% da Meta · desejado 63%", **verde** no ritmo
   (% ≥ desejado) e vermelho abaixo (antes ficava sempre vermelho e parecia erro). As contas não mudaram.
 - **Linha entre as colunas do ranking** (TI, 18/12/2026): `.rank th/td:nth-child(n+3)` com borda à esquerda (da coluna Hoje em diante, lojas e vendedores).
