@@ -360,13 +360,18 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 <!-- Tirar da carteira (TI, 22/12/2026; SQL 85) -->
 <div class="fundo" id="j-rt"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
   <h2>Tirar da carteira</h2>
-  <p class="sub">Procure o cliente pelo código ou nome e peça para tirar da carteira (o motivo é obrigatório). O pedido vai para a gerente do Truck;
-    ela tira no Movere e marca Concluir. O cliente só sai da Carteira Truck quando o robô confirmar no cadastro do Movere (na próxima atualização).</p>
-  <div class="linha"><input class="busca" id="rt-q" placeholder="Código do cliente ou nome da empresa" style="min-width:0;flex:1"><button class="bt vm" id="rt-buscar">Buscar</button></div>
-  <div id="rt-res"></div>
+  <p class="sub">O vendedor pede pelo status do cliente ("Tirar da carteira", com o motivo). Confirmar pedido = você vai tirar no Movere (o cliente NÃO sai
+    daqui na hora: só sai quando o robô conferir no cadastro do Movere). Recusar = o cliente volta ao status de antes. Se 2 dias depois de confirmar o
+    cliente ainda estiver com o vendedor no Movere, o pedido volta a avisar aqui: Continuar ou Desistir. Tudo fica no histórico do cliente.</p>
   <h3 style="margin:14px 0 6px;font-size:15px">Pedidos</h3>
   <div class="linha" id="rt-filtro"></div>
   <div class="rt-tab tab" id="rt-lista"></div>
+</div></div>
+<div class="fundo" id="j-rtpedir"><div class="jan" style="width:min(480px,100%)"><span class="x" data-fechar>×</span>
+  <h2>Tirar da carteira</h2>
+  <p class="sub" id="rtp-nome"></p>
+  <textarea id="rtp-mot" maxlength="1000" placeholder="Motivo do pedido obrigatório."></textarea>
+  <p style="text-align:right"><button class="bt vm" id="rtp-salvar">Salvar pedido</button></p>
 </div></div>
 <div class="aviso-ret" id="aviso-ret"><span class="x" id="aviso-ret-x" title="Fechar">×</span><b id="aviso-ret-t"></b><button class="bt vm" id="aviso-ret-ver">Ver pedidos</button></div>
 
@@ -817,9 +822,14 @@ function linha(c) {
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
     <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><a class="wai" href="${waDireto(cel)}" target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp">${ICONE_WA}</a><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
+// TI, 22/12/2026 (SQL 91): pedido para tirar da carteira em andamento = o status mostra "Tirar da carteira" e fica travado
+const pedidoAtivo = c => c && c.cod_cliente > 0 && (RET || []).find(r => r.cod_cliente === c.cod_cliente && (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere !== "ok")));
 function selStatus(c) {
+  const pa = pedidoAtivo(c);
+  if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando a gerente do Truck" : "a gerente confirmou; o cliente sai quando o Movere confirmar"}"><option>Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando a gerente" : "aguardando o Movere"}</div>`;
+  const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">Tirar da carteira</option>' : "";
   const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
-  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`
+  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}${retirar}</select>`
     + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
 }
 
@@ -955,6 +965,7 @@ $("mt-salvar").onclick = async () => {
     const c = IDX[s.dataset.st];
     if (s.value === "agendou") { s.value = c.status; agendar(c); return; }
     if (s.value === "perdido") { s.value = c.status; perder(c); return; }
+    if (s.value === "retirar") { s.value = c.status; pedirRetirar(c); return; }
     marcar(c, s.value, null, null);
   });
 });
@@ -985,6 +996,19 @@ $("p-salvar").onclick = async () => {
   if (!m) { toast("Escolha o motivo da perda", true); return; }
   if (m === "Outro motivo" && !o) { toast("Escreva qual foi o motivo", true); return; }
   if (await marcar(PD, "perdido", null, o || null, m)) fechar();
+};
+
+// Tirar da carteira pelo status (TI, 22/12/2026): motivo obrigatório → "Salvar pedido" → vai para a gerente do Truck
+let RTP = null;
+function pedirRetirar(c) { RTP = c; $("rtp-nome").textContent = (c.nome || c.fantasia || "") + " · cód. " + c.cod_cliente; $("rtp-mot").value = ""; abrir("j-rtpedir"); setTimeout(() => $("rtp-mot").focus(), 60); }
+$("rtp-salvar").onclick = async () => {
+  const mot = ($("rtp-mot").value || "").trim();
+  if (mot.length < 3) return toast("Escreva o motivo do pedido", true);
+  $("rtp-salvar").disabled = true;
+  const { error } = await sb.rpc("carteira_truck_retirar_pedir", {p_cod: RTP.cod_cliente, p_motivo: mot});
+  $("rtp-salvar").disabled = false;
+  if (error) return toast("Não salvei: " + erroSql85(error), true);
+  fechar(); toast("Pedido enviado para a gerente do Truck"); await carregarRetiradas(); desenhar();
 };
 
 // ---------- histórico (movimentações + compras + orçamentos de qualquer loja) ----------
@@ -1446,20 +1470,23 @@ $("j-grp").addEventListener("click", async e => {
 let RET, RT_F = "aguardando", RT_PEDIR = null, RT_RESP = null;
 async function carregarRetiradas() {
   const r = await sb.from("carteira_truck_retiradas").select("*").order("pedido_em", {ascending: false}).range(0, 999);
+  const antes = JSON.stringify(RET || null);
   RET = r.error ? null : (r.data || []);
   badgeRet();
+  if (antes !== JSON.stringify(RET)) desenhar();   // o status "Tirar da carteira" de quem tem pedido em andamento
   if ($("j-rt").classList.contains("on")) desenharRet();
 }
-const avisaRet = r => TUDO ? (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere === "nao_saiu")) : (r.situacao !== "aguardando" && !r.visto_vendedor);
+// TI, 22/12/2026: o botão "Tirar da carteira" lá em cima é só da gerente do Truck (e do admin); o vendedor pede pelo status do cliente
+const avisaRet = r => TUDO && (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere === "nao_saiu"));
 function badgeRet() {
-  $("bt-ret").style.display = RET ? "" : "none";
+  $("bt-ret").style.display = RET && TUDO ? "" : "none";
   const l = (RET || []).filter(avisaRet), n = l.length, chave = l.map(r => r.id + (r.movere || "")).join(",");
   $("ret-badge").textContent = n; $("ret-badge").classList.toggle("on", n > 0);
   let fechado = ""; try { fechado = localStorage.getItem("truck_ret_aviso") || ""; } catch (e) {}
-  if (n > 0 && chave !== fechado) {
+  if (TUDO && n > 0 && chave !== fechado) {
     const esperando = l.filter(r => r.situacao === "aguardando").length, nao = n - esperando;
     $("aviso-ret-t").textContent = TUDO ? [esperando ? esperando + (esperando === 1 ? " pedido" : " pedidos") + " para tirar da carteira esperando você" : "",
-      nao ? nao + (nao === 1 ? " cliente concluído ainda está" : " clientes concluídos ainda estão") + " com o vendedor no Movere" : ""].filter(Boolean).join(" · ")
+      nao ? nao + (nao === 1 ? " pedido confirmado há 2 dias ou mais: o cliente ainda está" : " pedidos confirmados há 2 dias ou mais: os clientes ainda estão") + " com o vendedor no Movere" : ""].filter(Boolean).join(" · ")
       : n + (n === 1 ? " resposta nova" : " respostas novas") + " dos seus pedidos para tirar da carteira";
     $("aviso-ret").dataset.chave = chave; $("aviso-ret").classList.add("on");
   } else $("aviso-ret").classList.remove("on");
@@ -1468,30 +1495,32 @@ $("aviso-ret-x").onclick = () => { try { localStorage.setItem("truck_ret_aviso",
 $("aviso-ret-ver").onclick = () => { $("aviso-ret-x").onclick(); abrirRet(); };
 $("bt-ret").onclick = () => abrirRet();
 async function abrirRet() {
-  RT_F = TUDO && (RET || []).some(r => r.situacao === "aguardando") ? "aguardando" : "todos"; RT_PEDIR = RT_RESP = null;
-  $("rt-q").value = ""; $("rt-res").innerHTML = ""; desenharRet(); abrir("j-rt");
+  RT_F = TUDO && (RET || []).some(r => r.situacao === "aguardando") ? "aguardando" : TUDO && (RET || []).some(avisaRet) ? "concluido" : "todos"; RT_PEDIR = RT_RESP = null;
+  desenharRet(); abrir("j-rt");
   if (!TUDO && (RET || []).some(r => r.situacao !== "aguardando" && !r.visto_vendedor)) {
     const { error } = await sb.rpc("carteira_truck_retirar_visto");
     if (!error) { RET.forEach(r => { if (r.situacao !== "aguardando") r.visto_vendedor = true; }); badgeRet(); }
   }
 }
-const SIT_RT = {aguardando: "Aguardando a gerente", concluido: "Concluído", recusado: "Recusado"};
+const SIT_RT = {aguardando: "Aguardando a gerente", concluido: "Confirmado", recusado: "Recusado", desistido: "Desistiu"};
 function desenharRet() {
   if (!RET) { $("rt-lista").innerHTML = '<div class="vazio">Os pedidos aparecem depois do SQL 85.</div>'; return; }
   const v = TUDO ? $("f-vend").value : "", base = RET.filter(r => !v || r.vendedor_cod === v);
   const n = f => base.filter(r => f === "todos" || r.situacao === f).length;
-  $("rt-filtro").innerHTML = [["aguardando", "Aguardando"], ["concluido", "Concluídos"], ["recusado", "Recusados"], ["todos", "Todos"]]
+  $("rt-filtro").innerHTML = [["aguardando", "Aguardando"], ["concluido", "Confirmados"], ["recusado", "Recusados"], ["desistido", "Desistiu"], ["todos", "Todos"]]
     .map(([k, r]) => `<button class="chip${RT_F === k ? " on" : ""}" data-rtf="${k}">${r} <small>${n(k)}</small></button>`).join("");
   const l = base.filter(r => RT_F === "todos" || r.situacao === RT_F);
   $("rt-lista").innerHTML = `<table><thead><tr><th>Cliente</th>${TUDO ? "<th>Vendedor</th>" : ""}<th>Motivo</th><th>Pedido</th><th>Situação</th><th>Resposta</th>${TUDO ? "<th></th>" : ""}</tr></thead><tbody>
     ${l.map(r => {
       const sit = r.situacao === "aguardando" ? "ag" : r.situacao === "concluido" ? (r.movere === "nao_saiu" ? "nao" : "ok") : "nao";
       const movere = r.situacao !== "concluido" ? "" : r.movere === "ok" ? '<div class="sub">conferido no Movere: saiu da Carteira Truck</div>'
-        : r.movere === "nao_saiu" ? '<div class="rt-alerta">No Movere o cliente ainda está com o vendedor (confira o Vendedor 1 no cadastro)</div>' : '<div class="sub">aguardando o Movere: o cliente sai da lista quando o robô confirmar</div>';
-      const acoes = !TUDO || r.situacao !== "aguardando" ? "" : RT_RESP && RT_RESP.id === r.id
+        : r.movere === "nao_saiu" ? '<div class="rt-alerta">Já faz 2 dias ou mais e no Movere o cliente ainda está com o vendedor. Quer continuar com o que decidiu?</div>' : '<div class="sub">aguardando o Movere: o cliente sai da lista quando o robô confirmar</div>';
+      const decidir = TUDO && r.situacao === "concluido" && r.movere === "nao_saiu"
+        ? `<div class="linha" style="margin:0;justify-content:flex-end;flex-wrap:nowrap"><button class="bt vm" data-rtcont="${r.id}" title="Ainda vou tirar no Movere (avisa de novo em mais 2 dias)">Continuar</button><button class="bt" data-rtdesis="${r.id}" title="O cliente fica na carteira">Desistir</button></div>` : "";
+      const acoes = !TUDO || r.situacao !== "aguardando" ? decidir : RT_RESP && RT_RESP.id === r.id
         ? `<div class="rt-form"><textarea id="rt-resp-txt" placeholder="${RT_RESP.concluir ? "Observação (opcional)" : "Motivo da recusa (obrigatório)"}"></textarea>
-           <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtok="${r.id}">${RT_RESP.concluir ? "Confirmar: já tirei no Movere" : "Confirmar recusa"}</button></div></div>`
-        : `<div class="linha" style="margin:0;justify-content:flex-end;flex-wrap:nowrap"><button class="bt vm" data-rtconc="${r.id}">Concluir</button><button class="bt" data-rtrec="${r.id}">Recusar</button></div>`;
+           <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtok="${r.id}">${RT_RESP.concluir ? "Confirmar pedido" : "Confirmar recusa"}</button></div></div>`
+        : `<div class="linha" style="margin:0;justify-content:flex-end;flex-wrap:nowrap"><button class="bt vm" data-rtconc="${r.id}">Confirmar pedido</button><button class="bt" data-rtrec="${r.id}">Recusar</button></div>`;
       return `<tr><td><b>${esc(r.cliente_nome || "")}</b><div class="sub">cód. ${r.cod_cliente}</div></td>${TUDO ? `<td>${esc(nomeVend(r.vendedor_cod))}</td>` : ""}
         <td style="max-width:280px;white-space:pre-wrap">${esc(r.motivo)}</td>
         <td><div>${esc(r.pedido_por_nome || "")}</div><div class="sub">${horaDe(r.pedido_em)}</div></td>
@@ -1500,33 +1529,19 @@ function desenharRet() {
         ${TUDO ? `<td style="min-width:190px">${acoes}</td>` : ""}</tr>`; }).join("") || `<tr><td colspan="7" class="vazio">Nenhum pedido aqui.</td></tr>`}
     </tbody></table>`;
 }
-function resultadoRet() {
-  const vend = TUDO ? $("f-vend").value : EU.cod_movere, l = acharClientes($("rt-q").value, vend);
-  const esperando = new Set((RET || []).filter(r => r.situacao === "aguardando").map(r => r.cod_cliente));
-  $("rt-res").innerHTML = !$("rt-q").value.trim() ? "" : `<div class="tab" style="margin-top:8px"><table><tbody>${l.map(c => `<tr><td>${c.cod_cliente}</td>
-    <td><b>${esc(c.nome || c.fantasia || "")}</b><div class="sub">${esc(c.cidade || "")}${TUDO ? " · " + esc(nomeVend(c.vendedor_cod)) : ""}${c.grupo_cod ? " · grupo " + esc((IDX[c.grupo_cod] || {}).nome || "") : ""}</div>
-      ${RT_PEDIR === c.cod_cliente ? `<div class="rt-form"><textarea id="rt-mot" maxlength="1000" placeholder="Motivo para tirar da carteira (obrigatório). Ex.: a empresa fechou, não trabalha mais com caminhão…"></textarea>
-        <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtenviar="${c.cod_cliente}">Enviar pedido</button></div></div>` : ""}</td>
-    <td style="text-align:right;white-space:nowrap">${esperando.has(c.cod_cliente) ? '<span class="rt-sit ag">Pedido esperando a gerente</span>'
-      : RT_PEDIR === c.cod_cliente ? "" : `<button class="bt vm" data-rtpedir="${c.cod_cliente}">Solicitar retirar da carteira</button>`}</td></tr>`).join("")
-    || '<tr><td class="vazio">Nenhum cliente da carteira com esse código ou nome.</td></tr>'}</tbody></table></div>`;
-}
-$("rt-buscar").onclick = () => { RT_PEDIR = null; resultadoRet(); };
-$("rt-q").onkeydown = e => { if (e.key === "Enter") $("rt-buscar").click(); };
 $("j-rt").addEventListener("click", async e => {
   const t = e.target;
   if (t.closest("[data-rtf]")) { RT_F = t.closest("[data-rtf]").dataset.rtf; RT_RESP = null; desenharRet(); return; }
-  if (t.dataset.rtpedir) { RT_PEDIR = +t.dataset.rtpedir; resultadoRet(); setTimeout(() => $("rt-mot") && $("rt-mot").focus(), 30); return; }
-  if (t.dataset.rtcancel) { RT_PEDIR = RT_RESP = null; resultadoRet(); desenharRet(); return; }
-  if (t.dataset.rtenviar) {
-    const mot = ($("rt-mot").value || "").trim();
-    if (mot.length < 3) return toast("Escreva o motivo para tirar da carteira", true);
+  if (t.dataset.rtcancel) { RT_PEDIR = RT_RESP = null; desenharRet(); return; }
+  if (t.dataset.rtcont || t.dataset.rtdesis) {
+    const cont = !!t.dataset.rtcont;
     t.disabled = true;
-    const { error } = await sb.rpc("carteira_truck_retirar_pedir", {p_cod: +t.dataset.rtenviar, p_motivo: mot});
+    const { data, error } = await sb.rpc("carteira_truck_retirar_decidir", {p_id: +(t.dataset.rtcont || t.dataset.rtdesis), p_continuar: cont});
     t.disabled = false;
-    if (error) return toast("Não enviei: " + erroSql85(error), true);
-    RT_PEDIR = null; toast("Pedido enviado para a gerente do Truck"); await carregarRetiradas(); RT_F = "aguardando"; desenharRet(); resultadoRet();
-    return;
+    if (error) return toast(/carteira_truck_retirar_decidir|function/.test(error.message || "") ? "Falta rodar o SQL 91 no Supabase" : "Não salvei: " + error.message, true);
+    const r = RET.find(x => x.id === data.id); if (r) Object.assign(r, data);
+    toast(cont ? "Continuar: o sistema avisa de novo se em 2 dias o cliente ainda estiver com o vendedor no Movere" : "Desistiu: o cliente continua na carteira");
+    badgeRet(); desenharRet(); desenhar(); return;
   }
   if (t.dataset.rtconc || t.dataset.rtrec) { RT_RESP = {id: +(t.dataset.rtconc || t.dataset.rtrec), concluir: !!t.dataset.rtconc}; desenharRet(); setTimeout(() => $("rt-resp-txt") && $("rt-resp-txt").focus(), 30); return; }
   if (t.dataset.rtok) {
@@ -1537,8 +1552,8 @@ $("j-rt").addEventListener("click", async e => {
     t.disabled = false;
     if (error) return toast("Não salvei: " + erroSql85(error), true);
     const r = RET.find(x => x.id === data.id); if (r) Object.assign(r, data);
-    toast(RT_RESP.concluir ? "Concluído: o cliente sai da lista quando o robô confirmar no Movere" : "Pedido recusado: o vendedor vai ver a resposta");
-    RT_RESP = null; badgeRet(); desenharRet();
+    toast(RT_RESP.concluir ? "Pedido confirmado: tire o cliente no Movere; ele sai daqui quando o robô conferir" : "Pedido recusado: o cliente volta ao status de antes");
+    RT_RESP = null; badgeRet(); desenharRet(); desenhar();
   }
 });
 

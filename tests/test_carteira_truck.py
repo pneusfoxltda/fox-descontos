@@ -180,10 +180,30 @@ def t_conferir_retiradas():
     assert ({"movere": "ok"}.items() <= dict(sb.mudou[0][1]).items()) and sb.mudou[0][0] == "id=eq.1"
     assert ("cod_cliente=eq.10", {"retirado_de": None}) in sb.mudou                      # mudou de vendedor: volta a aparecer para o novo
     assert not any(f == "id=eq.2" for f, d in sb.mudou)                                   # 11 ainda não foi relido: espera
-    sb = Sb([])
-    sb.est["varredura"] = {"fim_ini_em": "2026-12-22T13:05:00.123+00:00"}    # leu o cadastro inteiro depois e ele continua
+    # TI, 22/12/2026 (SQL 91): só avisa a Bel 2 dias depois da confirmação (ou do "Continuar") e com o cadastro lido de novo
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    agora = _dt.now(_tz.utc)
+
+    class Sb2(_SbFalso):
+        def __init__(self, resp, prazo=None):
+            super().__init__([]); self.resp, self.prazo = resp, prazo
+        def get(self, tabela, params):
+            if tabela == "carteira_truck_retiradas":
+                return [{"id": 2, "cod_cliente": 11, "vendedor_cod": "1", "resp_em": self.resp, "prazo_desde": self.prazo, "movere": None}]
+            return [{"cod_cliente": 11, "vendedor_cod": "1", "na_carteira": True, "retirado_de": None}]
+    volta = (agora - _td(hours=1)).isoformat()
+    sb = Sb2((agora - _td(days=3)).isoformat())
+    sb.est["varredura"] = {"fim_ini_em": volta}
     ct.conferir_retiradas(sb)
-    assert any(f == "id=eq.2" and d["movere"] == "nao_saiu" for f, d in sb.mudou)
+    assert any(f == "id=eq.2" and d["movere"] == "nao_saiu" for f, d in sb.mudou)          # 3 dias e ainda com o vendedor: avisa
+    sb = Sb2((agora - _td(days=1)).isoformat())
+    sb.est["varredura"] = {"fim_ini_em": volta}
+    ct.conferir_retiradas(sb)
+    assert not sb.mudou                                                                   # só 1 dia: ainda não avisa
+    sb = Sb2((agora - _td(days=5)).isoformat(), (agora - _td(days=1)).isoformat())
+    sb.est["varredura"] = {"fim_ini_em": volta}
+    ct.conferir_retiradas(sb)
+    assert not sb.mudou                                                                   # "Continuar" há 1 dia: espera mais
 
 
 def t_medida():
