@@ -282,6 +282,14 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
     return total
 
 
+def _instante(v):
+    """Texto de data e hora (com fuso) → datetime para comparar; vazio = o começo dos tempos."""
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else datetime.min.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
 def conferir_retiradas(sb: Supa) -> int:
     """Tirar da carteira (SQL 85): depois que a Bel conclui, confere na leitura do cadastro do Movere se o cliente saiu mesmo
     da carteira do vendedor. Saiu (outro Vendedor 1 ou fora do Truck) → ok. Lido de novo e ainda com o vendedor → "nao_saiu"
@@ -295,9 +303,10 @@ def conferir_retiradas(sb: Supa) -> int:
     cods = sorted({p["cod_cliente"] for p in pedidos})
     linhas = {}
     for i in range(0, len(cods), 200):
-        for c in sb.get("carteira_truck", f"select=cod_cliente,vendedor_cod,na_carteira,atualizado_em,retirado_de&cod_cliente=in.({','.join(map(str, cods[i:i + 200]))})"):
+        for c in sb.get("carteira_truck", f"select=cod_cliente,vendedor_cod,na_carteira,retirado_de&cod_cliente=in.({','.join(map(str, cods[i:i + 200]))})"):
             linhas[c["cod_cliente"]] = c
     agora, ok, nao, hist = datetime.now(timezone.utc).isoformat(), 0, 0, []
+    volta = sb.estado("varredura").get("fim_ini_em") or ""      # começo da última volta COMPLETA do cadastro
     for p in pedidos:
         c = linhas.get(p["cod_cliente"])
         if not c or not c.get("na_carteira") or c.get("vendedor_cod") != p["vendedor_cod"]:
@@ -307,7 +316,7 @@ def conferir_retiradas(sb: Supa) -> int:
                 sb.mudar("carteira_truck", f"cod_cliente=eq.{p['cod_cliente']}", {"retirado_de": None})
             hist.append({"cod_cliente": p["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "retirada",
                          "texto": "Conferido no Movere: saiu da carteira do vendedor"})
-        elif p.get("movere") is None and (c.get("atualizado_em") or "") > (p.get("resp_em") or "9"):
+        elif p.get("movere") is None and _instante(volta) > _instante(p.get("resp_em")):   # leu o cadastro inteiro depois e ele continua
             nao += 1
             sb.mudar("carteira_truck_retiradas", f"id=eq.{p['id']}", {"movere": "nao_saiu", "movere_em": agora})
     sb.inserir("carteira_truck_hist", hist)
@@ -320,6 +329,11 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     """Lê o cadastro de onde parou. Devolve True se ainda falta (1ª leitura não terminou)."""
     est = sb.estado("varredura") or {}
     pagina, ciclo, completa = int(est.get("pagina") or 1), int(est.get("ciclo") or 1), bool(est.get("completa"))
+    # SQL 85 (Tirar da carteira): quando começou a volta atual (ini_em) e a última volta COMPLETA (fim_ini_em, fim_em).
+    # Uma volta que começou depois que a gerente concluiu o pedido leu com certeza o cadastro do cliente.
+    agora0 = datetime.now(timezone.utc).isoformat()
+    marcas = {"ini_em": est.get("ini_em") or (agora0 if pagina == 1 else None),
+              "fim_ini_em": est.get("fim_ini_em"), "fim_em": est.get("fim_em")}
     ja = {c["cod_cliente"]: c for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,na_carteira")}
     print(f"📚 Cadastro de clientes: continuo da página {pagina} (volta {ciclo}; 1ª leitura {'completa' if completa else 'em andamento'}) · {len(ja)} já na carteira")
     agora = datetime.now(timezone.utc).isoformat()
@@ -367,10 +381,11 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
             if vazias and all(not l for l in lotes[paginas.index(vazias[0]):]):
                 fim = True
                 pagina, ciclo, completa = 1, ciclo + 1, True
-                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, "fim_em": agora})
+                marcas = {"ini_em": None, "fim_ini_em": marcas["ini_em"], "fim_em": agora}
+                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas})
                 break
             pagina += AO_MESMO_TEMPO
-            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa})
+            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas})
             print(f"   ⏱️ página {pagina - 1}: {lidos} clientes lidos, {achados} da carteira em {time.time() - t0:.0f}s", flush=True)
     print(f"📚 Nesta rodada: {lidos} clientes lidos · {achados} da carteira gravados · {mudou} mudaram de vendedor · {saiu} saíram"
           + (f" · ✅ cheguei ao fim do cadastro (volta {ciclo - 1} completa)" if fim else f" · parei na página {pagina}"))

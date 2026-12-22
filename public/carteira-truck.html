@@ -1194,7 +1194,7 @@ async function porMedida(med) {
       <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
       <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Escrever e levar para a movimentação de hoje">✏️ Anotar</button>${cel ? `<button class="wai" data-wamed="${c.cod_cliente}" title="WhatsApp">${ICONE_WA}</button>` : ""}</div></td>`; };
   if (MD_MODO === "pri") {
-    const l = Object.entries(PNEUS || {}).filter(([cod, ms]) => ms.includes(med) && IDX[cod] && (!doVendSel || IDX[cod].vendedor_cod === doVendSel)).map(([cod, ms]) => [IDX[cod], ms])
+    const l = Object.entries(PNEUS || {}).filter(([cod, ms]) => ms.includes(med) && IDX[cod] && !retirado(IDX[cod]) && (!doVendSel || IDX[cod].vendedor_cod === doVendSel)).map(([cod, ms]) => [IDX[cod], ms])
       .sort((a, b) => (b[0].cont || 0) - (a[0].cont || 0));
     $("md-res").innerHTML = `<h3 style="margin:10px 0 6px">⭐ ${esc(med)} · ${l.length} clientes com potencial</h3>
       <div class="tab"><table><thead><tr><th>Cód.</th><th>Cliente</th><th>Pneus do cliente</th><th class="n">Cont.</th><th>Status</th>${TUDO ? "<th>Vendedor</th>" : ""}<th></th></tr></thead><tbody>
@@ -1205,7 +1205,7 @@ async function porMedida(med) {
   const { data, error } = await sb.rpc("carteira_truck_por_medida", {p_medida: med});
   if (error) { $("md-res").innerHTML = '<div class="sub">Erro: ' + esc(error.message) + "</div>"; return; }
   const lim = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
-  let l = (data || []).filter(r => IDX[r.cod_cliente] && (!doVendSel || IDX[r.cod_cliente].vendedor_cod === doVendSel));
+  let l = (data || []).filter(r => IDX[r.cod_cliente] && !retirado(IDX[r.cod_cliente]) && (!doVendSel || IDX[r.cod_cliente].vendedor_cod === doVendSel));
   if ($("md-parou").checked) l = l.filter(r => r.ult < lim);
   const dias = d => Math.round((new Date(hoje) - new Date(d)) / 864e5);
   $("md-res").innerHTML = `<h3 style="margin:10px 0 6px">${esc(med)} · ${l.length} clientes${$("md-parou").checked ? " que pararam" : ""}</h3>
@@ -1215,7 +1215,7 @@ async function porMedida(med) {
 }
 // Clicar no nome ou em "✏️ Anotar": o cliente entra na movimentação de HOJE (SQL 71) e a lista abre nele.
 async function irHoje(cod, comAnotacao) {
-  const c = unid(IDX[cod]); if (!c) return;
+  const c = unid(IDX[cod]); if (!c || retirado(c)) return;
   cod = c.cod_cliente;   // empresa de grupo: vale o grupo
   if (c.dist_dia !== hojePVH()) {
     const { data, error } = await sb.rpc("carteira_truck_trazer_hoje", {p_cod: cod});

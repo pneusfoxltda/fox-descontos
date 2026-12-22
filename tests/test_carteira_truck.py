@@ -144,6 +144,28 @@ def t_distribuir():
     assert all("dist_tipo" not in d for f, d in sb.mudou)
 
 
+def t_conferir_retiradas():
+    """Tirar da carteira: saiu do vendedor → ok; ainda com ele → só avisa depois de uma volta COMPLETA do cadastro que começou
+    depois da conclusão (mexer no cliente pela tela não conta como leitura)."""
+    class Sb(_SbFalso):
+        def get(self, tabela, params):
+            if tabela == "carteira_truck_retiradas":
+                return [{"id": 1, "cod_cliente": 10, "vendedor_cod": "1", "resp_em": "2026-12-22T12:00:00.5+00:00", "movere": None},
+                        {"id": 2, "cod_cliente": 11, "vendedor_cod": "1", "resp_em": "2026-12-22T12:00:00+00:00", "movere": None}]
+            return [{"cod_cliente": 10, "vendedor_cod": "2", "na_carteira": True, "retirado_de": "1"},
+                    {"cod_cliente": 11, "vendedor_cod": "1", "na_carteira": True, "retirado_de": "1"}]
+    sb = Sb([])
+    sb.est["varredura"] = {"fim_ini_em": "2026-12-22T09:00:00+00:00"}        # a última volta completa começou ANTES da conclusão
+    assert ct.conferir_retiradas(sb) == 1
+    assert ({"movere": "ok"}.items() <= dict(sb.mudou[0][1]).items()) and sb.mudou[0][0] == "id=eq.1"
+    assert ("cod_cliente=eq.10", {"retirado_de": None}) in sb.mudou                      # mudou de vendedor: volta a aparecer para o novo
+    assert not any(f == "id=eq.2" for f, d in sb.mudou)                                   # 11 ainda não foi relido: espera
+    sb = Sb([])
+    sb.est["varredura"] = {"fim_ini_em": "2026-12-22T13:05:00.123+00:00"}    # leu o cadastro inteiro depois e ele continua
+    ct.conferir_retiradas(sb)
+    assert any(f == "id=eq.2" and d["movere"] == "nao_saiu" for f, d in sb.mudou)
+
+
 def t_medida():
     assert ct.medida("PNEU 295/80R22.5 XZE2 MICHELIN") == "295/80R22.5"
     assert ct.medida("PNEU 275/80 R 22,5 X") == "275/80R22.5"

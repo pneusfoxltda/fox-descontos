@@ -171,7 +171,7 @@ returns public.carteira_truck language plpgsql security definer set search_path 
 declare g public.carteira_truck; c public.carteira_truck; outro text; quem text;
 begin
   g := public.carteira_truck_grupo_pegar(p_grupo);
-  select * into c from public.carteira_truck where cod_cliente = p_cod and cod_cliente > 0;
+  select * into c from public.carteira_truck where cod_cliente = p_cod and cod_cliente > 0 for update;   -- 2 cliques ao mesmo tempo: um espera o outro
   if not found or not c.na_carteira or c.retirado_de is not distinct from c.vendedor_cod then raise exception 'empresa não está na carteira'; end if;
   if c.vendedor_cod is distinct from g.vendedor_cod then raise exception 'só empresas da carteira do mesmo vendedor do grupo'; end if;
   if c.grupo_cod = p_grupo then return g; end if;
