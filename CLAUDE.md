@@ -18,7 +18,7 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | App de descontos | https://fox-descontos.vercel.app/ e `/descontos` | `src/App.jsx` (React + Vite), `src/supabase.js` |
 | Cadastrar desconto | `/cadastrardescontos.html` | `public/cadastrardescontos.html` |
 | Consulta (pública p/ lojas) | `/consulta.html` | `public/consulta.html` |
-| Carteira Ativa Truck | `/carteira-truck` | `public/carteira-truck.html`, robô `carteira_truck.py` |
+| Carteira de Clientes 2.0 (antes Carteira Ativa Truck) | `/carteira-truck` | `public/carteira-truck.html`, robô `carteira_truck.py` |
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
@@ -1230,6 +1230,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Sempre Claro + vermelho Fox, sem o 🎨** (TI, 22/12/2026): `paleta.js` com `data-padrao="claro,#CC1F1F" data-fixo` (o `data-fixo` é novo no paleta.js:
   usa sempre a cor do padrão, ignora a escolha feita em outros sistemas e não põe o botão). **Botão "Medidas" do topo saiu** (TI, 22/12/2026); a
   janela 🛞 Medidas (e o "Colar a planilha do Caio" do admin) ficou sem botão no topo.
+  **Nome novo: "Carteira de Clientes 2.0"** (TI, 22/12/2026; antes "Carteira Ativa Truck"): título da página, tela de login, bloco do FOXNET, prévia, /admin e o nome do workflow. Endereço, arquivos e tabelas continuam com "truck".
   **Sem o botão 📞 Ligar** (TI, 22/12/2026: o tel: não ligava direto para o cliente; ficam só WhatsApp e WhatsApp + 📍) e **"Tirar da carteira" logo abaixo de "Venda perdida"** na lista de status.
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
