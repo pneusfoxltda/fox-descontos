@@ -389,7 +389,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const brl0 = v => v == null ? "" : "R$ " + Math.round(Number(v)).toLocaleString("pt-BR");   // sem centavos (colunas estreitas)
 const brl = v => v == null ? "" : "R$ " + Number(v).toLocaleString("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const hojePVH = () => new Date().toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"});
+// TI, 22/12/2026 (lentidão): a data de hoje era calculada de novo em cada linha da lista (lento); agora é guardada por 30 segundos
+const FMT_PVH = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Porto_Velho", year: "numeric", month: "2-digit", day: "2-digit"});
+let HOJE_C = {em: 0, d: ""};
+const hojePVH = () => { const t = Date.now(); if (t - HOJE_C.em > 30000) HOJE_C = {em: t, d: FMT_PVH.format(t)}; return HOJE_C.d; };
 const diaBR = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + (d.length > 7 ? "/" + d.slice(0, 4) : "") : "";
 const diaCurto = d => d.slice(8, 10) + "/" + d.slice(5, 7);
 const diaDe = iso => iso ? new Date(iso).toLocaleDateString("sv-SE", {timeZone: "America/Porto_Velho"}) : "";
@@ -538,7 +541,7 @@ let CARREGANDO = false, CARGA1 = true;
 async function carregar(silencioso) {
   if (CARREGANDO) return;
   CARREGANDO = true; TEMPOS = {}; const t0 = performance.now();
-  if (!silencioso) $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Carregando…</td></tr>';
+  if (!silencioso) limparTabela('<tr><td colspan="12" class="vazio">Carregando…</td></tr>');
   // tudo pedido ao mesmo tempo (antes: clientes primeiro, o resto depois)
   const pCli = medir("clientes", Promise.all([buscarTudo(), sb.from("carteira_truck_vendedores").select("cod,nome,apelido,loja,ativo"), carregarMetas()]));
   const pExtra = Promise.all([medir("compras do mês", comprasDoMes()), medir("faturamento e orç. 30 dias", carregarResumo()), medir("pneus", carregarPneus()),
@@ -554,7 +557,7 @@ async function carregar(silencioso) {
   } catch (e) {
     CARREGANDO = false;
     if (silencioso) return;   // a atualização automática falhou: fica a lista que já está na tela
-    $("tb").innerHTML = '<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_truck/.test(e.message || "") ? " (rodou o SQL 69?)" : "") + '</td></tr>';
+    limparTabela('<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_truck/.test(e.message || "") ? " (rodou o SQL 69?)" : "") + '</td></tr>');
     return;
   }
   // 1ª carga: a lista aparece já; faturamento, orçamentos, pneus e os quadros se completam quando chegarem (undefined = carregando)
@@ -744,7 +747,7 @@ function desenhar() {
     total = lista.length;
     $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · só para olhar, não entra na lista do dia</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
     $("abas").innerHTML = ""; $("abas").style.display = "none";
-    $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
+    porTabela(lista.slice(0, 200).map(linha), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`);
   } else {
     const doDiaT = base.filter(c => noDia(c, dias));
     const cids = {};
@@ -775,8 +778,7 @@ function desenhar() {
     const nPend = des.filter(pend).length + resto.filter(pend).length;
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${CID_F ? " em " + esc(CID_F) : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
-    $("tb").innerHTML = ags.map(linha).join("") + des.map(linha).join("") + resto.slice(0, 400).map(linha).join("")
-      || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
+    porTabela(ags.map(linha).concat(des.map(linha), resto.slice(0, 400).map(linha)), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
     if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
   }
   desenharO3();
@@ -797,6 +799,34 @@ function relogio(c) {
   return `<span class="relo" title="Comprou em ${diaBR(String(c.ult_compra).slice(0, 10))}: fora da distribuição por mais ${d} dia${d > 1 ? "s" : ""} (pausa de 25 dias)">`
     + `<svg viewBox="0 0 40 44" aria-hidden="true"><rect x="15" y="1" width="10" height="5" rx="1.5"/><path d="M6.5 11.5l3-3 3.2 3.2-3 3z"/><path d="M33.5 11.5l-3-3-3.2 3.2 3 3z"/>`
     + `<circle cx="20" cy="25" r="16" fill="none" stroke="currentColor" stroke-width="3.6"/><text x="20" y="29.5" text-anchor="middle">${d}D</text></svg></span>`;
+}
+// TI, 22/12/2026 (lentidão na tela principal): a lista não é redesenhada quando nada mudou (atualização de 5 em 5 min, retiradas…)
+// e, quando é grande, mostra as primeiras 60 linhas e põe as próximas 100 quando a pessoa rola perto do fim (a tela não trava;
+// uma tabela com centenas de linhas e botões deixava a rolagem e o mouse lentos).
+let TB_ULT = null, TB_FILA = null, TB_OLHO = null;
+function limparTabela(html) { TB_FILA = null; TB_ULT = null; $("tb").innerHTML = html; }
+function maisLinhas(todas) {
+  const f = TB_FILA; if (!f) return;
+  const ate = todas ? f.linhas.length : f.i + 100;
+  $("tb").insertAdjacentHTML("beforeend", f.linhas.slice(f.i, ate).join("")); f.i = ate;
+  if (f.i >= f.linhas.length) TB_FILA = null; else olharFim();
+}
+function terminarTabela() { maisLinhas(true); }   // põe na hora o que ainda falta (antes de procurar uma linha na tela)
+function olharFim() {
+  if (!("IntersectionObserver" in window)) return maisLinhas(true);
+  if (!TB_OLHO) TB_OLHO = new IntersectionObserver(ent => { if (ent.some(e => e.isIntersecting)) { TB_OLHO.disconnect(); maisLinhas(); } }, {rootMargin: "900px 0px"});
+  TB_OLHO.disconnect();
+  const ult = $("tb").lastElementChild; if (ult) TB_OLHO.observe(ult);
+}
+function porTabela(linhas, vazio) {
+  const chave = linhas.length ? linhas.join("") : vazio;
+  if (chave === TB_ULT) return;   // nada mudou: a tela fica como está (sem piscar e sem travar)
+  TB_ULT = chave; TB_FILA = null; if (TB_OLHO) TB_OLHO.disconnect();
+  const tb = $("tb");
+  if (linhas.length <= 80) { tb.innerHTML = chave; return; }
+  tb.innerHTML = linhas.slice(0, 60).join("");
+  TB_FILA = {linhas, i: 60};
+  olharFim();
 }
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 function linha(c) {
@@ -981,7 +1011,7 @@ async function marcar(c, status, agendado, anot, mot) {
   const arg = {p_cod: c.cod_cliente, p_status: status, p_agendado: agendado, p_anotacao: anot};
   if (mot) arg.p_motivo = mot;   // só a venda perdida manda o motivo (SQL 72)
   const { data, error } = await sb.rpc("carteira_truck_marcar", arg);
-  if (error) { toast("Não salvei: " + error.message, true); desenhar(); return false; }
+  if (error) { toast("Não salvei: " + error.message, true); limparTabela(""); desenhar(); return false; }   // volta o status de antes na tela
   Object.assign(c, data || {}, {ult_mov: (data && data.ult_mov) || new Date().toISOString()});
   toast(status ? "Salvo: " + NOME_ST[status] + (agendado ? " para " + diaBR(agendado) : "") + (mot ? " · " + mot : "") : "Salvo no histórico");
   desenhar();
@@ -1321,6 +1351,7 @@ async function irHoje(cod, comAnotacao) {
   if (TUDO && $("f-vend").value && $("f-vend").value !== c.vendedor_cod) $("f-vend").value = "";
   DIA = hojePVH(); ABA = "todos"; $("busca").value = ""; BUSCA = null;
   desenhar();
+  terminarTabela();
   const tr = document.querySelector(`#tb .cli[data-hist="${cod}"]`)?.closest("tr");
   if (tr) { tr.scrollIntoView({block: "center", behavior: "smooth"}); tr.classList.add("trouxe"); setTimeout(() => tr.classList.remove("trouxe"), 4000); }
   if (comAnotacao) historico(cod, true);
