@@ -156,6 +156,12 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .pnf{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:20px;padding:3px 6px 3px 12px;background:var(--fx-s2,#1f232c)}
 .pnf label{font-weight:600;font-size:13px;white-space:nowrap}.pnf select{border-radius:14px;padding:4px 8px}.pnf.on{border-color:#16a34a;box-shadow:0 0 0 1px #16a34a}
 .pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
+.fcid{background:none;border:0;padding:2px 3px;margin-left:4px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
+.fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
+.fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
+#cid-pop{position:absolute;z-index:60;background:var(--fx-s1,#171a21);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;box-shadow:0 8px 24px #0005;padding:6px;max-height:320px;overflow:auto;min-width:220px}
+#cid-pop button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+#cid-pop button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}#cid-pop button.on{font-weight:700;color:#16a34a}
 .escrever{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:14px}
 
 /* Colunas de valores: cada mês numa coluna com divisória, números alinhados à direita; o mês atual com fundo verde bem claro */
@@ -391,6 +397,7 @@ const fone = t => { const d = String(t || "").replace(/\D/g, ""); return d.lengt
 const primeiro = s => { const p = String(s || "").trim().split(/\s+/)[0] || ""; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); };
 const ICONE_TEL = '<svg class="ico-tel" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
 const ICONE_WA = '<svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+const ICONE_FILTRO = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const ICONE_PIN = '<svg class="ico-pin" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#EF4444" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 const waUrl = (num, texto) => "https://api.whatsapp.com/send?phone=55" + num + "&text=" + encodeURIComponent(texto);
 // TI, 22/12/2026: o botão do WhatsApp da linha abre direto a conversa do cliente, sem a janela e sem texto
@@ -416,6 +423,8 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
+let CID_F = "", CIDS_ULT = null;   // TI, 22/12/2026: filtro por cidade na Demanda do dia (só os clientes daquela cidade)
+const cidDe = c => String(c.cidade || "").trim().toUpperCase();
 let PN_F = "";   // filtro pneu na Demanda do dia: só os clientes com essa medida cadastrada
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje", METAS = null;
 const META_PADRAO = 250000;   // TI, 18/12/2026: todo vendedor começa com R$ 250 mil
@@ -713,7 +722,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade</th><th class="n" title="Pneu do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n" title="Pneu do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 12;
   let lista, total;
   if (BUSCA) {
@@ -727,15 +736,19 @@ function desenhar() {
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
-    const doDia0 = base.filter(c => noDia(c, dias));
+    const doDiaT = base.filter(c => noDia(c, dias));
+    const cids = {};
+    doDiaT.forEach(c => { const k = cidDe(c); if (k) cids[k] = (cids[k] || 0) + 1; });
+    const doDia0 = CID_F ? doDiaT.filter(c => cidDe(c) === CID_F) : doDiaT;
     const meds = {};
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
     const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
-    // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente
+    // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente. TI, 22/12/2026: + filtro por cidade
+    CIDS_ULT = cids;
     $("abas").style.display = PNEUS == null ? "none" : "";
-    $("abas").innerHTML = PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">${PNEU} Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
+    $("abas").innerHTML = (PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">${PNEU} Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
         [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
-      }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`;
+      }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`);
     lista = doDia;
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
     // Pendente de contato em cima (creme); quem já mudou de status embaixo (branco). Anotação não muda a ordem.
@@ -750,7 +763,7 @@ function desenhar() {
     total = ags.length + des.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     const nPend = des.filter(pend).length + resto.filter(pend).length;
-    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
+    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${CID_F ? " em " + esc(CID_F) : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
     $("tb").innerHTML = ags.map(linha).join("") + des.map(linha).join("") + resto.slice(0, 400).map(linha).join("")
       || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
@@ -853,6 +866,26 @@ function desenharO3() {
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; BUSCA = null; $("busca").value = ""; desenhar(); } };
 $("abas").onclick = e => { if (e.target.id === "pn-fx") { PN_F = ""; desenhar(); } };
 $("abas").onchange = e => { if (e.target.id === "pn-f") { PN_F = e.target.value; desenhar(); } };
+// TI, 22/12/2026: filtro da cidade no cabeçalho da coluna Cidade (ícone de filtro, como no Excel)
+function abrirFiltroCid(bt) {
+  fecharFiltroCid();
+  const cids = CIDS_ULT || {}, lista = Object.keys(cids).concat(CID_F && !cids[CID_F] ? [CID_F] : []).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const pop = document.createElement("div");
+  pop.id = "cid-pop";
+  pop.innerHTML = `<button data-cid=""${CID_F ? "" : ' class="on"'}>Todas as cidades</button>`
+    + (lista.map(m => `<button data-cid="${esc(m)}"${m === CID_F ? ' class="on"' : ""}>${esc(m)} <small>(${cids[m] || 0})</small></button>`).join("") || '<div class="sub">Nenhuma cidade na lista.</div>');
+  document.body.appendChild(pop);
+  const r = bt.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 4) + "px";
+  pop.style.left = Math.max(8, Math.min(r.left + window.scrollX - 90, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + "px";
+  pop.onclick = e => { const b = e.target.closest("[data-cid]"); if (!b) return; CID_F = b.dataset.cid; fecharFiltroCid(); desenhar(); };
+}
+function fecharFiltroCid() { const p = document.getElementById("cid-pop"); if (p) p.remove(); }
+document.addEventListener("click", e => {
+  const bt = e.target.closest && e.target.closest("#fcid");
+  if (bt) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroCid(bt); return; }
+  if (!(e.target.closest && e.target.closest("#cid-pop"))) fecharFiltroCid();
+}, true);
 function buscar() { const q = $("busca").value.trim(); BUSCA = q || null; desenhar(); if (BUSCA) $("q-dem").scrollIntoView({block: "start", behavior: "smooth"}); }
 $("bt-buscar").onclick = buscar;
 $("busca").onkeydown = e => { if (e.key === "Enter") buscar(); };
