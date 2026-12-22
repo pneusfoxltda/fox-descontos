@@ -19,4 +19,5 @@ jobs:
       - name: Aviso recebido
         env:
           HORARIO: ${{ inputs.horario }}
-        run: echo "Aviso da agenda do Supabase: ${HORARIO:-sem nome} · chegou às $(TZ=America/Porto_Velho date '+%d/%m/%Y %H:%M:%S') (Porto Velho)"
+        run: |
+          echo "Aviso da agenda do Supabase: ${HORARIO:-sem nome} · chegou às $(TZ=America/Porto_Velho date '+%d/%m/%Y %H:%M:%S') (Porto Velho)"
