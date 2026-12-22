@@ -36,6 +36,15 @@ Ligações das lojas e Funil. Com hora própria: Avisos (acordados pelas :45 de 
 Domingo pelo cron-job.org: Varejo completo 6h40 (`varejo-extra.yml`, só domingo agora), Seção 12 23h (sáb e dom), e Validação sáb 17h45.
 Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`.
 `status-rodada.js` `prontas`: 7h … 18h, 16h30, 17h30, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; domingo só o Varejo às 7h).
+**⏰ Agenda dos robôs DENTRO do Supabase** (TI, 22/12/2026; SQL **`86_agenda_robos.sql`**, troca o cron-job.org): o relógio do banco (**pg_cron**)
+manda o aviso ao GitHub (**pg_net** → `workflow_dispatch`) nos MESMOS horários do cron-job.org (`agenda_robos`, hora de Porto Velho convertida para
+UTC por `agenda_cron`; 21 horários: Sync seg–sáb, Varejo de domingo 6h40, Validação de sábado 17h45, Seção 12 sáb/dom 23h). Chave do GitHub no
+**cofre (Vault) com o nome `github_agenda`** (nunca no repositório); cada aviso fica em `agenda_avisos` (204 = aceitou; `agenda_conferir` a cada 5 min
+lê a resposta) e o 🩺 Monitor mostra o quadro **"⏰ Agenda dos robôs (Supabase)"** (`monitor_agenda`, só admin: ✅ aceitou · 🔴 erro · 🔴 não saiu ·
+falta a chave). **2 fases** (2 avisos no mesmo minuto fariam o Sync rodar 2 vezes, o grupo de concorrência põe o 2º na fila): modo **'teste'**
+(padrão) avisa só o `agenda-teste.yml` (não faz nada, só registra) enquanto o cron-job.org segue valendo; conferido, o TI desliga o cron-job.org e
+roda `update public.agenda_config set valor = 'valendo' where chave = 'modo';` (voltar: 'teste' e religar o cron-job.org). **O Movere NÃO tem
+webhook** (resposta do suporte, 22/12/2026: só a API de extração e a de gerar cotação), então os robôs continuam perguntando de tempos em tempos.
 **Horário dos robôs**: o horário agendado do GitHub atrasa horas ou pula (23/11: a rodada das 7h não
 aconteceu). O `sync-televendas.yml` é disparado de fora, em ponto (seg–sáb, :45), e no fim acorda os
 outros (job `acordar-robos`, pela hora de Porto Velho em que o Sync COMEÇOU, não a de quando terminou; em 24/11 ele passou das 7h e pulou as Ligações).

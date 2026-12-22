@@ -1,0 +1,22 @@
+name: Agenda do Supabase (teste do aviso)
+
+# Fase 1 da agenda dentro do Supabase (SQL 86, TI 22/12/2026): nos mesmos horários do cron-job.org o Supabase avisa ESTE robô,
+# que não faz nada além de registrar que o aviso chegou. Assim dá para conferir a agenda sem rodar o Sync duas vezes.
+# Na fase 2 (modo 'valendo') a agenda passa a avisar os robôs de verdade e este fica parado.
+on:
+  workflow_dispatch:
+    inputs:
+      horario:
+        description: 'Qual horário da agenda avisou (ex.: sync_0745)'
+        type: string
+        default: ''
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Aviso recebido
+        env:
+          HORARIO: ${{ inputs.horario }}
+        run: echo "Aviso da agenda do Supabase: ${HORARIO:-sem nome} · chegou às $(TZ=America/Porto_Velho date '+%d/%m/%Y %H:%M:%S') (Porto Velho)"
