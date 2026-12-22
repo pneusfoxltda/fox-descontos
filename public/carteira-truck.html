@@ -673,15 +673,20 @@ async function comprasDoMes() {
   const ini = hojePVH().slice(0, 8) + "01";
   return emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, ate));
 }
-function desenharKpis(base) {
+// TI, 22/12/2026: Positivados, Inativos e Total contam como a lista: o grupo conta 1 (com o Cont. da empresa que comprou por último),
+// as empresas dentro dele não contam sozinhas. O faturamento continua somando as compras de todas as empresas.
+function desenharKpis(base, unid) {
+  unid = unid || base;
   const meus = new Set(base.map(c => c.cod_cliente)), mes = hojePVH().slice(5, 7) + "/" + hojePVH().slice(0, 4);
   let fat = null, pos;
   if (COMPRAS_MES) {
     const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
     fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
-    pos = new Set(cmp.map(x => x.cod_cliente)).size;
-  } else pos = COMPRAS_MES === undefined ? "…" : base.filter(c => c.cont === 0).length;
-  const ina = base.filter(c => c.cont != null && c.cont >= 4).length;
+    const compraram = new Set(cmp.map(x => x.cod_cliente));
+    pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
+  } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
+  const ina = unid.filter(c => c.cont != null && c.cont >= 4).length;
+  base = unid;
   const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
   const pctF = x => x.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%";
@@ -716,7 +721,7 @@ function noDia(c, dias) {
 }
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
-  desenharKpis(reais());
+  desenharKpis(reais(), doVend());
   // TI, 18/12/2026: a Demanda do dia é só os agendados e a distribuição; os orçamentos ficam só no quadro "Orçamentos 3 dias"
   // TI, 18/12/2026: só os 3 dias (hoje e os 2 dias antes, sem domingo), como o quadro dos orçamentos
   const dias = dias3();
