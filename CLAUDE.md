@@ -1192,6 +1192,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   recálculo tira do grupo), que dá a volta inteira a cada 3 a 4 horas de rodadas. O SQL 88 devolveu à lista quem já tinha sido escondido (`retirado_de`).
   **Sem as linhas separadoras** (TI, 22/12/2026): a lista não tem mais as linhas "Agendados (N)", "Desafio do dia (N)", "Distribuição do dia (N)"; a
   ordem continua (agendados, desafio, distribuição) e as etiquetas "Agendado hoje"/"Desafio do dia" ficam na linha do cliente.
+  **Orçamento que virou venda** (TI, 22/12/2026; SQL **`89_truck_orcamento_venda.sql`**: `carteira_truck_orcamentos.venda_os`/`venda_em`): em toda
+  rodada o robô lê as O.S. COM NOTA dos últimos 7 dias (ConsultaOrcamentos status 2) e liga cada uma ao orçamento (`idcotacao`; `venda_do_orcamento`:
+  hora da emissão da nota `dataemissaonf`, sem hora a da O.S. `datacricaoos`). Na 1ª vez (`vendas_dos_orcamentos`): grava a O.S. e a hora, fecha o
+  orçamento e o status do cliente (ou do grupo dele) vira **Comprou**, com "✅ Comprou: o orçamento nº N virou venda · Venda confirmada: Sistema Movere"
+  no histórico. No quadro "Orçamentos 4 dias" o orçamento continua no dia em que foi CRIADO, com "✅ Venda ganha" SÓ no que virou a venda (antes: qualquer
+  compra do cliente no dia ou depois) e "Venda confirmada: Sistema Movere 10:25" (outro dia: "21/12 às 10:25"). Sem o SQL 89, como antes.
   **Ícone do pneu desenhado** (TI, 22/12/2026: em alguns navegadores o emoji 🛞 aparecia como um quadradinho): a carteira usa o mesmo desenho
   de pneu do /resultados (`PNEU`, classe `.pneu-ic`) no botão da linha, no cabeçalho, no filtro, no botão Medidas e nas janelas; nos avisos de texto o emoji saiu.
   **Potencial (Pot.) NÃO é mais usado** (TI, 22/12/2026: "pode excluir essa demanda e tudo sobre isso"): saiu do robô (BI de reserva `ler_potenciais`, `gravar_potencial`, segredos ANALYTICS_* do carteira-truck.yml), da tela (campo e estilos `.pot`) e do grupo; a coluna `carteira_truck.potencial` fica no banco sem uso (apagar depois, num SQL próprio, para não quebrar a página antiga no meio da publicação). A **rotina 718 continua 1x por dia só para o Cont.** (`cont_718`/`conts_718`, base dos meses sem compra de quem não compra há mais de 12 meses). O "(potencial)" da aba ⭐ Pneu do cliente no 🛞 Medidas é outra coisa (o pneu que o cliente usa) e ficou.

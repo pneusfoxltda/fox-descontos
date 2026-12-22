@@ -187,6 +187,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro .pn b{background:#16a34a}
 .fx-claro #tb>tr.trouxe>td{background:#cffafe}
 .pneu-ic{width:1.05em;height:1.05em;vertical-align:-.15em;display:inline-block}
+.vconf{color:var(--fx-oktx,#15803d);font-weight:600}
 </style>
 </head>
 <body>
@@ -231,7 +232,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div class="quadro" id="q-orc">
     <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
     <div id="o3-corpo"></div>
-    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · ✅ Venda ganha = o cliente comprou no dia do orçamento ou depois (atualiza de hora em hora).</p>
+    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · ✅ Venda ganha = o orçamento virou venda no Movere (com a hora da venda); o status do cliente passa a Comprou sozinho (atualiza de 30 em 30 minutos).</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
@@ -605,11 +606,13 @@ function dias3(n) {
   while (out.length < n) { if (d.getDay() !== 0 || out.length === 0) out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() - 864e5); }
   return out;
 }
+let SQL89 = true;   // SQL 89 (TI, 22/12/2026): o orçamento que virou venda (venda_os, venda_em)
 async function carregarO3(semCod) {
   const ini = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 10 * 864e5).toISOString().slice(0, 10);
   const [o, co] = await Promise.all([
-    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod")).gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
+    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "")).gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
     sb.from("carteira_truck_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 4999)]);
+  if (o.error && SQL89 && /venda_/.test(o.error.message || "")) { SQL89 = false; return carregarO3(semCod); }   // sem o SQL 89: como antes
   if (o.error) return !semCod && /vendedor_cod/.test(o.error.message || "") ? carregarO3(true) : null;   // sem o SQL 75: pelo nome
   O3_CMP = co.error ? [] : (co.data || []);
   return o.data || [];
@@ -795,6 +798,14 @@ function feitoPeloDono(o, c) {
   return !!feito && nome.length > 0 && nome.every(p => (" " + feito + " ").includes(" " + p + " "));
 }
 // ---------- 🧾 Orçamentos: Atual, 1 dia, 2 dias, 3 dias (TI, 18/12/2026; o 4º dia some sozinho) ----------
+// "Venda confirmada: Sistema Movere 10:25" (outro dia: "dd/mm às 10:25"; sem hora na nota: só o dia)
+function vendaHora(em) {
+  if (!em) return "";
+  const p = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Porto_Velho", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false}).format(new Date(em));
+  const d = p.slice(0, 10), h = p.slice(11, 16);
+  const dia = d === hojePVH() ? "" : " " + d.slice(8, 10) + "/" + d.slice(5, 7);
+  return h === "00:00" ? (dia || " hoje") : (dia ? dia + " às " : " ") + h;
+}
 function desenharO3() {
   if (O3 === undefined) { $("o3-corpo").innerHTML = '<div class="vazio">Carregando os orçamentos…</div>'; return; }
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 70).</div>'; return; }
@@ -803,11 +814,13 @@ function desenharO3() {
   $("o3-corpo").innerHTML = ds.map((d, k) => {
     const l = O3.filter(o => o.dia === d && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
     const linhas = l.map(o => { const c = IDX[o.cod_cliente], u = unid(c), vv = VEND[c.vendedor_cod] || {};
-      const ok = comprou(o.cod_cliente, o.dia);
+      // SQL 89: "Venda ganha" só no orçamento que virou a venda no Movere, com a hora (TI, 22/12/2026); sem ele, a regra de antes
+      const ok = SQL89 ? !!o.venda_os : comprou(o.cod_cliente, o.dia);
+      const conf = SQL89 && o.venda_os ? '<div class="sub vconf">Venda confirmada: Sistema Movere' + vendaHora(o.venda_em) + '</div>' : "";
       return `<tr><td>${c.cod_cliente}</td>
         <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
-        <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}</td>
+        <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}${conf}</td>
         <td class="n">${selStatus(u)}</td>
         <td class="fat"><b>${brl(o.valor)}</b></td></tr>`; }).join("");
     const tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);

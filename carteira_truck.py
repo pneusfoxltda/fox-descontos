@@ -703,8 +703,10 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
     if completo:   # o que estava aberto nesse período e sumiu da lista virou O.S. (ou foi apagado)
         antes = sb.get("carteira_truck_orcamentos", f"select=numero&situacao=eq.aberto&dia=gte.{ini.isoformat()}")
         fechadas = {a["numero"] for a in antes} - set(linhas)
-    else:
-        for o in cc.buscar(cli, tok, lojas, [(2, ini, hoje), (1, ini, hoje)]):
+    # O.S. COM NOTA dos últimos 7 dias (TI, 22/12/2026): o orçamento que virou venda no Movere (quadro "Orçamentos 4 dias")
+    com_nota = cc.buscar(cli, tok, lojas, [(2, hoje - timedelta(days=6), hoje)])
+    if not completo:
+        for o in com_nota + cc.buscar(cli, tok, lojas, [(1, ini, hoje)]):
             if o.get("idcotacao"):
                 fechadas.add(str(o["idcotacao"]).strip())
     try:   # cotação avulsa: completo = a que sumiu dos 90 dias; nas outras rodadas = a que virou O.S.
@@ -715,10 +717,79 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
     for k in range(0, len(fechadas), 200):
         sb.mudar("carteira_truck_orcamentos", f"situacao=eq.aberto&numero=in.({','.join(fechadas[k:k + 200])})",
                  {"situacao": "fechado", "atualizado_em": datetime.now(timezone.utc).isoformat()})
+    try:
+        vendas_dos_orcamentos(sb, com_nota)
+    except Exception as e:
+        print(f"⚠️ Orçamento que virou venda: {type(e).__name__}; continuo")
     if completo:
         sb.guardar("orcamentos", {"dia": hoje.isoformat()})
     print(f"🧾 Orçamentos {'(90 dias)' if completo else '(2 dias)'}: {len(abertas)} cotações abertas lidas · {len(linhas)} de clientes"
           f" da carteira · {len(fechadas)} conferidas como fechadas · {time.time() - t0:.0f}s", flush=True)
+
+
+def venda_do_orcamento(o: dict):
+    """O.S. com nota (ConsultaOrcamentos status 2) → (nº da cotação, nº da O.S., quando: ISO com o fuso de Porto Velho ou None).
+    A hora vem da emissão da nota; sem hora na nota, a da criação da O.S.; sem hora nenhuma, só o dia (00:00)."""
+    cot = str(o.get("idcotacao") or "").strip()
+    if not cot or "VENDA" not in str(o.get("descricaoentradaesaida") or "VENDA").upper():
+        return None
+    os_ = str(o.get("idorcamento") or "").strip() or None
+    quando = None
+    for campo in ("dataemissaonf", "datacricaoos"):
+        m = re.match(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2})?)?", str(o.get(campo) or ""))
+        if m and (m.group(2) and m.group(2) != "00:00" or not quando):
+            quando = f"{m.group(1)}T{m.group(2) or '00:00'}:00-04:00"
+            if m.group(2) and m.group(2) != "00:00":
+                break
+    return cot, os_, quando
+
+
+def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
+    """Liga o orçamento da carteira à venda (SQL 89). Na 1ª vez que um orçamento vira venda: grava a O.S. e a hora, fecha o orçamento
+    e o status do cliente (ou do grupo dele) vira "Comprou", com a linha no histórico (TI, 22/12/2026)."""
+    if not tem_coluna(sb, "carteira_truck_orcamentos", "venda_os"):
+        return 0
+    vendas = {}
+    for o in com_nota:
+        v = venda_do_orcamento(o)
+        if v:
+            vendas[v[0]] = v
+    if not vendas:
+        return 0
+    nums = sorted(vendas)
+    novos = []
+    for k in range(0, len(nums), 200):
+        novos += sb.get("carteira_truck_orcamentos", f"select=numero,cod_cliente&venda_os=is.null&numero=in.({','.join(nums[k:k + 200])})")
+    if not novos:
+        return 0
+    cods = sorted({n["cod_cliente"] for n in novos})
+    clientes = {}
+    for k in range(0, len(cods), 200):
+        for c in sb.get("carteira_truck", f"select=cod_cliente,grupo_cod,status&cod_cliente=in.({','.join(map(str, cods[k:k + 200]))})"):
+            clientes[c["cod_cliente"]] = c
+    agora, hist, comprou = datetime.now(timezone.utc).isoformat(), [], set()
+    for n in novos:
+        cot, os_, quando = vendas[n["numero"]]
+        sb.mudar("carteira_truck_orcamentos", f"numero=eq.{cot}",
+                 {"venda_os": os_ or "-", "venda_em": quando, "situacao": "fechado", "atualizado_em": agora})
+        c = clientes.get(n["cod_cliente"])
+        if not c:
+            continue
+        alvo = c.get("grupo_cod") or c["cod_cliente"]
+        hora = ""
+        if quando:
+            d, h = quando[8:10] + "/" + quando[5:7], quando[11:16]
+            hora = f", {d}" + (f" às {h}" if h != "00:00" else "")
+        hist.append({"cod_cliente": alvo, "por_nome": "🤖 Sistema (Movere)", "tipo": "status", "status": "comprou",
+                     "texto": f"✅ Comprou: o orçamento nº {cot} virou venda" + (f" (O.S. {os_})" if os_ else "") + f" · Venda confirmada: Sistema Movere{hora}"})
+        comprou.add(alvo)
+    lista = sorted(comprou)
+    for k in range(0, len(lista), 200):
+        sb.mudar("carteira_truck", f"status=neq.comprou&cod_cliente=in.({','.join(map(str, lista[k:k + 200]))})",
+                 {"status": "comprou", "agendado_para": None})
+    sb.inserir("carteira_truck_hist", hist)
+    print(f"✅ Orçamentos que viraram venda: {len(novos)} · {len(lista)} cliente(s) passaram a Comprou", flush=True)
+    return len(novos)
 
 
 def _num_cont(v):
