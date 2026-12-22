@@ -378,7 +378,8 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 <div class="toast" id="toast"></div>
 
 <script src="/tema-comum.js"></script>
-<script src="/paleta.js" data-padrao="escuro,#CC1F1F" data-antes="#bt-sair"></script>
+<!-- TI, 22/12/2026: a Carteira Truck fica SEMPRE no Claro com o vermelho Fox, para todos, sem o botão 🎨 (data-fixo) -->
+<script src="/paleta.js" data-padrao="claro,#CC1F1F" data-fixo data-antes="#bt-sair"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 const SUPA_URL = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
@@ -456,7 +457,7 @@ async function entrar(sessao) {
   if (f.includes("admin") && window.FoxTema && FoxTema.admin) try { FoxTema.admin(); } catch (e) {}
   if (!TUDO && !p.cod_movere) return erroLogin("Seu login ainda não está ligado a uma carteira do Truck. Fale com o TI.");
   EU = p;
-  $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = ""; $("bt-med").style.display = "";
+  $("tela-login").style.display = "none"; $("app").style.display = ""; $("bt-sair").style.display = "";   // TI, 22/12/2026: o botão "Medidas" do topo saiu
   if (TUDO) { $("bt-dash").style.display = ""; $("bt-metas").style.display = ""; }   // admin e a Bel
   carregar();
 }
