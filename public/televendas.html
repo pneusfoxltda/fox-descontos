@@ -269,15 +269,38 @@ td.meta-col{color:var(--fx-tx3,#6b7280);}
 html.so-painel #metas-row,html.so-painel #kpis,html.so-painel .scroll-hint,html.so-painel #tabela-wrap,html.so-painel .filtro-data-wrap,
 html.so-painel #ft-abrir,html.so-painel #vt-abrir,html.so-painel #page-meta,html.so-painel #status-rodada,html.so-painel #abas-resultados,
 html.so-estatisticas #valid-tv,html.so-validacao #funil-tv{display:none!important}
+/* Meninas do Televendas ao lado do título, animadas como um GIF (TI, 22/12/2026): as 3 em pé pulam uma depois da outra e a sentada
+   digita. Cada menina é uma imagem (public/img/tv-*.webp, ~43 KB no total) e a página faz o movimento. */
+.tv-cab{display:flex;align-items:center;gap:14px;margin-top:8px}
+.tv-equipe{position:relative;height:96px;aspect-ratio:1752/1141;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.15))}
+.tv-equipe img{position:absolute;display:block;height:auto}
+.tv-equipe .b{left:0;top:0;width:100%}
+.tv-equipe .pula{animation:tv-pula 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.tv-equipe .d1{animation-delay:.8s}.tv-equipe .d2{animation-delay:1.6s}
+.tv-equipe .maos{animation:tv-digita .32s steps(2,jump-none) infinite}
+@keyframes tv-pula{0%,40%,100%{transform:translateY(0) scaleY(1)}5%{transform:translateY(0) scaleY(.94)}
+  20%{transform:translateY(-9px) scaleY(1.03)}36%{transform:translateY(0) scaleY(.96)}}
+@keyframes tv-digita{0%{transform:translateY(0)}100%{transform:translateY(-1.2px)}}
+@media(max-width:600px){.tv-equipe{height:60px}}
+@media (prefers-reduced-motion:reduce){.tv-equipe img{animation:none!important}}
 </style>
 <div class="container">
   <div id="abas-resultados"></div>   <!-- barra de Resultados: só aparece quando veio de Resultados (resultados-abas.js) -->
 
   <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div class="tv-cab">
+    <div class="tv-equipe" aria-hidden="true">
+      <img src="/img/tv-base.webp" alt="" class="b">
+      <img src="/img/tv-maos.webp" alt="" class="maos" style="left:11.36%;top:68.54%;width:8.56%">
+      <img src="/img/tv-m2.webp" alt="" class="pula" style="left:31.62%;top:4.47%;width:23.74%">
+      <img src="/img/tv-m3.webp" alt="" class="pula d1" style="left:51.88%;top:34.79%;width:20.83%">
+      <img src="/img/tv-m4.webp" alt="" class="pula d2" style="left:75.86%;top:36.28%;width:19.69%">
+    </div>
     <div>
       <div class="page-title">Televendas <span>Fox Pneus</span></div>
       <div class="page-meta" id="page-meta">Carregando…</div>
       <div id="status-rodada" data-sistema="televendas" data-meta="page-meta"></div>
+    </div>
     </div>
     <!-- Filtro de data (direita) -->
     <div class="filtro-data-wrap" style="margin-bottom:0;">
