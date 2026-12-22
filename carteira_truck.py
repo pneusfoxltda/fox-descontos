@@ -896,7 +896,7 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
 def main():
     chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     dry = bool(os.environ.get("DRY_RUN"))
-    minutos = float(os.environ.get("MINUTOS") or 45)
+    minutos = float(os.environ.get("MINUTOS") or 20)
     if not chave or not ma.configurada():
         print("❌ Faltam os segredos SUPABASE_SERVICE_KEY / MOVERE_API_*")
         return 1
@@ -908,6 +908,11 @@ def main():
         except httpx.HTTPStatusError as e:
             print(f"❌ Não li os vendedores do Truck ({e.response.status_code}): rodou o SQL 69?")
             return 1
+        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":   # cron de reserva: a agenda do Supabase já rodou há pouco?
+            fim = (sb.estado("rodada") or {}).get("fim")
+            if fim and datetime.now(timezone.utc) - datetime.fromisoformat(fim) < timedelta(minutes=40):
+                print("⏭️ Reserva: a rodada da agenda terminou há menos de 40 min, nada a fazer")
+                return 0
         vendedores = {v["cod"]: (v.get("apelido") or v["nome"]) for v in vend}
         print(f"👔 {len(vendedores)} vendedores do Truck: {', '.join(sorted(vendedores.values()))}" + (" (teste, nada gravado)" if dry else ""))
         if sb.estado("varredura").get("completa"):
@@ -924,6 +929,8 @@ def main():
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
+        if not dry:
+            sb.guardar("rodada", {"fim": datetime.now(timezone.utc).isoformat()})
     if falta and not dry:
         with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
             f.write("continuar=1\n")
