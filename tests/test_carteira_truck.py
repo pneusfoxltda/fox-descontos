@@ -310,6 +310,29 @@ def t_orcamento_virou_venda():
     ct.tem_coluna = antes
 
 
+def t_mesma_venda_mesma_medida():
+    # O.S. 555 (orçamento 981268) levou 295/80R22.5. Irmãos do mesmo cliente: 981257 tem a mesma medida → mesma venda;
+    # 981200 só tem 275/80R22.5 → continua aberto.
+    os_ = {"idcotacao": 981268, "idorcamento": 555, "dataemissaonf": "2026-12-22T10:25:00",
+           "produtos": [{"descricao": "PNEU 295/80R22.5 X MULTI", "quantidade": 2}, {"descricao": "PNEU 275/80R22.5 Y", "quantidade": 0}]}
+    assert ct.medidas_vendidas(os_) == {"295/80R22.5"}
+
+    class SB:
+        def __init__(s): s.mud = []
+        def get(s, tabela, params):
+            if "numero=in." in params:
+                return [{"numero": "981268", "cod_cliente": 82691, "dia": "2026-12-22"}]
+            assert "cod_cliente=eq.82691" in params and "numero=neq.981268" in params and "dia=lte.2026-12-22" in params
+            return [{"numero": "981257", "dia": "2026-12-22", "itens": [{"d": "PNEU 295/80R22.5 X MULTI"}]},
+                    {"numero": "981200", "dia": "2026-12-21", "itens": [{"d": "PNEU 275/80R22.5 Y"}]}]
+        def mudar(s, t, f, c): s.mud.append((f, c))
+    sb = SB()
+    antes, ct.tem_coluna = ct.tem_coluna, (lambda *a: True)
+    n = ct.mesma_venda(sb, {"981268": ("981268", "555", "2026-12-22T10:25:00-04:00")}, {"981268": {"295/80R22.5"}})
+    ct.tem_coluna = antes
+    assert n == 1 and sb.mud[0][0].startswith("numero=eq.981257") and sb.mud[0][1]["venda_de"] == "981268" and sb.mud[0][1]["venda_os"] == "555"
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
