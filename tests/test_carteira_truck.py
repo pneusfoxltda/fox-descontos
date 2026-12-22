@@ -280,6 +280,36 @@ def t_excel_718():
     assert ct.mes_base(date(2026, 12, 18), 0) == date(2026, 12, 1)
     assert ct.mes_base(date(2026, 1, 5), 1) == date(2025, 12, 1)
 
+def t_orcamento_virou_venda():
+    # hora da nota; sem hora na nota, a da O.S.; devolução/sem cotação não conta
+    assert ct.venda_do_orcamento({"idcotacao": 981268, "idorcamento": 555, "dataemissaonf": "2026-12-22T10:25:31"}) == ("981268", "555", "2026-12-22T10:25:00-04:00")
+    assert ct.venda_do_orcamento({"idcotacao": 1, "dataemissaonf": "2026-12-22T00:00:00", "datacricaoos": "2026-12-21T16:40:00"})[2] == "2026-12-21T16:40:00-04:00"
+    assert ct.venda_do_orcamento({"idcotacao": 1, "dataemissaonf": "2026-12-22"})[2] == "2026-12-22T00:00:00-04:00"
+    assert ct.venda_do_orcamento({"idorcamento": 5}) is None
+    assert ct.venda_do_orcamento({"idcotacao": 2, "descricaoentradaesaida": "TRANSFERENCIA ENTRE LOJAS"}) is None
+
+    class SB:
+        def __init__(s): s.mud, s.hist = [], []
+        def get(s, tabela, params):
+            if tabela == "carteira_truck_orcamentos":
+                return [{"numero": "981268", "cod_cliente": 82691}, {"numero": "981116", "cod_cliente": 124364}]   # 981999 já ligado: não volta
+            return [{"cod_cliente": 82691, "grupo_cod": None, "status": "pendente"}, {"cod_cliente": 124364, "grupo_cod": -3, "status": "pendente"}]
+        def mudar(s, t, f, c): s.mud.append((t, f, c))
+        def inserir(s, t, l): s.hist += l
+    sb = SB()
+    antes, ct.tem_coluna = ct.tem_coluna, (lambda *a: True)
+    n = ct.vendas_dos_orcamentos(sb, [{"idcotacao": 981268, "idorcamento": 555, "dataemissaonf": "2026-12-22T10:25:00"},
+                                      {"idcotacao": 981116, "idorcamento": 556, "dataemissaonf": "2026-12-20T09:00:00"}])
+    assert n == 2
+    orc = [m for m in sb.mud if m[0] == "carteira_truck_orcamentos"]
+    assert orc[0][2]["venda_os"] == "555" and orc[0][2]["situacao"] == "fechado"
+    st = [m for m in sb.mud if m[0] == "carteira_truck"][0]
+    assert st[1] == "status=neq.comprou&cod_cliente=in.(-3,82691)" and st[2]["status"] == "comprou"   # o grupo do 124364 é que muda
+    assert {h["cod_cliente"] for h in sb.hist} == {82691, -3} and all("Venda confirmada: Sistema Movere" in h["texto"] for h in sb.hist)
+    assert "às 10:25" in sb.hist[0]["texto"]
+    ct.tem_coluna = antes
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
