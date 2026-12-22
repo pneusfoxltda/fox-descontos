@@ -1192,6 +1192,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,
   Fernanda, vendor, logo) ficam lá, o resto vai para fox-descontos; no FOXNET `/carteira-truck` leva para o endereço novo (com a cor escolhida).
   `fox-descontos.vercel.app/carteira-truck` continua. A raposa volta para foxnet-intranet. Login guardado por endereço: 1ª vez entra de novo.
+  **De 30 em 30 minutos** (TI, 22/12/2026; SQL **`87_agenda_truck_30min.sql`**): a agenda do Supabase chama o `carteira-truck.yml` seg–sex 6h40
+  (a lista do dia), 7h10, 7h40 … 19h10 · sáb 6h40 … 13h10 (26 horários `truck_HHMM`, `sempre_valendo` = avisa o robô de verdade mesmo com a agenda
+  em modo teste) com `minutos` = 20 (rodada de ~20 min: cotações e vendas completas, a releitura do cadastro com o tempo que sobra). O Sync NÃO acorda
+  mais o Truck. Cron de reserva `25 10-22 * * 1-6`: pula se a rodada da agenda terminou há menos de 40 min (`carteira_truck_estado` chave `rodada`).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
 

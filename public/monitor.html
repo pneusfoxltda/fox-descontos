@@ -310,7 +310,7 @@ async function carregar() {
       valendo ? "O cron-job.org pode ficar desligado." : "O cron-job.org continua cuidando dos robôs. Conferido por 1 ou 2 dias, mude para \"valendo\".");
     corpo += `<div style="overflow-x:auto"><table><tr><th>Hora</th><th>O quê</th><th>Situação</th></tr>` + (A.hoje || []).map(h => {
       const [cor, txt] = SIT[h.situacao] || ["", h.situacao];
-      return `<tr><td><b>${esc(h.hora)}</b></td><td>${esc(h.quando || h.nome)}${valendo ? "" : ' <span style="color:var(--fx-tx3,#888);font-size:11px">(teste)</span>'}</td>
+      return `<tr><td><b>${esc(h.hora)}</b></td><td>${esc(h.quando || h.nome)}${(h.valendo != null ? h.valendo : valendo) ? "" : ' <span style="color:var(--fx-tx3,#888);font-size:11px">(teste)</span>'}</td>
         <td style="color:${cor ? COR[cor] : "var(--fx-tx3,#888)"}">${txt}${h.em ? " às " + esc(h.em) : ""}${h.erro ? "<br><small>" + esc(h.erro) + "</small>" : ""}</td></tr>`;
     }).join("") + `</table></div>`;
     if ((A.erros || []).length) corpo += `<p class="nota">Erros dos últimos 7 dias: ${A.erros.map(e => esc(`${e.dia} ${e.hora} ${e.nome}: ${e.erro || "código " + e.status}`)).join(" · ")}</p>`;

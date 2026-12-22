@@ -33,6 +33,7 @@ create table if not exists public.agenda_robos (
   entradas jsonb not null default '{}'::jsonb,
   quando   text
 );
+alter table public.agenda_robos add column if not exists sempre_valendo boolean not null default false;   -- o Truck (SQL 87) vale sempre
 
 create table if not exists public.agenda_avisos (
   id           bigserial primary key,
@@ -82,7 +83,7 @@ begin
     values (x->>'n', x->>'w', array(select jsonb_array_elements_text(x->'d')::int), (x->>'h')::time, x->>'q')
     on conflict (nome) do update set workflow = excluded.workflow, dias = excluded.dias, hora = excluded.hora, quando = excluded.quando;
   end loop;
-  delete from public.agenda_robos where nome not in (select y->>'n' from jsonb_array_elements(lista) y);
+  delete from public.agenda_robos where nome not like 'truck\_%' and nome not in (select y->>'n' from jsonb_array_elements(lista) y);   -- os do Truck vêm do SQL 87
 end $$;
 
 -- Hora de Porto Velho (UTC−4, sem horário de verão) → horário do pg_cron (UTC). Passou da meia-noite em UTC: o dia anda 1.
@@ -110,7 +111,7 @@ begin
   select * into a from public.agenda_robos where nome = p_nome;
   if not found then return null; end if;
   select valor into v_modo from public.agenda_config where chave = 'modo';
-  v_modo := coalesce(v_modo, 'teste');
+  v_modo := case when a.sempre_valendo then 'valendo' else coalesce(v_modo, 'teste') end;
   wf := case when v_modo = 'valendo' then a.workflow else 'agenda-teste.yml' end;
   corpo := jsonb_build_object('ref', 'main', 'inputs',
              case when v_modo = 'valendo' then a.entradas else jsonb_build_object('horario', a.nome) end);
@@ -194,20 +195,23 @@ declare
   hoje date := (now() at time zone 'America/Porto_Velho')::date;
   tem_chave boolean := false;
   desde timestamp;
+  v_modo text;
 begin
-  select valor::timestamp into desde from public.agenda_config where chave = 'desde';
   if not public.eh_admin() then raise exception 'só o admin'; end if;
+  select valor::timestamp into desde from public.agenda_config where chave = 'desde';
+  select valor into v_modo from public.agenda_config where chave = 'modo';
   begin
     select exists (select 1 from vault.secrets where name = 'github_agenda') into tem_chave;
   exception when others then tem_chave := null;
   end;
   return jsonb_build_object(
-    'modo', (select valor from public.agenda_config where chave = 'modo'),
+    'modo', v_modo,
     'chave', tem_chave,
     'agora', to_char(agora, 'HH24:MI'),
     'hoje', coalesce((
       select jsonb_agg(jsonb_build_object(
                'nome', a.nome, 'workflow', a.workflow, 'hora', to_char(a.hora, 'HH24:MI'), 'quando', a.quando,
+               'valendo', a.sempre_valendo or v_modo = 'valendo',
                'situacao', case
                  when v.id is null and desde is not null and hoje + a.hora < desde then 'antes'
                  when v.id is null and a.hora + interval '5 minutes' < agora::time then 'faltou'
@@ -217,7 +221,7 @@ begin
                  else 'enviado' end,
                'erro', v.erro, 'status', v.status, 'modo', v.modo,
                'em', to_char(v.em at time zone 'America/Porto_Velho', 'HH24:MI:SS'))
-             order by a.hora)
+             order by a.hora, a.nome)
       from public.agenda_robos a
       left join lateral (select * from public.agenda_avisos x where x.nome = a.nome and x.dia = hoje order by x.id desc limit 1) v on true
       where extract(dow from hoje)::int = any(a.dias)), '[]'::jsonb),

@@ -11,14 +11,16 @@ on:
         type: boolean
         default: false
       minutos:
-        description: 'Minutos de leitura do cadastro nesta rodada'
-        default: '45'
+        description: 'Minutos de cada rodada (a agenda do Supabase chama de 30 em 30 min com 20)'
+        default: '20'
       orc_completo:
         description: 'Reler os orçamentos dos últimos 90 dias agora (normal: 1x por dia, às 6h40)'
         type: boolean
         default: false
   schedule:
-    - cron: '20 10-22 * * 1-6'     # 6h20 às 18h20 de Porto Velho, segunda a sábado (reserva: o GitHub atrasa)
+    # De 30 em 30 min pela agenda do Supabase (SQL 87, TI 22/12/2026): seg–sex 6h40, 7h10 … 19h10 · sáb 6h40 … 13h10.
+    # Este cron é só a reserva: se a agenda rodou há menos de 40 min, o robô pula.
+    - cron: '25 10-22 * * 1-6'
 
 concurrency:
   group: carteira-truck
@@ -53,7 +55,7 @@ jobs:
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
-          MINUTOS: ${{ inputs.minutos || '45' }}
+          MINUTOS: ${{ inputs.minutos || '20' }}
           ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}
         run: python carteira_truck.py
 
