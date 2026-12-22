@@ -298,7 +298,7 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
         <div class="filtro-data-wrap"><span class="filtro-data-label">📅</span><select class="sel-mes" id="sel-mes" onchange="mesSel=this.value;carregar()"></select></div>
-        <button class="btn-editar-meta" id="btn-gm" onclick="trocarGM()" style="background:var(--fx-hd,#0F1F3D);color:#fff;font-weight:700;font-size:13px;padding:8px 14px;border-color:var(--fx-hd,#0F1F3D)" title="Vendas da loja de Guajará-Mirim (sem meta)">🏭 Venda GM</button>
+        <!-- 🏭 Venda GM saiu da tela (TI, 22/12/2026: "excluir essa análise de GM"); o código do painel ficou, sem botão -->
       </div>
     </div>
 
@@ -658,13 +658,12 @@ function render() {
   // Sem "Por loja" (decisão do TI, 26/11/2026): só a equipe do Atacado conta, e o Movere soma todo mundo na loja.
 
   $("info-corpo").innerHTML = `
-    · Atualizado ${atual ? "em " + horaPVH(atual) : ""}: API oficial do Movere, <b>de hora em hora</b> (começa 5 min antes; seg a sex, prontos às 7h, 8h … 18h e a última às 18h15; sábado, às 7h … 12h e 12h15), junto com a Venda GM. Na rodada das 7h também confere com o BI do Kleber (até ontem), lá embaixo.<br>
+    · Atualizado ${atual ? "em " + horaPVH(atual) : ""}: API oficial do Movere, <b>de hora em hora</b> (começa 5 min antes; seg a sex, prontos às 7h, 8h … 18h e a última às 18h15; sábado, às 7h … 12h e 12h15). Na rodada das 7h também confere com o BI do Kleber (até ontem), lá embaixo.<br>
     · Só a <b>equipe do Atacado</b> (7 funcionários) entra na página.<br>
     · Pela API do Movere: todas as vendas da equipe, em todas as lojas, com <b>qualquer tipo de preço</b>. As que não são do tipo 4 ATACADO
       contam e aparecem lá embaixo, em "🔎 Por que a API não bate com o BI?", clicando no vendedor: motivo "Outro tipo de preço (conta)", com o
       cliente, a nota e o tipo usado (para corrigir no Movere se estiver errado). Se a API falhar, a reserva é a rotina 553 (Tabela 2 ATACADO e 5 ATACADO PREMIUM).<br>
     · Faturamento = venda líquida (vendas menos devoluções); notas canceladas não contam. Passe o mouse no valor do dia para ver clientes, itens e pneus.<br>
-    · 🏭 <b>Venda GM</b> (botão embaixo do mês): vendas da loja de Guajará-Mirim por vendedor, sem meta, com os pneus do dia e do mês.<br>
     · ${PNEU} Pneus = pneus vendidos hoje e no mês (carro, caminhonete, caminhão e agrícola; câmara não conta) e em quantas vendas.<br>
     · Verde: no ritmo (% atingido ≥ % desejado do dia). Vermelho: abaixo. Hoje o desejado é ${pct(pctDesejado)} (${duFechados} de ${duTotal} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).<br>
     · Metas: Prime; Master = Prime + 10%; Suprema = Master + 10%. O TOTAL SETOR é a soma da equipe do Atacado, já com as devoluções dela.<br>
