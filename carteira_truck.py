@@ -744,16 +744,49 @@ def venda_do_orcamento(o: dict):
     return cot, os_, quando
 
 
+def medidas_vendidas(o: dict) -> set:
+    """Medidas dos pneus que o cliente LEVOU na O.S. (quantidade > 0)."""
+    return {m for m in (medida(p.get("descricao")) for p in (o.get("produtos") or [])
+                        if (numero(p.get("quantidade")) or 0) > 0) if m}
+
+
+def mesma_venda(sb: Supa, vendas: dict, medidas: dict) -> int:
+    """TI, 22/12/2026 (SQL 90): outro orçamento do MESMO cliente, feito até o dia da venda, com a medida que foi vendida = a mesma
+    venda: ganha venda_os/venda_em e venda_de = nº do orçamento que virou a venda (na conta vale um só). Medida diferente fica aberto."""
+    if not tem_coluna(sb, "carteira_truck_orcamentos", "venda_de"):
+        return 0
+    nums = sorted(n for n in vendas if medidas.get(n))
+    base = []
+    for k in range(0, len(nums), 200):
+        base += sb.get("carteira_truck_orcamentos", f"select=numero,cod_cliente,dia&numero=in.({','.join(nums[k:k + 200])})")
+    feitos, agora = 0, datetime.now(timezone.utc).isoformat()
+    for b in base:
+        cot, os_, quando = vendas[b["numero"]]
+        dia_venda = (quando or "")[:10] or b.get("dia")
+        irmaos = sb.get("carteira_truck_orcamentos", f"select=numero,dia,itens&cod_cliente=eq.{b['cod_cliente']}&venda_os=is.null"
+                                                     f"&numero=neq.{cot}" + (f"&dia=lte.{dia_venda}&dia=gte.{date.fromisoformat(dia_venda) - timedelta(days=30)}" if dia_venda else ""))
+        for i in irmaos:
+            meds = {medida(x.get("d")) for x in (i.get("itens") or [])} - {""}
+            if meds & medidas[cot]:
+                sb.mudar("carteira_truck_orcamentos", f"numero=eq.{i['numero']}&venda_os=is.null",
+                         {"venda_os": os_ or "-", "venda_em": quando, "venda_de": cot, "situacao": "fechado", "atualizado_em": agora})
+                feitos += 1
+    if feitos:
+        print(f"✅ Mesma venda (mesma medida em outro orçamento do cliente): {feitos} orçamento(s)", flush=True)
+    return feitos
+
+
 def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
     """Liga o orçamento da carteira à venda (SQL 89). Na 1ª vez que um orçamento vira venda: grava a O.S. e a hora, fecha o orçamento
     e o status do cliente (ou do grupo dele) vira "Comprou", com a linha no histórico (TI, 22/12/2026)."""
     if not tem_coluna(sb, "carteira_truck_orcamentos", "venda_os"):
         return 0
-    vendas = {}
+    vendas, medidas = {}, {}
     for o in com_nota:
         v = venda_do_orcamento(o)
         if v:
             vendas[v[0]] = v
+            medidas[v[0]] = medidas_vendidas(o)
     if not vendas:
         return 0
     nums = sorted(vendas)
@@ -761,6 +794,10 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
     for k in range(0, len(nums), 200):
         novos += sb.get("carteira_truck_orcamentos", f"select=numero,cod_cliente&venda_os=is.null&numero=in.({','.join(nums[k:k + 200])})")
     if not novos:
+        try:
+            mesma_venda(sb, vendas, medidas)
+        except Exception as e:
+            print(f"⚠️ Mesma venda: {type(e).__name__}; continuo")
         return 0
     cods = sorted({n["cod_cliente"] for n in novos})
     clientes = {}
@@ -789,6 +826,10 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
                  {"status": "comprou", "agendado_para": None})
     sb.inserir("carteira_truck_hist", hist)
     print(f"✅ Orçamentos que viraram venda: {len(novos)} · {len(lista)} cliente(s) passaram a Comprou", flush=True)
+    try:
+        mesma_venda(sb, vendas, medidas)
+    except Exception as e:
+        print(f"⚠️ Mesma venda: {type(e).__name__}; continuo")
     return len(novos)
 
 

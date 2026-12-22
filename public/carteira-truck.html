@@ -608,12 +608,13 @@ function dias3(n) {
   while (out.length < n) { if (d.getDay() !== 0 || out.length === 0) out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() - 864e5); }
   return out;
 }
-let SQL89 = true;   // SQL 89 (TI, 22/12/2026): o orçamento que virou venda (venda_os, venda_em)
+let SQL89 = true, SQL90 = true;   // SQL 90: venda_de = a mesma venda de outro orçamento do cliente (mesma medida)   // SQL 89 (TI, 22/12/2026): o orçamento que virou venda (venda_os, venda_em)
 async function carregarO3(semCod) {
   const ini = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 10 * 864e5).toISOString().slice(0, 10);
   const [o, co] = await Promise.all([
-    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "")).gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
+    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "") + (SQL89 && SQL90 ? ",venda_de" : "")).gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
     sb.from("carteira_truck_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 4999)]);
+  if (o.error && SQL90 && /venda_de/.test(o.error.message || "")) { SQL90 = false; return carregarO3(semCod); }   // sem o SQL 90
   if (o.error && SQL89 && /venda_/.test(o.error.message || "")) { SQL89 = false; return carregarO3(semCod); }   // sem o SQL 89: como antes
   if (o.error) return !semCod && /vendedor_cod/.test(o.error.message || "") ? carregarO3(true) : null;   // sem o SQL 75: pelo nome
   O3_CMP = co.error ? [] : (co.data || []);
@@ -817,7 +818,8 @@ function desenharO3() {
     const linhas = l.map(o => { const c = IDX[o.cod_cliente], u = unid(c), vv = VEND[c.vendedor_cod] || {};
       // SQL 89: "Venda ganha" só no orçamento que virou a venda no Movere, com a hora (TI, 22/12/2026); sem ele, a regra de antes
       const ok = SQL89 ? !!o.venda_os : comprou(o.cod_cliente, o.dia);
-      const conf = SQL89 && o.venda_os ? '<div class="sub vconf">Venda confirmada: Sistema Movere' + vendaHora(o.venda_em) + '</div>' : "";
+      const conf = SQL89 && o.venda_os ? '<div class="sub vconf">' + (o.venda_de ? "Mesma venda do orçamento nº " + esc(o.venda_de) + " (mesma medida) · " : "")
+        + 'Venda confirmada: Sistema Movere' + vendaHora(o.venda_em) + '</div>' : "";
       return `<tr><td>${c.cod_cliente}</td>
         <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
