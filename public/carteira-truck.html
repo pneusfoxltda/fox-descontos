@@ -786,7 +786,8 @@ function linha(c) {
     + (desafio ? '<span class="tag des">Desafio do dia</span>' : "")
     + (vendaGanha(c) ? '<span class="tag ok">✅ Venda ganha</span>' : "")
     + (cont != null && cont >= 4 ? '<span class="tag ina" title="4 meses ou mais sem comprar">💤 Inativo</span>' : "");   // TI, 18/12/2026: só a etiqueta Inativo
-  const lim = grupo ? `<div class="gmem" title="Empresas do grupo">${esc(mem.map(m => (m.nome || m.fantasia || "") + " (" + m.cod_cliente + ")").join(" · "))}</div>`
+  // TI, 22/12/2026: na linha do grupo só o nome do grupo (as empresas aparecem ao clicar no nome, no histórico)
+  const lim = grupo ? ""
     : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
   const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
