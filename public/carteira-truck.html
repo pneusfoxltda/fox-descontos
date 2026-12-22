@@ -1144,7 +1144,9 @@ async function verOrc(numero) {
 }
 async function imagemOrc(o, c) {
   const logo = await carregarLogo(), its = o.itens || [];
-  const W = 1100, linhaH = 34, H = 470 + Math.max(1, its.length) * linhaH;
+  const somaItens = its.reduce((t, i) => t + (Number(i.t) || Number(i.p || 0) * Number(i.q || 0)), 0);
+  const temOutros = its.length && Math.abs(Number(o.valor || 0) - somaItens) >= 0.01;
+  const W = 1100, linhaH = 34, H = 470 + Math.max(1, its.length) * linhaH + (temOutros ? 26 : 0);
   const cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2;
   const g = cv.getContext("2d"); g.scale(2, 2);
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
@@ -1170,7 +1172,9 @@ async function imagemOrc(o, c) {
   its.forEach((i, k) => {
     y += linhaH;
     if (k % 2) { g.fillStyle = "#fafafa"; g.fillRect(30, y - 22, W - 60, linhaH); }
-    const u = Number(i.u || i.p || 0), p = Number(i.p || 0), q = Number(i.q || 0), d = u > p ? (u - p) * q : 0;
+    const u = Number(i.u || i.p || 0), p = Number(i.p || 0), q = Number(i.q || 0), t = Number(i.t || 0);
+    // desconto = tabela × qtd − total do item (TI, 22/12/2026: o Movere às vezes grava o unitário cheio e o desconto só no total)
+    const d = Math.max(0, Math.round(((t ? u * q - t : (u - p) * q)) * 100) / 100);
     bruto += u * q; desc += d;
     txt(i.c, 38, y, {s: 13}); txt(i.d, 118, y, {s: 13, max: 470}); txt(i.b || "", 608, y, {s: 13, max: 120});
     txt(qtd(q), 735, y, {s: 13, a: "right"}); txt(brl(u), 850, y, {s: 13, a: "right"}); txt(d ? brl(d) : "", 960, y, {s: 13, a: "right", c: "#b91c1c"});
@@ -1180,6 +1184,9 @@ async function imagemOrc(o, c) {
   y += 26; g.fillStyle = "#ddd"; g.fillRect(30, y, W - 60, 1);
   y += 34; txt("Valor total de mercadorias", W - 230, y, {s: 14, a: "right", c: "#555"}); txt(brl(bruto), W - 30, y, {s: 14, a: "right"});
   y += 26; txt("Descontos", W - 230, y, {s: 14, a: "right", c: "#555"}); txt(desc ? "− " + brl(desc) : brl(0), W - 30, y, {s: 14, a: "right", c: "#b91c1c"});
+  // diferença entre o total do Movere e (mercadorias − descontos): frete ou outra despesa do orçamento
+  const outros = Math.round((Number(o.valor || 0) - (bruto - desc)) * 100) / 100;
+  if (Math.abs(outros) >= 0.01) { y += 26; txt("Outros valores do orçamento", W - 230, y, {s: 14, a: "right", c: "#555"}); txt(brl(outros), W - 30, y, {s: 14, a: "right"}); }
   y += 40; g.fillStyle = "#CC1F1F"; g.fillRect(W - 560, y - 28, 530, 42);
   txt("VALOR TOTAL DO ORÇAMENTO", W - 545, y, {b: 1, s: 15, c: "#fff"}); txt(brl(o.valor), W - 42, y, {b: 1, s: 18, a: "right", c: "#fff"});
   return cv.toDataURL("image/png");
