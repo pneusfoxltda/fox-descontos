@@ -357,16 +357,65 @@ def cadastro_reserva() -> set:
 
 
 def _cadastro_api(cli, tok) -> dict:
-    """{código do item: código da família} de todo o cadastro que a API devolve."""
+    """{código do item: código da família} de todo o cadastro que a API devolve (~500 páginas: 8 ao mesmo tempo, ~4 min).
+    Também guarda em .cache os itens das famílias de CAMINHÃO (Resultado Atacado: Passeio × Truck, TI 22/12/2026)."""
     import movere_api as ma
-    cods = {}
-    for p in range(1, 3000):
-        l = ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": p, "somenteModificados": "false"}))
-        antes = len(cods)
-        cods.update({str(x.get("codigoItem")): str(x.get("codigoFamiliaDeItens") or "") for x in l})
-        if not l or len(cods) == antes:
-            break
+    from concurrent.futures import ThreadPoolExecutor
+    cods, p = {}, 1
+
+    def pagina(n):
+        return ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": n, "somenteModificados": "false"}))
+    with ThreadPoolExecutor(8) as ex:
+        while p < 3000:
+            lotes = list(ex.map(pagina, range(p, p + 8)))
+            antes = len(cods)
+            for l in lotes:
+                cods.update({str(x.get("codigoItem")): str(x.get("codigoFamiliaDeItens") or "") for x in l})
+            if any(not l for l in lotes) or len(cods) == antes:
+                break
+            p += 8
+    guardar_truck(cods)
     return cods
+
+
+# Famílias de pneu de CAMINHÃO/agrícola (TI, 22/12/2026: a planilha "Objetivo Venda Atacado" separa Passeio × Truck; conferido 01–20/12:
+# o Truck de cada vendedora = as vendas das famílias 17 + 31, no centavo). A 35 (agrícola) entra junto.
+FAMILIAS_TRUCK = {"17", "31", "35"}
+CACHE_TRUCK = os.path.join(".cache", "cadastro_truck.json")
+
+
+def guardar_truck(cods: dict):
+    import json
+    truck = sorted(c for c, f in cods.items() if f in FAMILIAS_TRUCK)
+    if not truck:
+        return
+    try:
+        os.makedirs(".cache", exist_ok=True)
+        with open(CACHE_TRUCK, "w") as f:
+            json.dump({"dia": datetime.now(TZ).date().isoformat(), "itens": truck}, f)
+    except Exception:
+        pass
+
+
+def cadastro_truck(cli=None, tok=None):
+    """Códigos dos itens de caminhão (famílias 17/31/35). Usa o guardado em .cache (o cadastro muda pouco; o Varejo relê 1x por dia);
+    sem nada guardado e com a API, lê o cadastro agora (~4 min). None = não deu para saber (a tela não separa Passeio × Truck)."""
+    import json
+    try:
+        with open(CACHE_TRUCK) as f:
+            c = json.load(f)
+        if c.get("itens"):
+            return set(c["itens"])
+    except Exception:
+        pass
+    if cli is None:
+        return None
+    try:
+        cods = _cadastro_api(cli, tok)
+    except Exception as e:
+        print(f"⚠️ Não li o cadastro de itens na API ({type(e).__name__}): sem Passeio × Truck nesta rodada")
+        return None
+    return {c for c, f in cods.items() if f in FAMILIAS_TRUCK} or None
 
 
 # As 5 famílias de pneu de carro do Varejo (= os "Itens Participantes" da R1210): conferido em 14/12/2026 no /api/Itens, as 3.123 da

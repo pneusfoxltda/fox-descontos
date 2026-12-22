@@ -1199,6 +1199,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Topo do Atacado igual ao Varejo** (mesmo dia): 4 cartões + "Pneus no mês" na mesma linha (`#kpis` com 6 colunas ≥ 1000 px); o
   "% desejado do dia" foi para dentro do cartão "% da meta".
   **Pneus hoje** também no Atacado (coluna "Pneus hoje", cartão "Pneus no mês · Hoje: N", e no mouse dos dias), como no Varejo.
+- **Passeio × Truck + metas de dez/2026** (TI, 22/12/2026, planilha "Objetivo Venda Atacado"; SQL **`84_atacado_truck_metas_dez.sql`**: coluna
+  `truck` em `atacado_vendedores`/`atacado_lojas` + metas de dez: Alyssandra 570 mil, Camila Ramos 920 mil, Niorrana 1,04 mi, Nayza 1 mi, Camila
+  Silva 1 mi, Rafaela 470 mil = R$ 5.000.000; Kleber sem meta): **Truck = itens das famílias de caminhão 17/31/35** do cadastro (`FAMILIAS_TRUCK`,
+  `cadastro_truck`/`guardar_truck` no resultados_varejo.py, guardado em `.cache/cadastro_truck.json`; o `_cadastro_api` agora lê 8 páginas ao mesmo
+  tempo, ~4 min), proporcional na nota (`montar_api`, `TRUCK`); Passeio = venda − truck. Conferido 01–20/12: o Truck de cada vendedora = famílias
+  17 + 31, igual à planilha no centavo. Tela: colunas **Passeio · 🚚 Truck** antes do Faturamento do mês (só quando o robô separou). **Metas do
+  Atacado = Meta · Super Meta (+15%) · Mega Meta (Super + 15%)** (`META_MULT = [1, 1.15, 1.3225]`; Televendas e Varejo continuam +10%/+20%).
+  Bonificação da planilha NÃO aparece (TI). Dias úteis: o TI marca no ✏️ Editar metas.
 - **📦 Gerente do atacado** (TI, 03/12/2026: acesso do Kleber; SQL **`46_gerente_atacado.sql`**): função no /admin ("Gerente do atacado", sem loja) =
   `'gerente_atacado'` em `perfis.funcoes`; `edita_metas_atacado()` (= `ve_todas_ligacoes()` ou gerente do atacado) nas regras de `atacado_metas`;
   o /atacado mostra "✏️ Editar metas". NÃO muda as metas do Varejo nem vê as Ligações das lojas.

@@ -303,9 +303,9 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
     </div>
 
     <div class="metas-row" id="metas-row">
-      <div class="meta-btn active" onclick="setMeta(0)" id="meta-btn-0"><div class="meta-label">Meta Prime</div><div class="meta-valor" id="meta-btn-val-0"></div></div>
-      <div class="meta-btn" onclick="setMeta(1)" id="meta-btn-1"><div class="meta-label">Meta Master (+10%)</div><div class="meta-valor" id="meta-btn-val-1"></div></div>
-      <div class="meta-btn" onclick="setMeta(2)" id="meta-btn-2"><div class="meta-label">Meta Suprema (+10%)</div><div class="meta-valor" id="meta-btn-val-2"></div></div>
+      <div class="meta-btn active" onclick="setMeta(0)" id="meta-btn-0"><div class="meta-label">Meta</div><div class="meta-valor" id="meta-btn-val-0"></div></div>
+      <div class="meta-btn" onclick="setMeta(1)" id="meta-btn-1"><div class="meta-label">Super Meta (+15%)</div><div class="meta-valor" id="meta-btn-val-1"></div></div>
+      <div class="meta-btn" onclick="setMeta(2)" id="meta-btn-2"><div class="meta-label">Mega Meta (+15%)</div><div class="meta-valor" id="meta-btn-val-2"></div></div>
       <button class="btn-editar-meta" onclick="abrirMetas()" id="btn-metas" style="display:none">✏️ Editar metas</button>
     </div>
 
@@ -324,7 +324,7 @@ tr.outro td{background:var(--fx-bg,#f8fafc);font-size:12px;color:var(--fx-tx3,#6
 <div class="modal-bg" id="modal-metas">
   <div class="modal">
     <h3>✏️ Metas do Atacado · <span id="mm-mes"></span></h3>
-    <div style="font-size:11px;color:var(--fx-tx4,#9aabb8);margin-bottom:10px">Meta Prime de cada vendedor (Master = Prime + 10%; Suprema = Master + 10%). Vendedor sem meta aparece em "Outros vendedores". Deixe em branco para tirar.</div>
+    <div style="font-size:11px;color:var(--fx-tx4,#9aabb8);margin-bottom:10px">Meta de cada vendedor (Super Meta = Meta + 15%; Mega Meta = Super + 15%). Vendedor sem meta aparece em "Outros vendedores". Deixe em branco para tirar.</div>
     <div class="modal-grid" id="mm-vend"></div>
     <div class="modal-section-title">Feriados / dias não úteis <span id="mm-du" style="font-size:11px;font-weight:400;color:var(--fx-tx4,#9aabb8);"></span></div>
     <div style="font-size:11px;color:var(--fx-tx4,#9aabb8);margin-bottom:8px;">Clique em um dia útil (seg–sáb) para marcar como feriado</div>
@@ -349,7 +349,8 @@ const pct = v => Math.round(Number(v || 0)) + "%";
 const dataBR = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7);
 const hojePVH = () => new Date().toLocaleDateString("en-CA", {timeZone: "America/Porto_Velho"});
 const horaPVH = iso => new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}).replace(" ", " ");
-const META_MULT = [1, 1.1, 1.21];   // Prime, Master (+10%), Suprema (Master + 10%): planilha do TI, 26/11/2026
+const CAMINHAO = "🚚";
+const META_MULT = [1, 1.15, 1.3225];   // Meta, Super Meta (+15%), Mega Meta (Super + 15%): planilha "Objetivo Venda Atacado" do TI, 22/12/2026 (antes Prime/Master/Suprema +10%)
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const PNEU = '<svg class="pneu-ic" viewBox="0 0 24 24" aria-label="pneu"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg>';
 const nomeLoja = l => ({"FOX-GM": "Fox GM (Guajará-Mirim)", "C.AUTO PVH": "C. Automotivo PVH", "C.AUTO VLH": "C. Automotivo Vilhena", "JI-PARANA": "Ji-Paraná",
@@ -551,7 +552,7 @@ function render() {
   const mult = META_MULT[metaIdx];
   // Horário novo (TI, 30/11/2026): de manhã o robô grava o mês até ONTEM e de hora em hora só o dia de hoje; aqui soma os dois
   const somaH = (m, h) => { if (!m || !h || !(m.dia < hoje)) return m; const r = {...m};
-    ["venda", "clientes", "itens", "pneus", "pneus_vendas"].forEach(k => { if (r[k] != null || h[k] != null) r[k] = Number(r[k] || 0) + Number(h[k] || 0); }); return r; };
+    ["venda", "truck", "clientes", "itens", "pneus", "pneus_vendas"].forEach(k => { if (r[k] != null || h[k] != null) r[k] = Number(r[k] || 0) + Number(h[k] || 0); }); return r; };
   const hojeV = Object.fromEntries(vend.filter(x => x.periodo === "dia" && x.dia === hoje).map(x => [x.cod, x]));
   const vMesBase = vend.filter(x => x.periodo === "mes");
   const vMes = vMesBase.map(x => somaH(x, hojeV[x.cod])).concat(Object.values(hojeV).filter(h => !vMesBase.some(x => x.cod === h.cod) && vMesBase.length && vMesBase[0].dia < hoje).map(h => ({...h, periodo: "mes"})));
@@ -599,6 +600,10 @@ function render() {
   // Pneus de hoje (TI, 30/11/2026: "vendas por pneus também, conforme o Varejo")
   const celPneusHoje = x => `<td style="font-size:14px;font-weight:700">${x && x.pneus != null && Number(x.pneus) ? num(x.pneus) : ""}</td>`;
   const celPneus = x => x.pneus == null ? `<td></td>` : `<td style="font-size:14px;font-weight:700">${num(x.pneus)}<span class="pneus-sub">em ${num(x.pneus_vendas)} vendas</span></td>`;
+  // Passeio × Truck (TI, 22/12/2026, planilha "Objetivo Venda Atacado"): Truck = pneus de caminhão; Passeio = o resto da venda
+  const comTruck = vMes.some(x => x.truck != null) || (tMes && tMes.truck != null);
+  const celPT = (x, tot) => !comTruck ? "" : (!x || x.truck == null) ? `<td></td><td></td>` :
+    `<td style="font-size:14px;font-weight:${tot ? 800 : 600}">${brl(Number(x.venda) - Number(x.truck))}</td><td style="font-size:14px;font-weight:${tot ? 800 : 600}">${Number(x.truck) ? brl(x.truck) : ""}</td>`;
   const linhas = comMeta.map(op => {
     const on = !semDados && Math.round(op.pctOp) >= pctDesejado;
     const badge = semDados ? "" : on ? "verde" : (Math.round(op.pctOp) >= Math.round(pctDesejado * 0.7) ? "amarelo" : "vermelho");
@@ -607,6 +612,7 @@ function render() {
       <td class="meta-col" style="font-size:15px;font-weight:700">${brl(op.metaOp)}</td>
       ${datas5.map(d => celDia((porDia[op.cod] || {})[d], d)).join("")}
       ${celPneusHoje((porDia[op.cod] || {})[hoje])}
+      ${celPT(op)}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(op.venda)}</td>
       ${celPneus(op)}
       <td style="font-size:13px;font-weight:600;color:var(--fx-tx,#1a2332)">${mesCompleto ? "" : brl(op.precisa)}</td>
@@ -618,6 +624,7 @@ function render() {
       <td class="meta-col" style="font-size:12px;font-weight:700;color:var(--fx-tx3,#6b7280)">SEM META</td>
       ${datas5.map(d => celDia((porDia[x.cod] || {})[d], d)).join("")}
       ${celPneusHoje((porDia[x.cod] || {})[hoje])}
+      ${celPT(x)}
       <td style="font-size:15px;font-weight:700;color:var(--fx-tx,#1a2332)">${brl(x.venda)}</td>
       ${celPneus(x)}<td></td><td></td></tr>`).join("");
   const somaOutros = outros.reduce((s, x) => s + Number(x.venda), 0);
@@ -638,6 +645,7 @@ function render() {
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Meta</th>
       <th colspan="${datas5.length}" class="th-dias">${tituloDias(datas5, semA)}</th>
       <th rowspan="2" style="border-left:1px solid rgba(255,255,255,0.15);border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>hoje</th>
+      ${comTruck ? `<th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Passeio</th><th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${CAMINHAO} Truck</th>` : ""}
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Faturamento<br>do mês</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">${PNEU} Pneus<br>no mês</th>
       <th rowspan="2" style="border-right:1px solid rgba(255,255,255,0.15)">Precisa por dia<br>(${duRestantes} restantes)</th>
@@ -648,7 +656,7 @@ function render() {
         <td style="font-size:16px;font-weight:800;color:var(--fx-tx,#1a2332)">TOTAL SETOR</td>
         <td class="meta-col">${brl(metaSetor)}</td>
         ${datas5.map(d => celDia(totDia[d], d)).join("")}
-        ${celPneusHoje(totDia[hoje])}<td>${brl(totalMes)}</td>${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
+        ${celPneusHoje(totDia[hoje])}${celPT(tMes, true)}<td>${brl(totalMes)}</td>${celPneus(tMes)}<td>${mesCompleto ? "" : brl(precisaPorDia)}</td>
         <td><span class="pct-badge ${onT ? "verde" : "vermelho"}">${pct(pctMeta)}</span></td></tr>
     </tbody></table>
     <div class="legenda"><div class="leg-item"><span class="leg-dot" style="background:#16a34a"></span> No ritmo (% atingido ≥ % desejado do dia)</div>
@@ -666,7 +674,7 @@ function render() {
     · Faturamento = venda líquida (vendas menos devoluções); notas canceladas não contam. Passe o mouse no valor do dia para ver clientes, itens e pneus.<br>
     · ${PNEU} Pneus = pneus vendidos hoje e no mês (carro, caminhonete, caminhão e agrícola; câmara não conta) e em quantas vendas.<br>
     · Verde: no ritmo (% atingido ≥ % desejado do dia). Vermelho: abaixo. Hoje o desejado é ${pct(pctDesejado)} (${duFechados} de ${duTotal} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).<br>
-    · Metas: Prime; Master = Prime + 10%; Suprema = Master + 10%. O TOTAL SETOR é a soma da equipe do Atacado, já com as devoluções dela.<br>
+    · Metas: Meta; Super Meta = Meta + 15%; Mega Meta = Super Meta + 15%. Passeio × Truck: Truck = pneus de caminhão (famílias 17, 31 e 35 do cadastro do Movere); Passeio = o resto. O TOTAL SETOR é a soma da equipe do Atacado, já com as devoluções dela.<br>
     · Quem é da equipe e ainda não tem meta aparece no fim da tabela com "SEM META" (dê a meta em "Editar metas").<br>`;
 }
 
