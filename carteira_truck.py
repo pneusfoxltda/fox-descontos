@@ -778,8 +778,8 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
         alvo = c.get("grupo_cod") or c["cod_cliente"]
         hora = ""
         if quando:
-            d, h = quando[8:10] + "/" + quando[5:7], quando[11:16]
-            hora = f", {d}" + (f" às {h}" if h != "00:00" else "")
+            d, h = quando[8:10] + "/" + quando[5:7] + "/" + quando[0:4], quando[11:16]
+            hora = f" {d}" + (f" às {h}" if h != "00:00" else "")
         hist.append({"cod_cliente": alvo, "por_nome": "🤖 Sistema (Movere)", "tipo": "status", "status": "comprou",
                      "texto": f"✅ Comprou: o orçamento nº {cot} virou venda" + (f" (O.S. {os_})" if os_ else "") + f" · Venda confirmada: Sistema Movere{hora}"})
         comprou.add(alvo)
