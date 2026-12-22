@@ -957,9 +957,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   rewrite no `middleware.js`) com **blocos**; bloco novo no futuro: acrescentar em `BLOCOS`. Hoje o Jonathan usa o BI.
 - **Dentro do Varejo** (TI, 22/12/2026: "é sobre o varejo", igual às Estatísticas do Televendas): a aba "📊 Análise de mercado" SAIU da barra
   (`resultados-abas.js`; /mercado marca a aba Varejo). No Resultado Varejo, embaixo da pílula de atualização, o botão **"📊 Análise mercado Varejo"**
-  (só `podeMetas`: Jonathan e admin) abre/fecha o painel `#painel-mercado` logo depois do ranking (`abrirMercado` no resultados.html): a página
-  `/mercado?embutido=1#conv` num iframe que cresce com o conteúdo. No modo `embutido` o mercado.html esconde topo, abas, início e "voltar", não
-  carrega a Fernanda nem o 🎨 e usa as cores escuras do Varejo (`html.embutido` com as `--fx-*`; a escolha da paleta continua valendo).
+  (só `podeMetas`: Jonathan e admin) abre **`/mercado#conv` numa ABA NOVA** (`abrirMercado`; TI, 22/12/2026: "abrir uma nova página" em vez de ir
+  para baixo). O modo `?embutido=1` do mercado.html (sem topo/abas, cores do Varejo) ficou pronto, mas não é usado.
+- **Estatísticas e Validação do Televendas em página própria** (TI, 22/12/2026, nova aba): os botões "📈 Estatísticas ↗" e "✅ Validação ↗" abrem
+  `televendas.html?painel=estatisticas` / `?painel=validacao` numa aba nova; nessa página o painel abre sozinho (quando o admin é conferido) e o resto
+  do Televendas fica escondido (`html.so-painel`, script no começo do `.container`). O link pode ser guardado nos favoritos.
 - **1º bloco: 🔄 Conversão por Cotação criada / O.S. / Venda / Medidas** (`#conv`): substitui o BI "Itens Cotações Pneus Kaio" (que conta os PRODUTOS
   e dá aproveitamento acima de 100%). Regra do TI: **cada cotação conta 1** (é um cliente); na tabela por medida conta 1 vez em cada medida que tem.
   **Cotação que virou O.S. (aberta ou com nota) = venda**; pendentes continuam contando. Conversão = viraram ÷ criadas. Filtros: **data** (abre em

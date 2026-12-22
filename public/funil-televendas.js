@@ -632,7 +632,7 @@
     box.querySelector("#ft-op").onchange = e => { operadora = e.target.value; desenhar(); };
     // Botão "📈 Estatísticas" no topo, ao lado do filtro de data (pedido do TI, 27/11/2026): abre e fecha o painel
     const bot = document.createElement("button");
-    bot.className = "ft-botao"; bot.id = "ft-abrir"; bot.type = "button"; bot.textContent = "📈 Estatísticas";
+    bot.className = "ft-botao"; bot.id = "ft-abrir"; bot.type = "button"; bot.textContent = "📈 Estatísticas ↗";
     bot.title = "Funil do televendas: entrou → cotou → agendou → comprou, tempos, ranking, previsão";
     // Fica EMBAIXO do filtro de data (que continua no mesmo lugar) e só aparece para o admin (TI, 27/11/2026)
     const lugar = document.querySelector(".filtro-data-wrap");
@@ -649,7 +649,20 @@
     const t = setInterval(() => { if (conferirAdmin() || ++tentativas > 20) clearInterval(t); }, 1000);
     conferirAdmin();
     let carregado = false;
+    // Página própria (TI, 22/12/2026): o botão abre as Estatísticas numa ABA NOVA (televendas.html?painel=estatisticas), com link próprio.
+    // Nessa página o painel abre sozinho e o resto do Televendas fica escondido (classe so-painel, ver painel-tv.js).
+    const PAINEL = new URLSearchParams(location.search).get("painel");
+    const abrirAqui = () => {
+      if (!conferirAdmin()) return false;
+      const vai = () => { box.hidden = false; bot.classList.add("on"); if (!carregado) { carregado = true; carregar(); } };
+      if (!isAutenticado()) exigirAcesso(vai); else vai();
+      return true;
+    };
+    if (PAINEL === "estatisticas") {
+      let n = 0; const esp = setInterval(() => { if (abrirAqui() || ++n > 20) clearInterval(esp); }, 1000);
+    }
     bot.onclick = () => {
+      if (PAINEL !== "estatisticas") { if (conferirAdmin()) window.open(location.pathname + "?painel=estatisticas", "_blank"); return; }
       const abrir = box.hidden;
       if (!conferirAdmin()) return;
       if (abrir && !isAutenticado()) { exigirAcesso(() => { box.hidden = false; bot.classList.add("on"); bot.textContent = "✕ Fechar estatísticas"; carregado = true; carregar(); box.scrollIntoView({behavior: "smooth"}); }); return; }
