@@ -724,8 +724,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Símbolos 3D no início** (TI, 22/12/2026: imagens dele, "só os símbolos sem fundo, parecendo algo surreal"): `public/img/res-televendas|varejo|
   atacado|truck.webp` (fundo tirado, ~25 KB cada) nos cartões do início do /resultados, flutuando devagar (`ic-flutua`, cada um num tempo), com brilho na cor
   de destaque e sombra que respira; no mouse sobe e cresce; o Truck (em breve) fica apagado; parado para quem pede menos movimento. O `middleware.js`
-  libera `/img/` no endereço fox-resultados.
-- **Ilustração da equipe no Televendas** (TI, 22/12/2026): `public/img/televendas-equipe.webp` (fundo e o texto "TELEVENDAS FOX PNEUS" tirados), pequena (84 px de altura, 56 no celular) à esquerda do título "Televendas Fox Pneus" (`.tv-cab`/`.tv-equipe` no televendas.html).
+  libera `/img/` no endereço fox-resultados. Os cartões do início mostram só o símbolo e o nome (TI, 22/12/2026: sem o texto explicativo).
+- **Meninas do Televendas no cartão do início** (TI, 22/12/2026): a ilustração da equipe (fundo e o texto "TELEVENDAS FOX PNEUS" tirados) virou o `res-televendas.webp` do cartão "Resultado Televendas" (no lugar do fone); saiu do lado do título da página do Televendas (o TI quis só no cartão).
 - **Varejo** (decisão do TI: base = **rotina 553**, com o dia de hoje): Vendido hoje, no mês, meta, falta (e por dia,
   contando seg–sáb), ticket médio; **ranking das lojas** (hoje, clientes, mês, meta, %, falta, clientes, ticket, itens);
   clicar na loja mostra os **vendedores** (a soma bate com a loja: ✅). **Metas**: admin e **gerente de todas as lojas** (Jonathan;
