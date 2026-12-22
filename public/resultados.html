@@ -145,6 +145,21 @@ th.on,td.on,th.pn.on,td.pn.on,tr.vend td.on,.soma td.on{background:rgba(239,68,6
 .cb-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
 .btn-merc{display:inline-block;text-decoration:none;margin-top:8px;border:1px solid var(--fx-ac,#dc2626);background:var(--fx-ac,#dc2626);color:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 .btn-merc.on{background:transparent;color:var(--fx-ac,#dc2626)}
+/* Símbolos 3D dos cartões do início (TI, 22/12/2026: "só os símbolos, sem fundo, parecendo algo surreal"): flutuam devagar, com brilho e
+   sombra que respira; cada um num tempo diferente. Quem pede menos movimento no sistema vê parado. */
+.card .ic:has(.ic3d){height:150px;display:flex;align-items:center;justify-content:center;position:relative;margin:-4px 0 6px}
+.card .ic:has(.ic3d)::after{content:"";position:absolute;bottom:2px;left:50%;width:46%;height:12px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);animation:ic-sombra 6s ease-in-out infinite;filter:blur(2px)}
+.ic3d{max-height:138px;max-width:82%;object-fit:contain;position:relative;z-index:1;
+  filter:drop-shadow(0 0 18px var(--fx-ac,rgba(204,31,31,.35))) drop-shadow(0 10px 14px rgba(0,0,0,.35));
+  animation:ic-flutua 6s ease-in-out infinite;transition:transform .35s ease,filter .35s ease}
+.card:nth-child(2) .ic3d,.card:nth-child(2) .ic::after{animation-delay:-1.5s}.card:nth-child(3) .ic3d,.card:nth-child(3) .ic::after{animation-delay:-3s}
+.card:nth-child(4) .ic3d,.card:nth-child(4) .ic::after{animation-delay:-4.5s}
+.card:hover .ic3d{transform:translateY(-8px) scale(1.08) rotate(-2deg);filter:drop-shadow(0 0 28px var(--fx-ac,rgba(204,31,31,.6))) drop-shadow(0 16px 18px rgba(0,0,0,.4))}
+.card.breve .ic3d{filter:grayscale(.55) drop-shadow(0 10px 14px rgba(0,0,0,.3));opacity:.8}
+@keyframes ic-flutua{0%,100%{translate:0 0;rotate:-1.5deg}50%{translate:0 -10px;rotate:1.5deg}}
+@keyframes ic-sombra{0%,100%{opacity:.9;width:46%}50%{opacity:.45;width:34%}}
+@media (prefers-reduced-motion:reduce){.ic3d,.card .ic::after{animation:none}}
 </style>
 <script src="/tema-comum.js"></script>
 <script src="/pneus-card.js"></script>
@@ -257,10 +272,10 @@ function inicio() {
   const nome = (perfil.apelido || (perfil.nome || "").split(" ")[0] || "").trim();
   $("tela").innerHTML = `<p style="font-size:14px;color:var(--fx-tx2,#ccc);margin-bottom:14px">${nome ? "Olá, " + esc(nome) + "! " : ""}Escolha o resultado:</p>
   <div class="cards">
-    <a class="card" href="/televendas.html?resultados=1"><div class="ic">💰</div><h2>Resultado Televendas</h2><p>Vendas, metas e ranking das operadoras do televendas.</p></a>
-    <a class="card" href="#varejo"><div class="ic">🏪</div><h2>Resultado Varejo · Geral</h2><p>Ranking das lojas no dia e no mês, meta, e os vendedores de cada loja. Atualiza de hora em hora.</p></a>
-    <a class="card" href="/atacado"><div class="ic">📦</div><h2>Resultado Atacado</h2><p>Vendas do Atacado por vendedor, com as 3 metas, os últimos 5 dias úteis, pneus e as lojas. No modelo do Televendas.</p></a>
-    <div class="card breve"><div class="ic">🚚</div><h2>Resultado Truck</h2><p>Será feito no futuro.</p><span class="selo">em breve</span></div>
+    <a class="card" href="/televendas.html?resultados=1"><div class="ic"><img class="ic3d" src="/img/res-televendas.webp" alt=""></div><h2>Resultado Televendas</h2><p>Vendas, metas e ranking das operadoras do televendas.</p></a>
+    <a class="card" href="#varejo"><div class="ic"><img class="ic3d" src="/img/res-varejo.webp" alt=""></div><h2>Resultado Varejo · Geral</h2><p>Ranking das lojas no dia e no mês, meta, e os vendedores de cada loja. Atualiza de hora em hora.</p></a>
+    <a class="card" href="/atacado"><div class="ic"><img class="ic3d" src="/img/res-atacado.webp" alt=""></div><h2>Resultado Atacado</h2><p>Vendas do Atacado por vendedor, com as 3 metas, os últimos 5 dias úteis, pneus e as lojas. No modelo do Televendas.</p></a>
+    <div class="card breve"><div class="ic"><img class="ic3d" src="/img/res-truck.webp" alt=""></div><h2>Resultado Truck</h2><p>Será feito no futuro.</p><span class="selo">em breve</span></div>
     ${podeRede ? `<a class="card" href="${linkRede()}"><div class="ic">🌐</div><h2>Resultado Geral Rede Fox Pneus</h2><p>Faturamento de cada estabelecimento com as vendas de Guajará-Mirim, objetivo, % e venda diária necessária.</p></a>` : ""}
   </div>`;
 }
