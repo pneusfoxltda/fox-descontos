@@ -152,8 +152,10 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro #tb>tr>td{border-top:2px solid #d4d7dd}
 .fx-claro #tb>tr:hover>td{background:#eef2f7}
 /* TI, 18/12/2026: sem listras; pendente de contato = amarelo forte (em cima), mudou o status = branco (embaixo) */
-#tb>tr.pend>td{background:#a1620740}.fx-claro #tb>tr.pend>td{background:#fff8da}.fx-claro #tb>tr.pend>td.mes.m0{background:#fff8da}#tb>tr.pend>td.mes.m0{background:#a1620740}
-#tb>tr.pend:hover>td{background:#a1620760}.fx-claro #tb>tr.pend:hover>td{background:#fff1bd}
+/* Pendente de contato (TI, 22/12/2026): a cor que era do mouse em cima virou a cor fixa; com o mouse em cima fica um pouco mais forte,
+   e a linha inteira muda junto (inclusive o mês atual e os botões) */
+#tb>tr.pend:not(.agHoje)>td,#tb>tr.pend:not(.agHoje)>td.mes.m0{background:#a1620760}.fx-claro #tb>tr.pend:not(.agHoje)>td,.fx-claro #tb>tr.pend:not(.agHoje)>td.mes.m0{background:#fff1bd}
+#tb>tr.pend:not(.agHoje):hover>td,#tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#a1620785}.fx-claro #tb>tr.pend:not(.agHoje):hover>td,.fx-claro #tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#ffe79a}
 .fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
 .fx-claro #tb>tr.semMov>td.mes.m0{background:#f3fbe9}
 .fx-claro #tb>tr>td.mes.m0{background:#f0fdf4}
