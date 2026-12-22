@@ -739,10 +739,8 @@ function desenhar() {
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     const nPend = des.filter(pend).length + resto.filter(pend).length;
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
-    const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
-    $("tb").innerHTML = (ags.length ? sec("Agendados", ags.length) + ags.map(linha).join("") : "")
-      + (des.length ? sec("Desafio do dia", des.length) + des.map(linha).join("") : "")
-      + (resto.length ? sec(DIA === "todos" ? "Clientes da carteira" : "Distribuição do dia", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
+    // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
+    $("tb").innerHTML = ags.map(linha).join("") + des.map(linha).join("") + resto.slice(0, 400).map(linha).join("")
       || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
     if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
   }
