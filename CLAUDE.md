@@ -1153,7 +1153,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   listras (a listra das linhas pares cobria o amarelo e parecia intercalar); mudou o status = branco, embaixo. O nome do cliente em todo o
   controle é só o **Nome** do cadastro do Movere (razão social, `nome`), sem o Nome Fantasia/Apelido (a busca ainda acha pelos dois). A
   anotação não aparece mais na linha: só no histórico, clicando no nome do cliente.
-  **Cor da linha pendente** (TI, 22/12/2026): a cor de antes do mouse em cima (#fff1bd no claro) virou a cor FIXA do Pendente de contato; com o mouse em cima fica um pouco mais forte (#ffe79a) e a linha INTEIRA muda junto (o mês atual e os botões também; antes o mês atual ficava no amarelo clarinho). Agendado (vermelho) não muda. **Não mexer em cor nenhuma sem o TI pedir.**
+  **Cor da linha pendente** (TI, 22/12/2026): a cor de antes do mouse em cima (#fff1bd no claro) virou a cor FIXA do Pendente de contato; com o mouse em cima fica um pouco mais forte (#ffe79a) e a linha INTEIRA muda junto (o mês atual e os botões também; antes o mês atual ficava no amarelo clarinho). Agendado (vermelho) não muda. **Não mexer em cor nenhuma sem o TI pedir.** **Mês atual sem cor própria** (TI, 22/12/2026): a coluna do mês atual (cabeçalho e linhas) perdeu o verde clarinho e segue a cor da linha, inclusive com o mouse em cima (antes ficava mais fraca no agendado).
   **Busca com amarelo** (TI, 18/12/2026): na 🔎 busca, o cliente em Pendente de contato que já entrou na distribuição (os 5%: hoje ou
   antes, `dist_dia` preenchido) também fica amarelo; quem nunca foi distribuído fica branco.
   **Orçamentos 4 dias** (TI, 18/12/2026): o quadro dos orçamentos tem 4 blocos, **Atual · 1 dia · 2 dias · 3 dias** (ex.: 18/12 · 17/12 ·

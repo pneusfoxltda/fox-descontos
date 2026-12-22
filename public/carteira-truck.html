@@ -132,6 +132,7 @@ tr.agFut>td:first-child{box-shadow:inset 6px 0 0 #3b82f6}
 .mot{font-size:12px;color:#fca5a5;margin-top:3px}
 .pn{background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);border-radius:8px;padding:3px 7px;cursor:pointer;font-size:16px;white-space:nowrap;color:var(--fx-tx,#e8eaf0)}
 .pn b{font-size:11px;background:#16a34a;color:#fff;border-radius:9px;padding:0 6px;margin-left:3px;vertical-align:middle}.pn:hover{border-color:#16a34a}
+/* TI, 22/12/2026: a coluna do mês atual (cabeçalho e linhas) sem cor própria: segue a cor da linha, inclusive com o mouse em cima */
 /* TI, 22/12/2026: o pneu desenhado sem a caixinha em volta (a borda clara ficava estranha) */
 .pn{background:none!important;border:0!important;padding:0 2px!important}.pn .pneu-ic{width:1.6em;height:1.6em;vertical-align:middle;transition:transform .15s}.pn:hover .pneu-ic{transform:scale(1.15)}
 td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td.fat{font-weight:600}th.fat{color:var(--fx-tx3,#9aa1ae)}
@@ -160,10 +161,9 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 
 /* Colunas de valores: cada mês numa coluna com divisória, números alinhados à direita; o mês atual com fundo verde bem claro */
 th.mes,td.mes{border-left:1px solid var(--fx-bd,#2c313c);min-width:0;padding-right:6px!important;padding-left:4px!important}
-th.mes,td.mes{text-align:center!important}th.mes.m2,td.mes.m2{border-left:2px solid var(--fx-bd,#2c313c)}th.mes.m0,td.mes.m0{background:color-mix(in srgb,#16a34a 10%,transparent);border-right:2px solid var(--fx-bd,#2c313c)}th.o30,td.o30,tr.grp th.o30{text-align:center!important}
+th.mes,td.mes{text-align:center!important}th.mes.m2,td.mes.m2{border-left:2px solid var(--fx-bd,#2c313c)}th.mes.m0,td.mes.m0{border-right:2px solid var(--fx-bd,#2c313c)}th.o30,td.o30,tr.grp th.o30{text-align:center!important}
 tr.grp th{padding:5px 8px 0!important;font-size:11px;font-weight:600}tr.grp th.mesg{text-align:center;border-left:2px solid var(--fx-bd,#2c313c);border-bottom:1px solid var(--fx-bd,#2c313c)}
 td.o30,th.o30{border-left:1px solid var(--fx-bd,#2c313c);border-right:1px solid var(--fx-bd,#2c313c);padding-right:6px!important;padding-left:4px!important}
-#tb>tr>td.mes.m0{background:color-mix(in srgb,#16a34a 10%,transparent)}
 td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 /* Modo claro: cores mais firmes (no escuro fica igual) */
 .fx-claro .kpi.fat b{color:#15803d}.fx-claro .kpi.pos b{color:#1d4ed8}.fx-claro .kpi.ina b{color:#dc2626}
@@ -175,9 +175,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 #tb>tr.pend:not(.agHoje)>td,#tb>tr.pend:not(.agHoje)>td.mes.m0{background:#a1620760}.fx-claro #tb>tr.pend:not(.agHoje)>td,.fx-claro #tb>tr.pend:not(.agHoje)>td.mes.m0{background:#fff1bd}
 #tb>tr.pend:not(.agHoje):hover>td,#tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#a1620785}.fx-claro #tb>tr.pend:not(.agHoje):hover>td,.fx-claro #tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#ffe79a}
 .fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
-.fx-claro #tb>tr.semMov>td.mes.m0{background:#f3fbe9}
-.fx-claro #tb>tr>td.mes.m0{background:#f0fdf4}
-.fx-claro #tb>tr.agHoje>td,.fx-claro #tb>tr.agHoje>td.mes.m0{background:#fee2e2}.fx-claro #tb>tr.agHoje:hover>td{background:#fecaca}
+.fx-claro #tb>tr.agHoje>td,.fx-claro #tb>tr.agHoje>td.mes.m0{background:#fee2e2}.fx-claro #tb>tr.agHoje:hover>td,.fx-claro #tb>tr.agHoje:hover>td.mes.m0{background:#fecaca}
 .fx-claro .c0{background:#dcfce7;color:#166534}.fx-claro .c1{background:#fef3c7;color:#92400e}.fx-claro .c2{background:#ffedd5;color:#9a3412}.fx-claro .c3{background:#fee2e2;color:#991b1b}
 .fx-claro .tel,.fx-claro .wai,.fx-claro .wapin{background:#16a34a;color:#fff}.fx-claro .wapin .ico-wa{color:#fff}
 .fx-claro .lim{color:#dc2626}.fx-claro .mot{color:#b91c1c}
