@@ -1111,6 +1111,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Filtro 🛞 na Demanda do dia** (TI, 18/12/2026, "no lado direito"): na linha dos status (Pendente · Agendou · … · Todos), à direita, "🛞 Pneu do
   cliente" com as medidas cadastradas dos clientes da lista (com quantos clientes) e ✕ para tirar (`PN_F`). Vale para o dia escolhido, "Os 5 dias"
   e "Toda a carteira"; os números dos status seguem o filtro. O botão "🛞 Medidas" do topo continua.
+  **Filtro 📍 Cidade** (TI, 22/12/2026): ao lado do filtro do pneu, "📍 Cidade" com as cidades dos clientes da lista (com quantos clientes) e ✕
+  (`CID_F`, `cidDe`: mesma cidade exata, sem diferença de maiúscula/espaço); vale para o dia escolhido e "Toda a carteira", junto com o filtro do pneu.
   **Meses do faturamento do mais antigo para o atual** (TI, 18/12/2026): 10/2026 · 11/2026 · 12/2026 (o atual à direita, com o fundo verde),
   tudo centralizado, assim como "Orçamentos · 30 dias".
   **Demanda do dia sem os orçamentos** (TI, 18/12/2026; desfaz o "Orçamentos no Dia da lista" do mesmo dia): os chips do Dia da lista e o
