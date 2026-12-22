@@ -280,6 +280,12 @@ jobs:
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py atacado rodando
+      - name: Cadastro de itens (pneus de carro e de caminhão; Passeio × Truck do Atacado)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-at
+          restore-keys: cadastro-carro-
       - name: Atacado + Venda GM pela API
         id: api
         continue-on-error: true
@@ -418,6 +424,12 @@ jobs:
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python status_rodada.py atacado rodando
+      - name: Cadastro de itens (pneus de carro e de caminhão; Passeio × Truck do Atacado)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-fat
+          restore-keys: cadastro-carro-
       - name: Fechamento do Atacado + Venda GM (mês inteiro)
         id: fech_at
         env:

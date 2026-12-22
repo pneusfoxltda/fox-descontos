@@ -62,6 +62,24 @@ def t_montar_api():
     assert eq2[0]["venda"] == 1000.0 and eq2[0]["pneus"] == 2.0 and eq2[0]["pneus_vendas"] == 1
 
 
+def t_passeio_truck():
+    """TI, 22/12/2026: Truck = itens das famílias de caminhão (proporcional na nota); o resto é Passeio."""
+    from datetime import date as D
+    nf = {"NF": {"dtaemissao": "2026-12-10T09:00:00", "valortotalnota": 1100.0, "descricaoentradaesaida": "VENDA",
+                 "Comercial": {"tipopreco": 4, "nomevendedor": "NIORRANA CARRIÇO GHISLERI", "idvendedor": 1},
+                 "Produtos": [{"codigo": 70943, "descricao": "295/80R22.5 X", "quantidade": 1, "valortotalitem": 750.0},
+                              {"codigo": 111, "descricao": "175/70R14 Y", "quantidade": 1, "valortotalitem": 250.0}]}}
+    try:
+        ra.TRUCK = {"70943"}
+        eq, tot = ra.montar_api([nf], D(2026, 12, 1), D(2026, 12, 31))
+        assert eq[0]["truck"] == 825.0 and eq[0]["venda"] == 1100.0 and tot["truck"] == 825.0, eq   # 75% da nota (com frete/impostos)
+        ra.TRUCK = None
+        eq, tot = ra.montar_api([nf], D(2026, 12, 1), D(2026, 12, 31))
+        assert "truck" not in eq[0] and "truck" not in tot
+    finally:
+        ra.TRUCK = None
+
+
 def t_montar_gm():
     from datetime import date as D
     def n(loja, vend, dia, valor, tipo="VENDA", itens=(("295/80R22.5 X", 2),), canc=False):

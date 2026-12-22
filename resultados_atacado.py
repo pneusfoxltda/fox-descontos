@@ -110,8 +110,12 @@ def eh_pneu(desc: str) -> bool:
     return not re.match(r"\s*(CAMARA|CÂMARA|PROTETOR|BICO|VALVULA|VÁLVULA)", d, re.I) and any(r.search(d) for r in _PNEU)
 
 
+TRUCK = None   # itens de pneu de caminhão (famílias 17/31/35); None = não deu para ler: a tela não separa Passeio × Truck
+
+
 def montar_api(notas: list, ini: date, fim: date) -> tuple:
-    """Linhas da equipe (tipo de preço ATACADO) e a linha TOTAL de um período, a partir das notas da API."""
+    """Linhas da equipe (tipo de preço ATACADO) e a linha TOTAL de um período, a partir das notas da API.
+    "truck" = parte da nota nos itens das famílias de caminhão (TI, 22/12/2026; o resto é Passeio)."""
     v = {}
     for x in notas:
         nf = x.get("NF") or x
@@ -128,15 +132,24 @@ def montar_api(notas: list, ini: date, fim: date) -> tuple:
                                 "clientes": 0, "itens": 0.0, "pneus": 0.0, "pneus_vendas": 0})
         prods = nf.get("Produtos") or []
         r["venda"] += s * float(nf.get("valortotalnota") or 0)
+        if TRUCK is not None:
+            tot = sum(float(p.get("valortotalitem") or 0) for p in prods)
+            tr = sum(float(p.get("valortotalitem") or 0) for p in prods if str(p.get("codigo")) in TRUCK)
+            r["truck"] = r.get("truck", 0.0) + (s * float(nf.get("valortotalnota") or 0) * tr / tot if tot else 0.0)
         r["clientes"] += s
         r["itens"] += s * sum(float(p.get("quantidade") or 0) for p in prods)
         pn = sum(float(p.get("quantidade") or 0) for p in prods if eh_pneu(p.get("descricao")))
         r["pneus"] += s * pn
         r["pneus_vendas"] += s * (1 if pn else 0)
     eq = [dict(x, venda=round(x["venda"], 2), itens=round(x["itens"], 2), pneus=round(x["pneus"], 2)) for x in v.values()]
+    if TRUCK is not None:
+        for x in eq:
+            x["truck"] = round(x.get("truck", 0.0), 2)
     soma = lambda k: sum(x[k] for x in eq)
     total = {"loja": TOTAL, "cod": None, "venda": round(soma("venda"), 2), "clientes": int(soma("clientes")), "itens": round(soma("itens"), 2),
              "pneus": round(soma("pneus"), 2), "pneus_vendas": int(soma("pneus_vendas"))}
+    if TRUCK is not None:
+        total["truck"] = round(sum(x["truck"] for x in eq), 2)
     return eq, total
 
 
@@ -366,9 +379,13 @@ def ler_api(hoje: date, dias: list, meses: list) -> dict:
     ini = min([m[0] for m in meses] + list(dias))
     out = {"meses": {}, "dias": {}, "erros": []}
     t0 = time.monotonic()
+    global TRUCK
     with httpx.Client(timeout=120) as cli:
         tok = ma.login(cli)
         notas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, hoje)   # pedaços ao mesmo tempo (~12 min → poucos)
+        from resultados_varejo import cadastro_truck
+        TRUCK = cadastro_truck(cli, tok)
+        print(f"🚛 Passeio × Truck: {f'{len(TRUCK)} itens de caminhão no cadastro' if TRUCK else 'cadastro indisponível (sem separar)'}")
     print(f"🛰️ API do Movere: {len(notas)} notas de {ini:%d/%m} a {hoje:%d/%m} ({time.monotonic() - t0:.0f}s)")
     notas += devolucoes_do_cliente(notas, ini, hoje) if meses else []
     for m_ini, m_fim in meses:
@@ -522,9 +539,20 @@ def gravar(cli, chave, res: dict):
         for t in ("atacado_lojas", "atacado_vendedores"):
             cli.delete(f"{url}/{t}?{filtro}", headers=cv._sb_headers(chave)).raise_for_status()
         base = {"mes": mes, "periodo": periodo, "dia": dia, "atualizado_em": agora}
-        _post(cli, f"{url}/atacado_lojas?on_conflict=mes,periodo,dia,loja", H, [dict(l, **base) for l in lojas])
-        if vend:
-            _post(cli, f"{url}/atacado_vendedores?on_conflict=mes,periodo,dia,cod", H, [dict(v, **base) for v in vend])
+        for tab, conf, linhas in (("atacado_lojas", "loja", lojas), ("atacado_vendedores", "cod", vend)):
+            if not linhas:
+                continue
+            ls = [dict(l, **base) for l in linhas]
+            if any("truck" in l for l in ls):
+                for l in ls:
+                    l.setdefault("truck", None)   # o banco exige as mesmas colunas em todas as linhas
+            try:
+                _post(cli, f"{url}/{tab}?on_conflict=mes,periodo,dia,{conf}", H, ls)
+            except httpx.HTTPStatusError as e:
+                if "truck" not in (e.response.text or ""):
+                    raise
+                print("⚠️ Falta o SQL 84 (coluna truck): grava sem Passeio × Truck")
+                _post(cli, f"{url}/{tab}?on_conflict=mes,periodo,dia,{conf}", H, [{k: v for k, v in l.items() if k != "truck"} for l in ls])
     for ini, m in res["meses"].items():
         trocar("mes", ini.isoformat(), m["fim"].isoformat(), m["lojas"], m["vend"])
     for d, x in res["dias"].items():

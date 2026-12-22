@@ -40,6 +40,12 @@ jobs:
           pip install playwright beautifulsoup4 httpx holidays cryptography
           playwright install --with-deps chromium
 
+      - name: Cadastro de itens (pneus de carro e de caminhão; Passeio × Truck)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cadastro-carro-${{ github.run_id }}-ra
+          restore-keys: cadastro-carro-
       - name: Rotina 553 → banco
         env:
           PYTHONUNBUFFERED: '1'   # registro com a hora real de cada linha
