@@ -839,7 +839,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (objetivo; `feriado_DD`), `ve_rede()`; objetivos de dez/2026 da planilha e dias que não contam 19/12 e 25/12. Testes: `python tests/test_rede_fox.py`.
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
-  o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
+  o resto vai para fox-descontos). No FOXNET `/resultados` leva para **fox-descontos.vercel.app/resultados** (TI, 22/12/2026: o domínio fox-resultados ainda não foi criado no Vercel e dava 404 DEPLOYMENT_NOT_FOUND). `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
   `resultados.html` lê a página pelo caminho (`PELO_CAMINHO`) ou pelo #; `resultados-abas.js` usa os caminhos no domínio novo (`CAMINHO`) e mostra a aba
   da Rede só com a marca `fox_rede` (posta pelo /resultados para quem pode ver).
 

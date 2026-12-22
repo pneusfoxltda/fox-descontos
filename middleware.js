@@ -145,7 +145,8 @@ function encaminhar(url, request) {
   }
   if (ehDominioFoxnet(url.hostname)) {
     if (caminho === '/carteira-truck') return Response.redirect(TRUCK_URL + '/' + url.search, 307);
-    if (caminho === '/resultados') return Response.redirect(RESULTADOS_URL + '/' + url.search, 307);
+    // TI, 22/12/2026: o cartão do FOXNET abre fox-descontos.vercel.app/resultados (o endereço fox-resultados fica para depois)
+    if (caminho === '/resultados') return Response.redirect(SISTEMAS_URL + '/resultados' + url.search, 307);
     if (!ehDaIntranet(caminho)) {
       return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
     }
