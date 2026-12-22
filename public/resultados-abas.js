@@ -12,7 +12,7 @@
     {id: "truck", t: "🚚 Resultado Truck", href: "/resultados#truck", breve: true},
     // Análise de mercado (TI, 14/12/2026): só o Jonathan (gerente de todas as lojas) e o admin. A marca "fox_mercado" é posta
     // pelo /resultados e pelo /mercado quando a pessoa logada pode ver (o banco também só responde a eles: SQL 68).
-    {id: "mercado", t: "📊 Análise de mercado", href: "/mercado", gestao: true},
+    // 📊 Análise de mercado saiu daqui (TI, 22/12/2026): fica DENTRO do Resultado Varejo (botão "📊 Análise mercado Varejo").
     // 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): admin e supervisores (marca "fox_rede" posta pelo /resultados; o banco também: SQL 82)
     {id: "rede", t: "🌐 Resultado Geral Rede Fox Pneus", href: "/resultados#rede", rede: true},
   ];
@@ -35,7 +35,7 @@
     const p = location.pathname.replace(/\.html$/, "");
     if (p === "/atacado") return "atacado";
     if (p === "/televendas") return "televendas";
-    if (p === "/mercado") return "mercado";
+    if (p === "/mercado") return "varejo";   // a análise de mercado é do Varejo
     if (p === "/varejo") return "varejo";
     if (p === "/redefoxpneus") return "rede";
     if (p === "/truck") return "truck";

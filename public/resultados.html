@@ -143,6 +143,9 @@ th.on,td.on,th.pn.on,td.pn.on,tr.vend td.on,.soma td.on{background:rgba(239,68,6
 .conf-mot td,.conf-mot th{font-size:12.5px!important;white-space:normal;vertical-align:top}
 .conf-exp{font-size:11px;opacity:.7;margin-top:3px;line-height:1.35;max-width:420px}
 .cb-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.btn-merc{margin-top:8px;border:1px solid var(--fx-ac,#dc2626);background:var(--fx-ac,#dc2626);color:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn-merc.on{background:transparent;color:var(--fx-ac,#dc2626)}
+#fr-mercado{width:100%;min-height:600px;border:0;display:block;background:transparent}
 </style>
 <script src="/tema-comum.js"></script>
 <script src="/pneus-card.js"></script>
@@ -172,7 +175,8 @@ th.on,td.on,th.pn.on,td.pn.on,tr.vend td.on,.soma td.on{background:rgba(239,68,6
   </div>
   <div class="wrap">
     <div id="abas-resultados" data-sob=".top"></div>
-    <div id="status-varejo" style="display:none;text-align:right;margin:-4px 0 8px"><span id="varejo-meta" style="display:none"></span><div id="status-rodada" data-sistema="varejo" data-meta="varejo-meta"></div></div>
+    <div id="status-varejo" style="display:none;text-align:right;margin:-4px 0 8px"><span id="varejo-meta" style="display:none"></span><div id="status-rodada" data-sistema="varejo" data-meta="varejo-meta"></div>
+      <button class="btn-merc" id="bt-mercado" type="button" style="display:none" onclick="abrirMercado()">📊 Análise mercado Varejo</button></div>
     <div id="tela"></div>
   </div>
 </div>
@@ -230,6 +234,21 @@ $("bt-sair").onclick = async () => { await sb.auth.signOut(); location.reload();
 $("bt-atualizar").onclick = () => carregarVarejo();
 sb.auth.getSession().then(({data}) => entrar(data.session));
 
+// ── 📊 Análise mercado Varejo (TI, 22/12/2026): saiu da barra de abas e fica DENTRO do Varejo, como as Estatísticas do Televendas.
+// O botão abre/fecha o painel embaixo do ranking; o painel é a página /mercado embutida (?embutido=1: sem topo e sem abas).
+function abrirMercado() {
+  const bt = $("bt-mercado"); let pm = $("painel-mercado");
+  if (pm) { pm.remove(); bt.classList.remove("on"); bt.textContent = "📊 Análise mercado Varejo"; return; }
+  pm = document.createElement("div"); pm.id = "painel-mercado"; pm.className = "sec";
+  pm.innerHTML = `<h2>📊 Análise mercado Varejo</h2><iframe id="fr-mercado" src="/mercado?embutido=1#conv" title="Análise mercado Varejo"></iframe>`;
+  $("tela").insertAdjacentElement("afterend", pm);
+  bt.classList.add("on"); bt.textContent = "✕ Fechar análise de mercado";
+  const fr = $("fr-mercado");
+  const ajustar = () => { try { const h = fr.contentDocument.documentElement.scrollHeight; if (h && Math.abs(h - fr.offsetHeight) > 4) fr.style.height = h + "px"; } catch (e) {} };
+  fr.onload = ajustar; const t = setInterval(() => { if (!document.body.contains(fr)) return clearInterval(t); ajustar(); }, 700);
+  pm.scrollIntoView({behavior: "smooth"});
+}
+
 // ── ABAS: a barra é a mesma em todas as telas de Resultados (public/resultados-abas.js) ──
 // Endereço próprio (TI, 21/12/2026): fox-resultados.vercel.app/varejo · /redefoxpneus · /truck (o # continua valendo em /resultados)
 const PELO_CAMINHO = {"/varejo": "varejo", "/redefoxpneus": "rede", "/truck": "truck"};
@@ -238,6 +257,8 @@ function rota() {
   if (window.FoxAbas) FoxAbas.desenhar();   // barra única de Resultados (resultados-abas.js)
   $("bt-atualizar").style.display = r === "varejo" ? "" : "none";
   $("status-varejo").style.display = r === "varejo" ? "" : "none";   // situação da atualização (status-rodada.js)
+  $("bt-mercado").style.display = r === "varejo" && podeMetas ? "" : "none";   // Análise mercado Varejo: Jonathan e admin
+  const pm = $("painel-mercado"); if (pm && r !== "varejo") { pm.remove(); $("bt-mercado").classList.remove("on"); $("bt-mercado").textContent = "📊 Análise mercado Varejo"; }
   if (r === "varejo") return carregarVarejo();
   if (r === "rede") return carregarRede();
   if (r === "truck") { $("sub-top").textContent = "Resultado Truck"; $("tela").innerHTML = '<div class="vazio">🚚 <b>Resultado Truck</b>: em construção. Em breve aqui.</div>'; return; }
