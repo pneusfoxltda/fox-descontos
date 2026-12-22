@@ -856,7 +856,7 @@ function linha(c) {
     <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
-    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><a class="wai" href="${waDireto(cel)}" target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp">${ICONE_WA}</a><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
+    <td><div class="acoes">${cel ? `<a class="wai" href="${waDireto(cel)}" target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp">${ICONE_WA}</a><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 // TI, 22/12/2026 (SQL 91): pedido para tirar da carteira em andamento = o status mostra "Tirar da carteira" e fica travado
 const pedidoAtivo = c => c && c.cod_cliente > 0 && (RET || []).find(r => r.cod_cliente === c.cod_cliente && (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere !== "ok")));
@@ -865,7 +865,7 @@ function selStatus(c) {
   if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando a gerente do Truck" : "a gerente confirmou; o cliente sai quando o Movere confirmar"}"><option>Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando a gerente" : "aguardando o Movere"}</div>`;
   const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">Tirar da carteira</option>' : "";
   const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
-  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => (k === "comprou" ? retirar : "") + `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`
+  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>` + (k === "perdido" ? retirar : "")).join("")}</select>`
     + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
 }
 
