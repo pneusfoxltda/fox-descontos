@@ -318,8 +318,8 @@ def _instante(v):
 
 
 def conferir_retiradas(sb: Supa) -> int:
-    """Tirar da carteira (SQL 85): depois que a Bel conclui, confere na leitura do cadastro do Movere se o cliente saiu mesmo
-    da carteira do vendedor. Saiu (outro Vendedor 1 ou fora do Truck) → ok. Lido de novo e ainda com o vendedor → "nao_saiu"
+    """Tirar da carteira (SQL 85/88): depois que a Bel conclui, confere na leitura do cadastro do Movere se o cliente saiu mesmo
+    da carteira do vendedor. O cliente SÓ sai da lista pela leitura do cadastro (TI, 22/12/2026), nunca pelo Concluir. Saiu (outro Vendedor 1 ou fora do Truck) → ok. Lido de novo e ainda com o vendedor → "nao_saiu"
     (a Bel vê o aviso na tela). Só contagens no registro."""
     try:
         pedidos = sb.get("carteira_truck_retiradas", "select=id,cod_cliente,vendedor_cod,resp_em,movere&situacao=eq.concluido&or=(movere.is.null,movere.eq.nao_saiu)")

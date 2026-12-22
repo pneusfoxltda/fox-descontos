@@ -1187,6 +1187,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   motivo escrito (obrigatório) → a gerente do Truck conclui (já tirou no Movere: `retirado_de` = vendedor, sai da lista na hora) ou recusa com motivo →
   o vendedor vê a resposta (bolinha vermelha no botão + aviso no canto; `carteira_truck_retirar_visto`) → o robô confere no cadastro (`conferir_retiradas`:
   saiu = "conferido no Movere"; lido de novo e ainda com o vendedor = aviso vermelho para a Bel). Testes: `t_regra_nova`, `t_distribuir`.
+  **Só sai quando o Movere confirmar** (TI, 22/12/2026; SQL **`88_truck_retirar_so_pelo_movere.sql`**): o Concluir da Bel NÃO esconde mais o cliente
+  (nem tira do grupo); só registra a resposta. O cliente sai da Carteira Truck pela leitura do cadastro do Movere (outro Vendedor 1 → sai da lista; o
+  recálculo tira do grupo), que dá a volta inteira a cada 3 a 4 horas de rodadas. O SQL 88 devolveu à lista quem já tinha sido escondido (`retirado_de`).
   **Potencial (Pot.) NÃO é mais usado** (TI, 22/12/2026: "pode excluir essa demanda e tudo sobre isso"): saiu do robô (BI de reserva `ler_potenciais`, `gravar_potencial`, segredos ANALYTICS_* do carteira-truck.yml), da tela (campo e estilos `.pot`) e do grupo; a coluna `carteira_truck.potencial` fica no banco sem uso (apagar depois, num SQL próprio, para não quebrar a página antiga no meio da publicação). A **rotina 718 continua 1x por dia só para o Cont.** (`cont_718`/`conts_718`, base dos meses sem compra de quem não compra há mais de 12 meses). O "(potencial)" da aba ⭐ Pneu do cliente no 🛞 Medidas é outra coisa (o pneu que o cliente usa) e ficou.
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
   `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,

@@ -308,18 +308,10 @@ begin
   update public.carteira_truck_retiradas set situacao = case when p_concluir then 'concluido' else 'recusado' end,
          resposta = left(txt, 1000), resp_por = auth.uid(), resp_por_nome = quem, resp_em = now(), visto_vendedor = false
    where id = p_id returning * into r;
-  if p_concluir then
-    select * into c from public.carteira_truck where cod_cliente = r.cod_cliente;
-    if c.grupo_cod is not null then
-      insert into public.carteira_truck_hist (cod_cliente, por, por_nome, tipo, texto)
-      values (c.grupo_cod, auth.uid(), quem, 'grupo', 'Empresa saiu do grupo: ' || coalesce(c.nome, c.fantasia, '') || ' (cód. ' || c.cod_cliente || ', tirada da carteira)');
-    end if;
-    update public.carteira_truck set retirado_de = r.vendedor_cod, retirado_em = now(), grupo_cod = null where cod_cliente = r.cod_cliente;
-    if c.grupo_cod is not null then perform public.carteira_truck_grupo_calc(c.grupo_cod); end if;
-  end if;
+  -- TI, 22/12/2026 (SQL 88): o Concluir NÃO tira o cliente da lista; ele só sai quando o robô ler o cadastro do Movere sem ele.
   insert into public.carteira_truck_hist (cod_cliente, por, por_nome, tipo, texto)
   values (r.cod_cliente, auth.uid(), quem, 'retirada',
-          case when p_concluir then 'Tirado da carteira (pedido de ' || coalesce(r.pedido_por_nome, '') || ')' || coalesce(': ' || txt, '')
+          case when p_concluir then 'Tirado no Movere pela gerente (pedido de ' || coalesce(r.pedido_por_nome, '') || '); sai da lista quando o robô confirmar' || coalesce(': ' || txt, '')
                else 'Pedido para tirar da carteira recusado: ' || txt end);
   return r;
 end $$;
