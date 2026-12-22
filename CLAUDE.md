@@ -1230,6 +1230,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Sempre Claro + vermelho Fox, sem o 🎨** (TI, 22/12/2026): `paleta.js` com `data-padrao="claro,#CC1F1F" data-fixo` (o `data-fixo` é novo no paleta.js:
   usa sempre a cor do padrão, ignora a escolha feita em outros sistemas e não põe o botão). **Botão "Medidas" do topo saiu** (TI, 22/12/2026); a
   janela 🛞 Medidas (e o "Colar a planilha do Caio" do admin) ficou sem botão no topo.
+  **Sem o botão 📞 Ligar** (TI, 22/12/2026: o tel: não ligava direto para o cliente; ficam só WhatsApp e WhatsApp + 📍) e **"Tirar da carteira" logo abaixo de "Venda perdida"** na lista de status.
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
