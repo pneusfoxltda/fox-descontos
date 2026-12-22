@@ -1162,6 +1162,22 @@ vendas para o televendas; `apps-script/` tem o do painel).
   escondida. **⏱ Medidor só do admin** no fim da página ("carregou em X s: faturamento… · clientes…", `TEMPOS`): se o faturamento for o mais
   lento, o próximo passo é um SQL que acelere o `carteira_truck_resumo`. Teste com carteira inventada: lista em ~1,5 s (antes 4,5 s vendedor, 7,5 s
   gerente), janela do orçamento em ~0,1 s (antes ~1,4 s).
+  **5 melhorias do TI (22/12/2026; SQL **`85_carteira_truck_grupos_retirada.sql`**, rodar ANTES de publicar; sem ele a página e o robô ficam como antes):**
+  (1) Status sem "Aguardando retorno do WhatsApp" e "Retornar depois" (quem já está com um deles mostra "(status antigo)" até mudar; no retorno do
+  agendamento "Não compareceu" vira Pendente de contato). (2) Botão WhatsApp da linha = link direto `api.whatsapp.com/send?phone=55…` SEM texto e sem
+  janela (`waDireto`); o WhatsApp + 📍 continua igual. (3) **Distribuição nova** (`escolher_dia` no carteira_truck.py): só nos dias úteis do calendário do
+  ✏️ Editar metas (domingo e dia marcado não contam; **sábado conta se não for marcado**); volta = o MÊS: quantidade do dia = clientes que ainda não
+  passaram no mês ÷ dias úteis que faltam (com hoje); 2 = **Desafio do dia** (maior Cont.; `dist_tipo` 'desafio') e o resto de baixo para cima (menor
+  Cont.; empate = comprou mais recente); **pausa de 25 dias** depois da compra (dia da compra = 1º; compra 01/12 → volta 26/12). Tela: seções
+  **Agendados · Desafio do dia · Distribuição do dia** e etiquetas só de texto ("Agendado hoje", "Desafio do dia"). (4) **Grupos Truck** (botão no topo):
+  o grupo é uma linha da carteira com **código negativo** (status, agendamento, histórico, retorno e distribuição funcionam igual); as empresas têm
+  `grupo_cod` e somem da lista; uma empresa só em 1 grupo, só da carteira do mesmo vendedor (Bel/admin: qualquer vendedor). Linha do grupo: Cód. "Grupo ·
+  N cadastros", Cont./última compra/telefone/cidade da empresa que comprou mais recente (`carteira_truck_grupo_calc`, chamado também no
+  `carteira_truck_recalcular`), faturamento e orçamentos somados na tela (`resuDe`), pneus juntos (`pnDe`), sem limite. Empresa que sai da carteira,
+  muda de vendedor ou é tirada sai do grupo sozinha. (5) **Tirar da carteira** (botão no topo; tabela `carteira_truck_retiradas`): vendedor pede com
+  motivo escrito (obrigatório) → a gerente do Truck conclui (já tirou no Movere: `retirado_de` = vendedor, sai da lista na hora) ou recusa com motivo →
+  o vendedor vê a resposta (bolinha vermelha no botão + aviso no canto; `carteira_truck_retirar_visto`) → o robô confere no cadastro (`conferir_retiradas`:
+  saiu = "conferido no Movere"; lido de novo e ainda com o vendedor = aviso vermelho para a Bel). Testes: `t_regra_nova`, `t_distribuir`.
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
   `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,
   Fernanda, vendor, logo) ficam lá, o resto vai para fox-descontos; no FOXNET `/carteira-truck` leva para o endereço novo (com a cor escolhida).

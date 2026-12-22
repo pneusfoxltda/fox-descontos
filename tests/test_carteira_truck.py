@@ -52,6 +52,98 @@ def t_escolher():
 
 
 
+def t_regra_nova():
+    """TI, 22/12/2026: Desafio do dia (2, maior Cont.) + de baixo para cima; pausa de 25 dias; volta = o mês; calendário."""
+    hoje = date(2026, 12, 22)          # terça · dias úteis até o fim do mês (domingo não conta): 22..31 = 9
+    assert ct.dias_uteis_restantes(hoje, set()) == 9
+    assert ct.dias_uteis_restantes(hoje, {24, 31}) == 7
+    assert not ct.dia_util(date(2026, 12, 27), set()) and not ct.dia_util(date(2026, 12, 24), {24}) and ct.dia_util(date(2026, 12, 26), set())
+    # pausa: compra em 01/12 → pausado até 25/12 (25 dias) e volta em 26/12 (o 26º dia)
+    c = {"ult_compra": "2026-12-01"}
+    assert ct.pausado(c, date(2026, 12, 25)) and not ct.pausado(c, date(2026, 12, 26)) and not ct.pausado({"ult_compra": None}, hoje)
+    cl = []
+    for i, cont in enumerate([142, 136, 0, 1, 1, 3, 5, 8, 12, 2, 4, 6, 7, 9, 10, 11, 20, 30], start=1):
+        cl.append({"cod_cliente": i, "cont": cont, "ult_compra": None, "dist_dia": None, "na_carteira": True, "vendedor_cod": "1"})
+    cl[2]["ult_compra"] = "2026-12-10"     # cont 0: comprou há 13 dias → pausado
+    cl[3]["ult_compra"] = "2026-11-20"     # cont 1: 33 dias → entra
+    cl[4]["ult_compra"] = "2026-11-25"     # cont 1: 28 dias, mais recente → antes do cod 4
+    cl[5]["dist_dia"] = "2026-12-03"       # já passou neste mês → fora
+    cl[6]["dist_dia"] = "2026-11-28"       # passou no mês passado → volta
+    des, dist = ct.escolher_dia(cl, hoje, set())
+    # faltam: 18 − pausado(3) − já passou(6) = 16 · 9 dias → 2 por dia (os 2 do desafio)
+    assert [c["cod_cliente"] for c in des] == [1, 2], des
+    assert dist == [], dist
+    des, dist = ct.escolher_dia(cl, hoje, {23, 24, 26, 28, 29, 30, 31})   # só 2 dias úteis → 8 por dia
+    assert [c["cod_cliente"] for c in des] == [1, 2]
+    assert [c["cod_cliente"] for c in dist] == [5, 4, 10, 11, 7, 12], [c["cod_cliente"] for c in dist]   # menor Cont.; Cont. 1: quem comprou mais recente
+    assert ct.escolher_dia(cl, date(2026, 12, 27), set()) == ([], [])    # domingo: ninguém
+    # Grupo = 1 cliente (empresas dele não entram sozinhas); grupo vazio e cliente tirado da carteira também não
+    g = [{"cod_cliente": -1, "cont": 0, "ult_compra": "2026-12-20", "na_carteira": True, "vendedor_cod": "1"},
+         {"cod_cliente": 50, "cont": 0, "grupo_cod": -1, "na_carteira": True, "vendedor_cod": "1"},
+         {"cod_cliente": -2, "cont": 12, "na_carteira": True, "vendedor_cod": "1"},
+         {"cod_cliente": 51, "cont": 7, "retirado_de": "1", "na_carteira": True, "vendedor_cod": "1"},
+         {"cod_cliente": 52, "cont": 7, "retirado_de": "9", "na_carteira": True, "vendedor_cod": "1"}]
+    assert [c["cod_cliente"] for c in ct.unidades(g)] == [-1, 52]
+    assert ct.pausado(g[0], hoje)          # o grupo segue a compra mais recente de qualquer empresa dele
+    # Em todos os dias úteis do mês, cada um passa uma vez (sem repetir) e os pausados entram quando completam 26 dias
+    cl = [{"cod_cliente": i, "cont": i % 13, "ult_compra": None, "dist_dia": None, "na_carteira": True} for i in range(1, 101)]
+    cl[0]["ult_compra"] = "2026-11-20"     # volta a contar em 15/12
+    vistos, d = [], date(2026, 12, 1)
+    while d.month == 12:
+        des, dist = ct.escolher_dia(cl, d, {25})
+        for c in des + dist:
+            c["dist_dia"] = d.isoformat()
+        vistos += [c["cod_cliente"] for c in des + dist]
+        d = date.fromordinal(d.toordinal() + 1)
+    assert sorted(vistos) == list(range(1, 101)), (len(vistos), len(set(vistos)))
+
+
+class _SbFalso:
+    def __init__(self, linhas, feriados=(), sem85=False):
+        self.linhas, self.feriados, self.sem85, self.mudou, self.hist, self.est = linhas, feriados, sem85, [], [], {}
+
+    def get(self, tabela, params):
+        import httpx
+        if self.sem85 and "dist_tipo" in params:
+            raise httpx.HTTPStatusError("x", request=None, response=None)
+        if tabela == "carteira_truck_metas":
+            return [{"vendedor_cod": f"feriado_{d:02d}"} for d in self.feriados]
+        return [dict(c) for c in self.linhas] if tabela == "carteira_truck" else []
+
+    def mudar(self, tabela, filtro, campos):
+        self.mudou.append((filtro, campos))
+
+    def inserir(self, tabela, linhas):
+        self.hist += linhas
+
+    def estado(self, chave):
+        return self.est.get(chave, {})
+
+    def guardar(self, chave, valor):
+        self.est[chave] = valor
+
+
+def t_distribuir():
+    from datetime import datetime
+    cl = [{"cod_cliente": i, "vendedor_cod": "1", "status": "pendente", "cont": i, "ult_compra": None, "dist_dia": None,
+           "na_carteira": True, "ult_mov": None} for i in range(1, 21)]
+    cl[19].update(status="agendou", agendado_para="2026-12-30")
+    sb = _SbFalso(cl, feriados=(24, 31))
+    n = ct.distribuir(sb, {"1": "Fulano"}, datetime(2026, 12, 22, 7, 0, tzinfo=ct.PVH))
+    assert n == 3, n                                    # 20 faltam ÷ 7 dias úteis (22,23,26,28,29,30 e 24/31 marcados) = 3
+    tipos = {c: d["dist_tipo"] for f, d in sb.mudou for c in f[len("cod_cliente=in.("):-1].split(",")}
+    assert tipos == {"20": "desafio", "19": "desafio", "1": "distribuicao"}, tipos
+    ag = [d for f, d in sb.mudou if "20" in f.split("(")[1]][0]
+    assert "status" not in ag                           # o agendado continua com a data dele
+    assert any("Desafio do dia" in h["texto"] for h in sb.hist)
+    assert ct.distribuir(sb, {"1": "Fulano"}, datetime(2026, 12, 22, 9, 0, tzinfo=ct.PVH)) == 0    # 1x por dia
+    assert ct.distribuir(_SbFalso(cl, feriados=(24,)), {"1": "F"}, datetime(2026, 12, 24, 7, 0, tzinfo=ct.PVH)) == 0   # dia marcado
+    # Sem o SQL 85: regra antiga (seg a sex, carteira ÷ dias úteis), sem dist_tipo
+    sb = _SbFalso(cl, sem85=True)
+    assert ct.distribuir(sb, {"1": "Fulano"}, datetime(2026, 12, 22, 7, 0, tzinfo=ct.PVH)) == 1
+    assert all("dist_tipo" not in d for f, d in sb.mudou)
+
+
 def t_medida():
     assert ct.medida("PNEU 295/80R22.5 XZE2 MICHELIN") == "295/80R22.5"
     assert ct.medida("PNEU 275/80 R 22,5 X") == "275/80R22.5"

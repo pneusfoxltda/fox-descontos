@@ -96,6 +96,25 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .toast.er{background:#7f1d1d}
 @media(max-width:700px){.wrap{padding:10px}header{padding:10px}input.busca{min-width:0;flex:1}}
 .tag.dist{background:#0891b2;color:#fff}
+/* SQL 85 (TI, 22/12/2026): etiqueta de texto do Desafio do dia, grupo, Tirar da carteira */
+.tag.des{background:#1f2937;color:#f9fafb;border:1px solid #4b5563;font-weight:600;letter-spacing:.2px}.fx-claro .tag.des{background:#111827;color:#fff;border-color:#111827}
+.gcod{font-weight:700;line-height:1.2}.gcod small{display:block;font-weight:400;color:var(--fx-tx3,#9aa1ae);font-size:11.5px}
+.gmem{font-size:11.5px;color:var(--fx-tx3,#9aa1ae);margin-top:2px;max-width:420px;white-space:normal}
+.bt .badge{display:none;margin-left:6px;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;padding:0 6px;text-align:center}
+.bt .badge.on{display:inline-block;animation:badge-pulsa 1.6s ease-in-out infinite}
+@keyframes badge-pulsa{0%,100%{box-shadow:0 0 0 0 #dc262699}50%{box-shadow:0 0 0 6px #dc262600}}
+@media (prefers-reduced-motion:reduce){.bt .badge.on{animation:none}}
+.aviso-ret{position:fixed;top:74px;right:16px;z-index:40;max-width:min(380px,calc(100% - 32px));background:var(--fx-s1,#171a21);border:1px solid #dc2626;border-left:5px solid #dc2626;border-radius:10px;padding:12px 34px 12px 14px;box-shadow:0 8px 24px #0006;display:none}
+.aviso-ret.on{display:block}.aviso-ret b{display:block;margin-bottom:6px}.aviso-ret .x{position:absolute;top:6px;right:10px;cursor:pointer;font-size:18px;color:var(--fx-tx3,#9aa1ae)}
+.g-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:10px 0}
+.g-item{border:1px solid var(--fx-bd,#2c313c);border-radius:8px;padding:9px 11px;cursor:pointer;background:var(--fx-s2,#1f232c)}.g-item.on{border-color:var(--fx-ac,#CC1F1F);box-shadow:0 0 0 1px var(--fx-ac,#CC1F1F)}
+.g-item b{display:block}.g-item small{color:var(--fx-tx3,#9aa1ae)}
+.g-det{border-top:1px solid var(--fx-bd,#2c313c);padding-top:10px;margin-top:6px}.g-det table,.rt-tab table{width:100%;border-collapse:collapse}
+.g-det td,.g-det th,.rt-tab td,.rt-tab th{padding:7px 6px;border-bottom:1px solid var(--fx-bd,#2c313c);text-align:left;vertical-align:top;font-size:13.5px}
+.g-det th,.rt-tab th{font-size:12px;color:var(--fx-tx3,#9aa1ae);font-weight:600}
+.rt-sit{font-weight:700;white-space:nowrap}.rt-sit.ag{color:#f59e0b}.rt-sit.ok{color:#16a34a}.rt-sit.nao{color:#dc2626}.fx-claro .rt-sit.ag{color:#b45309}
+.rt-alerta{color:#dc2626;font-weight:600;font-size:12.5px;margin-top:3px}
+.rt-form{margin-top:6px}.rt-form textarea{width:100%;min-height:54px}
 .tag.orc{background:#7c3aed;color:#fff}
 #tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
 #tb>tr:hover>td{background:#ffffff10}
@@ -177,6 +196,8 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <img src="/logo-fox.png" alt="Fox" id="logo">
   <div><h1>Carteira Ativa Truck</h1><div class="sub" id="quem"></div></div>
   <span class="sp"></span>
+  <button class="bt" id="bt-grp" style="display:none" title="Juntar empresas da carteira num grupo">Grupos Truck</button>
+  <button class="bt" id="bt-ret" style="display:none" title="Pedir para tirar um cliente da carteira">Tirar da carteira<span class="badge" id="ret-badge"></span></button>
   <button class="bt" id="bt-med" style="display:none" title="Clientes que compravam uma medida e pararam">🛞 Medidas</button>
   <button class="bt" id="bt-dash" style="display:none">📊 Dashboard</button>
   <button class="bt" id="bt-metas" style="display:none">✏️ Editar metas</button>
@@ -205,6 +226,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <div class="tab"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
     <p class="sub" id="dem-leg">🔴 fundo vermelho claro = agendado para hoje (ou atrasado), sempre em cima até dar o retorno · 🔵 barra azul = agendado para outro dia ·
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
+      <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Truck) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ·
       <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · 🛞 = pneu do cliente</p>
   </div>
@@ -317,6 +339,29 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <p style="text-align:right"><button class="bt vm" id="mt-salvar">Salvar metas e dias úteis</button></p>
 </div></div>
 
+<!-- Grupos Truck (TI, 22/12/2026; SQL 85) -->
+<div class="fundo" id="j-grp"><div class="jan" style="width:min(940px,100%)"><span class="x" data-fechar>×</span>
+  <h2>Grupos Truck</h2>
+  <p class="sub">Junte empresas da mesma carteira num grupo. Na lista o grupo aparece numa linha só: Cont. e telefone da última compra, faturamento e
+    orçamentos somados. Na distribuição o grupo conta como 1 cliente. Cada empresa pode estar em um grupo só.</p>
+  <div class="linha"><select id="g-vend" style="display:none"></select><input class="busca" id="g-nome" maxlength="80" placeholder="Nome do novo grupo (ex.: Grupo Inoa)" style="min-width:0;flex:1"><button class="bt vm" id="g-criar">Criar grupo</button></div>
+  <div class="g-lista" id="g-lista"></div>
+  <div id="g-det"></div>
+</div></div>
+
+<!-- Tirar da carteira (TI, 22/12/2026; SQL 85) -->
+<div class="fundo" id="j-rt"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
+  <h2>Tirar da carteira</h2>
+  <p class="sub">Procure o cliente pelo código ou nome e peça para tirar da carteira (o motivo é obrigatório). O pedido vai para a gerente do Truck;
+    quando ela concluir (tirar no Movere), o cliente sai da lista. Depois o robô confere no cadastro do Movere.</p>
+  <div class="linha"><input class="busca" id="rt-q" placeholder="Código do cliente ou nome da empresa" style="min-width:0;flex:1"><button class="bt vm" id="rt-buscar">Buscar</button></div>
+  <div id="rt-res"></div>
+  <h3 style="margin:14px 0 6px;font-size:15px">Pedidos</h3>
+  <div class="linha" id="rt-filtro"></div>
+  <div class="rt-tab tab" id="rt-lista"></div>
+</div></div>
+<div class="aviso-ret" id="aviso-ret"><span class="x" id="aviso-ret-x" title="Fechar">×</span><b id="aviso-ret-t"></b><button class="bt vm" id="aviso-ret-ver">Ver pedidos</button></div>
+
 <div class="toast" id="toast"></div>
 
 <script src="/tema-comum.js"></script>
@@ -345,12 +390,15 @@ const ICONE_TEL = '<svg class="ico-tel" viewBox="0 0 24 24" width="16" height="1
 const ICONE_WA = '<svg class="ico-wa" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 const ICONE_PIN = '<svg class="ico-pin" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="#EF4444" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 const waUrl = (num, texto) => "https://api.whatsapp.com/send?phone=55" + num + "&text=" + encodeURIComponent(texto);
+// TI, 22/12/2026: o botão do WhatsApp da linha abre direto a conversa do cliente, sem a janela e sem texto
+const waDireto = num => "https://api.whatsapp.com/send?phone=55" + String(num || "").replace(/\D/g, "");
 
+// TI, 22/12/2026: saíram "Aguardando retorno do WhatsApp" e "Retornar depois". Quem já está com um deles mostra "(status antigo)" até mudar.
 const STATUS = [["pendente", "Pendente de contato"], ["orcamento", "Orçamento enviado"], ["sem_interesse", "Cliente não tem interesse agora"],
-  ["aguardando_wa", "Aguardando retorno do WhatsApp"], ["retornar", "Retornar depois"], ["sem_contato", "Não consegui contato"],
-  ["agendou", "📅 Agendou"], ["comprou", "✅ Comprou"], ["perdido", "❌ Venda perdida"]];
+  ["sem_contato", "Não consegui contato"], ["agendou", "📅 Agendou"], ["comprou", "✅ Comprou"], ["perdido", "❌ Venda perdida"]];
+const STATUS_ANTIGO = {aguardando_wa: "Aguardando retorno do WhatsApp", retornar: "Retornar depois"};
 const MOTIVOS = ["Preço", "Comprou em outro lugar", "Não tinha a medida / sem estoque", "Condição de pagamento / crédito", "Desistiu / adiou a compra", "Outro motivo"];
-const NOME_ST = Object.fromEntries(STATUS);
+const NOME_ST = Object.assign(Object.fromEntries(STATUS), STATUS_ANTIGO);
 // Endereços (TI, 17/12/2026): as duas recapagens primeiro, depois as outras lojas Fox
 const RECAP = [["Fox Recapagem e Truck Center Porto Velho", "Rua da Beira, 9400, Aeroclube", "https://maps.app.goo.gl/BkiWbpiFVuiFEZnr5"],
   ["Fox Recapagem e Truck Center Vilhena", "Av. Marechal Rondon, 7940, Setor Industrial", "https://maps.app.goo.gl/uwZwNpTXMBtDNRLTA"]];
@@ -406,10 +454,35 @@ $("l-senha").addEventListener("keydown", e => { if (e.key === "Enter") $("l-entr
 $("bt-sair").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 // ---------- dados ----------
+// SQL85 = já rodou o SQL 85 (Desafio do dia, Grupos Truck, Tirar da carteira). Sem ele a página fica como antes.
+let SQL85 = false;
 async function buscarTudo() {
+  try { const l = await buscarCampos(CAMPOS + ",motivo_perda,dist_tipo,grupo_cod,retirado_de"); SQL85 = true; return l; }
+  catch (e) { if (!/dist_tipo|grupo_cod|retirado_de/.test(e.message || "")) throw e; }
+  SQL85 = false;
   try { return await buscarCampos(CAMPOS + ",motivo_perda"); }
   catch (e) { if (/motivo_perda/.test(e.message || "")) return buscarCampos(CAMPOS); throw e; }   // sem o SQL 72
 }
+// ---------- Grupos Truck e Tirar da carteira (SQL 85) ----------
+// O grupo é uma linha da carteira com código negativo; as empresas dele têm grupo_cod e somem da lista sozinhas.
+let MEMBROS = {};
+const ehGrupo = c => !!c && c.cod_cliente < 0;
+const retirado = c => !!c && !!c.retirado_de && c.retirado_de === c.vendedor_cod;
+const membrosDe = c => ehGrupo(c) ? (MEMBROS[c.cod_cliente] || []) : (c ? [c] : []);
+const unid = c => (c && c.grupo_cod && IDX[c.grupo_cod]) || c;   // empresa de grupo → o grupo
+function montarMembros() {
+  MEMBROS = {};
+  CLI.forEach(c => { if (c.grupo_cod && !retirado(c)) (MEMBROS[c.grupo_cod] = MEMBROS[c.grupo_cod] || []).push(c); });
+}
+// faturamento dos 3 meses e orçamentos de 30 dias: o grupo soma as empresas dele
+function resuDe(c) {
+  if (!ehGrupo(c)) return (RESU || {})[c.cod_cliente] || {};
+  const t = {};
+  membrosDe(c).forEach(m => { const r = (RESU || {})[m.cod_cliente]; if (!r) return;
+    ["fat_m0", "fat_m1", "fat_m2", "orc30_valor", "orc30_qtd"].forEach(k => { if (r[k] != null) t[k] = (t[k] || 0) + Number(r[k]); }); });
+  return t;
+}
+const pnDe = c => [...new Set([c].concat(ehGrupo(c) ? membrosDe(c) : []).flatMap(x => (PNEUS || {})[x.cod_cliente] || []))];
 const CAMPOS = "cod_cliente,nome,fantasia,celular,telefone,cidade,uf,limite_disp,situacao_credito,vendedor_cod,potencial,ult_compra,cont,orc_aberto,orc_numero,orc_dia,status,agendado_para,anotacao,dist_dia,ult_mov,na_carteira";
 async function buscarCampos(campos) {
   const primeira = await sb.from("carteira_truck").select(campos, {count: "exact"}).eq("na_carteira", true).order("cod_cliente").range(0, 999);
@@ -457,6 +530,7 @@ async function carregar(silencioso) {
     CLI = cli; VEND = Object.fromEntries((vend.data || []).map(v => [v.cod, v])); METAS = metas;
     for (const k in IDX) delete IDX[k];
     CLI.forEach(c => IDX[c.cod_cliente] = c);
+    montarMembros();
     CARREGADO_EM = new Date();
   } catch (e) {
     CARREGANDO = false;
@@ -471,6 +545,7 @@ async function carregar(silencioso) {
   TEMPOS.total = (performance.now() - t0) / 1000;
   CARREGANDO = false; CARGA1 = false;
   montarTela(true);
+  if (SQL85 && silencioso) carregarRetiradas();
   guardarOrcs4();
 }
 function montarTela(silencioso) {
@@ -486,6 +561,8 @@ function montarTela(silencioso) {
   if (!CLI.length) {
     $("aviso").style.display = ""; $("aviso").innerHTML = "⏳ A carteira ainda está sendo copiada do cadastro do Movere. Os clientes aparecem aqui conforme o robô lê (a 1ª leitura leva algumas horas).";
   } else $("aviso").style.display = "none";
+  $("bt-grp").style.display = SQL85 ? "" : "none";
+  if (SQL85 && RET === undefined) carregarRetiradas();
   if (!DIA) DIA = hojePVH();   // TI, 18/12/2026: abre sempre nos clientes de hoje
   desenhar();
   if (!silencioso) pedirRetorno();
@@ -602,7 +679,10 @@ function desenharKpis(base) {
 }
 
 // ---------- tela ----------
-const doVend = () => { const v = $("f-vend").value; return v ? CLI.filter(c => c.vendedor_cod === v) : CLI; };
+// O que aparece na lista: clientes soltos e grupos com empresa (empresa de grupo e cliente tirado da carteira não)
+const doVend = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && !c.grupo_cod && !retirado(c) && (!ehGrupo(c) || membrosDe(c).length)); };
+// Clientes de verdade (os quadros do topo contam as empresas, não os grupos)
+const reais = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && c.cod_cliente > 0 && !retirado(c)); };
 const agHoje = c => c.status === "agendou" && c.agendado_para && c.agendado_para <= hojePVH();
 const vendaGanha = c => c.status === "comprou" || (c.dist_dia && c.ult_compra && c.ult_compra >= c.dist_dia);
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -615,7 +695,7 @@ function noDia(c, dias) {
 }
 function desenhar() {
   const base = doVend(), hoje = hojePVH();
-  desenharKpis(base);
+  desenharKpis(reais());
   // TI, 18/12/2026: a Demanda do dia é só os agendados e a distribuição; os orçamentos ficam só no quadro "Orçamentos 3 dias"
   // TI, 18/12/2026: só os 3 dias (hoje e os 2 dias antes, sem domingo), como o quadro dos orçamentos
   const dias = dias3();
@@ -631,7 +711,8 @@ function desenhar() {
   if (BUSCA) {
     // Busca (só olhar): código, nome ou parte do nome. Não muda nada na lista do dia; o ✕ volta para a demanda.
     const q = semAcento(BUSCA), soNum = /^\d+$/.test(BUSCA);
-    lista = base.filter(c => (soNum && String(c.cod_cliente).includes(BUSCA)) || [c.nome, c.fantasia].some(x => semAcento(x).includes(q)));
+    const bate = x => (soNum && x.cod_cliente > 0 && String(x.cod_cliente).includes(BUSCA)) || [x.nome, x.fantasia].some(y => semAcento(y).includes(q));
+    lista = base.filter(c => bate(c) || (ehGrupo(c) && membrosDe(c).some(bate)));   // o grupo aparece também pelo nome ou código de uma empresa dele
     lista.sort((a, b) => String(a.nome || a.fantasia).localeCompare(String(b.nome || b.fantasia)));
     total = lista.length;
     $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · só para olhar, não entra na lista do dia</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
@@ -639,7 +720,6 @@ function desenhar() {
     $("tb").innerHTML = lista.slice(0, 200).map(linha).join("") || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`;
   } else {
     const doDia0 = base.filter(c => noDia(c, dias));
-    const pnDe = c => (PNEUS || {})[c.cod_cliente] || [];
     const meds = {};
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
     const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
@@ -651,17 +731,23 @@ function desenhar() {
     lista = doDia;
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
     // Pendente de contato em cima (creme); quem já mudou de status embaixo (branco). Anotação não muda a ordem.
+    // TI, 22/12/2026: Agendados · Desafio do dia (maior Cont. primeiro) · Distribuição do dia (de baixo para cima: menor Cont. primeiro)
     const pend = c => c.status === "pendente";
-    const resto = lista.filter(c => !agHoje(c)).sort((a, b) => (pend(b) - pend(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
-    total = ags.length + resto.length;
+    const ehDes = c => DIA !== "todos" && c.dist_tipo === "desafio" && c.dist_dia === DIA;
+    const nm = (a, b) => String(a.nome).localeCompare(String(b.nome));
+    const des = lista.filter(c => !agHoje(c) && ehDes(c)).sort((a, b) => (pend(b) - pend(a)) || ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
+    const resto = lista.filter(c => !agHoje(c) && !ehDes(c)).sort((a, b) => (pend(b) - pend(a))
+      || (DIA === "todos" ? (b.cont || 0) - (a.cont || 0) : (a.cont ?? 99) - (b.cont ?? 99)) || nm(a, b));
+    total = ags.length + des.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
-    const nPend = resto.filter(pend).length;
+    const nPend = des.filter(pend).length + resto.filter(pend).length;
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
     const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
-    $("tb").innerHTML = (ags.length ? sec("📅 Agendados · prioridade", ags.length) + ags.map(linha).join("") : "")
-      + (resto.length ? sec(DIA === "todos" ? "👥 Clientes da carteira" : "📥 Clientes distribuídos", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
+    $("tb").innerHTML = (ags.length ? sec("Agendados", ags.length) + ags.map(linha).join("") : "")
+      + (des.length ? sec("Desafio do dia", des.length) + des.map(linha).join("") : "")
+      + (resto.length ? sec(DIA === "todos" ? "Clientes da carteira" : "Distribuição do dia", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
       || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
-    if (resto.length > 400) total = ags.length + 400 + " de " + total;
+    if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
   }
   desenharO3();
   $("meta").textContent = (CARREGADO_EM ? "Atualizado às " + CARREGADO_EM.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) + "." : "")
@@ -670,19 +756,23 @@ function desenhar() {
 }
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 function linha(c) {
-  const cont = c.cont, hoje = hojePVH(), r = (RESU || {})[c.cod_cliente] || {}, pn = (PNEUS || {})[c.cod_cliente] || [];
+  const cont = c.cont, hoje = hojePVH(), r = resuDe(c), pn = pnDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
   const ag = agHoje(c), agFut = c.status === "agendou" && !ag && c.agendado_para;
-  const tags = (ag ? `<span class="tag ag">📅 agendado ${c.agendado_para < hoje ? "para " + diaCurto(c.agendado_para) + " (sem retorno)" : "hoje"}</span>` : "")
-    + (agFut ? `<span class="tag fut">📅 agendado ${diaCurto(c.agendado_para)}</span>` : "")
+  // TI, 22/12/2026: etiquetas de texto, sem emoji (Agendado, Desafio do dia)
+  const desafio = c.dist_tipo === "desafio" && c.dist_dia && c.dist_dia === (DIA === "todos" || BUSCA ? hoje : DIA);
+  const tags = (ag ? `<span class="tag ag">Agendado ${c.agendado_para < hoje ? "para " + diaCurto(c.agendado_para) + ", sem retorno" : "hoje"}</span>` : "")
+    + (agFut ? `<span class="tag fut">Agendado ${diaCurto(c.agendado_para)}</span>` : "")
+    + (desafio ? '<span class="tag des">Desafio do dia</span>' : "")
     + (vendaGanha(c) ? '<span class="tag ok">✅ Venda ganha</span>' : "")
     + (cont != null && cont >= 4 ? '<span class="tag ina" title="4 meses ou mais sem comprar">💤 Inativo</span>' : "");   // TI, 18/12/2026: só a etiqueta Inativo
-  const lim = c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
+  const lim = grupo ? `<div class="gmem" title="Empresas do grupo">${esc(mem.map(m => (m.nome || m.fantasia || "") + " (" + m.cod_cliente + ")").join(" · "))}</div>`
+    : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
   const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
   // amarelo até mudar o status. Na busca (TI, 18/12/2026): amarelo também, se o cliente já entrou na distribuição (5%) e ainda está pendente
   const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
-    <td class="n">${c.cod_cliente}</td>
+    <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
     <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
@@ -691,10 +781,11 @@ function linha(c) {
     <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
-    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><button class="wai" data-wa="${c.cod_cliente}" title="WhatsApp: mensagem pronta para o status">${ICONE_WA}</button><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
+    <td><div class="acoes">${cel ? `<a class="tel" href="tel:${esc(cel)}" title="Ligar">${ICONE_TEL}</a><a class="wai" href="${waDireto(cel)}" target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp">${ICONE_WA}</a><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 function selStatus(c) {
-  return `<select data-st="${c.cod_cliente}">${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`
+  const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
+  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>`).join("")}</select>`
     + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
 }
 
@@ -712,14 +803,14 @@ function desenharO3() {
   const v = $("f-vend").value, ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
   $("o3-corpo").innerHTML = ds.map((d, k) => {
-    const l = O3.filter(o => o.dia === d && IDX[o.cod_cliente] && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
-    const linhas = l.map(o => { const c = IDX[o.cod_cliente], vv = VEND[c.vendedor_cod] || {};
+    const l = O3.filter(o => o.dia === d && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
+    const linhas = l.map(o => { const c = IDX[o.cod_cliente], u = unid(c), vv = VEND[c.vendedor_cod] || {};
       const ok = comprou(o.cod_cliente, o.dia);
       return `<tr><td>${c.cod_cliente}</td>
-        <td><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>
+        <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
         <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}</td>
-        <td class="n">${selStatus(c)}</td>
+        <td class="n">${selStatus(u)}</td>
         <td class="fat"><b>${brl(o.valor)}</b></td></tr>`; }).join("");
     const tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
     return `<div class="o3g"><div class="o3l d${k}">${rot[k]}<small>${diaCurto(d)}</small><small>${l.length} orç.</small></div>
@@ -787,12 +878,11 @@ $("mt-salvar").onclick = async () => {
 };
 ["tb", "o3-corpo"].forEach(id => {
   $(id).addEventListener("click", e => {
-    const t = e.target.closest("[data-hist],[data-wa],[data-loja],[data-anot],[data-orc],[data-orc30],[data-pneu]"); if (!t) return;
+    const t = e.target.closest("[data-hist],[data-loja],[data-anot],[data-orc],[data-orc30],[data-pneu]"); if (!t) return;
     if (t.dataset.orc) verOrc(t.dataset.orc);
     else if (t.dataset.orc30) orc30(+t.dataset.orc30);
     else if (t.dataset.pneu) pneus(+t.dataset.pneu);
     else if (t.dataset.hist) historico(+t.dataset.hist);
-    else if (t.dataset.wa) whats(+t.dataset.wa);
     else if (t.dataset.loja) escolherLoja(+t.dataset.loja);
     else if (t.dataset.anot) historico(+t.dataset.anot, true);
   });
@@ -838,7 +928,10 @@ let HIST = [], HC = null, ORCS = {};
 const qtd = q => Number(q || 0).toLocaleString("pt-BR", {maximumFractionDigits: 2});
 const itensTxt = (its, n) => (its || []).slice(0, n || 6).map(i => qtd(i.q) + "× " + i.d + (i.b ? " · " + i.b : "")).join(" · ") + ((its || []).length > (n || 6) ? " · +" + ((its || []).length - (n || 6)) + " itens" : "");
 async function historico(cod, escrever) {
-  HC = IDX[cod]; $("h-nome").textContent = (HC.nome || HC.fantasia) + " · cód. " + cod;
+  HC = IDX[cod];
+  const grupo = ehGrupo(HC), mem = membrosDe(HC), cods = mem.length ? mem.map(m => m.cod_cliente) : [0];
+  const nomeDe = {}; mem.forEach(m => nomeDe[m.cod_cliente] = m.nome || m.fantasia || String(m.cod_cliente));
+  $("h-nome").textContent = grupo ? HC.nome + " · grupo com " + mem.length + " empresa" + (mem.length === 1 ? "" : "s") : (HC.nome || HC.fantasia) + " · cód. " + cod;
   $("h-txt").value = ""; $("h-fuso").textContent = "🕒 A data e a hora entram sozinhas (horário de " + FUSO_NOME[fuso(HC)] + "). O que já foi escrito não muda: só dá para acrescentar.";
   if (escrever) setTimeout(() => $("h-txt").focus(), 80);
   $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
@@ -846,20 +939,22 @@ async function historico(cod, escrever) {
   const desde = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
   const [h, co, orc] = await Promise.all([
     sb.from("carteira_truck_hist").select("em,por_nome,tipo,status,texto,dados").eq("cod_cliente", cod).order("em", {ascending: false}).limit(500),
-    sb.from("carteira_truck_compras").select("loja_nome,loja,nota,dia,valor,itens").eq("cod_cliente", cod).gte("dia", desde).order("dia", {ascending: false}).limit(200),
-    sb.from("carteira_truck_orcamentos").select("numero,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens").eq("cod_cliente", cod).order("dia", {ascending: false}).limit(200)]);
+    sb.from("carteira_truck_compras").select("cod_cliente,loja_nome,loja,nota,dia,valor,itens").in("cod_cliente", cods).gte("dia", desde).order("dia", {ascending: false}).limit(200),
+    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens").in("cod_cliente", cods).order("dia", {ascending: false}).limit(200)]);
   if (h.error) { $("h-lista").innerHTML = '<div class="sub">Não consegui ler: ' + esc(h.error.message) + "</div>"; return; }
   HIST = (h.data || []).slice();
-  (co.data || []).forEach(x => HIST.push({em: x.dia + "T12:00:00-04:00", so_dia: 1, por_nome: "🤖 Sistema (Movere)", tipo: "compra", texto: "🛒 Comprou na " + (x.loja_nome || x.loja) + " · nota " + x.nota + " · " + brl(x.valor), itens: x.itens}));
-  (orc.data || []).forEach(x => { ORCS[x.numero] = Object.assign(x, {cod_cliente: cod});
+  const deQual = x => grupo ? (nomeDe[x.cod_cliente] || x.cod_cliente) + " · " : "";   // no grupo: de qual empresa
+  (co.data || []).forEach(x => HIST.push({em: x.dia + "T12:00:00-04:00", so_dia: 1, por_nome: "🤖 Sistema (Movere)", tipo: "compra", texto: "🛒 " + deQual(x) + "Comprou na " + (x.loja_nome || x.loja) + " · nota " + x.nota + " · " + brl(x.valor), itens: x.itens}));
+  (orc.data || []).forEach(x => { ORCS[x.numero] = x;
     HIST.push({em: x.criado_em || x.dia + "T12:00:00-04:00", so_dia: !x.criado_em, por_nome: (x.vendedor ? x.vendedor + " (Movere)" : "🤖 Sistema (Movere)"), tipo: "orc", numero: x.numero,
-      texto: "🧾 Orçamento nº " + x.numero + " · " + (x.loja_nome || "") + " · " + brl(x.valor) + (x.situacao === "aberto" ? " · não fechado" : " · virou O.S."), itens: x.itens}); });
+      texto: "🧾 " + deQual(x) + "Orçamento nº " + x.numero + " · " + (x.loja_nome || "") + " · " + brl(x.valor) + (x.situacao === "aberto" ? " · não fechado" : " · virou O.S."), itens: x.itens}); });
   HIST.sort((a, b) => b.em.localeCompare(a.em));
   // Orçamentos deste mês com os produtos (TI: clicar no nome mostra os orçamentos do mês)
   const mes = hojePVH().slice(0, 7), doMes = (orc.data || []).filter(x => (x.dia || "").slice(0, 7) === mes);
-  $("h-mes").innerHTML = doMes.length ? `<div class="mes-orc"><h3>🧾 Orçamentos deste mês (${doMes.length})</h3>${doMes.map(x => `<div class="o1">
+  const empresas = grupo ? `<div class="mes-orc"><h3>Empresas do grupo (${mem.length})</h3>${mem.map(m => `<div class="o1">${esc(m.nome || m.fantasia || "")} · cód. ${m.cod_cliente}${m.cidade ? " · " + esc(m.cidade) : ""}${m.ult_compra ? " · última compra " + diaBR(m.ult_compra) : ""}</div>`).join("") || '<div class="sub">Nenhuma empresa no grupo.</div>'}</div>` : "";
+  $("h-mes").innerHTML = empresas + (doMes.length ? `<div class="mes-orc"><h3>🧾 Orçamentos deste mês (${doMes.length})</h3>${doMes.map(x => `<div class="o1">
       <button class="orc-lk" data-orc="${esc(x.numero)}"><b>nº ${esc(x.numero)}</b></button> · ${diaBR(x.dia)} · ${esc(x.loja_nome || "")} · <b>${brl(x.valor)}</b> · ${x.situacao === "aberto" ? "não fechado" : "virou O.S."}
-      <div class="itens">${esc(itensTxt(x.itens, 10))}</div></div>`).join("")}</div>` : "";
+      <div class="itens">${esc(itensTxt(x.itens, 10))}</div></div>`).join("")}</div>` : "");
   const dias = [...new Set(HIST.map(h => diaNoFuso(h.em, fuso(HC))))];
   $("h-dia").innerHTML = '<option value="">Todas as datas</option>' + dias.map(d => `<option value="${d}">${diaBR(d)}</option>`).join("");
   desenharHist();
@@ -958,24 +1053,6 @@ async function imagemOrc(o, c) {
 // ---------- WhatsApp ----------
 function meuNome() { const v = EU.cod_movere && VEND[EU.cod_movere]; return primeiro((v && v.apelido) || EU.apelido || EU.nome); }
 function empresa(c) { return String(c.nome || c.fantasia || "").split(/\s+/).slice(0, 4).join(" "); }
-function texto(c) {
-  const eu = meuNome(), e = empresa(c), oi = "Opa, tudo bem? Aqui é " + eu + ", da Fox Recapagem e Truck Center 🚛";
-  if (c.status === "agendou" && c.agendado_para) {
-    const quando = c.agendado_para === hojePVH() ? "de hoje" : "do dia " + diaBR(c.agendado_para).slice(0, 5);
-    return ["Agendado para " + diaBR(c.agendado_para).slice(0, 5), "Compromisso + facilidade + reciprocidade",
-      `${oi}\n\nPassando para confirmar a visita ${quando}. Já deixei tudo anotado aqui para a ${e} ser atendida rapidinho e o caminhão não ficar parado.\n\nQual o melhor horário para vocês? Se precisar mudar o dia, me avisa por aqui que eu ajusto. 👍`];
-  }
-  if (c.status === "orcamento") return ["Orçamento enviado e não fechado" + (c.orc_aberto ? " (" + brl(c.orc_aberto) + ")" : ""), "Escassez + condição especial + pergunta fechada",
-    `${oi}\n\nFiquei pensando no orçamento que te mandei${c.orc_aberto ? " (" + brl(c.orc_aberto) + ")" : ""}. Consegui com o meu gerente uma condição melhor para fechar ainda este mês, mas ela vale só enquanto a promoção estiver ativa.\n\nPosso te mandar a nova condição agora? Prefere à vista ou parcelado?`];
-  if (c.status === "aguardando_wa") return ["Esperando a resposta do cliente", "Leveza + facilitar a resposta",
-    `Oi, tudo bem? ${eu}, da Fox Truck, de novo por aqui 😊\n\nSei que a rotina na estrada é corrida. Só para eu te ajudar melhor: a ${e} ainda está precisando de pneus ou recapagem?\n\nResponde só com *SIM* ou *NÃO* que eu já sigo daqui. 👊`];
-  if (c.status === "retornar" || c.status === "sem_contato") return ["Retomar o contato", "Lembrança + novidade + porta aberta",
-    `${oi}\n\nTentei falar com você esses dias e lembrei da ${e}: este mês estamos com condições muito boas em pneus e recapagem para caminhão.\n\nQual o melhor horário para eu te ligar rapidinho? Prometo ser objetivo. 🙂`];
-  if (c.cont >= 2) return ["Sem comprar há " + c.cont + " meses", "Lembrança personalizada + novidade + exclusividade",
-    `${oi}\n\nVi aqui que já faz ${c.cont} meses que não fazemos um orçamento para a ${e}, e lembrei de você: estamos com uma promoção muito boa este mês em pneus e recapagem para caminhão.\n\nEstá precisando de pneus ou recapagem para a frota agora? Te mando as opções na hora. 💪`];
-  return ["Cliente da carteira", "Relacionamento + prevenção (caminhão parado custa caro)",
-    `${oi}\n\nPassei para saber como estão os pneus da frota da ${e}. Caminhão parado custa caro, então se tiver algum para trocar ou recapar, já te garanto prioridade aqui.\n\nPosso te ajudar com alguma medida esta semana?`];
-}
 let MSG_C = null;
 function mostrar(c, tit, gat, txt) {
   MSG_C = c; $("m-tit").textContent = tit; $("m-gat").textContent = gat; $("m-txt").value = txt;
@@ -983,7 +1060,6 @@ function mostrar(c, tit, gat, txt) {
 }
 function atualizarLink() { $("m-abrir").href = waUrl(String(MSG_C.celular || MSG_C.telefone || "").replace(/\D/g, ""), $("m-txt").value); }
 $("m-txt").oninput = atualizarLink;
-function whats(cod) { const c = IDX[cod], [gat, gm, t] = texto(c); mostrar(c, "💬 Mensagem · " + gat, "🧠 Gatilhos: " + gm, t); }
 let LJ = null;
 function escolherLoja(cod) {
   LJ = IDX[cod];
@@ -1009,7 +1085,8 @@ async function pneus(cod) {
   // Sugestão: as medidas que ele mais comprou em 12 meses
   $("pn-sug").innerHTML = "";
   const desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
-  const { data } = await sb.from("carteira_truck_compras").select("itens").eq("cod_cliente", cod).gte("dia", desde).limit(300);
+  const cods = ehGrupo(PC) ? membrosDe(PC).map(m => m.cod_cliente).concat([0]) : [cod];
+  const { data } = await sb.from("carteira_truck_compras").select("itens").in("cod_cliente", cods).gte("dia", desde).limit(300);
   const soma = {};
   (data || []).forEach(x => (x.itens || []).forEach(i => { if (i.m) soma[i.m] = (soma[i.m] || 0) + Number(i.q || 0); }));
   const top = Object.entries(soma).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -1018,7 +1095,10 @@ async function pneus(cod) {
 }
 function desenharPneus() {
   const l = PNEUS[PC.cod_cliente] || [];
-  $("pn-lista").innerHTML = l.length ? l.map(m => `<span class="medc">🛞 ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>';
+  // no grupo: as medidas das empresas aparecem junto (para tirar uma delas, abra a empresa sozinha)
+  const dasEmpresas = ehGrupo(PC) ? [...new Set(membrosDe(PC).flatMap(m => PNEUS[m.cod_cliente] || []))].filter(m => !l.includes(m)) : [];
+  $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">🛞 ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
+    + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">🛞 ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
 }
 async function mudarPneu(med, tirar) {
   med = normMed(med);
@@ -1038,11 +1118,12 @@ $("pn-sug").onclick = e => { const b = e.target.closest("[data-sug]"); if (b) mu
 
 // ---------- 🧾 Orçamentos dos últimos 30 dias de um cliente ----------
 async function orc30(cod) {
-  const c = IDX[cod]; $("o30-nome").textContent = (c.nome || c.fantasia) + " · cód. " + cod;
+  const c = IDX[cod], cods = ehGrupo(c) ? (membrosDe(c).map(m => m.cod_cliente).concat([0])) : [cod];
+  $("o30-nome").textContent = ehGrupo(c) ? c.nome + " · grupo" : (c.nome || c.fantasia) + " · cód. " + cod;
   $("o30-lista").innerHTML = '<div class="sub">Carregando…</div>'; abrir("j-orc30");
   const desde = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 29 * 864e5).toISOString().slice(0, 10);
   const { data, error } = await sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens")
-    .eq("cod_cliente", cod).gte("dia", desde).order("dia", {ascending: false}).order("numero", {ascending: false});
+    .in("cod_cliente", cods).gte("dia", desde).order("dia", {ascending: false}).order("numero", {ascending: false});
   if (error) { $("o30-lista").innerHTML = '<div class="sub">Não consegui ler: ' + esc(error.message) + "</div>"; return; }
   const l = data || [], tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
   l.forEach(o => ORCS[o.numero] = o);
@@ -1134,7 +1215,8 @@ async function porMedida(med) {
 }
 // Clicar no nome ou em "✏️ Anotar": o cliente entra na movimentação de HOJE (SQL 71) e a lista abre nele.
 async function irHoje(cod, comAnotacao) {
-  const c = IDX[cod]; if (!c) return;
+  const c = unid(IDX[cod]); if (!c) return;
+  cod = c.cod_cliente;   // empresa de grupo: vale o grupo
   if (c.dist_dia !== hojePVH()) {
     const { data, error } = await sb.rpc("carteira_truck_trazer_hoje", {p_cod: cod});
     if (error) { toast("Não consegui trazer para hoje: " + error.message + (/trazer_hoje/.test(error.message) ? " (rodou o SQL 71?)" : ""), true); return; }
@@ -1162,7 +1244,7 @@ $("md-res").onclick = e => {
 
 // ---------- retorno obrigatório dos agendados (dia seguinte) ----------
 const RES = {comprou: "✅ Comprou", outro_local: "🏳️ Fechou em outro local", nao_compareceu: "🚫 Não compareceu", mudou_data: "📅 Mudou a data", negociando: "💬 Ainda negociando"};
-function semRetorno() { const hoje = hojePVH(); return CLI.filter(c => c.status === "agendou" && c.agendado_para && c.agendado_para < hoje && (TUDO ? false : c.vendedor_cod === EU.cod_movere)); }
+function semRetorno() { const hoje = hojePVH(); return CLI.filter(c => c.status === "agendou" && c.agendado_para && c.agendado_para < hoje && !c.grupo_cod && !retirado(c) && (TUDO ? false : c.vendedor_cod === EU.cod_movere)); }
 function pedirRetorno() {
   const l = semRetorno();
   if (!l.length) { $("j-ret").classList.remove("on"); return; }
@@ -1189,6 +1271,213 @@ $("r-lista").onclick = async e => {
   if (!$("r-lista").children.length) $("j-ret").classList.remove("on");
 };
 
+// ---------- Grupos Truck (TI, 22/12/2026; SQL 85) ----------
+// Vendedor: grupos da própria carteira. Gerente do Truck e admin: de qualquer vendedor (escolhe o vendedor do grupo).
+let G_SEL = null;
+const nomeVend = cod => { const v = VEND[cod] || {}; return v.apelido || v.nome || cod || ""; };
+const vendGrupos = () => TUDO ? ($("g-vend").value || "") : EU.cod_movere;
+const erroSql85 = e => (e && e.message || "") + (/function|does not exist|schema cache/i.test(e && e.message || "") ? " (rodou o SQL 85?)" : "");
+$("bt-grp").onclick = () => {
+  if (TUDO) {
+    const vs = Object.values(VEND).sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome));
+    $("g-vend").innerHTML = '<option value="">Todos os vendedores</option>' + vs.map(v => `<option value="${esc(v.cod)}">${esc(v.apelido || v.nome)}</option>`).join("");
+    $("g-vend").value = $("f-vend").value; $("g-vend").style.display = "";
+  }
+  G_SEL = null; $("g-nome").value = ""; desenharGrupos(); abrir("j-grp");
+};
+$("g-vend").onchange = () => { G_SEL = null; desenharGrupos(); };
+function gruposVis() {
+  const v = vendGrupos();
+  return CLI.filter(c => ehGrupo(c) && (!v || c.vendedor_cod === v)).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+}
+function desenharGrupos() {
+  const gs = gruposVis();
+  $("g-lista").innerHTML = gs.map(g => { const n = membrosDe(g).length;
+    return `<div class="g-item${G_SEL === g.cod_cliente ? " on" : ""}" data-g="${g.cod_cliente}"><b>${esc(g.nome)}</b><small>${n} empresa${n === 1 ? "" : "s"}${TUDO ? " · " + esc(nomeVend(g.vendedor_cod)) : ""}</small></div>`; }).join("")
+    || '<div class="sub">Nenhum grupo ainda. Escreva o nome acima e clique em "Criar grupo".</div>';
+  desenharGrupo();
+}
+function desenharGrupo() {
+  const g = IDX[G_SEL];
+  if (!g || !ehGrupo(g)) { $("g-det").innerHTML = ""; return; }
+  const mem = membrosDe(g);
+  $("g-det").innerHTML = `<div class="g-det">
+    <div class="linha"><b style="font-size:16px">${esc(g.nome)}</b>${TUDO ? `<span class="sub">carteira de ${esc(nomeVend(g.vendedor_cod))}</span>` : ""}<span style="flex:1"></span>
+      <button class="bt" id="g-ren">Renomear</button><button class="bt" id="g-del">Apagar o grupo</button></div>
+    <div class="tab"><table><thead><tr><th>Cód.</th><th>Empresa</th><th>Cidade</th><th>Cont.</th><th>Última compra</th><th></th></tr></thead><tbody>
+    ${mem.map(m => `<tr><td>${m.cod_cliente}</td><td>${esc(m.nome || m.fantasia || "")}</td><td>${esc(m.cidade || "")}</td><td>${m.cont ?? ""}</td><td>${m.ult_compra ? diaBR(m.ult_compra) : ""}</td>
+      <td style="text-align:right"><button class="bt" data-gtirar="${m.cod_cliente}">Tirar do grupo</button></td></tr>`).join("")
+      || '<tr><td colspan="6" class="sub">Nenhuma empresa ainda. Procure abaixo pelo código ou nome e clique em "+ Adicionar".</td></tr>'}
+    </tbody></table></div>
+    <div class="linha" style="margin-top:10px"><input class="busca" id="g-q" placeholder="Código ou nome da empresa (só da carteira de ${esc(nomeVend(g.vendedor_cod))})" style="min-width:0;flex:1"><button class="bt vm" id="g-buscar">Buscar</button></div>
+    <div id="g-res"></div></div>`;
+}
+// Busca na carteira de UM vendedor (ou de todos): código ou parte do nome, sem acento
+function acharClientes(q, vend) {
+  q = String(q || "").trim(); if (!q) return [];
+  const t = semAcento(q), num = /^\d+$/.test(q);
+  return CLI.filter(c => c.cod_cliente > 0 && !retirado(c) && (!vend || c.vendedor_cod === vend)
+    && ((num && String(c.cod_cliente).includes(q)) || [c.nome, c.fantasia].some(x => semAcento(x).includes(t))))
+    .sort((a, b) => (num ? (String(a.cod_cliente) === q ? -1 : 0) - (String(b.cod_cliente) === q ? -1 : 0) : 0) || String(a.nome || a.fantasia).localeCompare(String(b.nome || b.fantasia))).slice(0, 30);
+}
+function resultadoGrupo() {
+  const g = IDX[G_SEL]; if (!g) return;
+  const l = acharClientes($("g-q").value, g.vendedor_cod);
+  $("g-res").innerHTML = !$("g-q").value.trim() ? "" : `<div class="tab" style="margin-top:8px"><table><tbody>${l.map(c => `<tr><td>${c.cod_cliente}</td><td>${esc(c.nome || c.fantasia || "")}</td><td>${esc(c.cidade || "")}</td>
+    <td style="text-align:right">${c.grupo_cod === G_SEL ? '<span class="sub">já está neste grupo</span>' : c.grupo_cod ? `<span class="sub">já está no grupo ${esc((IDX[c.grupo_cod] || {}).nome || "")}</span>`
+      : `<button class="bt vm" data-gadd="${c.cod_cliente}">+ Adicionar</button>`}</td></tr>`).join("") || '<tr><td class="vazio">Nenhuma empresa da carteira com esse código ou nome.</td></tr>'}</tbody></table></div>`;
+}
+function grupoMudou(data) {
+  if (data && data.cod_cliente) { if (IDX[data.cod_cliente]) Object.assign(IDX[data.cod_cliente], data); else { CLI.push(data); IDX[data.cod_cliente] = data; } }
+  montarMembros(); desenharGrupos(); desenhar();
+}
+$("g-criar").onclick = async () => {
+  const nome = $("g-nome").value.trim(), v = vendGrupos();
+  if (nome.length < 2) return toast("Escreva o nome do grupo", true);
+  if (TUDO && !v) return toast("Escolha o vendedor do grupo (a carteira dele)", true);
+  $("g-criar").disabled = true;
+  const { data, error } = await sb.rpc("carteira_truck_grupo_criar", {p_nome: nome, p_vendedor: TUDO ? v : null});
+  $("g-criar").disabled = false;
+  if (error) return toast("Não criei: " + erroSql85(error), true);
+  $("g-nome").value = ""; G_SEL = data.cod_cliente; grupoMudou(data); toast("Grupo criado: " + data.nome);
+  setTimeout(() => $("g-q") && $("g-q").focus(), 50);
+};
+$("g-nome").onkeydown = e => { if (e.key === "Enter") $("g-criar").click(); };
+$("j-grp").addEventListener("keydown", e => { if (e.target.id === "g-q" && e.key === "Enter") resultadoGrupo(); });
+$("j-grp").addEventListener("click", async e => {
+  const it = e.target.closest("[data-g]");
+  if (it) { G_SEL = +it.dataset.g; desenharGrupos(); return; }
+  if (e.target.id === "g-buscar") return resultadoGrupo();
+  const add = e.target.closest("[data-gadd]"), tir = e.target.closest("[data-gtirar]");
+  if (add || tir) {
+    const cod = +(add || tir).dataset[add ? "gadd" : "gtirar"]; (add || tir).disabled = true;
+    const { data, error } = await sb.rpc(add ? "carteira_truck_grupo_add" : "carteira_truck_grupo_tirar", {p_grupo: G_SEL, p_cod: cod});
+    if (error) { (add || tir).disabled = false; return toast("Não salvei: " + erroSql85(error), true); }
+    IDX[cod].grupo_cod = add ? G_SEL : null;
+    grupoMudou(data); if (add) resultadoGrupo();
+    toast(add ? "Empresa adicionada ao grupo" : "Empresa tirada do grupo");
+    return;
+  }
+  if (e.target.id === "g-ren") {
+    const g = IDX[G_SEL], nome = prompt("Novo nome do grupo:", g.nome); if (nome == null || !nome.trim() || nome.trim() === g.nome) return;
+    const { data, error } = await sb.rpc("carteira_truck_grupo_renomear", {p_grupo: G_SEL, p_nome: nome});
+    if (error) return toast("Não renomeei: " + erroSql85(error), true);
+    grupoMudou(data); toast("Grupo renomeado");
+  }
+  if (e.target.id === "g-del") {
+    const g = IDX[G_SEL];
+    if (!confirm(`Apagar o grupo "${g.nome}"? As empresas dele voltam a aparecer sozinhas na lista. O histórico do grupo fica guardado.`)) return;
+    const { error } = await sb.rpc("carteira_truck_grupo_apagar", {p_grupo: G_SEL});
+    if (error) return toast("Não apaguei: " + erroSql85(error), true);
+    membrosDe(g).forEach(m => m.grupo_cod = null);
+    CLI = CLI.filter(c => c !== g); delete IDX[G_SEL]; G_SEL = null;
+    grupoMudou(null); toast("Grupo apagado");
+  }
+});
+
+// ---------- Tirar da carteira (TI, 22/12/2026; SQL 85) ----------
+// Vendedor pede com motivo (obrigatório) → a gerente do Truck conclui (já tirou no Movere: o cliente sai da lista) ou recusa com o motivo
+// → o vendedor vê a resposta (bolinha no botão) → o robô confere no cadastro do Movere.
+let RET, RT_F = "aguardando", RT_PEDIR = null, RT_RESP = null;
+async function carregarRetiradas() {
+  const r = await sb.from("carteira_truck_retiradas").select("*").order("pedido_em", {ascending: false}).range(0, 999);
+  RET = r.error ? null : (r.data || []);
+  badgeRet();
+  if ($("j-rt").classList.contains("on")) desenharRet();
+}
+const avisaRet = r => TUDO ? (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere === "nao_saiu")) : (r.situacao !== "aguardando" && !r.visto_vendedor);
+function badgeRet() {
+  $("bt-ret").style.display = RET ? "" : "none";
+  const l = (RET || []).filter(avisaRet), n = l.length, chave = l.map(r => r.id + (r.movere || "")).join(",");
+  $("ret-badge").textContent = n; $("ret-badge").classList.toggle("on", n > 0);
+  let fechado = ""; try { fechado = localStorage.getItem("truck_ret_aviso") || ""; } catch (e) {}
+  if (n > 0 && chave !== fechado) {
+    const esperando = l.filter(r => r.situacao === "aguardando").length, nao = n - esperando;
+    $("aviso-ret-t").textContent = TUDO ? [esperando ? esperando + (esperando === 1 ? " pedido" : " pedidos") + " para tirar da carteira esperando você" : "",
+      nao ? nao + (nao === 1 ? " cliente concluído ainda está" : " clientes concluídos ainda estão") + " com o vendedor no Movere" : ""].filter(Boolean).join(" · ")
+      : n + (n === 1 ? " resposta nova" : " respostas novas") + " dos seus pedidos para tirar da carteira";
+    $("aviso-ret").dataset.chave = chave; $("aviso-ret").classList.add("on");
+  } else $("aviso-ret").classList.remove("on");
+}
+$("aviso-ret-x").onclick = () => { try { localStorage.setItem("truck_ret_aviso", $("aviso-ret").dataset.chave || ""); } catch (e) {} $("aviso-ret").classList.remove("on"); };
+$("aviso-ret-ver").onclick = () => { $("aviso-ret-x").onclick(); abrirRet(); };
+$("bt-ret").onclick = () => abrirRet();
+async function abrirRet() {
+  RT_F = TUDO && (RET || []).some(r => r.situacao === "aguardando") ? "aguardando" : "todos"; RT_PEDIR = RT_RESP = null;
+  $("rt-q").value = ""; $("rt-res").innerHTML = ""; desenharRet(); abrir("j-rt");
+  if (!TUDO && (RET || []).some(r => r.situacao !== "aguardando" && !r.visto_vendedor)) {
+    const { error } = await sb.rpc("carteira_truck_retirar_visto");
+    if (!error) { RET.forEach(r => { if (r.situacao !== "aguardando") r.visto_vendedor = true; }); badgeRet(); }
+  }
+}
+const SIT_RT = {aguardando: "Aguardando a gerente", concluido: "Concluído", recusado: "Recusado"};
+function desenharRet() {
+  if (!RET) { $("rt-lista").innerHTML = '<div class="vazio">Os pedidos aparecem depois do SQL 85.</div>'; return; }
+  const v = TUDO ? $("f-vend").value : "", base = RET.filter(r => !v || r.vendedor_cod === v);
+  const n = f => base.filter(r => f === "todos" || r.situacao === f).length;
+  $("rt-filtro").innerHTML = [["aguardando", "Aguardando"], ["concluido", "Concluídos"], ["recusado", "Recusados"], ["todos", "Todos"]]
+    .map(([k, r]) => `<button class="chip${RT_F === k ? " on" : ""}" data-rtf="${k}">${r} <small>${n(k)}</small></button>`).join("");
+  const l = base.filter(r => RT_F === "todos" || r.situacao === RT_F);
+  $("rt-lista").innerHTML = `<table><thead><tr><th>Cliente</th>${TUDO ? "<th>Vendedor</th>" : ""}<th>Motivo</th><th>Pedido</th><th>Situação</th><th>Resposta</th>${TUDO ? "<th></th>" : ""}</tr></thead><tbody>
+    ${l.map(r => {
+      const sit = r.situacao === "aguardando" ? "ag" : r.situacao === "concluido" ? (r.movere === "nao_saiu" ? "nao" : "ok") : "nao";
+      const movere = r.situacao !== "concluido" ? "" : r.movere === "ok" ? '<div class="sub">conferido no Movere</div>'
+        : r.movere === "nao_saiu" ? '<div class="rt-alerta">No Movere o cliente ainda está com o vendedor (confira o Vendedor 1 no cadastro)</div>' : '<div class="sub">o robô ainda vai conferir no Movere</div>';
+      const acoes = !TUDO || r.situacao !== "aguardando" ? "" : RT_RESP && RT_RESP.id === r.id
+        ? `<div class="rt-form"><textarea id="rt-resp-txt" placeholder="${RT_RESP.concluir ? "Observação (opcional)" : "Motivo da recusa (obrigatório)"}"></textarea>
+           <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtok="${r.id}">${RT_RESP.concluir ? "Confirmar: já tirei no Movere" : "Confirmar recusa"}</button></div></div>`
+        : `<div class="linha" style="margin:0;justify-content:flex-end;flex-wrap:nowrap"><button class="bt vm" data-rtconc="${r.id}">Concluir</button><button class="bt" data-rtrec="${r.id}">Recusar</button></div>`;
+      return `<tr><td><b>${esc(r.cliente_nome || "")}</b><div class="sub">cód. ${r.cod_cliente}</div></td>${TUDO ? `<td>${esc(nomeVend(r.vendedor_cod))}</td>` : ""}
+        <td style="max-width:280px;white-space:pre-wrap">${esc(r.motivo)}</td>
+        <td><div>${esc(r.pedido_por_nome || "")}</div><div class="sub">${horaDe(r.pedido_em)}</div></td>
+        <td><span class="rt-sit ${sit}">${SIT_RT[r.situacao] || r.situacao}</span>${movere}</td>
+        <td>${r.resp_em ? `<div>${esc(r.resp_por_nome || "")}</div><div class="sub">${horaDe(r.resp_em)}</div>${r.resposta ? `<div style="white-space:pre-wrap">${esc(r.resposta)}</div>` : ""}` : ""}</td>
+        ${TUDO ? `<td style="min-width:190px">${acoes}</td>` : ""}</tr>`; }).join("") || `<tr><td colspan="7" class="vazio">Nenhum pedido aqui.</td></tr>`}
+    </tbody></table>`;
+}
+function resultadoRet() {
+  const vend = TUDO ? $("f-vend").value : EU.cod_movere, l = acharClientes($("rt-q").value, vend);
+  const esperando = new Set((RET || []).filter(r => r.situacao === "aguardando").map(r => r.cod_cliente));
+  $("rt-res").innerHTML = !$("rt-q").value.trim() ? "" : `<div class="tab" style="margin-top:8px"><table><tbody>${l.map(c => `<tr><td>${c.cod_cliente}</td>
+    <td><b>${esc(c.nome || c.fantasia || "")}</b><div class="sub">${esc(c.cidade || "")}${TUDO ? " · " + esc(nomeVend(c.vendedor_cod)) : ""}${c.grupo_cod ? " · grupo " + esc((IDX[c.grupo_cod] || {}).nome || "") : ""}</div>
+      ${RT_PEDIR === c.cod_cliente ? `<div class="rt-form"><textarea id="rt-mot" maxlength="1000" placeholder="Motivo para tirar da carteira (obrigatório). Ex.: a empresa fechou, não trabalha mais com caminhão…"></textarea>
+        <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtenviar="${c.cod_cliente}">Enviar pedido</button></div></div>` : ""}</td>
+    <td style="text-align:right;white-space:nowrap">${esperando.has(c.cod_cliente) ? '<span class="rt-sit ag">Pedido esperando a gerente</span>'
+      : RT_PEDIR === c.cod_cliente ? "" : `<button class="bt vm" data-rtpedir="${c.cod_cliente}">Solicitar retirar da carteira</button>`}</td></tr>`).join("")
+    || '<tr><td class="vazio">Nenhum cliente da carteira com esse código ou nome.</td></tr>'}</tbody></table></div>`;
+}
+$("rt-buscar").onclick = () => { RT_PEDIR = null; resultadoRet(); };
+$("rt-q").onkeydown = e => { if (e.key === "Enter") $("rt-buscar").click(); };
+$("j-rt").addEventListener("click", async e => {
+  const t = e.target;
+  if (t.closest("[data-rtf]")) { RT_F = t.closest("[data-rtf]").dataset.rtf; RT_RESP = null; desenharRet(); return; }
+  if (t.dataset.rtpedir) { RT_PEDIR = +t.dataset.rtpedir; resultadoRet(); setTimeout(() => $("rt-mot") && $("rt-mot").focus(), 30); return; }
+  if (t.dataset.rtcancel) { RT_PEDIR = RT_RESP = null; resultadoRet(); desenharRet(); return; }
+  if (t.dataset.rtenviar) {
+    const mot = ($("rt-mot").value || "").trim();
+    if (mot.length < 3) return toast("Escreva o motivo para tirar da carteira", true);
+    t.disabled = true;
+    const { error } = await sb.rpc("carteira_truck_retirar_pedir", {p_cod: +t.dataset.rtenviar, p_motivo: mot});
+    t.disabled = false;
+    if (error) return toast("Não enviei: " + erroSql85(error), true);
+    RT_PEDIR = null; toast("Pedido enviado para a gerente do Truck"); await carregarRetiradas(); RT_F = "aguardando"; desenharRet(); resultadoRet();
+    return;
+  }
+  if (t.dataset.rtconc || t.dataset.rtrec) { RT_RESP = {id: +(t.dataset.rtconc || t.dataset.rtrec), concluir: !!t.dataset.rtconc}; desenharRet(); setTimeout(() => $("rt-resp-txt") && $("rt-resp-txt").focus(), 30); return; }
+  if (t.dataset.rtok) {
+    const txt = ($("rt-resp-txt").value || "").trim();
+    if (!RT_RESP.concluir && !txt) return toast("Escreva o motivo da recusa", true);
+    t.disabled = true;
+    const { data, error } = await sb.rpc("carteira_truck_retirar_responder", {p_id: +t.dataset.rtok, p_concluir: RT_RESP.concluir, p_texto: txt || null});
+    t.disabled = false;
+    if (error) return toast("Não salvei: " + erroSql85(error), true);
+    const r = RET.find(x => x.id === data.id); if (r) Object.assign(r, data);
+    if (RT_RESP.concluir) { const c = IDX[data.cod_cliente]; if (c) { c.retirado_de = data.vendedor_cod; c.grupo_cod = null; } montarMembros(); desenhar(); }
+    toast(RT_RESP.concluir ? "Concluído: o cliente saiu da lista do vendedor" : "Pedido recusado: o vendedor vai ver a resposta");
+    RT_RESP = null; badgeRet(); desenharRet();
+  }
+});
+
 // ---------- 📊 Dashboard (só o admin, por enquanto) ----------
 function diasUteis(d) { const [a, m] = d.split("-").map(Number); let n = 0; for (let x = new Date(a, m - 1, 1); x.getMonth() === m - 1; x.setDate(x.getDate() + 1)) n += x.getDay() > 0 && x.getDay() < 6; return n; }
 $("bt-dash").onclick = () => { if (!$("d-dia").value) $("d-dia").value = hojePVH(); abrir("j-dash"); dashboard(); };
@@ -1206,17 +1495,18 @@ async function dashboard() {
     try { orc = await tudo(() => sb.from("carteira_truck_orcamentos").select("cod_cliente").eq("dia", d)); cmp = await tudo(() => sb.from("carteira_truck_compras").select("cod_cliente,valor").eq("dia", d)); } catch (e) {}
   } catch (e) { $("d-tb").innerHTML = '<tr><td colspan="12" class="vazio">Erro: ' + esc(e.message) + "</td></tr>"; return; }
   const trab = new Set(hist.filter(h => h.por).map(h => h.cod_cliente));
-  const du = diasUteis(d), lin = {};
+  const du = SQL85 ? (duMeta(d.slice(0, 7)).total || diasUteis(d)) : diasUteis(d), lin = {};
   const L = cod => lin[cod] = lin[cod] || {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
   const avDe = AV_PER === "hoje" ? hojePVH() : diaMenos(AV_PER === "3" ? 2 : 29);
   (AVULSAS || []).forEach(a => { if (a.dia >= avDe && VEND[a.vendedor_cod]) L(a.vendedor_cod).av++; });
   Object.keys(VEND).forEach(L);
-  CLI.forEach(c => { const x = L(c.vendedor_cod); x.cart++;
+  CLI.forEach(c => { if (c.cod_cliente > 0 && !retirado(c)) L(c.vendedor_cod).cart++; });
+  CLI.filter(c => !c.grupo_cod && !retirado(c)).forEach(c => { const x = L(c.vendedor_cod);
     if (c.dist_dia === d) { x.rec++; if (!trab.has(c.cod_cliente)) x.sem++; }
     if (trab.has(c.cod_cliente)) x.trab++;
     if (c.status === "agendou" && c.agendado_para === d) x.ag++;
     if (c.status === "agendou" && c.agendado_para && c.agendado_para < hoje) x.semret++; });
-  orc.forEach(o => { const c = IDX[o.cod_cliente]; if (c) L(c.vendedor_cod).orc++; });
+  orc.forEach(o => { const c = IDX[o.cod_cliente]; if (c && !retirado(c)) L(c.vendedor_cod).orc++; });
   cmp.forEach(o => { const c = IDX[o.cod_cliente]; if (c) { const x = L(c.vendedor_cod); x.cmp++; x.val += Number(o.valor || 0); } });
   const tot = {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
   const linhas = Object.entries(lin).map(([cod, x]) => { Object.keys(tot).forEach(k => tot[k] += x[k]); const v = VEND[cod] || {}; return [v.apelido || v.nome || cod, x]; })
@@ -1224,7 +1514,8 @@ async function dashboard() {
   const td = (x, nome, cls) => `<tr class="${cls || ""}"><td>${esc(nome)}</td><td>${x.cart}</td><td>${Math.ceil(x.cart / du) || 0}</td><td>${x.rec}</td><td>${x.trab}</td>
     <td>${x.sem ? `<span class="tag am">${x.sem}</span>` : 0}</td><td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td><td>${AVULSAS === null ? "" : x.av ? `<b style="color:#fbbf24">${x.av}</b>` : 0}</td></tr>`;
   $("d-tb").innerHTML = linhas.map(([n, x]) => td(x, n)).join("") + td(tot, "TOTAL", "tot");
-  $("d-info").textContent = du + " dias úteis no mês (seg a sex) · distribuição = carteira ÷ dias úteis";
+  $("d-info").textContent = SQL85 ? du + " dias úteis no mês (calendário do Editar metas) · distribuição = clientes que ainda não passaram no mês ÷ dias úteis que faltam (2 deles = Desafio do dia; quem comprou há 25 dias ou menos fica pausado)"
+    : du + " dias úteis no mês (seg a sex) · distribuição = carteira ÷ dias úteis";
   const rotAv = {hoje: "hoje", "3": "3 dias", "30": "30 dias"}[AV_PER];
   $("d-av-th").textContent = "Cotação avulsa (" + rotAv + ")";
   $("d-av-tot").textContent = AVULSAS === null ? "aparece depois do SQL 73" : "total " + rotAv + ": " + tot.av;
