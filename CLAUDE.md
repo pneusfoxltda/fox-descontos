@@ -1194,6 +1194,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Só sai quando o Movere confirmar** (TI, 22/12/2026; SQL **`88_truck_retirar_so_pelo_movere.sql`**): o Concluir da Bel NÃO esconde mais o cliente
   (nem tira do grupo); só registra a resposta. O cliente sai da Carteira Truck pela leitura do cadastro do Movere (outro Vendedor 1 → sai da lista; o
   recálculo tira do grupo), que dá a volta inteira a cada 3 a 4 horas de rodadas. O SQL 88 devolveu à lista quem já tinha sido escondido (`retirado_de`).
+  **Pedido pelo STATUS** (TI, 22/12/2026; SQL **`91_truck_retirar_pelo_status.sql`**): o botão "Tirar da carteira" do topo é só da Bel e do admin
+  (com a notificação); o vendedor escolhe **"Tirar da carteira"** no status do cliente → janela "Motivo do pedido obrigatório." + **Salvar pedido**
+  (`pedirRetirar`, `carteira_truck_retirar_pedir`). Com pedido em andamento o status fica travado em "Tirar da carteira" com "aguardando a gerente" /
+  "aguardando o Movere" embaixo (`pedidoAtivo`; nada é gravado no status do cliente). A Bel: **Confirmar pedido** (não tira da carteira; ela tira no
+  Movere) ou **Recusar** com motivo (o cliente volta ao status de antes, porque o status nunca mudou). Confirmado e, **2 dias** depois
+  (`PRAZO_RETIRAR`, contados da confirmação ou do último "Continuar", `prazo_desde`), o cadastro lido de novo ainda com o vendedor → aviso para a Bel:
+  **Continuar** (avisa de novo em mais 2 dias) ou **Desistir** (situação `desistido`, o cliente fica) (`carteira_truck_retirar_decidir`). Pedido,
+  resposta e decisão ficam no histórico do cliente.
   **Sem as linhas separadoras** (TI, 22/12/2026): a lista não tem mais as linhas "Agendados (N)", "Desafio do dia (N)", "Distribuição do dia (N)"; a
   ordem continua (agendados, desafio, distribuição; o Desafio do dia fica em cima só enquanto está Pendente de contato: mudou o status, desce como os outros, TI 22/12/2026) e as etiquetas "Agendado hoje"/"Desafio do dia" ficam na linha do cliente.
   **Orçamento que virou venda** (TI, 22/12/2026; SQL **`89_truck_orcamento_venda.sql`**: `carteira_truck_orcamentos.venda_os`/`venda_em`): em toda

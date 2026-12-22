@@ -317,14 +317,20 @@ def _instante(v):
         return datetime.min.replace(tzinfo=timezone.utc)
 
 
+PRAZO_RETIRAR = 2 * 24 * 3600   # TI, 22/12/2026: 2 dias para a Bel tirar no Movere depois de confirmar o pedido
+
+
 def conferir_retiradas(sb: Supa) -> int:
     """Tirar da carteira (SQL 85/88): depois que a Bel conclui, confere na leitura do cadastro do Movere se o cliente saiu mesmo
     da carteira do vendedor. O cliente SÓ sai da lista pela leitura do cadastro (TI, 22/12/2026), nunca pelo Concluir. Saiu (outro Vendedor 1 ou fora do Truck) → ok. Lido de novo e ainda com o vendedor → "nao_saiu"
     (a Bel vê o aviso na tela). Só contagens no registro."""
     try:
-        pedidos = sb.get("carteira_truck_retiradas", "select=id,cod_cliente,vendedor_cod,resp_em,movere&situacao=eq.concluido&or=(movere.is.null,movere.eq.nao_saiu)")
+        pedidos = sb.get("carteira_truck_retiradas", "select=id,cod_cliente,vendedor_cod,resp_em,prazo_desde,movere&situacao=eq.concluido&or=(movere.is.null,movere.eq.nao_saiu)")
     except httpx.HTTPStatusError:
-        return 0
+        try:   # sem o SQL 91 (prazo_desde)
+            pedidos = sb.get("carteira_truck_retiradas", "select=id,cod_cliente,vendedor_cod,resp_em,movere&situacao=eq.concluido&or=(movere.is.null,movere.eq.nao_saiu)")
+        except httpx.HTTPStatusError:
+            return 0
     if not pedidos:
         return 0
     cods = sorted({p["cod_cliente"] for p in pedidos})
@@ -343,7 +349,9 @@ def conferir_retiradas(sb: Supa) -> int:
                 sb.mudar("carteira_truck", f"cod_cliente=eq.{p['cod_cliente']}", {"retirado_de": None})
             hist.append({"cod_cliente": p["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "retirada",
                          "texto": "Conferido no Movere: saiu da carteira do vendedor"})
-        elif p.get("movere") is None and _instante(volta) > _instante(p.get("resp_em")):   # leu o cadastro inteiro depois e ele continua
+        elif p.get("movere") is None and _instante(volta) > _instante(p.get("prazo_desde") or p.get("resp_em")) \
+                and (_instante(agora) - _instante(p.get("prazo_desde") or p.get("resp_em"))).total_seconds() >= PRAZO_RETIRAR:
+            # TI, 22/12/2026 (SQL 91): 2 dias depois da confirmação da Bel (ou do "Continuar") e o cadastro lido de novo: ainda com o vendedor
             nao += 1
             sb.mudar("carteira_truck_retiradas", f"id=eq.{p['id']}", {"movere": "nao_saiu", "movere_em": agora})
     sb.inserir("carteira_truck_hist", hist)
