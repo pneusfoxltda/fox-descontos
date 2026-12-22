@@ -128,7 +128,7 @@ export function ehDosResultados(caminho) {
   return caminho in PAGINAS_RESULTADOS || ['/resultados.html', '/atacado.html', '/televendas.html', '/mercado.html', '/tema-comum.js',
     '/paleta.js', '/resultados-abas.js', '/status-rodada.js', '/pneus-card.js', '/conferencia-bi.js', '/funil-televendas.js',
     '/validacao-televendas.js', '/favicon.png', '/favicon.svg', '/logo-fox.png'].includes(caminho) ||
-    /^\/fernanda[a-z-]*\.js$/.test(caminho) || caminho.startsWith('/vendor/');
+    /^\/fernanda[a-z-]*\.js$/.test(caminho) || caminho.startsWith('/vendor/') || caminho.startsWith('/img/');
 }
 
 function encaminhar(url, request) {
