@@ -269,15 +269,22 @@ td.meta-col{color:var(--fx-tx3,#6b7280);}
 html.so-painel #metas-row,html.so-painel #kpis,html.so-painel .scroll-hint,html.so-painel #tabela-wrap,html.so-painel .filtro-data-wrap,
 html.so-painel #ft-abrir,html.so-painel #vt-abrir,html.so-painel #page-meta,html.so-painel #status-rodada,html.so-painel #abas-resultados,
 html.so-estatisticas #valid-tv,html.so-validacao #funil-tv{display:none!important}
+/* Ilustração da equipe ao lado do título (TI, 22/12/2026: sem fundo e sem o nome, pequena) */
+.tv-cab{display:flex;align-items:center;gap:14px}
+.tv-equipe{height:84px;width:auto;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.18))}
+@media(max-width:600px){.tv-equipe{height:56px}}
 </style>
 <div class="container">
   <div id="abas-resultados"></div>   <!-- barra de Resultados: só aparece quando veio de Resultados (resultados-abas.js) -->
 
   <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div class="tv-cab">
+    <img class="tv-equipe" src="/img/televendas-equipe.webp" alt="" aria-hidden="true">
     <div>
       <div class="page-title">Televendas <span>Fox Pneus</span></div>
       <div class="page-meta" id="page-meta">Carregando…</div>
       <div id="status-rodada" data-sistema="televendas" data-meta="page-meta"></div>
+    </div>
     </div>
     <!-- Filtro de data (direita) -->
     <div class="filtro-data-wrap" style="margin-bottom:0;">
