@@ -1206,7 +1206,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   o cliente LEVOU na O.S. (`medidas_vendidas`: pneus com quantidade > 0) também mostra "✅ Venda ganha" com "Mesma venda do orçamento nº N (mesma medida)",
   ganha `venda_de` = nº do orçamento que virou a venda (na conta vale um só) e é fechado (`mesma_venda`). Medida diferente continua aberto. Sem o SQL 89, como antes.
   **Ícone do pneu desenhado** (TI, 22/12/2026: em alguns navegadores o emoji 🛞 aparecia como um quadradinho): a carteira usa o mesmo desenho
-  de pneu do /resultados (`PNEU`, classe `.pneu-ic`) no botão da linha, no cabeçalho, no filtro, no botão Medidas e nas janelas; nos avisos de texto o emoji saiu. O botão do pneu na linha ficou sem a caixinha em volta (TI, 22/12/2026: "a borda branca ficou estranha"), o desenho maior (1,6×) e cresce um pouco com o mouse.
+  de pneu do /resultados (`PNEU`, classe `.pneu-ic`) no botão da linha, no cabeçalho, no filtro, no botão Medidas e nas janelas; nos avisos de texto o emoji saiu. O botão do pneu na linha ficou sem a caixinha em volta (TI, 22/12/2026: "a borda branca ficou estranha"), o desenho maior (1,6×) e cresce um pouco com o mouse. O pneu do cabeçalho da coluna tem o mesmo tamanho do da linha (24 px, `th.thpn`).
   **⏱ Relógio da pausa de 25 dias** (TI, 22/12/2026, imagem de cronômetro dele): ao lado do nome do cliente (lista do dia, busca, Toda a carteira,
   Orçamentos 4 dias e 🛞 Medidas) um cronômetro desenhado com os dias que faltam da pausa depois da compra (`relogio`/`diasPausa`: comprou hoje = 25D,
   amanhã 24D … último dia 1D; no 26º dia volta para a distribuição e o relógio some). Pela `ult_compra` (grupo: a compra mais recente das empresas).
