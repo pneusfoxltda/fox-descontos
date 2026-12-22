@@ -1191,7 +1191,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (nem tira do grupo); só registra a resposta. O cliente sai da Carteira Truck pela leitura do cadastro do Movere (outro Vendedor 1 → sai da lista; o
   recálculo tira do grupo), que dá a volta inteira a cada 3 a 4 horas de rodadas. O SQL 88 devolveu à lista quem já tinha sido escondido (`retirado_de`).
   **Sem as linhas separadoras** (TI, 22/12/2026): a lista não tem mais as linhas "Agendados (N)", "Desafio do dia (N)", "Distribuição do dia (N)"; a
-  ordem continua (agendados, desafio, distribuição) e as etiquetas "Agendado hoje"/"Desafio do dia" ficam na linha do cliente.
+  ordem continua (agendados, desafio, distribuição; o Desafio do dia fica em cima só enquanto está Pendente de contato: mudou o status, desce como os outros, TI 22/12/2026) e as etiquetas "Agendado hoje"/"Desafio do dia" ficam na linha do cliente.
   **Orçamento que virou venda** (TI, 22/12/2026; SQL **`89_truck_orcamento_venda.sql`**: `carteira_truck_orcamentos.venda_os`/`venda_em`): em toda
   rodada o robô lê as O.S. COM NOTA dos últimos 7 dias (ConsultaOrcamentos status 2) e liga cada uma ao orçamento (`idcotacao`; `venda_do_orcamento`:
   hora da emissão da nota `dataemissaonf`, sem hora a da O.S. `datacricaoos`). Na 1ª vez (`vendas_dos_orcamentos`): grava a O.S. e a hora, fecha o

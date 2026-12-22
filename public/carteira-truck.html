@@ -743,8 +743,9 @@ function desenhar() {
     const pend = c => c.status === "pendente";
     const ehDes = c => DIA !== "todos" && c.dist_tipo === "desafio" && c.dist_dia === DIA;
     const nm = (a, b) => String(a.nome).localeCompare(String(b.nome));
-    const des = lista.filter(c => !agHoje(c) && ehDes(c)).sort((a, b) => (pend(b) - pend(a)) || ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
-    const resto = lista.filter(c => !agHoje(c) && !ehDes(c)).sort((a, b) => (pend(b) - pend(a))
+    // TI, 22/12/2026: o Desafio do dia fica fixo em cima só enquanto está Pendente de contato; mudou o status, desce como os outros
+    const des = lista.filter(c => !agHoje(c) && ehDes(c) && pend(c)).sort((a, b) => ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
+    const resto = lista.filter(c => !agHoje(c) && !(ehDes(c) && pend(c))).sort((a, b) => (pend(b) - pend(a))
       || (DIA === "todos" ? (b.cont || 0) - (a.cont || 0) : (a.cont ?? 99) - (b.cont ?? 99)) || nm(a, b));
     total = ags.length + des.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
