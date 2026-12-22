@@ -251,6 +251,25 @@ td.meta-col{color:var(--fx-tx3,#6b7280);}
   </div>
 </header>
 
+<script>
+// Páginas próprias das Estatísticas e da Validação (TI, 22/12/2026): televendas.html?painel=estatisticas | validacao abre numa aba nova
+// só com o painel (o resto do Televendas fica escondido; os dados do mês continuam carregando por trás).
+(function () {
+  const pn = new URLSearchParams(location.search).get("painel");
+  if (pn !== "estatisticas" && pn !== "validacao") return;
+  document.documentElement.classList.add("so-painel", "so-" + pn);
+  document.title = (pn === "estatisticas" ? "📈 Estatísticas" : "✅ Validação") + " · Televendas Fox Pneus";
+  document.addEventListener("DOMContentLoaded", () => {
+    const t = document.querySelector(".page-title");
+    if (t) t.innerHTML = pn === "estatisticas" ? "📈 Estatísticas do <span>Televendas</span>" : "✅ Validação do <span>Televendas</span>";
+  });
+})();
+</script>
+<style>
+html.so-painel #metas-row,html.so-painel #kpis,html.so-painel .scroll-hint,html.so-painel #tabela-wrap,html.so-painel .filtro-data-wrap,
+html.so-painel #ft-abrir,html.so-painel #vt-abrir,html.so-painel #page-meta,html.so-painel #status-rodada,html.so-painel #abas-resultados,
+html.so-estatisticas #valid-tv,html.so-validacao #funil-tv{display:none!important}
+</style>
 <div class="container">
   <div id="abas-resultados"></div>   <!-- barra de Resultados: só aparece quando veio de Resultados (resultados-abas.js) -->
 
