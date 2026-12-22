@@ -178,15 +178,16 @@
     box.innerHTML = `<div class="vt-corpo"></div>`;
     const funil = document.getElementById("funil-tv");
     (funil || document.getElementById("tabela-wrap") || document.body).insertAdjacentElement(funil ? "beforebegin" : "afterend", box);
-    const bot = document.createElement("button");
-    bot.className = "ft-botao"; bot.id = "vt-abrir"; bot.type = "button"; bot.textContent = "✅ Validação ↗"; bot.hidden = true;
+    const PAINEL = new URLSearchParams(location.search).get("painel");
+    const bot = document.createElement(PAINEL === "validacao" ? "button" : "a");   // link fora da página própria (TI, 22/12/2026)
+    bot.className = "ft-botao"; bot.id = "vt-abrir"; bot.textContent = "✅ Validação ↗"; bot.hidden = true;
+    if (PAINEL === "validacao") bot.type = "button"; else { bot.href = location.pathname + "?painel=validacao"; bot.target = "_blank"; }
     bot.title = "Vendas de clientes do televendas que saíram sem operador (para colocar na rotina 348)";
     const linha = document.createElement("div"); linha.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
     ref.parentNode.insertBefore(linha, ref); linha.appendChild(ref); linha.appendChild(bot);
     const adm = () => { const a = typeof isAdmin === "function" && isAdmin(); bot.hidden = !a; if (!a) box.hidden = true; return a; };
     let t = 0; const iv = setInterval(() => { if (adm() || ++t > 20) clearInterval(iv); }, 1000); adm();
-    // Página própria (TI, 22/12/2026): o botão abre a Validação numa ABA NOVA (televendas.html?painel=validacao), que abre sozinha.
-    const PAINEL = new URLSearchParams(location.search).get("painel");
+    // Página própria (TI, 22/12/2026): o link abre a Validação numa ABA NOVA (televendas.html?painel=validacao), que abre sozinha.
     if (PAINEL === "validacao") {
       let n = 0; const esp = setInterval(() => {
         if (adm()) { clearInterval(esp); const vai = () => { box.hidden = false; bot.classList.add("on"); carregar(box); };
@@ -196,7 +197,7 @@
     }
     bot.onclick = () => {
       if (!adm()) return;
-      if (PAINEL !== "validacao") { window.open(location.pathname + "?painel=validacao", "_blank"); return; }
+      if (PAINEL !== "validacao") return;   // é um link: o navegador abre a aba nova
       const abrir = box.hidden;
       const vai = () => { box.hidden = false; bot.classList.add("on"); bot.textContent = "✕ Fechar validação"; carregar(box); box.scrollIntoView({behavior: "smooth"}); };
       if (abrir && typeof isAutenticado === "function" && !isAutenticado()) { exigirAcesso(vai); return; }
