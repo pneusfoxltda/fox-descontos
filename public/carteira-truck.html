@@ -350,7 +350,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 <div class="fundo" id="j-rt"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
   <h2>Tirar da carteira</h2>
   <p class="sub">Procure o cliente pelo código ou nome e peça para tirar da carteira (o motivo é obrigatório). O pedido vai para a gerente do Truck;
-    quando ela concluir (tirar no Movere), o cliente sai da lista. Depois o robô confere no cadastro do Movere.</p>
+    ela tira no Movere e marca Concluir. O cliente só sai da Carteira Truck quando o robô confirmar no cadastro do Movere (na próxima atualização).</p>
   <div class="linha"><input class="busca" id="rt-q" placeholder="Código do cliente ou nome da empresa" style="min-width:0;flex:1"><button class="bt vm" id="rt-buscar">Buscar</button></div>
   <div id="rt-res"></div>
   <h3 style="margin:14px 0 6px;font-size:15px">Pedidos</h3>
@@ -739,10 +739,8 @@ function desenhar() {
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     const nPend = des.filter(pend).length + resto.filter(pend).length;
     $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}</span>`;
-    const sec = (t, n) => `<tr class="sec"><td colspan="${NCOL}">${t} (${n})</td></tr>`;
-    $("tb").innerHTML = (ags.length ? sec("Agendados", ags.length) + ags.map(linha).join("") : "")
-      + (des.length ? sec("Desafio do dia", des.length) + des.map(linha).join("") : "")
-      + (resto.length ? sec(DIA === "todos" ? "Clientes da carteira" : "Distribuição do dia", resto.length) + resto.slice(0, 400).map(linha).join("") : "")
+    // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
+    $("tb").innerHTML = ags.map(linha).join("") + des.map(linha).join("") + resto.slice(0, 400).map(linha).join("")
       || `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`;
     if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
   }
@@ -1373,7 +1371,8 @@ $("j-grp").addEventListener("click", async e => {
 });
 
 // ---------- Tirar da carteira (TI, 22/12/2026; SQL 85) ----------
-// Vendedor pede com motivo (obrigatório) → a gerente do Truck conclui (já tirou no Movere: o cliente sai da lista) ou recusa com o motivo
+// Vendedor pede com motivo (obrigatório) → a gerente do Truck tira no Movere e conclui, ou recusa com o motivo.
+// TI, 22/12/2026: o cliente só sai da lista quando o robô confirmar no cadastro do Movere (o Concluir não esconde nada).
 // → o vendedor vê a resposta (bolinha no botão) → o robô confere no cadastro do Movere.
 let RET, RT_F = "aguardando", RT_PEDIR = null, RT_RESP = null;
 async function carregarRetiradas() {
@@ -1418,8 +1417,8 @@ function desenharRet() {
   $("rt-lista").innerHTML = `<table><thead><tr><th>Cliente</th>${TUDO ? "<th>Vendedor</th>" : ""}<th>Motivo</th><th>Pedido</th><th>Situação</th><th>Resposta</th>${TUDO ? "<th></th>" : ""}</tr></thead><tbody>
     ${l.map(r => {
       const sit = r.situacao === "aguardando" ? "ag" : r.situacao === "concluido" ? (r.movere === "nao_saiu" ? "nao" : "ok") : "nao";
-      const movere = r.situacao !== "concluido" ? "" : r.movere === "ok" ? '<div class="sub">conferido no Movere</div>'
-        : r.movere === "nao_saiu" ? '<div class="rt-alerta">No Movere o cliente ainda está com o vendedor (confira o Vendedor 1 no cadastro)</div>' : '<div class="sub">o robô ainda vai conferir no Movere</div>';
+      const movere = r.situacao !== "concluido" ? "" : r.movere === "ok" ? '<div class="sub">conferido no Movere: saiu da Carteira Truck</div>'
+        : r.movere === "nao_saiu" ? '<div class="rt-alerta">No Movere o cliente ainda está com o vendedor (confira o Vendedor 1 no cadastro)</div>' : '<div class="sub">aguardando o Movere: o cliente sai da lista quando o robô confirmar</div>';
       const acoes = !TUDO || r.situacao !== "aguardando" ? "" : RT_RESP && RT_RESP.id === r.id
         ? `<div class="rt-form"><textarea id="rt-resp-txt" placeholder="${RT_RESP.concluir ? "Observação (opcional)" : "Motivo da recusa (obrigatório)"}"></textarea>
            <div class="linha" style="margin:4px 0 0;justify-content:flex-end"><button class="bt" data-rtcancel="1">Cancelar</button><button class="bt vm" data-rtok="${r.id}">${RT_RESP.concluir ? "Confirmar: já tirei no Movere" : "Confirmar recusa"}</button></div></div>`
@@ -1469,8 +1468,7 @@ $("j-rt").addEventListener("click", async e => {
     t.disabled = false;
     if (error) return toast("Não salvei: " + erroSql85(error), true);
     const r = RET.find(x => x.id === data.id); if (r) Object.assign(r, data);
-    if (RT_RESP.concluir) { const c = IDX[data.cod_cliente]; if (c) { c.retirado_de = data.vendedor_cod; c.grupo_cod = null; } montarMembros(); desenhar(); }
-    toast(RT_RESP.concluir ? "Concluído: o cliente saiu da lista do vendedor" : "Pedido recusado: o vendedor vai ver a resposta");
+    toast(RT_RESP.concluir ? "Concluído: o cliente sai da lista quando o robô confirmar no Movere" : "Pedido recusado: o vendedor vai ver a resposta");
     RT_RESP = null; badgeRet(); desenharRet();
   }
 });
