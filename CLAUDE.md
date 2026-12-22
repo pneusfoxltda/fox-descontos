@@ -1219,6 +1219,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Orçamentos 4 dias e 🛞 Medidas) um cronômetro desenhado com os dias que faltam da pausa depois da compra (`relogio`/`diasPausa`: comprou hoje = 25D,
   amanhã 24D … último dia 1D; no 26º dia volta para a distribuição e o relógio some). Pela `ult_compra` (grupo: a compra mais recente das empresas).
   **Potencial (Pot.) NÃO é mais usado** (TI, 22/12/2026: "pode excluir essa demanda e tudo sobre isso"): saiu do robô (BI de reserva `ler_potenciais`, `gravar_potencial`, segredos ANALYTICS_* do carteira-truck.yml), da tela (campo e estilos `.pot`) e do grupo; a coluna `carteira_truck.potencial` fica no banco sem uso (apagar depois, num SQL próprio, para não quebrar a página antiga no meio da publicação). A **rotina 718 continua 1x por dia só para o Cont.** (`cont_718`/`conts_718`, base dos meses sem compra de quem não compra há mais de 12 meses). O "(potencial)" da aba ⭐ Pneu do cliente no 🛞 Medidas é outra coisa (o pneu que o cliente usa) e ficou.
+  **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
+  (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
   `middleware.js` (`ehDominioTruck`/`ehDoTruck`, `TRUCK_URL`): a raiz abre a carteira; só a carteira e o que ela carrega (tema-comum, paleta,
   Fernanda, vendor, logo) ficam lá, o resto vai para fox-descontos; no FOXNET `/carteira-truck` leva para o endereço novo (com a cor escolhida).
