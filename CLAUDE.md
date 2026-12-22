@@ -1182,7 +1182,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   o grupo é uma linha da carteira com **código negativo** (status, agendamento, histórico, retorno e distribuição funcionam igual); as empresas têm
   `grupo_cod` e somem da lista; uma empresa só em 1 grupo, só da carteira do mesmo vendedor (Bel/admin: qualquer vendedor). Linha do grupo: Cód. "Grupo ·
   N cadastros", Cont./última compra/telefone/cidade da empresa que comprou mais recente (`carteira_truck_grupo_calc`, chamado também no
-  `carteira_truck_recalcular`), faturamento e orçamentos somados na tela (`resuDe`), pneus juntos (`pnDe`), sem limite. Empresa que sai da carteira,
+  `carteira_truck_recalcular`), na linha só o nome do grupo (TI, 22/12/2026: a lista das empresas saiu da linha; aparece ao clicar no nome), faturamento e orçamentos somados na tela (`resuDe`), pneus juntos (`pnDe`), sem limite. Empresa que sai da carteira,
   muda de vendedor ou é tirada sai do grupo sozinha. (5) **Tirar da carteira** (botão no topo; tabela `carteira_truck_retiradas`): vendedor pede com
   motivo escrito (obrigatório) → a gerente do Truck conclui (já tirou no Movere: `retirado_de` = vendedor, sai da lista na hora) ou recusa com motivo →
   o vendedor vê a resposta (bolinha vermelha no botão + aviso no canto; `carteira_truck_retirar_visto`) → o robô confere no cadastro (`conferir_retiradas`:
