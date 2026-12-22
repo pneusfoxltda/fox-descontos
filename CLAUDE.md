@@ -1222,6 +1222,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Quadros do topo contam o grupo como 1** (TI, 22/12/2026): ✅ Positivados (grupo conta se alguma empresa comprou no mês), 💤 Inativos (Cont. do
   grupo = o da empresa que comprou por último) e 👥 Total de clientes usam as mesmas unidades da lista (`doVend`: "Toda a carteira" = Total); o 💰
   Faturamento continua somando as compras de todas as empresas.
+  **Tela principal mais leve** (TI, 22/12/2026: "muitos lags"): (1) `hojePVH` criava um formatador de data a cada chamada e era chamado em cada
+  linha (~0,35 ms cada): agora um só formatador e o dia guardado por 30 s (desenhar da gerente com ~1.200 linhas: 434 ms → 17 ms); (2) `porTabela`
+  não redesenha a lista quando o HTML é o mesmo (atualização de 5 em 5 min, retiradas) e, com mais de 80 linhas, põe 60 e as próximas 100 quando a
+  rolagem chega perto do fim (`olharFim`, IntersectionObserver; `terminarTabela` põe tudo antes de procurar uma linha, ex. `irHoje`). Na gerente,
+  "Toda a carteira" foi de ~45 mil para ~3 mil elementos na tela; mouse e rolagem sem travar. A tela não mudou.
   **Sempre Claro + vermelho Fox, sem o 🎨** (TI, 22/12/2026): `paleta.js` com `data-padrao="claro,#CC1F1F" data-fixo` (o `data-fixo` é novo no paleta.js:
   usa sempre a cor do padrão, ignora a escolha feita em outros sistemas e não põe o botão). **Botão "Medidas" do topo saiu** (TI, 22/12/2026); a
   janela 🛞 Medidas (e o "Colar a planilha do Caio" do admin) ficou sem botão no topo.
