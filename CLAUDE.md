@@ -725,7 +725,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   atacado|truck.webp` (fundo tirado, ~25 KB cada) nos cartões do início do /resultados, flutuando devagar (`ic-flutua`, cada um num tempo), com brilho na cor
   de destaque e sombra que respira; no mouse sobe e cresce; o Truck (em breve) fica apagado; parado para quem pede menos movimento. O `middleware.js`
   libera `/img/` no endereço fox-resultados.
-- **Meninas do Televendas no cartão do início** (TI, 22/12/2026): a ilustração da equipe (fundo e o texto "TELEVENDAS FOX PNEUS" tirados) virou o `res-televendas.webp` do cartão "Resultado Televendas" (no lugar do fone); continua também pequena ao lado do título da página do Televendas (`public/img/televendas-equipe.webp`, `.tv-cab`/`.tv-equipe`).
+- **Meninas do Televendas no cartão do início** (TI, 22/12/2026): a ilustração da equipe (fundo e o texto "TELEVENDAS FOX PNEUS" tirados) virou o `res-televendas.webp` do cartão "Resultado Televendas" (no lugar do fone); saiu do lado do título da página do Televendas (o TI quis só no cartão).
 - **Varejo** (decisão do TI: base = **rotina 553**, com o dia de hoje): Vendido hoje, no mês, meta, falta (e por dia,
   contando seg–sáb), ticket médio; **ranking das lojas** (hoje, clientes, mês, meta, %, falta, clientes, ticket, itens);
   clicar na loja mostra os **vendedores** (a soma bate com a loja: ✅). **Metas**: admin e **gerente de todas as lojas** (Jonathan;
