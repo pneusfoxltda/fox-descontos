@@ -1,4 +1,4 @@
-name: Carteira Ativa Truck (cadastro + distribuição)
+name: Carteira de Clientes 2.0 (cadastro + distribuição)
 
 # Carteira Ativa Truck (TI, 17/12/2026): copia do Movere os clientes com Vendedor 1 do Truck e distribui a carteira de segunda a sexta.
 # A API entrega ~10 clientes por segundo: a 1ª leitura do cadastro vai em partes e este workflow se chama de novo até terminar.
