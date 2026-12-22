@@ -271,7 +271,11 @@ html.so-painel #ft-abrir,html.so-painel #vt-abrir,html.so-painel #page-meta,html
 html.so-estatisticas #valid-tv,html.so-validacao #funil-tv{display:none!important}
 /* Meninas do Televendas ao lado do título, animadas como um GIF (TI, 22/12/2026): as 3 em pé pulam uma depois da outra e a sentada
    digita. Cada menina é uma imagem (public/img/tv-*.webp, ~43 KB no total) e a página faz o movimento. */
-.tv-cab{display:flex;align-items:center;gap:14px;margin-top:8px}
+.tv-cab{display:flex;align-items:center;gap:14px;margin-top:8px;flex:1 1 0;min-width:0}
+.tv-cab>div:last-child{min-width:0}
+/* calendário, Estatísticas e Validação sempre à direita (TI, 22/12/2026); no celular o título ocupa a linha toda */
+.page-header>.filtro-data-wrap{flex-shrink:0;margin-left:auto}
+@media(max-width:700px){.tv-cab{flex-basis:100%}}
 .tv-equipe{position:relative;height:96px;aspect-ratio:1752/1141;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.15))}
 .tv-equipe img{position:absolute;display:block;height:auto}
 .tv-equipe .b{left:0;top:0;width:100%}
