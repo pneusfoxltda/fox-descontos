@@ -1514,7 +1514,7 @@ async function dashboard() {
   const td = (x, nome, cls) => `<tr class="${cls || ""}"><td>${esc(nome)}</td><td>${x.cart}</td><td>${Math.ceil(x.cart / du) || 0}</td><td>${x.rec}</td><td>${x.trab}</td>
     <td>${x.sem ? `<span class="tag am">${x.sem}</span>` : 0}</td><td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td><td>${AVULSAS === null ? "" : x.av ? `<b style="color:#fbbf24">${x.av}</b>` : 0}</td></tr>`;
   $("d-tb").innerHTML = linhas.map(([n, x]) => td(x, n)).join("") + td(tot, "TOTAL", "tot");
-  $("d-info").textContent = SQL85 ? du + " dias úteis no mês (calendário do Editar metas) · distribuição = clientes que ainda não passaram no mês ÷ dias úteis que faltam (2 deles = Desafio do dia; quem comprou há 25 dias ou menos fica pausado)"
+  $("d-info").textContent = SQL85 ? du + " dias úteis no mês (calendário do Editar metas) · distribuição = clientes que ainda não passaram no mês ÷ dias úteis que faltam (2 deles = Desafio do dia; quem comprou há 25 dias ou menos fica pausado; feriado nacional não distribui; em dezembro/2026 no máximo a quantidade de antes)"
     : du + " dias úteis no mês (seg a sex) · distribuição = carteira ÷ dias úteis";
   const rotAv = {hoje: "hoje", "3": "3 dias", "30": "30 dias"}[AV_PER];
   $("d-av-th").textContent = "Cotação avulsa (" + rotAv + ")";

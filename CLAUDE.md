@@ -1168,7 +1168,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   janela (`waDireto`); o WhatsApp + 📍 continua igual. (3) **Distribuição nova** (`escolher_dia` no carteira_truck.py): só nos dias úteis do calendário do
   ✏️ Editar metas (domingo e dia marcado não contam; **sábado conta se não for marcado**); volta = o MÊS: quantidade do dia = clientes que ainda não
   passaram no mês ÷ dias úteis que faltam (com hoje); 2 = **Desafio do dia** (maior Cont.; `dist_tipo` 'desafio') e o resto de baixo para cima (menor
-  Cont.; empate = comprou mais recente); **pausa de 25 dias** depois da compra (dia da compra = 1º; compra 01/12 → volta 26/12). Tela: seções
+  Cont.; empate = comprou mais recente); **pausa de 25 dias** depois da compra (dia da compra = 1º; compra 01/12 → volta 26/12). **Feriado nacional não distribui** (`feriados_nacionais`: fixos + Carnaval e Sexta-feira Santa pela Páscoa; o Editar metas só mostra o mês atual, então 01/01 não dá para marcar antes). **Dezembro/2026 sem aumentar a quantidade** (TI, 22/12/2026): até `VOLTA_MES_DESDE` = 01/01/2027 o dia tem no máximo a quantidade de antes (carteira ÷ dias úteis de seg a sex), com a ordem e a pausa novas; a volta completa pelo mês começa em janeiro. Tela: seções
   **Agendados · Desafio do dia · Distribuição do dia** e etiquetas só de texto ("Agendado hoje", "Desafio do dia"). (4) **Grupos Truck** (botão no topo):
   o grupo é uma linha da carteira com **código negativo** (status, agendamento, histórico, retorno e distribuição funcionam igual); as empresas têm
   `grupo_cod` e somem da lista; uma empresa só em 1 grupo, só da carteira do mesmo vendedor (Bel/admin: qualquer vendedor). Linha do grupo: Cód. "Grupo ·

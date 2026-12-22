@@ -98,9 +98,36 @@ DESAFIO = 2          # TI, 22/12/2026: "Desafio do dia" = 2 clientes por dia, os
 CONT_SEM = 12        # Cont. desconhecido conta como 12 (12 meses ou mais sem comprar)
 
 
+# TI, 22/12/2026: dezembro sem aumentar a quantidade do dia. A volta completa pelo mês (todos passam uma vez) começa em 01/01/2027;
+# antes disso a quantidade do dia fica no máximo a de antes (carteira ÷ dias úteis de seg a sex), com a ordem e a pausa novas.
+VOLTA_MES_DESDE = date(2027, 1, 1)
+
+
+def pascoa(ano: int) -> date:
+    """Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano)."""
+    a, b, c = ano % 19, ano // 100, ano % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mes = (h + l - 7 * m + 114) // 31
+    return date(ano, mes, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def feriados_nacionais(ano: int) -> set:
+    """TI, 22/12/2026: o robô pula sozinho os feriados nacionais (o ✏️ Editar metas só mostra o mês atual: 01/01 não dá para marcar
+    antes). Fixos + Carnaval (segunda e terça) e Sexta-feira Santa, que mudam com a Páscoa."""
+    p = pascoa(ano)
+    fixos = {(1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25)}
+    return {date(ano, m, d) for m, d in fixos} | {p - timedelta(days=48), p - timedelta(days=47), p - timedelta(days=2)}
+
+
 def dia_util(d: date, feriados: set) -> bool:
-    """Calendário do ✏️ Editar metas (SQL 76): domingo nunca conta; o dia marcado (feriado_DD) também não."""
-    return d.weekday() != 6 and d.day not in feriados
+    """Calendário do ✏️ Editar metas (SQL 76): domingo nunca conta; o dia marcado (feriado_DD) e o feriado nacional também não."""
+    return d.weekday() != 6 and d.day not in feriados and d not in feriados_nacionais(d.year)
 
 
 def dias_uteis_restantes(hoje: date, feriados: set) -> int:
@@ -149,6 +176,8 @@ def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
     mes0 = hoje.replace(day=1).isoformat()
     faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje)]
     n = math.ceil(len(faltam) / max(1, dias_uteis_restantes(hoje, feriados))) if faltam else 0
+    if hoje < VOLTA_MES_DESDE:     # dezembro/2026: no máximo a quantidade de antes
+        n = min(n, por_dia(len(unidades(clientes)), hoje))
     cont = lambda c: c["cont"] if c.get("cont") is not None else CONT_SEM
     ordem_u = lambda c: (_data(c.get("ult_compra")) or date.min).toordinal()
     des = sorted(faltam, key=lambda c: (-cont(c), ordem_u(c), c["cod_cliente"]))[:min(DESAFIO, n)]
