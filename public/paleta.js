@@ -11,6 +11,7 @@
      <script src="/paleta.js" data-padrao="escuro,#CC1F1F" data-antes=".logout"></script>
        data-padrao: a cor de sempre da página (o que "Voltar ao padrão" mostra na janela)
        data-antes / data-dentro: onde pôr o botão 🎨 (antes de / dentro de um elemento); sem isso, fica flutuando.
+       data-fixo: a página fica SEMPRE com a cor do data-padrao, para todos, e sem o botão 🎨 (TI, 22/12/2026: Carteira Truck claro + vermelho).
    ═════════════════════════════════════════════════════════════════════════ */
 (function () {
   "use strict";
@@ -57,7 +58,8 @@
   }
 
   const midia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const escolha = () => (window.FoxTema && FoxTema.get()) || null;
+  const FIXO = !!(eu && eu.dataset.fixo !== undefined);
+  const escolha = () => FIXO ? PADRAO : (window.FoxTema && FoxTema.get()) || null;
   const atual = () => escolha() || PADRAO;
   const ehEscuro = t => t.modo === "escuro" || (t.modo === "dispositivo" && !!midia && midia.matches);
 
@@ -167,6 +169,7 @@ html.fx-claro .fxp-pop{box-shadow:0 14px 40px rgba(0,0,0,.15)}
     }
   }
 
+  if (FIXO) { aplicar(); window.FoxPaleta = {aplicar, cores}; return; }   // cor fixa: sem o 🎨 e sem seguir a escolha dos outros sistemas
   if (window.FoxTema) FoxTema.onChange(aplicar);
   if (midia && midia.addEventListener) midia.addEventListener("change", aplicar);
   aplicar();   // já no carregamento (antes de desenhar a tela, sem piscar)

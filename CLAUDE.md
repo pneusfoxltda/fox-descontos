@@ -1222,6 +1222,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Quadros do topo contam o grupo como 1** (TI, 22/12/2026): ✅ Positivados (grupo conta se alguma empresa comprou no mês), 💤 Inativos (Cont. do
   grupo = o da empresa que comprou por último) e 👥 Total de clientes usam as mesmas unidades da lista (`doVend`: "Toda a carteira" = Total); o 💰
   Faturamento continua somando as compras de todas as empresas.
+  **Sempre Claro + vermelho Fox, sem o 🎨** (TI, 22/12/2026): `paleta.js` com `data-padrao="claro,#CC1F1F" data-fixo` (o `data-fixo` é novo no paleta.js:
+  usa sempre a cor do padrão, ignora a escolha feita em outros sistemas e não põe o botão). **Botão "Medidas" do topo saiu** (TI, 22/12/2026); a
+  janela 🛞 Medidas (e o "Colar a planilha do Caio" do admin) ficou sem botão no topo.
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
