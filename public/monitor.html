@@ -252,6 +252,7 @@ async function carregar() {
   $("bt-atualizar").disabled = true; $("atualizado").textContent = "Carregando…";
   contagem = {vd: 0, am: 0, vm: 0};
   ghTodas = null;   // 1 consulta ao GitHub por atualização (para todos os robôs)
+  const pAgenda = sb.rpc("monitor_agenda");   // ⏰ agenda dos robôs no Supabase (SQL 86)
   const ult = t => sb.from(t).select("atualizado_em,dia,periodo").order("atualizado_em", {ascending: false}).limit(1);
   const [resumo, gh, pags, senhaInicial, resV, resA] = await Promise.all([
     sb.rpc("monitor_resumo"),
@@ -294,6 +295,28 @@ async function carregar() {
     HORARIOS.map(h => `<tr><td><b>${h.nome}</b><br><span style="color:var(--fx-tx3,#888);font-size:11px">${esc(h.onde)}</span></td><td>${esc(h.o)}</td><td>${esc(h.rodadas)}</td><td><b>${esc(h.pronto)}</b></td><td>${esc(h.dom)}</td><td>${h.arq ? ultimaCerta(h.arq) : ""}</td></tr>`).join("") +
     `</table></div><p class="nota">Horário de Porto Velho. A ordem é sempre: primeiro o Televendas, depois Varejo e Atacado ao mesmo tempo. Seg a sex os números estão prontos em cada hora cheia das 7h às 18h, mais 18h30 e a última às 19h (com o fechamento do mês); sábado das 7h às 12h, 12h30 e 13h. O GitHub às vezes atrasa: se "Última atualização" estiver velha, veja o quadro dos robôs acima.</p>`;
   html.push(secao("⏰ Horários de atualização", "Para responder \"que horas isso atualiza?\": quando cada sistema roda e quando fica pronto.", corpo, true));
+
+  // ⏰ Agenda dos robôs dentro do Supabase (SQL 86, TI 22/12/2026): cada horário de hoje e se o aviso chegou ao GitHub
+  const ag = await pAgenda;
+  if (!ag.error && ag.data) {
+    const A = ag.data, valendo = A.modo === "valendo";
+    const SIT = {ok: ["vd", "✅ o GitHub aceitou"], erro: ["vm", "🔴 deu erro"], enviado: ["am", "⏳ enviado, esperando a resposta"],
+                 faltou: ["vm", "🔴 o aviso não saiu"], futuro: ["", "ainda não chegou a hora"], antes: ["", "a agenda ainda não existia"]};
+    corpo = "";
+    if (A.chave === false) corpo += item("vm", "Falta a chave do GitHub no cofre do Supabase", "Guarde a chave no Vault com o nome <b>github_agenda</b>. Sem ela nenhum aviso sai.");
+    const ruins = (A.hoje || []).filter(h => h.situacao === "erro" || h.situacao === "faltou");
+    ruins.forEach(h => corpo += item("vm", `Aviso das ${esc(h.hora)} · ${esc(h.quando || h.nome)}`, h.situacao === "faltou" ? "o relógio do Supabase não mandou o aviso" : "erro: " + esc(h.erro || ("código " + h.status))));
+    if (!ruins.length && A.chave !== false) corpo += item("vd", valendo ? "Agenda valendo: avisando os robôs de verdade" : "Agenda em teste: avisando só o robô de teste",
+      valendo ? "O cron-job.org pode ficar desligado." : "O cron-job.org continua cuidando dos robôs. Conferido por 1 ou 2 dias, mude para \"valendo\".");
+    corpo += `<div style="overflow-x:auto"><table><tr><th>Hora</th><th>O quê</th><th>Situação</th></tr>` + (A.hoje || []).map(h => {
+      const [cor, txt] = SIT[h.situacao] || ["", h.situacao];
+      return `<tr><td><b>${esc(h.hora)}</b></td><td>${esc(h.quando || h.nome)}${valendo ? "" : ' <span style="color:var(--fx-tx3,#888);font-size:11px">(teste)</span>'}</td>
+        <td style="color:${cor ? COR[cor] : "var(--fx-tx3,#888)"}">${txt}${h.em ? " às " + esc(h.em) : ""}${h.erro ? "<br><small>" + esc(h.erro) + "</small>" : ""}</td></tr>`;
+    }).join("") + `</table></div>`;
+    if ((A.erros || []).length) corpo += `<p class="nota">Erros dos últimos 7 dias: ${A.erros.map(e => esc(`${e.dia} ${e.hora} ${e.nome}: ${e.erro || "código " + e.status}`)).join(" · ")}</p>`;
+    corpo += `<p class="nota">Horário de Porto Velho. A agenda do Supabase troca o cron-job.org: no horário, o banco avisa o GitHub para rodar o robô. Modo agora: <b>${valendo ? "valendo" : "teste"}</b>.</p>`;
+    html.push(secao("⏰ Agenda dos robôs (Supabase)", "Cada horário de hoje: se o aviso para o GitHub saiu e se ele aceitou.", corpo, true));
+  }
 
   // 2) Etapas da última rodada da lista (Analytics, Kommo, cruzamento)
   const rl = ((R.robos || {}).ligacoes_lojas || []).find(x => !x.teste);
