@@ -186,6 +186,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro .medc{background:#dcfce7;color:#14532d}.fx-claro .medc small{color:#166534}.fx-claro .medc button{background:#14532d22;color:#14532d}
 .fx-claro .pn b{background:#16a34a}
 .fx-claro #tb>tr.trouxe>td{background:#cffafe}
+.pneu-ic{width:1.05em;height:1.05em;vertical-align:-.15em;display:inline-block}
 </style>
 </head>
 <body>
@@ -195,7 +196,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <span class="sp"></span>
   <button class="bt" id="bt-grp" style="display:none" title="Juntar empresas da carteira num grupo">Grupos Truck</button>
   <button class="bt" id="bt-ret" style="display:none" title="Pedir para tirar um cliente da carteira">Tirar da carteira<span class="badge" id="ret-badge"></span></button>
-  <button class="bt" id="bt-med" style="display:none" title="Clientes que compravam uma medida e pararam">🛞 Medidas</button>
+  <button class="bt" id="bt-med" style="display:none" title="Clientes que compravam uma medida e pararam"><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Medidas</button>
   <button class="bt" id="bt-dash" style="display:none">📊 Dashboard</button>
   <button class="bt" id="bt-metas" style="display:none">✏️ Editar metas</button>
   <select id="f-vend" style="display:none"></select>
@@ -225,7 +226,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Truck) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ·
-      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · 🛞 = pneu do cliente</p>
+      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
   </div>
   <div class="quadro" id="q-orc">
     <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
@@ -273,7 +274,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 </div></div>
 
 <div class="fundo" id="j-med"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
-  <h2>🛞 Medidas</h2>
+  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Medidas</h2>
   <div class="linha" id="md-modo"><button class="chip on" data-modo="pri">⭐ Pneu do cliente (potencial)</button><button class="chip" data-modo="parou">📉 Comprava e parou</button></div>
   <div class="linha"><input class="busca" id="md-q" placeholder="Digite a medida (ex.: 295/80R22.5, 22.5, 1000R20)">
     <label class="sub" id="md-parou-l" style="display:none"><input type="checkbox" id="md-parou" checked> Só quem parou (60 dias ou mais sem comprar essa medida)</label></div>
@@ -311,8 +312,8 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 </div></div>
 
 <div class="fundo" id="j-pneu"><div class="jan" style="width:min(620px,100%)"><span class="x" data-fechar>×</span>
-  <h2>🛞 Pneu do cliente · <span id="pn-nome"></span></h2>
-  <p class="sub">As medidas que esse cliente mais precisa (cadastradas pelo vendedor ou pela planilha do Caio). Aparecem no filtro 🛞 Medidas lá em cima.</p>
+  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Pneu do cliente · <span id="pn-nome"></span></h2>
+  <p class="sub">As medidas que esse cliente mais precisa (cadastradas pelo vendedor ou pela planilha do Caio). Aparecem no filtro <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Medidas lá em cima.</p>
   <div id="pn-lista"></div>
   <div class="linha"><input class="busca" id="pn-q" placeholder="Medida (ex.: 295/80R22.5)" style="min-width:0;flex:1"><button class="bt vm" id="pn-add">+ Adicionar</button></div>
   <div id="pn-sug"></div>
@@ -410,11 +411,13 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
 
 let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
-let PN_F = "";   // filtro 🛞 na Demanda do dia: só os clientes com essa medida cadastrada
+let PN_F = "";   // filtro pneu na Demanda do dia: só os clientes com essa medida cadastrada
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje", METAS = null;
 const META_PADRAO = 250000;   // TI, 18/12/2026: todo vendedor começa com R$ 250 mil
 const IDX = {};
 
+// TI, 22/12/2026: o emoji 🛞 não aparece em alguns navegadores (Windows): ícone de pneu desenhado
+const PNEU = '<svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg>';
 function toast(t, erro) { const e = $("toast"); e.textContent = t; e.className = "toast" + (erro ? " er" : ""); e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 4000); }
 function abrir(id) { fechar(); $(id).classList.add("on"); }
 let ADMIN = false;
@@ -702,7 +705,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade</th><th class="n" title="Pneu do cliente">🛞</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade</th><th class="n" title="Pneu do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 12;
   let lista, total;
   if (BUSCA) {
@@ -722,7 +725,7 @@ function desenhar() {
     const doDia = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
     // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente
     $("abas").style.display = PNEUS == null ? "none" : "";
-    $("abas").innerHTML = PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">🛞 Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
+    $("abas").innerHTML = PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">${PNEU} Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
         [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
       }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`;
     lista = doDia;
@@ -772,7 +775,7 @@ function linha(c) {
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
-    <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">🛞${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
+    <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">${PNEU}${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
     <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
@@ -1092,8 +1095,8 @@ function desenharPneus() {
   const l = PNEUS[PC.cod_cliente] || [];
   // no grupo: as medidas das empresas aparecem junto (para tirar uma delas, abra a empresa sozinha)
   const dasEmpresas = ehGrupo(PC) ? [...new Set(membrosDe(PC).flatMap(m => PNEUS[m.cod_cliente] || []))].filter(m => !l.includes(m)) : [];
-  $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">🛞 ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
-    + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">🛞 ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
+  $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
+    + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">${PNEU} ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
 }
 async function mudarPneu(med, tirar) {
   med = normMed(med);
@@ -1103,7 +1106,7 @@ async function mudarPneu(med, tirar) {
   const l = PNEUS[PC.cod_cliente] = (PNEUS[PC.cod_cliente] || []).filter(x => x !== med);
   if (!tirar) l.push(med);
   if (!l.length) delete PNEUS[PC.cod_cliente];
-  toast(tirar ? "Pneu tirado: " + med : "🛞 Pneu do cliente: " + med);
+  toast(tirar ? "Pneu tirado: " + med : "Pneu do cliente: " + med);
   $("pn-q").value = ""; desenharPneus(); desenhar();
 }
 $("pn-add").onclick = () => mudarPneu($("pn-q").value);
@@ -1164,7 +1167,7 @@ function desenharMeds() {
   const q = normMed($("md-q").value);
   const l = MEDS.filter(m => !q || m.medida.includes(q));
   $("md-lista").innerHTML = l.map(m => `<button class="chip${m.medida === MED_ATUAL ? " on" : ""}" data-med="${esc(m.medida)}">${esc(m.medida)} <small>${m.pneus != null ? qtd(m.pneus) + " pneus · " : ""}${m.clientes} clientes</small></button>`).join("")
-    || '<span class="sub">' + (MEDS.length ? "Nenhuma medida com esse texto." : MD_MODO === "pri" ? "Nenhum pneu de cliente cadastrado ainda (🛞 na linha do cliente)." : "Ainda não há compras copiadas do Movere (o robô lê 12 meses aos poucos).") + "</span>";
+    || '<span class="sub">' + (MEDS.length ? "Nenhuma medida com esse texto." : MD_MODO === "pri" ? "Nenhum pneu de cliente cadastrado ainda (" + PNEU + " na linha do cliente)." : "Ainda não há compras copiadas do Movere (o robô lê 12 meses aos poucos).") + "</span>";
 }
 $("md-q").oninput = desenharMeds;
 $("md-q").onkeydown = e => { if (e.key === "Enter") { const q = normMed($("md-q").value), m = MEDS.find(x => x.medida === q) || MEDS.find(x => x.medida.includes(q)); if (m) porMedida(m.medida); } };
@@ -1178,7 +1181,7 @@ $("md-plan-ok").onclick = async () => {
   if (!linhas.length) { toast("Cole as linhas: código do cliente e a medida", true); return; }
   const { data, error } = await sb.rpc("carteira_truck_pneus_importar", {p_linhas: linhas});
   if (error) { toast("Não importei: " + error.message, true); return; }
-  toast("🛞 " + data + " pneu(s) novo(s) cadastrado(s) de " + linhas.length + " linha(s)");
+  toast("" + data + " pneu(s) novo(s) cadastrado(s) de " + linhas.length + " linha(s)");
   $("md-plan-txt").value = ""; PNEUS = await carregarPneus(); modoMed("pri"); desenhar();
 };
 async function porMedida(med) {
@@ -1231,9 +1234,9 @@ $("md-res").onclick = e => {
   if (ho) { irHoje(+(ho.dataset.hoje || ho.dataset.anothoje), !!ho.dataset.anothoje); return; }
   const w = e.target.closest("[data-wamed]"); if (!w) return;
   const c = IDX[w.dataset.wamed], eu = meuNome(), emp = empresa(c);
-  if (MD_MODO === "pri") return mostrar(c, "🛞 Mensagem · " + MED_ATUAL, "🧠 Gatilhos: atenção personalizada + prevenção + condição do mês",
+  if (MD_MODO === "pri") return mostrar(c, "Mensagem · " + MED_ATUAL, "🧠 Gatilhos: atenção personalizada + prevenção + condição do mês",
     `Opa, tudo bem? Aqui é ${eu}, da Fox Recapagem e Truck Center 🚛\n\nLembrei da ${emp}: separei aqui as melhores opções em pneu ${MED_ATUAL}, novo e recapagem, com uma condição boa este mês. Caminhão parado custa caro, então é bom não deixar o pneu chegar no limite.\n\nQuantos pneus vocês estão precisando? Te mando as opções na hora. 💪`);
-  mostrar(c, "🛞 Mensagem · " + MED_ATUAL, "🧠 Gatilhos: lembrança personalizada + prevenção + exclusividade",
+  mostrar(c, "Mensagem · " + MED_ATUAL, "🧠 Gatilhos: lembrança personalizada + prevenção + exclusividade",
     `Opa, tudo bem? Aqui é ${eu}, da Fox Recapagem e Truck Center 🚛\n\nVi aqui que a ${emp} usava pneu ${MED_ATUAL} com a gente e faz um tempo que não troca. Pneu gasto na estrada é risco e caminhão parado custa caro.\n\nEstou com uma condição boa nessa medida este mês, em pneu novo e em recapagem. Quantos pneus vocês estão precisando? Te mando as opções na hora. 💪`);
 };
 
