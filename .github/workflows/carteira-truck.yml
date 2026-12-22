@@ -52,8 +52,6 @@ jobs:
           MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
           MOVERE_USER: ${{ secrets.MOVERE_USER }}
           MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
-          ANALYTICS_LOGIN: ${{ secrets.ANALYTICS_LOGIN }}
-          ANALYTICS_SENHA: ${{ secrets.ANALYTICS_SENHA }}
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
           MINUTOS: ${{ inputs.minutos || '45' }}
           ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}

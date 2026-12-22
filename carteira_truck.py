@@ -4,9 +4,13 @@
    (rotina 43, Complementares; na API = vendedorResponsavel) é um dos vendedores do Truck (tabela carteira_truck_vendedores).
    A API não filtra por vendedor e entrega ~10 clientes por segundo: a leitura vai em partes, continuando da página em que
    parou (carteira_truck_estado). Quando chega ao fim, começa de novo (assim pega quem mudou de Vendedor 1).
-2. Distribui (segunda a sexta, 1x por dia, só depois da 1ª leitura completa): cada vendedor recebe a carteira dele ÷ dias úteis
-   do mês (seg–sex; feriado conta), os que estão há mais tempo sem contato primeiro. Cliente já trabalhado neste mês e agendado
-   para frente não entram. Quem entra fica "Pendente de contato" e ganha no histórico "📥 Entrou na lista de DD/MM/AAAA".
+2. Distribui (1x por dia, só depois da 1ª leitura completa; regra do TI de 22/12/2026, SQL 85): nos dias úteis do calendário
+   do ✏️ Editar metas (domingo e o dia marcado não contam), cada vendedor recebe os clientes que AINDA NÃO passaram por ele no
+   mês ÷ dias úteis que faltam (contando hoje), para todos passarem uma vez no mês. Desses, 2 são o "Desafio do dia" (os de
+   maior Cont., há mais tempo sem comprar) e o resto vem de baixo para cima (menor Cont. primeiro, quem comprou mais recente).
+   Quem comprou há 25 dias ou menos fica pausado (dia da compra = 1º dia; volta no 26º). O grupo (Grupos Truck) conta como 1
+   cliente, pela compra mais recente de qualquer empresa dele; empresa de grupo e cliente tirado da carteira não entram.
+   Quem entra fica "Pendente de contato" e ganha no histórico "📥 Entrou na lista de DD/MM/AAAA". Sem o SQL 85: a regra antiga.
 3. Compras e orçamentos (etapa 2, SQL 70; só depois da 1ª leitura completa): notas de VENDA de TODAS as lojas dos clientes da
    carteira (NotasFiscaisEmitidas, Cliente.idclifor; canceladas fora) → carteira_truck_compras, com os itens (código, descrição,
    medida, quantidade, total). Em cada rodada os últimos dias; e, aos poucos, 1 mês para trás por rodada até 12 meses.
@@ -14,10 +18,8 @@
    últimos 90 dias (o que sumiu da lista virou O.S. = fechado); nas outras rodadas os últimos 2 dias e as O.S. novas (status 2/1
    com idcotacao = a cotação fechou). Marca pelo código do item na tabela precos_estoque. O custo NUNCA é guardado.
    No fim, carteira_truck_recalcular: última compra, Cont. (meses sem compra), orçamento não fechado, movimentação e "Comprou".
-4. Potencial (Pot.): a "Classificação de Potencial" da rotina 43 (P/M/G/AT) não vem na API; vem 1x por dia da rotina 718
-   (Carteira de Clientes, Excel por vendedor, ~3 s cada) e, se ela falhar, do BI (Analytics), atributo
-   "Potencial" (4576) do dataset TD_CLIENTE junto com "Cód cliente" (1513): uma lista ad hoc de ~325 mil clientes em segundos.
-   "Não Atribuído" fica em branco. Sem os segredos ANALYTICS_*, ou se o BI falhar, segue sem mexer no potencial.
+4. Cont. da rotina 718 (Carteira de Clientes, Excel por vendedor, ~3 s cada), 1x por dia: o mês da última compra de quem não compra
+   há mais de 12 meses (a API só lê 12 meses de notas). O potencial (Pot.) NÃO é mais usado (TI, 22/12/2026): saiu do robô e da tela.
 
 O registro do GitHub Actions é PÚBLICO: só contagens, códigos e nomes de vendedores. Nunca nome, telefone ou documento de cliente.
 DRY_RUN=1 mostra o que faria sem gravar. MINUTOS = tempo de leitura por rodada (padrão 45)."""
@@ -89,6 +91,100 @@ def por_dia(total: int, hoje: date) -> int:
     return math.ceil(total / max(1, dias_uteis(hoje.year, hoje.month))) if total else 0
 
 
+PAUSA_DIAS = 25      # TI, 22/12/2026: comprou há 25 dias ou menos = pausado (dia da compra = 1º dia; volta no 26º)
+DESAFIO = 2          # TI, 22/12/2026: "Desafio do dia" = 2 clientes por dia, os de maior Cont., dentro da quantidade do dia
+CONT_SEM = 12        # Cont. desconhecido conta como 12 (12 meses ou mais sem comprar)
+
+
+# TI, 22/12/2026: dezembro sem aumentar a quantidade do dia. A volta completa pelo mês (todos passam uma vez) começa em 01/01/2027;
+# antes disso a quantidade do dia fica no máximo a de antes (carteira ÷ dias úteis de seg a sex), com a ordem e a pausa novas.
+VOLTA_MES_DESDE = date(2027, 1, 1)
+
+
+def pascoa(ano: int) -> date:
+    """Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano)."""
+    a, b, c = ano % 19, ano // 100, ano % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mes = (h + l - 7 * m + 114) // 31
+    return date(ano, mes, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def feriados_nacionais(ano: int) -> set:
+    """TI, 22/12/2026: o robô pula sozinho os feriados nacionais (o ✏️ Editar metas só mostra o mês atual: 01/01 não dá para marcar
+    antes). Fixos + Carnaval (segunda e terça) e Sexta-feira Santa, que mudam com a Páscoa."""
+    p = pascoa(ano)
+    fixos = {(1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25)}
+    return {date(ano, m, d) for m, d in fixos} | {p - timedelta(days=48), p - timedelta(days=47), p - timedelta(days=2)}
+
+
+def dia_util(d: date, feriados: set) -> bool:
+    """Calendário do ✏️ Editar metas (SQL 76): domingo nunca conta; o dia marcado (feriado_DD) e o feriado nacional também não."""
+    return d.weekday() != 6 and d.day not in feriados and d not in feriados_nacionais(d.year)
+
+
+def dias_uteis_restantes(hoje: date, feriados: set) -> int:
+    d, n = hoje, 0
+    while d.month == hoje.month:
+        n += dia_util(d, feriados)
+        d += timedelta(days=1)
+    return n
+
+
+def _data(v):
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
+def pausado(c: dict, hoje: date) -> bool:
+    """Comprou há 25 dias ou menos: fora da demanda do dia (compra 01/12 → pausado até 25/12, volta em 26/12)."""
+    u = _data(c.get("ult_compra"))
+    return bool(u) and (hoje - u).days < PAUSA_DIAS
+
+
+def unidades(clientes: list) -> list:
+    """O que entra na distribuição: clientes soltos e grupos (empresa de grupo, grupo vazio e cliente tirado da carteira não)."""
+    com_empresa = {c.get("grupo_cod") for c in clientes if c.get("grupo_cod") and c.get("na_carteira", True)}
+    out = []
+    for c in clientes:
+        if not c.get("na_carteira", True) or c.get("grupo_cod"):
+            continue
+        if c.get("retirado_de") and c.get("retirado_de") == c.get("vendedor_cod"):
+            continue
+        if c["cod_cliente"] < 0 and c["cod_cliente"] not in com_empresa:
+            continue
+        out.append(c)
+    return out
+
+
+def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
+    """Clientes de UM vendedor → (desafio, distribuição) de hoje (TI, 22/12/2026).
+    Volta = o mês: só quem ainda não entrou na lista neste mês. Quantidade = os que faltam ÷ dias úteis que faltam (com hoje).
+    Desafio do dia: os 2 de maior Cont. (empate: comprou há mais tempo). Distribuição: de baixo para cima (menor Cont.; empate:
+    comprou mais recente; nunca comprou por último). Quem comprou há 25 dias ou menos fica pausado."""
+    if not dia_util(hoje, feriados):
+        return [], []
+    mes0 = hoje.replace(day=1).isoformat()
+    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje)]
+    n = math.ceil(len(faltam) / max(1, dias_uteis_restantes(hoje, feriados))) if faltam else 0
+    if hoje < VOLTA_MES_DESDE:     # dezembro/2026: no máximo a quantidade de antes
+        n = min(n, por_dia(len(unidades(clientes)), hoje))
+    cont = lambda c: c["cont"] if c.get("cont") is not None else CONT_SEM
+    ordem_u = lambda c: (_data(c.get("ult_compra")) or date.min).toordinal()
+    des = sorted(faltam, key=lambda c: (-cont(c), ordem_u(c), c["cod_cliente"]))[:min(DESAFIO, n)]
+    ja = {c["cod_cliente"] for c in des}
+    dist = sorted((c for c in faltam if c["cod_cliente"] not in ja),
+                  key=lambda c: (cont(c), -ordem_u(c) if c.get("ult_compra") else 1, c["cod_cliente"]))[:n - len(des)]
+    return des, dist
+
+
 def escolher(clientes: list, hoje: date) -> list:
     """Clientes de UM vendedor → os que entram na lista de hoje (carteira ÷ dias úteis do mês).
     Roleta (TI, 18/12/2026: "30 clientes: hoje 10, amanhã 10, depois 10, independente se comprou ou não"): todos passam uma vez
@@ -148,41 +244,123 @@ class Supa:
         self.upsert("carteira_truck_estado", [{"chave": chave, "valor": valor, "atualizado_em": datetime.now(timezone.utc).isoformat()}], "chave")
 
 
+def feriados_do_mes(sb: Supa, hoje: date):
+    """Dias marcados como "não conta" no calendário do ✏️ Editar metas (SQL 75/76). Sem a tabela: None."""
+    try:
+        l = sb.get("carteira_truck_metas", f"select=vendedor_cod&mes=eq.{hoje:%Y-%m}&vendedor_cod=like.feriado_*")
+    except httpx.HTTPStatusError:
+        return None
+    return {int(x["vendedor_cod"][8:]) for x in l if x["vendedor_cod"][8:].isdigit()}
+
+
 def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
     hoje = agora_pvh.date()
-    if hoje.weekday() >= 5 or agora_pvh.hour < 6:
-        print("📅 Distribuição: só de segunda a sexta, a partir das 6h")
+    nova = tem_coluna(sb, "carteira_truck", "dist_tipo")      # SQL 85: regra nova (Desafio do dia, pausa de 25 dias, grupos)
+    feriados = feriados_do_mes(sb, hoje) if nova else None
+    if feriados is None:
+        nova = False
+    if not nova:
+        print("⚠️ Distribuição pela regra antiga: falta rodar o SQL 85 no Supabase")
+    util = dia_util(hoje, feriados) if nova else hoje.weekday() < 5
+    if not util or agora_pvh.hour < 6:
+        print("📅 Distribuição: só nos dias úteis do calendário (✏️ Editar metas), a partir das 6h" if nova
+              else "📅 Distribuição: só de segunda a sexta, a partir das 6h")
         return 0
     est = sb.estado("distribuicao")
     if est.get("dia") == hoje.isoformat():
         print(f"📅 Distribuição de {hoje:%d/%m/%Y} já feita")
         return 0
-    todos = sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,status,agendado_para,dist_dia,ult_mov,na_carteira&na_carteira=is.true")
+    campos = "cod_cliente,vendedor_cod,status,agendado_para,dist_dia,ult_mov,na_carteira" + (",cont,ult_compra,grupo_cod,retirado_de" if nova else "")
+    todos = sb.get("carteira_truck", f"select={campos}&na_carteira=is.true")
+    if nova:
+        print(f"📅 {dias_uteis_restantes(hoje, feriados)} dia(s) útil(eis) até o fim do mês (contando hoje)"
+              + (f" · dias que não contam: {', '.join(map(str, sorted(feriados)))}" if feriados else ""))
     total, hist = 0, []
     for cod_v, nome in vendedores.items():
         meus = [c for c in todos if c["vendedor_cod"] == cod_v]
-        esc = escolher(meus, hoje)
-        print(f"📥 {nome} ({cod_v}): carteira {len(meus)} · {por_dia(len(meus), hoje)} por dia · entraram {len(esc)}")
+        if nova:
+            des, dist = escolher_dia(meus, hoje, feriados)
+            esc = des + dist
+            u = unidades(meus)
+            pausa = sum(1 for c in u if pausado(c, hoje))
+            faltam = sum(1 for c in u if (c.get("dist_dia") or "") < hoje.replace(day=1).isoformat() and not pausado(c, hoje))
+            print(f"📥 {nome} ({cod_v}): {len(u)} na carteira · {faltam} ainda não passaram no mês · {pausa} pausados (compra há 25 dias ou menos)"
+                  f" · entraram {len(esc)} ({len(des)} desafio do dia)")
+        else:
+            esc, des = escolher(meus, hoje), []
+            print(f"📥 {nome} ({cod_v}): carteira {len(meus)} · {por_dia(len(meus), hoje)} por dia · entraram {len(esc)}")
+        desafio = {c["cod_cliente"] for c in des}
         cods = [c["cod_cliente"] for c in esc]
         # Agendado para hoje em diante entra na vez, mas continua com a data dele (status e agendamento não mudam)
         ag = {c["cod_cliente"] for c in esc if c.get("status") in NAO_DISTRIBUI and (c.get("agendado_para") or "") >= hoje.isoformat()}
-        for grupo, dados in ((sorted(set(cods) - ag), {"dist_dia": hoje.isoformat(), "status": "pendente", "agendado_para": None}),
-                             (sorted(ag), {"dist_dia": hoje.isoformat()})):
-            for i in range(0, len(grupo), 200):
-                sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, grupo[i:i + 200]))})", dados)
+        for tipo in (("desafio", "distribuicao") if nova else (None,)):
+            parte = {c for c in cods if tipo is None or (c in desafio) == (tipo == "desafio")}
+            extra = {"dist_tipo": tipo} if tipo else {}
+            for grupo, dados in ((sorted(parte - ag), {"dist_dia": hoje.isoformat(), "status": "pendente", "agendado_para": None, **extra}),
+                                 (sorted(parte & ag), {"dist_dia": hoje.isoformat(), **extra})):
+                for i in range(0, len(grupo), 200):
+                    sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, grupo[i:i + 200]))})", dados)
         hist += [{"cod_cliente": c, "por_nome": "🤖 Sistema (distribuição)", "tipo": "distribuicao", "status": "pendente",
-                  "texto": f"📥 Entrou na lista de {hoje:%d/%m/%Y}"} for c in cods]
+                  "texto": f"📥 Entrou na lista de {hoje:%d/%m/%Y}" + (" · Desafio do dia" if c in desafio else "")} for c in cods]
         total += len(cods)
     sb.inserir("carteira_truck_hist", hist)
-    sb.guardar("distribuicao", {"dia": hoje.isoformat(), "clientes": total})
+    sb.guardar("distribuicao", {"dia": hoje.isoformat(), "clientes": total, "regra": "85" if nova else "antiga"})
     print(f"✅ Distribuição de {hoje:%d/%m/%Y}: {total} clientes")
     return total
+
+
+def _instante(v):
+    """Texto de data e hora (com fuso) → datetime para comparar; vazio = o começo dos tempos."""
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else datetime.min.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def conferir_retiradas(sb: Supa) -> int:
+    """Tirar da carteira (SQL 85): depois que a Bel conclui, confere na leitura do cadastro do Movere se o cliente saiu mesmo
+    da carteira do vendedor. Saiu (outro Vendedor 1 ou fora do Truck) → ok. Lido de novo e ainda com o vendedor → "nao_saiu"
+    (a Bel vê o aviso na tela). Só contagens no registro."""
+    try:
+        pedidos = sb.get("carteira_truck_retiradas", "select=id,cod_cliente,vendedor_cod,resp_em,movere&situacao=eq.concluido&or=(movere.is.null,movere.eq.nao_saiu)")
+    except httpx.HTTPStatusError:
+        return 0
+    if not pedidos:
+        return 0
+    cods = sorted({p["cod_cliente"] for p in pedidos})
+    linhas = {}
+    for i in range(0, len(cods), 200):
+        for c in sb.get("carteira_truck", f"select=cod_cliente,vendedor_cod,na_carteira,retirado_de&cod_cliente=in.({','.join(map(str, cods[i:i + 200]))})"):
+            linhas[c["cod_cliente"]] = c
+    agora, ok, nao, hist = datetime.now(timezone.utc).isoformat(), 0, 0, []
+    volta = sb.estado("varredura").get("fim_ini_em") or ""      # começo da última volta COMPLETA do cadastro
+    for p in pedidos:
+        c = linhas.get(p["cod_cliente"])
+        if not c or not c.get("na_carteira") or c.get("vendedor_cod") != p["vendedor_cod"]:
+            ok += 1
+            sb.mudar("carteira_truck_retiradas", f"id=eq.{p['id']}", {"movere": "ok", "movere_em": agora})
+            if c and c.get("retirado_de") == p["vendedor_cod"]:
+                sb.mudar("carteira_truck", f"cod_cliente=eq.{p['cod_cliente']}", {"retirado_de": None})
+            hist.append({"cod_cliente": p["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "retirada",
+                         "texto": "Conferido no Movere: saiu da carteira do vendedor"})
+        elif p.get("movere") is None and _instante(volta) > _instante(p.get("resp_em")):   # leu o cadastro inteiro depois e ele continua
+            nao += 1
+            sb.mudar("carteira_truck_retiradas", f"id=eq.{p['id']}", {"movere": "nao_saiu", "movere_em": agora})
+    sb.inserir("carteira_truck_hist", hist)
+    if ok or nao:
+        print(f"🚪 Tirar da carteira: {ok} conferido(s) no Movere · {nao} ainda com o vendedor no Movere (aviso para a Bel)")
+    return ok + nao
 
 
 def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     """Lê o cadastro de onde parou. Devolve True se ainda falta (1ª leitura não terminou)."""
     est = sb.estado("varredura") or {}
     pagina, ciclo, completa = int(est.get("pagina") or 1), int(est.get("ciclo") or 1), bool(est.get("completa"))
+    # SQL 85 (Tirar da carteira): quando começou a volta atual (ini_em) e a última volta COMPLETA (fim_ini_em, fim_em).
+    # Uma volta que começou depois que a gerente concluiu o pedido leu com certeza o cadastro do cliente.
+    agora0 = datetime.now(timezone.utc).isoformat()
+    marcas = {"ini_em": est.get("ini_em") or (agora0 if pagina == 1 else None),
+              "fim_ini_em": est.get("fim_ini_em"), "fim_em": est.get("fim_em")}
     ja = {c["cod_cliente"]: c for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,na_carteira")}
     print(f"📚 Cadastro de clientes: continuo da página {pagina} (volta {ciclo}; 1ª leitura {'completa' if completa else 'em andamento'}) · {len(ja)} já na carteira")
     agora = datetime.now(timezone.utc).isoformat()
@@ -230,10 +408,11 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
             if vazias and all(not l for l in lotes[paginas.index(vazias[0]):]):
                 fim = True
                 pagina, ciclo, completa = 1, ciclo + 1, True
-                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, "fim_em": agora})
+                marcas = {"ini_em": None, "fim_ini_em": marcas["ini_em"], "fim_em": agora}
+                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas})
                 break
             pagina += AO_MESMO_TEMPO
-            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa})
+            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas})
             print(f"   ⏱️ página {pagina - 1}: {lidos} clientes lidos, {achados} da carteira em {time.time() - t0:.0f}s", flush=True)
     print(f"📚 Nesta rodada: {lidos} clientes lidos · {achados} da carteira gravados · {mudou} mudaram de vendedor · {saiu} saíram"
           + (f" · ✅ cheguei ao fim do cadastro (volta {ciclo - 1} completa)" if fim else f" · parei na página {pagina}"))
@@ -542,48 +721,6 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
           f" da carteira · {len(fechadas)} conferidas como fechadas · {time.time() - t0:.0f}s", flush=True)
 
 
-ATTR_COD_CLIENTE = 1513     # BI: "Cód cliente" (TD_CLIENTE)
-ATTR_POTENCIAL = 4576       # BI: "Potencial" (P, M, G, AT, Não Atribuído)
-POTENCIAIS = ("AT", "G", "M", "P")
-
-
-def potencial_de(txt) -> str:
-    t = str(txt or "").strip().upper()
-    return t if t in POTENCIAIS else None
-
-
-def ler_potenciais(cli) -> dict:
-    """{cód. do cliente: potencial} pelo BI (lista ad hoc com 2 atributos do TD_CLIENTE)."""
-    import csv, io
-    import conferir_vendas_movere as cv
-    tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"].strip(), os.environ["ANALYTICS_SENHA"])
-    dfs = [cv._gd_json(cli, tt, f"{cv._md()}/obj/{a}")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
-           for a in (ATTR_COD_CLIENTE, ATTR_POTENCIAL)]
-    c = {"format": "grid", "filters": [], "grid": {"columns": [], "metrics": [], "sort": {"columns": [], "rows": []},
-         "columnWidths": [], "rows": [{"attribute": {"uri": u, "alias": "", "totals": []}} for u in dfs]}}
-    r = cli.post(f"{cv.GD}/gdc/app/projects/{cv.PID}/execute/raw", headers={"Accept": "application/json", "X-GDC-AuthTT": tt},
-                 json={"report_req": {"definitionContent": {"content": {"reportDefinition": {"content": c, "meta": {"title": "auto"}}},
-                                                            "projectMetadata": cv._md()}}})
-    if r.status_code >= 300:
-        raise RuntimeError(f"BI recusou a lista do potencial ({r.status_code})")
-    uri = r.json()["uri"]
-    for _ in range(150):
-        g = cli.get(cv._abs(uri), headers={"X-GDC-AuthTT": tt}, follow_redirects=False)
-        if 300 <= g.status_code < 400:
-            loc = cv._abs(g.headers.get("Location", ""))
-            g = cli.get(loc, headers={"X-GDC-AuthTT": tt} if loc.startswith(cv.GD) else {})
-        if g.status_code == 200:
-            out = {}
-            for ln in list(csv.reader(io.StringIO(g.content.decode("utf-8-sig"))))[1:]:
-                if len(ln) >= 2 and ln[0].strip().isdigit():
-                    out[int(ln[0])] = potencial_de(ln[1])
-            return out
-        if g.status_code >= 400:
-            raise RuntimeError(f"BI: erro {g.status_code} ao baixar a lista do potencial")
-        time.sleep(2)
-    raise RuntimeError("BI demorou demais para a lista do potencial")
-
-
 def _num_cont(v):
     """Cont. da 718 (meses sem compra): número inteiro ≥ 0, senão None."""
     try:
@@ -593,41 +730,34 @@ def _num_cont(v):
         return None
 
 
-def _ler_718(caminho: str) -> tuple:
-    """Lê o Excel da rotina 718: ({cód. do cliente: potencial}, {cód.: Cont.}). As colunas vêm espalhadas (células mescladas): acha pelo título."""
+def _ler_718(caminho: str) -> dict:
+    """Lê o Excel da rotina 718: {cód. do cliente: Cont.}. As colunas vêm espalhadas (células mescladas): acha pelo título."""
     import openpyxl
     wb = openpyxl.load_workbook(caminho, read_only=True)
-    out, conts = {}, {}
+    conts = {}
     for ws in wb.worksheets:
         rows = list(ws.iter_rows(values_only=True))
-        cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "pot." for x in r)), None)
+        cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "cont." for x in r)), None)
         if cab is None:
             continue
         tit = [str(x or "").strip().lower() for x in rows[cab]]
         ic = next(j for j, t in enumerate(tit) if t.startswith("cód") or t.startswith("cod"))
-        ip = tit.index("pot.")
-        it = tit.index("cont.") if "cont." in tit else None
+        it = tit.index("cont.")
         for r in rows[cab + 1:]:
             cod = r[ic] if ic < len(r) else None
             if isinstance(cod, (int, float)) or (isinstance(cod, str) and cod.strip().isdigit()):
-                out[int(cod)] = potencial_de(r[ip] if ip < len(r) else None)
-                if it is not None and it < len(r) and _num_cont(r[it]) is not None:
+                if it < len(r) and _num_cont(r[it]) is not None:
                     conts[int(cod)] = _num_cont(r[it])
-    return out, conts
+    return conts
 
 
-def _pot_do_excel(caminho: str) -> dict:
-    return _ler_718(caminho)[0]
-
-
-CONT_718 = {}   # Cont. da 718 lido nesta rodada (base inicial dos meses sem compra)
 
 
 async def _rotina718(vendedores: list) -> dict:
-    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o potencial."""
+    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o Cont. de cada cliente."""
     from playwright.async_api import async_playwright
     import sync_televendas as st
-    pot, falhas = {}, []
+    conts, falhas = {}, []
     caminho = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "rotina718.xlsx")
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -651,11 +781,10 @@ async def _rotina718(vendedores: list) -> dict:
                     async with pg.expect_download(timeout=180000) as d:
                         await pg.locator("#ctl00_ctl00_Corpo_Corpo_Ferramentas_b0").click()
                     await (await d.value).save_as(caminho)
-                    lidos, conts = _ler_718(caminho)
+                    lidos = _ler_718(caminho)
                     if not lidos:
-                        raise RuntimeError("Excel sem a coluna Pot.")
-                    pot.update(lidos)
-                    CONT_718.update(conts)
+                        raise RuntimeError("Excel sem a coluna Cont.")
+                    conts.update(lidos)
                 except Exception as e:
                     falhas.append(f"{cod} ({type(e).__name__})")
                 finally:
@@ -665,28 +794,15 @@ async def _rotina718(vendedores: list) -> dict:
             await b.close()
     if falhas:
         print(f"   ⚠️ rotina 718 falhou para {len(falhas)} vendedor(es): {', '.join(falhas)}")
-    return pot
+    return conts
 
 
-def potenciais_718(vendedores: list) -> dict:
+def conts_718(vendedores: list) -> dict:
     import asyncio
     import subprocess
     subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return asyncio.run(_rotina718(vendedores))
-
-
-def gravar_potencial(sb: Supa, pot: dict, carteira: list) -> int:
-    """Muda só quem está diferente, agrupado pelo valor (PATCH cod_cliente=in.(...))."""
-    mudar = {}
-    for c in carteira:
-        novo = pot.get(c["cod_cliente"])
-        if c["cod_cliente"] in pot and novo != c.get("potencial"):
-            mudar.setdefault(novo, []).append(c["cod_cliente"])
-    for valor, cods in mudar.items():
-        for i in range(0, len(cods), 300):
-            sb.mudar("carteira_truck", "cod_cliente=in.(" + ",".join(map(str, cods[i:i + 300])) + ")", {"potencial": valor})
-    return sum(len(v) for v in mudar.values())
 
 
 def mes_base(hoje: date, cont: int) -> date:
@@ -720,42 +836,23 @@ def gravar_base_cont(sb: Supa, conts: dict, hoje: date) -> int:
     return n
 
 
-def potencial(cli, sb: Supa, vendedores: dict, hoje: date):
-    """Potencial (P/M/G/AT): 1x por dia pela rotina 718 do Movere (TI, 18/12/2026: é o mesmo da rotina 43);
-    se a 718 não der, o BI (Analytics) de reserva. Quem não veio em nenhum dos dois fica como estava."""
-    est = sb.estado("potencial") or {}
-    if est.get("dia") == hoje.isoformat() and est.get("fonte") == "718":
+def cont_718(sb: Supa, vendedores: dict, hoje: date):
+    """1x por dia: Cont. pela rotina 718 → base dos meses sem compra (`gravar_base_cont`, só de quem ainda não tem)."""
+    est = sb.estado("cont718") or {}
+    if est.get("dia") == hoje.isoformat():
+        return
+    if not (os.environ.get("MOVERE_USER") and os.environ.get("MOVERE_PASS")):
+        print("⚠️ Cont. pela rotina 718: sem os segredos MOVERE_USER / MOVERE_PASS")
         return
     t0 = time.time()
-    pot, fonte = {}, ""
-    if os.environ.get("MOVERE_USER") and os.environ.get("MOVERE_PASS"):
-        try:
-            pot = potenciais_718(sorted(vendedores))
-            fonte = "718"
-        except Exception as e:
-            print(f"⚠️ Potencial pela rotina 718: {type(e).__name__} {str(e)[:120]}; tento o BI")
-    if not pot:
-        if not os.environ.get("ANALYTICS_LOGIN") or not os.environ.get("ANALYTICS_SENHA"):
-            print("⚠️ Potencial: sem a rotina 718 e sem os segredos ANALYTICS_LOGIN / ANALYTICS_SENHA")
-            return
-        fonte = "BI"
     try:
-        if not pot:
-            pot = ler_potenciais(cli)
-        cart = sb.get("carteira_truck", "select=cod_cliente,potencial&na_carteira=is.true")
-        n = gravar_potencial(sb, pot, cart)
-        cont = {}
-        for c in cart:
-            k = pot.get(c["cod_cliente"]) or "sem"
-            cont[k] = cont.get(k, 0) + 1
-        if fonte == "718":
-            gravar_base_cont(sb, CONT_718, hoje)
-        if fonte == "718" and not sb.dry:
-            sb.guardar("potencial", {"dia": hoje.isoformat(), "fonte": "718"})
-        print(f"🏷️ Potencial pela {'rotina 718' if fonte == '718' else 'BI (reserva)'}: {len(pot)} clientes lidos · carteira {len(cart)} ({', '.join(f'{k} {v}' for k, v in sorted(cont.items()))})"
-              f" · {n} mudados · {time.time() - t0:.0f}s", flush=True)
+        conts = conts_718(sorted(vendedores))
+        n = gravar_base_cont(sb, conts, hoje)
+        if conts and not sb.dry:
+            sb.guardar("cont718", {"dia": hoje.isoformat()})
+        print(f"📆 Rotina 718: Cont. de {len(conts)} clientes lido · {n} bases novas · {time.time() - t0:.0f}s", flush=True)
     except Exception as e:
-        print(f"⚠️ Potencial: {type(e).__name__} {str(e)[:120]}; fica o que estava")
+        print(f"⚠️ Cont. pela rotina 718: {type(e).__name__} {str(e)[:120]}; tento de novo na próxima rodada")
 
 
 def recalcular(sb: Supa, hoje: date, doze: bool):
@@ -790,6 +887,10 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
     except Exception as e:
         print(f"⚠️ Compras: {type(e).__name__}; continuo na próxima rodada")
     recalcular(sb, hoje, doze)
+    try:
+        conferir_retiradas(sb)
+    except Exception as e:
+        print(f"⚠️ Tirar da carteira: {type(e).__name__}; confiro na próxima rodada")
 
 
 def main():
@@ -819,7 +920,7 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
-        potencial(cli, sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
+        cont_718(sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
