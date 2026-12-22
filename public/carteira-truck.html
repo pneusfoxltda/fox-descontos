@@ -159,6 +159,7 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
+th.thpn.adm{cursor:pointer}
 th.thpn .pneu-ic{width:24px;height:24px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
 #cid-pop{position:absolute;z-index:60;background:var(--fx-s1,#171a21);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;box-shadow:0 8px 24px #0005;padding:6px;max-height:320px;overflow:auto;min-width:220px}
@@ -322,11 +323,20 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 </div></div>
 
 <div class="fundo" id="j-pneu"><div class="jan" style="width:min(620px,100%)"><span class="x" data-fechar>×</span>
-  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Pneu do cliente · <span id="pn-nome"></span></h2>
-  <p class="sub">As medidas que esse cliente mais precisa (cadastradas pelo vendedor ou pela planilha do Caio). Aparecem no filtro <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Medidas lá em cima.</p>
+  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Pneus do cliente · <span id="pn-nome"></span></h2>
   <div id="pn-lista"></div>
-  <div class="linha"><input class="busca" id="pn-q" placeholder="Medida (ex.: 295/80R22.5)" style="min-width:0;flex:1"><button class="bt vm" id="pn-add">+ Adicionar</button></div>
   <div id="pn-sug"></div>
+</div></div>
+
+<div class="fundo" id="j-pnadm"><div class="jan" style="width:min(700px,100%)"><span class="x" data-fechar>×</span>
+  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Importar pneus (só o admin)</h2>
+  <p class="sub">Cole a planilha, uma linha por pneu:<br>
+  · <b>código do cliente; medida</b> → o pneu vai para esse cliente (fica verde em cima, na janela dele). Ex.: <code>277683; 295/80R22.5</code> (pode ter mais de uma medida separada por vírgula)<br>
+  · <b>só a medida</b>, sem código → vira um <b>modelo</b>: aparece embaixo na janela de todos os clientes para o vendedor clicar. Ex.: <code>295/80R22.5</code></p>
+  <textarea id="pa-txt" placeholder="277683; 295/80R22.5&#10;295/80R22.5"></textarea>
+  <p style="text-align:right"><button class="bt vm" id="pa-ok">Importar</button></p>
+  <h4 style="margin:6px 0">Modelos cadastrados</h4>
+  <div id="pa-mod"></div>
 </div></div>
 
 <div class="fundo" id="j-orc30"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
@@ -735,7 +745,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Pneu do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn${ADMIN ? " adm" : ""}" title="${ADMIN ? "Importar pneus (só o admin)" : "Pneu do cliente"}">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 12;
   let lista, total;
   if (BUSCA) {
@@ -927,6 +937,7 @@ function abrirFiltroCid(bt) {
 }
 function fecharFiltroCid() { const p = document.getElementById("cid-pop"); if (p) p.remove(); }
 document.addEventListener("click", e => {
+  if (ADMIN && e.target.closest && e.target.closest("th.thpn")) { abrirImportar(); return; }
   const bt = e.target.closest && e.target.closest("#fcid");
   if (bt) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroCid(bt); return; }
   if (!(e.target.closest && e.target.closest("#cid-pop"))) fecharFiltroCid();
@@ -1202,20 +1213,11 @@ const caminhao = m => !m.includes("/") || /R(\d+\.5|2\d)$/.test(m);
 const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace(",", ".");
 let PC = null;
 async function pneus(cod) {
-  PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia; $("pn-q").value = "";
+  PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia;
   if (PNEUS === undefined) { toast("Ainda carregando os pneus, tente de novo em instantes"); return; }
   if (PNEUS === null) { toast("O pneu do cliente aparece depois do SQL 72", true); return; }
   desenharPneus(); abrir("j-pneu");
-  // Sugestão: as medidas que ele mais comprou em 12 meses
-  $("pn-sug").innerHTML = "";
-  const desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
-  const cods = ehGrupo(PC) ? membrosDe(PC).map(m => m.cod_cliente).concat([0]) : [cod];
-  const { data } = await sb.from("carteira_truck_compras").select("itens").in("cod_cliente", cods).gte("dia", desde).limit(300);
-  const soma = {};
-  (data || []).forEach(x => (x.itens || []).forEach(i => { if (i.m) soma[i.m] = (soma[i.m] || 0) + Number(i.q || 0); }));
-  const top = Object.entries(soma).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  if (top.length && PC && PC.cod_cliente === cod) $("pn-sug").innerHTML = '<p class="sub" style="margin:10px 0 4px">Mais comprados por ele nos últimos 12 meses (clique para adicionar):</p>'
-    + top.map(([m, q]) => `<button class="chip" data-sug="${esc(m)}">${esc(m)} <small>${qtd(q)} pneus</small></button>`).join(" ");
+  await carregarModelos(); if (PC && PC.cod_cliente === cod) desenharPneus();
 }
 function desenharPneus() {
   const l = PNEUS[PC.cod_cliente] || [];
@@ -1223,7 +1225,46 @@ function desenharPneus() {
   const dasEmpresas = ehGrupo(PC) ? [...new Set(membrosDe(PC).flatMap(m => PNEUS[m.cod_cliente] || []))].filter(m => !l.includes(m)) : [];
   $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
     + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">${PNEU} ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
+  // Embaixo: os modelos (TI, 22/12/2026); clicou, vai para cima (verde)
+  const mods = (MODELOS || []).filter(m => !l.includes(m) && !dasEmpresas.includes(m));
+  $("pn-sug").innerHTML = MODELOS === undefined ? '<p class="sub">Carregando os modelos…</p>'
+    : '<p class="sub" style="margin:12px 0 6px">Clique em um dos pneus que deseja adicionar para este cliente:</p>'
+      + (mods.length ? mods.map(m => `<button class="chip" data-sug="${esc(m)}">${esc(m)}</button>`).join(" ") : '<span class="sub">' + (MODELOS && MODELOS.length ? "Todos os modelos já estão neste cliente." : "Nenhum modelo cadastrado ainda.") + "</span>");
 }
+// ---------- Modelos de pneu + importar (só o admin, pelo pneu do cabeçalho) ----------
+let MODELOS;
+async function carregarModelos() {
+  const { data, error } = await sb.from("carteira_truck_pneus_modelos").select("medida").order("medida");
+  MODELOS = error ? [] : (data || []).map(x => x.medida); return MODELOS;
+}
+async function abrirImportar() {
+  if (!ADMIN) return;
+  abrir("j-pnadm"); $("pa-mod").innerHTML = '<p class="sub">Carregando…</p>'; await carregarModelos(); desenharModelos();
+}
+function desenharModelos() {
+  $("pa-mod").innerHTML = MODELOS.length ? MODELOS.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-mtirar="${esc(m)}" title="Tirar o modelo">✕</button></span>`).join("") : '<p class="sub">Nenhum modelo cadastrado ainda.</p>';
+}
+$("pa-mod").onclick = async e => {
+  const b = e.target.closest("[data-mtirar]"); if (!b) return;
+  const { error } = await sb.rpc("carteira_truck_modelo_tirar", {p_medida: b.dataset.mtirar});
+  if (error) { toast("Não tirei: " + error.message, true); return; }
+  toast("Modelo tirado: " + b.dataset.mtirar); await carregarModelos(); desenharModelos();
+};
+$("pa-ok").onclick = async () => {
+  const cli = [], mod = [];
+  $("pa-txt").value.split(/\n/).forEach(l => {
+    l = l.trim(); if (!l) return;
+    const m = l.match(/^(\d+)[\s;,\t]+(.+)$/);
+    if (m && !/^\d{3}\/\d/.test(l)) m[2].split(/[;,\t]|\s{2,}/).map(normMed).filter(x => x.length >= 3 && /\d/.test(x)).forEach(med => cli.push({cod: +m[1], medida: med}));
+    else l.split(/[;,\t]|\s{2,}/).map(normMed).filter(x => x.length >= 3 && /\d/.test(x)).forEach(med => mod.push(med));
+  });
+  if (!cli.length && !mod.length) { toast("Cole as linhas: código do cliente e a medida, ou só a medida", true); return; }
+  let msg = [];
+  if (cli.length) { const { data, error } = await sb.rpc("carteira_truck_pneus_importar", {p_linhas: cli}); if (error) { toast("Não importei: " + error.message, true); return; } msg.push(data + " pneu(s) em clientes"); }
+  if (mod.length) { const { data, error } = await sb.rpc("carteira_truck_modelos_importar", {p_medidas: mod}); if (error) { toast("Não importei os modelos: " + error.message + (/modelos/.test(error.message) ? "" : " (rodou o SQL 92?)"), true); return; } msg.push(data + " modelo(s) novo(s)"); }
+  toast("Importado: " + msg.join(" · ")); $("pa-txt").value = "";
+  PNEUS = await carregarPneus(); await carregarModelos(); desenharModelos(); desenhar();
+};
 async function mudarPneu(med, tirar) {
   med = normMed(med);
   if (!med || med.length < 3) { toast("Digite a medida", true); return; }
@@ -1233,10 +1274,8 @@ async function mudarPneu(med, tirar) {
   if (!tirar) l.push(med);
   if (!l.length) delete PNEUS[PC.cod_cliente];
   toast(tirar ? "Pneu tirado: " + med : "Pneu do cliente: " + med);
-  $("pn-q").value = ""; desenharPneus(); desenhar();
+  desenharPneus(); desenhar();
 }
-$("pn-add").onclick = () => mudarPneu($("pn-q").value);
-$("pn-q").onkeydown = e => { if (e.key === "Enter") mudarPneu($("pn-q").value); };
 $("pn-lista").onclick = e => { const b = e.target.closest("[data-tirar]"); if (b) mudarPneu(b.dataset.tirar, true); };
 $("pn-sug").onclick = e => { const b = e.target.closest("[data-sug]"); if (b) mudarPneu(b.dataset.sug); };
 
