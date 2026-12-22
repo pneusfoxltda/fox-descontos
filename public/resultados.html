@@ -272,11 +272,11 @@ function inicio() {
   const nome = (perfil.apelido || (perfil.nome || "").split(" ")[0] || "").trim();
   $("tela").innerHTML = `<p style="font-size:14px;color:var(--fx-tx2,#ccc);margin-bottom:14px">${nome ? "Olá, " + esc(nome) + "! " : ""}Escolha o resultado:</p>
   <div class="cards">
-    <a class="card" href="/televendas.html?resultados=1"><div class="ic"><img class="ic3d" src="/img/res-televendas.webp" alt=""></div><h2>Resultado Televendas</h2><p>Vendas, metas e ranking das operadoras do televendas.</p></a>
-    <a class="card" href="#varejo"><div class="ic"><img class="ic3d" src="/img/res-varejo.webp" alt=""></div><h2>Resultado Varejo · Geral</h2><p>Ranking das lojas no dia e no mês, meta, e os vendedores de cada loja. Atualiza de hora em hora.</p></a>
-    <a class="card" href="/atacado"><div class="ic"><img class="ic3d" src="/img/res-atacado.webp" alt=""></div><h2>Resultado Atacado</h2><p>Vendas do Atacado por vendedor, com as 3 metas, os últimos 5 dias úteis, pneus e as lojas. No modelo do Televendas.</p></a>
-    <div class="card breve"><div class="ic"><img class="ic3d" src="/img/res-truck.webp" alt=""></div><h2>Resultado Truck</h2><p>Será feito no futuro.</p><span class="selo">em breve</span></div>
-    ${podeRede ? `<a class="card" href="${linkRede()}"><div class="ic">🌐</div><h2>Resultado Geral Rede Fox Pneus</h2><p>Faturamento de cada estabelecimento com as vendas de Guajará-Mirim, objetivo, % e venda diária necessária.</p></a>` : ""}
+    <a class="card" href="/televendas.html?resultados=1"><div class="ic"><img class="ic3d" src="/img/res-televendas.webp" alt=""></div><h2>Resultado Televendas</h2></a>
+    <a class="card" href="#varejo"><div class="ic"><img class="ic3d" src="/img/res-varejo.webp" alt=""></div><h2>Resultado Varejo · Geral</h2></a>
+    <a class="card" href="/atacado"><div class="ic"><img class="ic3d" src="/img/res-atacado.webp" alt=""></div><h2>Resultado Atacado</h2></a>
+    <div class="card breve"><div class="ic"><img class="ic3d" src="/img/res-truck.webp" alt=""></div><h2>Resultado Truck</h2><span class="selo">em breve</span></div>
+    ${podeRede ? `<a class="card" href="${linkRede()}"><div class="ic">🌐</div><h2>Resultado Geral Rede Fox Pneus</h2></a>` : ""}
   </div>`;
 }
 
