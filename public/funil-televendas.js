@@ -36,7 +36,8 @@
 
   const css = `
   #funil-tv{margin-top:28px}#funil-tv[hidden]{display:none}
-  .ft-botao{border:1px solid var(--fx-hd,#0F1F3D);background:var(--fx-hd,#0F1F3D);color:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+  .ft-botao[hidden]{display:none!important}
+  .ft-botao{display:inline-block;text-decoration:none;border:1px solid var(--fx-hd,#0F1F3D);background:var(--fx-hd,#0F1F3D);color:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
   .ft-botao.on{background:var(--fx-s1,#fff);color:var(--fx-hd,#0F1F3D)}
   #funil-tv h2{font-size:20px;font-weight:800;color:var(--fx-tx0,#0f1f3d);margin:0 0 4px}
   #funil-tv .sub{font-size:12px;color:var(--fx-tx3,#7a8ba0);margin-bottom:14px}
@@ -631,8 +632,12 @@
     (document.getElementById("tabela-wrap") || document.body).insertAdjacentElement("afterend", box);
     box.querySelector("#ft-op").onchange = e => { operadora = e.target.value; desenhar(); };
     // Botão "📈 Estatísticas" no topo, ao lado do filtro de data (pedido do TI, 27/11/2026): abre e fecha o painel
-    const bot = document.createElement("button");
-    bot.className = "ft-botao"; bot.id = "ft-abrir"; bot.type = "button"; bot.textContent = "📈 Estatísticas ↗";
+    // Fora da página própria o botão é um LINK (TI, 22/12/2026: o window.open não abria nada no navegador do TI; link com
+    // target=_blank o navegador nunca bloqueia)
+    const PAINEL = new URLSearchParams(location.search).get("painel");
+    const bot = document.createElement(PAINEL === "estatisticas" ? "button" : "a");
+    bot.className = "ft-botao"; bot.id = "ft-abrir"; bot.textContent = "📈 Estatísticas ↗";
+    if (PAINEL === "estatisticas") bot.type = "button"; else { bot.href = location.pathname + "?painel=estatisticas"; bot.target = "_blank"; }
     bot.title = "Funil do televendas: entrou → cotou → agendou → comprou, tempos, ranking, previsão";
     // Fica EMBAIXO do filtro de data (que continua no mesmo lugar) e só aparece para o admin (TI, 27/11/2026)
     const lugar = document.querySelector(".filtro-data-wrap");
@@ -651,7 +656,6 @@
     let carregado = false;
     // Página própria (TI, 22/12/2026): o botão abre as Estatísticas numa ABA NOVA (televendas.html?painel=estatisticas), com link próprio.
     // Nessa página o painel abre sozinho e o resto do Televendas fica escondido (classe so-painel, ver painel-tv.js).
-    const PAINEL = new URLSearchParams(location.search).get("painel");
     const abrirAqui = () => {
       if (!conferirAdmin()) return false;
       const vai = () => { box.hidden = false; bot.classList.add("on"); if (!carregado) { carregado = true; carregar(); } };
@@ -662,7 +666,7 @@
       let n = 0; const esp = setInterval(() => { if (abrirAqui() || ++n > 20) clearInterval(esp); }, 1000);
     }
     bot.onclick = () => {
-      if (PAINEL !== "estatisticas") { if (conferirAdmin()) window.open(location.pathname + "?painel=estatisticas", "_blank"); return; }
+      if (PAINEL !== "estatisticas") return;   // é um link: o navegador abre a aba nova
       const abrir = box.hidden;
       if (!conferirAdmin()) return;
       if (abrir && !isAutenticado()) { exigirAcesso(() => { box.hidden = false; bot.classList.add("on"); bot.textContent = "✕ Fechar estatísticas"; carregado = true; carregar(); box.scrollIntoView({behavior: "smooth"}); }); return; }
