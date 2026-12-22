@@ -188,6 +188,8 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro .medc{background:#dcfce7;color:#14532d}.fx-claro .medc small{color:#166534}.fx-claro .medc button{background:#14532d22;color:#14532d}
 .fx-claro .pn b{background:#16a34a}
 .fx-claro #tb>tr.trouxe>td{background:#cffafe}
+.relo{display:inline-block;vertical-align:middle;margin-left:5px;color:var(--fx-tx,#e8eaf0);line-height:0}
+.relo svg{width:30px;height:33px;fill:currentColor}.relo text{font:800 11.5px/1 system-ui,sans-serif;fill:currentColor}
 .pneu-ic{width:1.05em;height:1.05em;vertical-align:-.15em;display:inline-block}
 .vconf{color:var(--fx-oktx,#15803d);font-weight:600}
 </style>
@@ -758,6 +760,20 @@ function desenhar() {
     + (RESU === null ? " Faturamento dos 3 meses e orçamentos de 30 dias aparecem depois do SQL 72." : "")
     + (ADMIN && TEMPOS.total ? " ⏱ (só o admin vê) carregou em " + seg(TEMPOS.total) + ": " + Object.entries(TEMPOS).filter(([k]) => k !== "total").sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + seg(v)).join(" · ") : "");
 }
+// TI, 22/12/2026: relógio com os dias que faltam da pausa de 25 dias depois da compra (dia da compra = 25D; volta no 26º dia, sem relógio)
+const PAUSA_DIAS = 25;
+function diasPausa(c) {
+  if (!c || !c.ult_compra) return 0;
+  const dif = Math.round((new Date(hojePVH() + "T12:00:00Z") - new Date(String(c.ult_compra).slice(0, 10) + "T12:00:00Z")) / 864e5);
+  return dif >= 0 && dif < PAUSA_DIAS ? PAUSA_DIAS - dif : 0;
+}
+function relogio(c) {
+  const d = diasPausa(c);
+  if (!d) return "";
+  return `<span class="relo" title="Comprou em ${diaBR(String(c.ult_compra).slice(0, 10))}: fora da distribuição por mais ${d} dia${d > 1 ? "s" : ""} (pausa de 25 dias)">`
+    + `<svg viewBox="0 0 40 44" aria-hidden="true"><rect x="15" y="1" width="10" height="5" rx="1.5"/><path d="M6.5 11.5l3-3 3.2 3.2-3 3z"/><path d="M33.5 11.5l-3-3-3.2 3.2 3 3z"/>`
+    + `<circle cx="20" cy="25" r="16" fill="none" stroke="currentColor" stroke-width="3.6"/><text x="20" y="29.5" text-anchor="middle">${d}D</text></svg></span>`;
+}
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 function linha(c) {
   const cont = c.cont, hoje = hojePVH(), r = resuDe(c), pn = pnDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
@@ -777,7 +793,7 @@ function linha(c) {
   const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
     <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
-    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
+    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}${relogio(c)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
@@ -821,7 +837,7 @@ function desenharO3() {
       const conf = SQL89 && o.venda_os ? '<div class="sub vconf">' + (o.venda_de ? "Mesma venda do orçamento nº " + esc(o.venda_de) + " (mesma medida) · " : "")
         + 'Venda confirmada: Sistema Movere' + vendaHora(o.venda_em) + '</div>' : "";
       return `<tr><td>${c.cod_cliente}</td>
-        <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
+        <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}${relogio(u)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
           <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
         <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : o.situacao === "fechado" ? ' <span class="tag os">virou O.S.</span>' : ""}${conf}</td>
         <td class="n">${selStatus(u)}</td>
@@ -1204,7 +1220,7 @@ async function porMedida(med) {
   MED_ATUAL = med; desenharMeds();
   const doVendSel = $("f-vend").value, hoje = hojePVH();
   const fim = (c, extra) => { const v = VEND[c.vendedor_cod] || {}, cel = c.celular || c.telefone;
-    return `<td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.nome || c.fantasia)}</div><div class="sub">${esc(c.cidade || "")}</div></td>${extra}
+    return `<td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.nome || c.fantasia)}${relogio(c)}</div><div class="sub">${esc(c.cidade || "")}</div></td>${extra}
       <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
       <td><div class="acoes"><button class="bt" data-anothoje="${c.cod_cliente}" title="Escrever e levar para a movimentação de hoje">✏️ Anotar</button>${cel ? `<button class="wai" data-wamed="${c.cod_cliente}" title="WhatsApp">${ICONE_WA}</button>` : ""}</div></td>`; };
   if (MD_MODO === "pri") {
