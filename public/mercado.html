@@ -70,11 +70,23 @@ details.como li{margin:4px 0 4px 18px}
 .btn-login{background:var(--fx-ac,#CC1F1F);color:#fff;border:none;border-radius:8px;padding:11px;font-weight:700;cursor:pointer}
 .login-erro{color:#b91c1c;font-size:12px;display:none}
 @media(max-width:640px){td,th{padding:7px 8px}.header{padding:12px}.linha>b{min-width:0;width:100%}}
+html.embutido .header,html.embutido #abas-resultados,html.embutido #bt-voltar,html.embutido #inicio{display:none!important}
+html.embutido{--fx-bg:#0D0D0D;--fx-s1:#161616;--fx-s2:#202020;--fx-bd:#2E2E2E;--fx-tx:#EDEDED;--fx-tx0:#fff;--fx-tx2:#ddd;--fx-tx3:#999;
+  --fx-ac:#CC1F1F;--fx-acbg:rgba(204,31,31,.15);--fx-hd:#CC1F1F;--fx-hd2:#262626;--fx-okbg:rgba(34,197,94,.14);--fx-oktx:#4ADE80;--fx-avbg:rgba(234,179,8,.15);
+  --fx-avtx:#FACC15;--fx-erbg:rgba(239,68,68,.15);--fx-ertx:#F87171}   /* embutida no Varejo: as cores escuras da página de fora */
+html.embutido .fxp-bt{display:none!important}
+html.embutido body{min-height:0;background:transparent}html.embutido .container{padding:0 0 20px;max-width:none}
 </style>
 <script src="/tema-comum.js"></script>
-<script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"></script>
+<script>// embutida no Varejo: as mesmas cores da página de fora (resultados.html: escuro vermelho Fox)
+document.write(/[?&]embutido=1/.test(location.search) ? '<script src="/paleta.js" data-padrao="escuro,#CC1F1F" data-dentro=".header-right"><\/script>'
+  : '<script src="/paleta.js" data-padrao="claro,#0F1F3D" data-dentro=".header-right"><\/script>');</script>
 </head>
 <body>
+<script>
+// Embutida no Resultado Varejo (TI, 22/12/2026: "📊 Análise mercado Varejo" dentro do Varejo): sem o topo, sem as abas e sem o "voltar"
+if (/[?&]embutido=1/.test(location.search)) { document.documentElement.classList.add("embutido"); if (!location.hash) location.hash = "conv"; }
+</script>
 <header class="header">
   <div class="logo"><img src="/logo-fox.png" alt="Fox Pneus" style="width:34px;height:34px;object-fit:contain"></div>
   <div class="brand">Resultados Fox Pneus <small>Análise de mercado</small></div>
@@ -225,6 +237,7 @@ function desenharBlocos() {
 }
 function rota() {
   const h = location.hash.replace("#", "");
+  if (!h && document.documentElement.classList.contains("embutido")) { location.hash = "conv"; return; }
   $("inicio").style.display = h ? "none" : "";
   $("conv").style.display = h === "conv" ? "" : "none";
   if (h === "conv" && !F.de) iniciarConv();
@@ -539,6 +552,6 @@ function desenharMedidas() {
 sb.auth.getSession().then(({data}) => entrar(data.session));
 </script>
 <script src="/resultados-abas.js"></script>
-<script src="/fernanda.js" defer></script>
+<script>if (!document.documentElement.classList.contains("embutido")) { const f = document.createElement("script"); f.src = "/fernanda.js"; f.defer = true; document.body.appendChild(f); }   // embutida: a Fernanda fica só na página de fora</script>
 </body>
 </html>
