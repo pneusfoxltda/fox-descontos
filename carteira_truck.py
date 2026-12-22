@@ -18,10 +18,8 @@
    últimos 90 dias (o que sumiu da lista virou O.S. = fechado); nas outras rodadas os últimos 2 dias e as O.S. novas (status 2/1
    com idcotacao = a cotação fechou). Marca pelo código do item na tabela precos_estoque. O custo NUNCA é guardado.
    No fim, carteira_truck_recalcular: última compra, Cont. (meses sem compra), orçamento não fechado, movimentação e "Comprou".
-4. Potencial (Pot.): a "Classificação de Potencial" da rotina 43 (P/M/G/AT) não vem na API; vem 1x por dia da rotina 718
-   (Carteira de Clientes, Excel por vendedor, ~3 s cada) e, se ela falhar, do BI (Analytics), atributo
-   "Potencial" (4576) do dataset TD_CLIENTE junto com "Cód cliente" (1513): uma lista ad hoc de ~325 mil clientes em segundos.
-   "Não Atribuído" fica em branco. Sem os segredos ANALYTICS_*, ou se o BI falhar, segue sem mexer no potencial.
+4. Cont. da rotina 718 (Carteira de Clientes, Excel por vendedor, ~3 s cada), 1x por dia: o mês da última compra de quem não compra
+   há mais de 12 meses (a API só lê 12 meses de notas). O potencial (Pot.) NÃO é mais usado (TI, 22/12/2026): saiu do robô e da tela.
 
 O registro do GitHub Actions é PÚBLICO: só contagens, códigos e nomes de vendedores. Nunca nome, telefone ou documento de cliente.
 DRY_RUN=1 mostra o que faria sem gravar. MINUTOS = tempo de leitura por rodada (padrão 45)."""
@@ -723,48 +721,6 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
           f" da carteira · {len(fechadas)} conferidas como fechadas · {time.time() - t0:.0f}s", flush=True)
 
 
-ATTR_COD_CLIENTE = 1513     # BI: "Cód cliente" (TD_CLIENTE)
-ATTR_POTENCIAL = 4576       # BI: "Potencial" (P, M, G, AT, Não Atribuído)
-POTENCIAIS = ("AT", "G", "M", "P")
-
-
-def potencial_de(txt) -> str:
-    t = str(txt or "").strip().upper()
-    return t if t in POTENCIAIS else None
-
-
-def ler_potenciais(cli) -> dict:
-    """{cód. do cliente: potencial} pelo BI (lista ad hoc com 2 atributos do TD_CLIENTE)."""
-    import csv, io
-    import conferir_vendas_movere as cv
-    tt = cv.login_analytics(cli, os.environ["ANALYTICS_LOGIN"].strip(), os.environ["ANALYTICS_SENHA"])
-    dfs = [cv._gd_json(cli, tt, f"{cv._md()}/obj/{a}")["attribute"]["content"]["displayForms"][0]["meta"]["uri"]
-           for a in (ATTR_COD_CLIENTE, ATTR_POTENCIAL)]
-    c = {"format": "grid", "filters": [], "grid": {"columns": [], "metrics": [], "sort": {"columns": [], "rows": []},
-         "columnWidths": [], "rows": [{"attribute": {"uri": u, "alias": "", "totals": []}} for u in dfs]}}
-    r = cli.post(f"{cv.GD}/gdc/app/projects/{cv.PID}/execute/raw", headers={"Accept": "application/json", "X-GDC-AuthTT": tt},
-                 json={"report_req": {"definitionContent": {"content": {"reportDefinition": {"content": c, "meta": {"title": "auto"}}},
-                                                            "projectMetadata": cv._md()}}})
-    if r.status_code >= 300:
-        raise RuntimeError(f"BI recusou a lista do potencial ({r.status_code})")
-    uri = r.json()["uri"]
-    for _ in range(150):
-        g = cli.get(cv._abs(uri), headers={"X-GDC-AuthTT": tt}, follow_redirects=False)
-        if 300 <= g.status_code < 400:
-            loc = cv._abs(g.headers.get("Location", ""))
-            g = cli.get(loc, headers={"X-GDC-AuthTT": tt} if loc.startswith(cv.GD) else {})
-        if g.status_code == 200:
-            out = {}
-            for ln in list(csv.reader(io.StringIO(g.content.decode("utf-8-sig"))))[1:]:
-                if len(ln) >= 2 and ln[0].strip().isdigit():
-                    out[int(ln[0])] = potencial_de(ln[1])
-            return out
-        if g.status_code >= 400:
-            raise RuntimeError(f"BI: erro {g.status_code} ao baixar a lista do potencial")
-        time.sleep(2)
-    raise RuntimeError("BI demorou demais para a lista do potencial")
-
-
 def _num_cont(v):
     """Cont. da 718 (meses sem compra): número inteiro ≥ 0, senão None."""
     try:
@@ -774,41 +730,34 @@ def _num_cont(v):
         return None
 
 
-def _ler_718(caminho: str) -> tuple:
-    """Lê o Excel da rotina 718: ({cód. do cliente: potencial}, {cód.: Cont.}). As colunas vêm espalhadas (células mescladas): acha pelo título."""
+def _ler_718(caminho: str) -> dict:
+    """Lê o Excel da rotina 718: {cód. do cliente: Cont.}. As colunas vêm espalhadas (células mescladas): acha pelo título."""
     import openpyxl
     wb = openpyxl.load_workbook(caminho, read_only=True)
-    out, conts = {}, {}
+    conts = {}
     for ws in wb.worksheets:
         rows = list(ws.iter_rows(values_only=True))
-        cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "pot." for x in r)), None)
+        cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "cont." for x in r)), None)
         if cab is None:
             continue
         tit = [str(x or "").strip().lower() for x in rows[cab]]
         ic = next(j for j, t in enumerate(tit) if t.startswith("cód") or t.startswith("cod"))
-        ip = tit.index("pot.")
-        it = tit.index("cont.") if "cont." in tit else None
+        it = tit.index("cont.")
         for r in rows[cab + 1:]:
             cod = r[ic] if ic < len(r) else None
             if isinstance(cod, (int, float)) or (isinstance(cod, str) and cod.strip().isdigit()):
-                out[int(cod)] = potencial_de(r[ip] if ip < len(r) else None)
-                if it is not None and it < len(r) and _num_cont(r[it]) is not None:
+                if it < len(r) and _num_cont(r[it]) is not None:
                     conts[int(cod)] = _num_cont(r[it])
-    return out, conts
+    return conts
 
 
-def _pot_do_excel(caminho: str) -> dict:
-    return _ler_718(caminho)[0]
-
-
-CONT_718 = {}   # Cont. da 718 lido nesta rodada (base inicial dos meses sem compra)
 
 
 async def _rotina718(vendedores: list) -> dict:
-    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o potencial."""
+    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o Cont. de cada cliente."""
     from playwright.async_api import async_playwright
     import sync_televendas as st
-    pot, falhas = {}, []
+    conts, falhas = {}, []
     caminho = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "rotina718.xlsx")
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -832,11 +781,10 @@ async def _rotina718(vendedores: list) -> dict:
                     async with pg.expect_download(timeout=180000) as d:
                         await pg.locator("#ctl00_ctl00_Corpo_Corpo_Ferramentas_b0").click()
                     await (await d.value).save_as(caminho)
-                    lidos, conts = _ler_718(caminho)
+                    lidos = _ler_718(caminho)
                     if not lidos:
-                        raise RuntimeError("Excel sem a coluna Pot.")
-                    pot.update(lidos)
-                    CONT_718.update(conts)
+                        raise RuntimeError("Excel sem a coluna Cont.")
+                    conts.update(lidos)
                 except Exception as e:
                     falhas.append(f"{cod} ({type(e).__name__})")
                 finally:
@@ -846,28 +794,15 @@ async def _rotina718(vendedores: list) -> dict:
             await b.close()
     if falhas:
         print(f"   ⚠️ rotina 718 falhou para {len(falhas)} vendedor(es): {', '.join(falhas)}")
-    return pot
+    return conts
 
 
-def potenciais_718(vendedores: list) -> dict:
+def conts_718(vendedores: list) -> dict:
     import asyncio
     import subprocess
     subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return asyncio.run(_rotina718(vendedores))
-
-
-def gravar_potencial(sb: Supa, pot: dict, carteira: list) -> int:
-    """Muda só quem está diferente, agrupado pelo valor (PATCH cod_cliente=in.(...))."""
-    mudar = {}
-    for c in carteira:
-        novo = pot.get(c["cod_cliente"])
-        if c["cod_cliente"] in pot and novo != c.get("potencial"):
-            mudar.setdefault(novo, []).append(c["cod_cliente"])
-    for valor, cods in mudar.items():
-        for i in range(0, len(cods), 300):
-            sb.mudar("carteira_truck", "cod_cliente=in.(" + ",".join(map(str, cods[i:i + 300])) + ")", {"potencial": valor})
-    return sum(len(v) for v in mudar.values())
 
 
 def mes_base(hoje: date, cont: int) -> date:
@@ -901,42 +836,23 @@ def gravar_base_cont(sb: Supa, conts: dict, hoje: date) -> int:
     return n
 
 
-def potencial(cli, sb: Supa, vendedores: dict, hoje: date):
-    """Potencial (P/M/G/AT): 1x por dia pela rotina 718 do Movere (TI, 18/12/2026: é o mesmo da rotina 43);
-    se a 718 não der, o BI (Analytics) de reserva. Quem não veio em nenhum dos dois fica como estava."""
-    est = sb.estado("potencial") or {}
-    if est.get("dia") == hoje.isoformat() and est.get("fonte") == "718":
+def cont_718(sb: Supa, vendedores: dict, hoje: date):
+    """1x por dia: Cont. pela rotina 718 → base dos meses sem compra (`gravar_base_cont`, só de quem ainda não tem)."""
+    est = sb.estado("cont718") or {}
+    if est.get("dia") == hoje.isoformat():
+        return
+    if not (os.environ.get("MOVERE_USER") and os.environ.get("MOVERE_PASS")):
+        print("⚠️ Cont. pela rotina 718: sem os segredos MOVERE_USER / MOVERE_PASS")
         return
     t0 = time.time()
-    pot, fonte = {}, ""
-    if os.environ.get("MOVERE_USER") and os.environ.get("MOVERE_PASS"):
-        try:
-            pot = potenciais_718(sorted(vendedores))
-            fonte = "718"
-        except Exception as e:
-            print(f"⚠️ Potencial pela rotina 718: {type(e).__name__} {str(e)[:120]}; tento o BI")
-    if not pot:
-        if not os.environ.get("ANALYTICS_LOGIN") or not os.environ.get("ANALYTICS_SENHA"):
-            print("⚠️ Potencial: sem a rotina 718 e sem os segredos ANALYTICS_LOGIN / ANALYTICS_SENHA")
-            return
-        fonte = "BI"
     try:
-        if not pot:
-            pot = ler_potenciais(cli)
-        cart = sb.get("carteira_truck", "select=cod_cliente,potencial&na_carteira=is.true")
-        n = gravar_potencial(sb, pot, cart)
-        cont = {}
-        for c in cart:
-            k = pot.get(c["cod_cliente"]) or "sem"
-            cont[k] = cont.get(k, 0) + 1
-        if fonte == "718":
-            gravar_base_cont(sb, CONT_718, hoje)
-        if fonte == "718" and not sb.dry:
-            sb.guardar("potencial", {"dia": hoje.isoformat(), "fonte": "718"})
-        print(f"🏷️ Potencial pela {'rotina 718' if fonte == '718' else 'BI (reserva)'}: {len(pot)} clientes lidos · carteira {len(cart)} ({', '.join(f'{k} {v}' for k, v in sorted(cont.items()))})"
-              f" · {n} mudados · {time.time() - t0:.0f}s", flush=True)
+        conts = conts_718(sorted(vendedores))
+        n = gravar_base_cont(sb, conts, hoje)
+        if conts and not sb.dry:
+            sb.guardar("cont718", {"dia": hoje.isoformat()})
+        print(f"📆 Rotina 718: Cont. de {len(conts)} clientes lido · {n} bases novas · {time.time() - t0:.0f}s", flush=True)
     except Exception as e:
-        print(f"⚠️ Potencial: {type(e).__name__} {str(e)[:120]}; fica o que estava")
+        print(f"⚠️ Cont. pela rotina 718: {type(e).__name__} {str(e)[:120]}; tento de novo na próxima rodada")
 
 
 def recalcular(sb: Supa, hoje: date, doze: bool):
@@ -1004,7 +920,7 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
-        potencial(cli, sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
+        cont_718(sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)

@@ -119,8 +119,6 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 #tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
 #tb>tr:hover>td{background:#ffffff10}
 #tb>tr.semMov>td{background:#78350f33}
-.pot{display:inline-block;min-width:30px;padding:3px 7px;border-radius:7px;font-weight:800;font-size:13px;background:#334155;color:#e2e8f0}
-.pot.p-AT{background:#7c3aed;color:#fff}.pot.p-G{background:#16a34a;color:#fff}.pot.p-M{background:#ca8a04;color:#fff}.pot.p-P{background:#475569;color:#fff}
 #tb>tr.trouxe>td{background:#0891b244;transition:background .4s}
 .quadro{background:var(--fx-s1,#171a21);border:1px solid var(--fx-bd,#2c313c);border-radius:12px;padding:12px 14px;margin-bottom:16px}
 .qtit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:16px;font-weight:800;margin-bottom:10px}.qtit .sub{font-weight:400}
@@ -153,7 +151,6 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #q-dem td:nth-child(2){overflow:hidden;word-break:break-word}
 #q-dem td:nth-child(4),#q-dem th:nth-child(4){width:48px}
 #q-dem td:nth-child(3){white-space:nowrap}
-.pot.sem{background:transparent;border:1px dashed var(--fx-bd,#2c313c);color:var(--fx-tx4,#6b7280);font-weight:500;font-size:11px}
 .pnf{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:20px;padding:3px 6px 3px 12px;background:var(--fx-s2,#1f232c)}
 .pnf label{font-weight:600;font-size:13px;white-space:nowrap}.pnf select{border-radius:14px;padding:4px 8px}.pnf.on{border-color:#16a34a;box-shadow:0 0 0 1px #16a34a}
 .pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
@@ -483,7 +480,7 @@ function resuDe(c) {
   return t;
 }
 const pnDe = c => [...new Set([c].concat(ehGrupo(c) ? membrosDe(c) : []).flatMap(x => (PNEUS || {})[x.cod_cliente] || []))];
-const CAMPOS = "cod_cliente,nome,fantasia,celular,telefone,cidade,uf,limite_disp,situacao_credito,vendedor_cod,potencial,ult_compra,cont,orc_aberto,orc_numero,orc_dia,status,agendado_para,anotacao,dist_dia,ult_mov,na_carteira";
+const CAMPOS = "cod_cliente,nome,fantasia,celular,telefone,cidade,uf,limite_disp,situacao_credito,vendedor_cod,ult_compra,cont,orc_aberto,orc_numero,orc_dia,status,agendado_para,anotacao,dist_dia,ult_mov,na_carteira";
 async function buscarCampos(campos) {
   const primeira = await sb.from("carteira_truck").select(campos, {count: "exact"}).eq("na_carteira", true).order("cod_cliente").range(0, 999);
   if (primeira.error) throw primeira.error;

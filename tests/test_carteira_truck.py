@@ -225,20 +225,6 @@ def t_orcamento():
     assert ln["vendedor_cod"] is None
 
 
-def t_potencial():
-    assert ct.potencial_de(" g ") == "G" and ct.potencial_de("AT") == "AT" and ct.potencial_de("Não Atribuído") is None
-    class SB:
-        dry = False
-        def __init__(self): self.feito = []
-        def mudar(self, t, f, c): self.feito.append((f, c["potencial"]))
-    sb = SB()
-    cart = [{"cod_cliente": 1, "potencial": None}, {"cod_cliente": 2, "potencial": "G"}, {"cod_cliente": 3, "potencial": "M"},
-            {"cod_cliente": 4, "potencial": "P"}, {"cod_cliente": 5, "potencial": None}]
-    n = ct.gravar_potencial(sb, {1: "G", 2: "G", 3: None, 4: "M", 9: "AT"}, cart)   # 5 fora do BI: não mexe
-    assert n == 3 and sorted(sb.feito, key=str) == sorted([("cod_cliente=in.(1)", "G"), ("cod_cliente=in.(3)", None),
-                                                           ("cod_cliente=in.(4)", "M")], key=str)
-
-
 def t_avulsa():
     por_cod, por_nome = {"311580": "311580"}, {"WAGNER DE BRITO": "201350"}
     base = {"idcotacao": 9001, "dtcriacaocotacao": "2026-12-18T09:15:00", "valortotalorcamento": "1500,50", "_loja": "5"}
@@ -288,8 +274,7 @@ def t_excel_718():
     ws.append([None, "Carteira: X"]); ws.append(["Total Clientes : 3"])
     ws.append([322387, None, "A", None, "G", "66", 0]); ws.append([2761, None, "B", None, "M ", "", "32"]); ws.append(["318695", None, "C", None, "Não Atribuído", "", None])
     c = tempfile.mktemp(suffix=".xlsx"); wb.save(c)
-    assert ct._pot_do_excel(c) == {322387: "G", 2761: "M", 318695: None}
-    assert ct._ler_718(c)[1] == {322387: 0, 2761: 32}
+    assert ct._ler_718(c) == {322387: 0, 2761: 32}
     # base: mês de hoje − Cont. (32 em 12/2026 → 04/2024; 0 = este mês)
     assert ct.mes_base(date(2026, 12, 18), 32) == date(2024, 4, 1)
     assert ct.mes_base(date(2026, 12, 18), 0) == date(2026, 12, 1)

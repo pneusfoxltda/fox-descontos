@@ -101,7 +101,6 @@ begin
     telefone         = x.tel,
     cidade           = x.cid,
     uf               = x.uf,
-    potencial        = x.pot,
     orc_aberto       = x.oval,
     orc_numero       = x.onum,
     orc_dia          = x.odia,
@@ -117,7 +116,6 @@ begin
               filter (where coalesce(m.celular, m.telefone) is not null))[1] tel,
            (array_agg(m.cidade order by m.ult_compra desc nulls last, m.cont asc nulls last, m.cod_cliente))[1] cid,
            (array_agg(m.uf order by m.ult_compra desc nulls last, m.cont asc nulls last, m.cod_cliente))[1] uf,
-           (array_agg(m.potencial order by m.ult_compra desc nulls last, m.cont asc nulls last, m.cod_cliente))[1] pot,
            (array_agg(m.orc_aberto order by m.orc_dia desc nulls last) filter (where m.orc_numero is not null))[1] oval,
            (array_agg(m.orc_numero order by m.orc_dia desc nulls last) filter (where m.orc_numero is not null))[1] onum,
            (array_agg(m.orc_dia order by m.orc_dia desc nulls last) filter (where m.orc_numero is not null))[1] odia
