@@ -520,6 +520,7 @@ def compra_de(x: dict, carteira: set, nomes: dict = None):
     loja = str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or "")
     return {"loja": loja, "loja_nome": (nomes or {}).get(loja) or loja, "nota": numero_nf, "cod_cliente": cod,
             "dia": dia.isoformat(), "valor": round(numero(nf.get("valortotalnota")) or numero(cm.get("valortotalnota")) or 0, 2),
+            "vendedor_cod": str(cm.get("idvendedor") or "").strip() or None,   # SQL 98: faturamento do cliente só do dono
             "itens": itens}
 
 
@@ -673,6 +674,9 @@ def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: 
             num = str(nf.get("idnotafiscal") or "").strip()
             if num and ma.cancelada(nf):
                 canceladas.add((str(x.get("_loja") or ""), num))
+    if linhas and not tem_coluna(sb, "carteira_truck_compras", "vendedor_cod"):   # sem o SQL 98: como antes
+        for ln in linhas.values():
+            ln.pop("vendedor_cod", None)
     sb.upsert("carteira_truck_compras", list(linhas.values()), "loja,nota")
     tirar_canceladas(sb, "carteira_truck_compras", canceladas - set(linhas))
     print(f"🛒 Compras de {ini:%d/%m/%Y} a {fim:%d/%m/%Y}: {len(brutas)} notas lidas · {len(linhas)} vendas de clientes da carteira"
@@ -759,6 +763,14 @@ def virar_mes(sb: Supa, hoje: date) -> int:
 def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
     """Últimos dias em toda rodada + 1 mês para trás por rodada (até 12 meses). Devolve True quando os 12 meses já foram lidos."""
     est = sb.estado("compras") or {}
+    # SQL 98 (TI, 23/12/2026): 1 vez só, relê os 3 meses das colunas do faturamento do cliente para gravar o vendedor de cada nota
+    if not est.get("vendedor3") and tem_coluna(sb, "carteira_truck_compras", "vendedor_cod"):
+        m0 = hoje.replace(day=1)
+        ini3 = (m0 - timedelta(days=1)).replace(day=1)
+        ini3 = (ini3 - timedelta(days=1)).replace(day=1)
+        ler_compras(cli, tok, sb, carteira, nomes, ini3, hoje)
+        est["vendedor3"] = hoje.isoformat()
+        sb.guardar("compras", est)
     recente = date.fromisoformat(est["ate"]) - timedelta(days=2) if est.get("ate") else hoje - timedelta(days=3)
     ler_compras(cli, tok, sb, carteira, nomes, max(recente, hoje - timedelta(days=10)), hoje)
     alvo = date(hoje.year - 1, hoje.month, 1)
@@ -768,8 +780,8 @@ def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos:
         ini = max(alvo, (desde - timedelta(days=1)).replace(day=1))
         ler_compras(cli, tok, sb, carteira, nomes, ini, desde - timedelta(days=1))
         desde = ini
-        sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
-    sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat()})
+        sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat(), "vendedor3": est.get("vendedor3")})
+    sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat(), "vendedor3": est.get("vendedor3")})
     print(f"🛒 Histórico de compras lido desde {desde:%d/%m/%Y}" + (" (12 meses ✅)" if desde <= alvo else " (continua na próxima rodada)"))
     return desde <= alvo
 
