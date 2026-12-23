@@ -313,21 +313,39 @@ def aplicar_os(banco: dict, os_map: dict) -> list:
 
 
 # ── Supabase ──────────────────────────────────────────────────────────────────
+def _get_tentando(cli, url, headers, tentativas=3):
+    """GET no Supabase tentando de novo se o banco não responder (erro 5xx ou demora; TI, 23/12/2026: erro 500 às 7h45 com vários robôs juntos)."""
+    for n in range(1, tentativas + 1):
+        try:
+            r = cli.get(url, headers=headers)
+            if r.status_code < 500:
+                r.raise_for_status()
+                return r
+            erro = f"erro {r.status_code}"
+        except httpx.TransportError as e:
+            erro = type(e).__name__
+        if n == tentativas:
+            raise RuntimeError(f"o Supabase não respondeu depois de {tentativas} tentativas ({erro})")
+        print(f"   ⚠️ Supabase não respondeu ({erro}); tentando de novo em {15 * n} s")
+        time.sleep(15 * n)
+
+
 def sb_todas(cli, chave, tabela, select="*"):
-    out, ini = [], 0
+    """Lê a tabela inteira em partes de 1000 pelo id (id maior que o último lido): cada parte leva o mesmo tempo,
+    do começo ao fim (antes era pela posição, e as últimas partes de 200 mil linhas ficavam lentas)."""
+    out, ultimo = [], None
     while True:
-        r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/{tabela}?select={select}&order=id",
-                    headers=cv._sb_headers(chave, {"Range": f"{ini}-{ini + 999}"}))
-        r.raise_for_status()
+        filtro = f"&id=gt.{ultimo}" if ultimo is not None else ""
+        r = _get_tentando(cli, f"{cv.SUPABASE_URL}/rest/v1/{tabela}?select={select}&order=id&limit=1000{filtro}",
+                          cv._sb_headers(chave))
         p = r.json(); out += p
         if len(p) < 1000:
             return out
-        ini += 1000
+        ultimo = p[-1]["id"]
 
 
 def ler_estado(cli, chave):
-    r = cli.get(f"{cv.SUPABASE_URL}/rest/v1/funil_estado?select=chave,valor", headers=cv._sb_headers(chave))
-    r.raise_for_status()
+    r = _get_tentando(cli, f"{cv.SUPABASE_URL}/rest/v1/funil_estado?select=chave,valor", cv._sb_headers(chave))
     return {x["chave"]: x["valor"] for x in r.json()}
 
 
@@ -490,7 +508,9 @@ def main() -> int:
                 banco = {x["id"]: _linha_do_banco(x) for x in sb_todas(cli, chave, "funil_leads")}
             except httpx.HTTPStatusError as e:
                 if not DRY:
-                    raise RuntimeError(f"falta rodar o passo 33 no Supabase ({e.response.status_code})")
+                    if e.response.status_code in (400, 404):     # tabela não existe: o SQL 33 não foi rodado
+                        raise RuntimeError(f"falta rodar o passo 33 no Supabase ({e.response.status_code})")
+                    raise RuntimeError(f"o Supabase recusou a leitura do funil (erro {e.response.status_code})")
                 estado, banco = {}, {}          # teste antes do SQL 33: começa do zero, sem gravar
             k = Kommo(cli, seg["KOMMO_TOKEN"])
             seg["_users"] = {u["id"]: u["name"] for u in k.todas("/users", "users")}

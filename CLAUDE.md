@@ -1476,6 +1476,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Motivos de perda** (TI, 06/12/2026; quem recebeu preço e não fechou): 6 tipos, **um por cliente**, nesta prioridade: 1 Comprou em outro lugar ·
   2 Preço · 3 Sem estoque / não trabalhamos · 4 Sem interesse / adiou · 5 Sumiu (recebeu preço e não falou mais nada) · 6 Outros (com as frases
   mais comuns). Fontes: frases do cliente (categorias), resposta da IA (sem_estoque) e o motivo do Kommo (loss_reason e campo 783662).
+- **Leitura segura do banco** (TI, 23/12/2026: erro 500 na rodada das 7h45, com vários robôs juntos, ao ler os ~212 mil `funil_leads` pela posição): `sb_todas` lê pelo id (`id=gt.último`, partes de 1000 com o mesmo tempo do começo ao fim) e `_get_tentando` repete até 3x (15 s, 30 s) em erro 5xx ou queda de conexão. A mensagem "falta rodar o passo 33" só aparece com 400/404 (tabela não existe). Teste: `python tests/test_funil_leitura.py`.
 - SQL **`33_funil_televendas.sql`**: `funil_resumo` (jsonb por período mes/30d/90d) e `funil_abertos` (lead_id do Kommo, sem nome nem
   telefone); lê quem tem `ve_funil()`. Testes: `python tests/test_funil_estatistica.py` e `python tests/test_funil_calculo.py`.
 
