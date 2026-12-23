@@ -872,8 +872,8 @@ function linha(c) {
 const pedidoAtivo = c => c && c.cod_cliente > 0 && (RET || []).find(r => r.cod_cliente === c.cod_cliente && (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere !== "ok")));
 function selStatus(c) {
   const pa = pedidoAtivo(c);
-  if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando a gerente do Truck" : "a gerente confirmou; o cliente sai quando o Movere confirmar"}"><option>Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando a gerente" : "aguardando o Movere"}</div>`;
-  const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">Tirar da carteira</option>' : "";
+  if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando a gerente do Truck" : "a gerente confirmou; o cliente sai quando o Movere confirmar"}"><option>⚠️ Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando a gerente" : "aguardando o Movere"}</div>`;
+  const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">⚠️ Tirar da carteira</option>' : "";
   const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
   return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>` + (k === "perdido" ? retirar : "")).join("")}</select>`
     + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
