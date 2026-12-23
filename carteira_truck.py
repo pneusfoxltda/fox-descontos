@@ -732,6 +732,27 @@ def vendas_dos_vendedores(cli, tok, sb: Supa, vendedores: set, nomes: dict, hoje
           f" · {saiu} nota(s) que saíram (cancelada depois) · {time.time() - t0:.0f}s", flush=True)
 
 
+def virar_mes(sb: Supa, hoje: date) -> int:
+    """TI, 23/12/2026: o status "Comprou" vale só no mês da compra. Virou o mês, volta para "Pendente de contato".
+    Fica Comprou quem comprou neste mês (ult_compra) ou foi marcado Comprou neste mês (histórico de status)."""
+    ini = hoje.replace(day=1).isoformat()
+    cand = {r["cod_cliente"] for r in sb.get("carteira_truck", "select=cod_cliente,ult_compra&status=eq.comprou&na_carteira=is.true")
+            if not r.get("ult_compra") or r["ult_compra"] < ini}
+    if not cand:
+        return 0
+    neste = {h["cod_cliente"] for h in sb.get("carteira_truck_hist",
+                                               f"select=cod_cliente&tipo=eq.status&status=eq.comprou&em=gte.{ini}T00:00:00-04:00")}
+    voltar = sorted(cand - neste)
+    for k in range(0, len(voltar), 200):
+        sb.mudar("carteira_truck", f"status=eq.comprou&cod_cliente=in.({','.join(map(str, voltar[k:k + 200]))})",
+                 {"status": "pendente", "agendado_para": None})
+    sb.inserir("carteira_truck_hist", [{"cod_cliente": c, "por_nome": "🤖 Sistema", "tipo": "status", "status": "pendente",
+                                        "texto": "📅 Virou o mês: o status Comprou volta para Pendente de contato"} for c in voltar])
+    if voltar:
+        print(f"📅 Virou o mês: {len(voltar)} cliente(s) com Comprou de mês passado voltaram para Pendente de contato", flush=True)
+    return len(voltar)
+
+
 def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
     """Últimos dias em toda rodada + 1 mês para trás por rodada (até 12 meses). Devolve True quando os 12 meses já foram lidos."""
     est = sb.estado("compras") or {}
@@ -1129,6 +1150,10 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
+        try:   # TI, 23/12/2026: Comprou só no mês da compra
+            virar_mes(sb, agora_pvh.date())
+        except Exception as e:
+            print(f"⚠️ Virar o mês: {type(e).__name__}; continuo na próxima rodada")
         try:   # TI, 23/12/2026: faturamento pelo vendedor da nota (SQL 95)
             vendas_dos_vendedores(cli, tok, sb, set(vendedores), nomes, agora_pvh.date())
         except Exception as e:

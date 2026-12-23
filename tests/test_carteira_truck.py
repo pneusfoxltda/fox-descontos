@@ -401,6 +401,25 @@ def t_orcamento_zerado_ganha_produto():
     assert ln["900"]["dia"] == "2026-12-23" and ln["900"]["criado_em"] == "z"
 
 
+
+def t_comprou_so_no_mes():
+    """TI, 23/12/2026: Comprou de mês passado volta para Pendente; quem comprou ou foi marcado Comprou neste mês fica."""
+    class SB:
+        def __init__(s): s.mud, s.ins = [], []
+        def get(s, t, params):
+            if t == "carteira_truck":
+                return [{"cod_cliente": 1, "ult_compra": "2026-11-20"}, {"cod_cliente": 2, "ult_compra": "2026-12-05"},
+                        {"cod_cliente": 3, "ult_compra": None}, {"cod_cliente": 4, "ult_compra": "2026-11-02"}]
+            assert "em=gte.2026-12-01" in params
+            return [{"cod_cliente": 4}]   # marcado Comprou neste mês (pelo vendedor ou pelo robô)
+        def mudar(s, t, f, c): s.mud.append((f, c))
+        def inserir(s, t, l): s.ins += l
+    sb = SB()
+    assert ct.virar_mes(sb, ct.date(2026, 12, 23)) == 2
+    assert "cod_cliente=in.(1,3)" in sb.mud[0][0] and sb.mud[0][1]["status"] == "pendente"
+    assert [h["cod_cliente"] for h in sb.ins] == [1, 3]
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
