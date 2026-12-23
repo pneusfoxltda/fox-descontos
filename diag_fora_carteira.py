@@ -32,6 +32,8 @@ def main():
     fora_cli = defaultdict(lambda: [0, 0.0, set()])
     cart_outros = defaultdict(float); cart_lojas = defaultdict(float)
     soma_cart = 0.0; nomes_vend_outros = {}
+    ALVO = os.environ.get('ALVO', '187187')
+    al = defaultdict(float); alq = defaultdict(int); al_lojas = defaultdict(float)
     for x in brutas:
         nf = x.get("NF") or x.get("nf") or x
         chave_n = (str(x.get("_loja") or ""), str(nf.get("idnotafiscal") or ""))
@@ -52,6 +54,12 @@ def main():
         ccod = str(cl.get("idclifor") or "").strip()
         ccod = int(ccod) if ccod.isdigit() else None
         loja = nomes.get(chave_n[0], chave_n[0])
+        if tipo == "venda" and ccod in cart and cart[ccod] == ALVO:
+            k2 = "painel_propria" if vcod == ALVO else ("painel_outro_truck" if vcod in vend else "painel_fora_truck")
+            al[k2] += valor; alq[k2] += 1; al[k2 + "|" + loja] += valor
+        if tipo == "venda" and vcod == ALVO:
+            k3 = "nota_propria" if ccod in cart and cart[ccod] == ALVO else ("nota_outro_truck" if ccod in cart else "nota_fora")
+            al[k3] += valor; alq[k3] += 1; al_lojas[loja] += valor
         if tipo == "venda" and ccod in cart:
             soma_cart += valor; cart_lojas[loja] += valor
             if vcod not in vend:
@@ -97,6 +105,22 @@ def main():
     print(f"Total: {brl(sum(cart_outros.values()))}")
     for v, val in sorted(cart_outros.items(), key=lambda i: -i[1])[:15]:
         print(f"vendedor cód {v} | {brl(val)}")
+    if ALVO in vend:
+        print(f"\n=== {vend[ALVO]} (cód {ALVO}) · só totais ===")
+        print("-- Como o RELATÓRIO 553 soma (notas emitidas por ela) --")
+        print(f"Para clientes da carteira dela: {brl(al['nota_propria'])} ({alq['nota_propria']} notas)")
+        print(f"Para clientes da carteira de outro vendedor do Truck: {brl(al['nota_outro_truck'])} ({alq['nota_outro_truck']} notas)")
+        print(f"Para clientes FORA da carteira: {brl(al['nota_fora'])} ({alq['nota_fora']} notas)")
+        print(f"TOTAL (como o 553): {brl(al['nota_propria'] + al['nota_outro_truck'] + al['nota_fora'])}")
+        for l, v in sorted(al_lojas.items(), key=lambda i: -i[1]):
+            print(f"   loja {l}: {brl(v)}")
+        print("-- Como o PAINEL soma (compras dos clientes da carteira dela) --")
+        print(f"Vendidas por ela: {brl(al['painel_propria'])} ({alq['painel_propria']} notas)")
+        print(f"Vendidas por outro vendedor do Truck: {brl(al['painel_outro_truck'])} ({alq['painel_outro_truck']} notas)")
+        print(f"Vendidas por vendedor de fora do Truck: {brl(al['painel_fora_truck'])} ({alq['painel_fora_truck']} notas)")
+        for k in sorted(x for x in al if "|" in x):
+            print(f"   {k.split('|')[0].replace('painel_', '')} · loja {k.split('|')[1]}: {brl(al[k])}")
+        print(f"TOTAL (como o painel): {brl(al['painel_propria'] + al['painel_outro_truck'] + al['painel_fora_truck'])}")
     print("\n=== Vendas dos clientes da carteira por loja ===")
     for l, val in sorted(cart_lojas.items(), key=lambda i: -i[1]):
         print(f"{l} | {brl(val)}")
