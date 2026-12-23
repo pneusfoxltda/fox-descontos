@@ -353,6 +353,36 @@ def t_mesma_venda_mesma_medida():
     assert n == 1 and sb.mud[0][0].startswith("numero=eq.981257") and sb.mud[0][1]["venda_de"] == "981268" and sb.mud[0][1]["venda_os"] == "555"
 
 
+
+def t_faturamento_do_vendedor():
+    """TI, 23/12/2026: faturamento = notas que o VENDEDOR emitiu (qualquer loja, qualquer cliente), devolução desconta,
+    cancelada não conta; nota de outro vendedor (mesmo com cliente da carteira) não entra."""
+    def nota(num, vend, desc, valor, cancel=False, cli=1):
+        nf = {"idnotafiscal": num, "dtaemissao": "2026-12-22T10:00:00", "descricaoentradaesaida": desc, "valortotalnota": valor,
+              "Comercial": {"idvendedor": vend}, "Cliente": {"idclifor": cli}}
+        if cancel:
+            nf["Cancelamento"] = {"dtacancelamento": "2026-12-23"}
+        return {"NF": nf, "_loja": "6"}
+    V, N = {"187187"}, {"6": "CACOAL"}
+    a = ct.venda_do_vendedor(nota("1", "187187", "VENDA DE MERCADORIA", "1000,50"), V, N)
+    assert a["valor"] == 1000.5 and a["tipo"] == "venda" and a["loja_nome"] == "CACOAL"
+    d = ct.venda_do_vendedor(nota("2", "187187", "DEVOLUÇÃO DE VENDA", "200"), V, N)
+    assert d["valor"] == -200 and d["tipo"] == "devolucao"
+    assert ct.venda_do_vendedor(nota("3", "187187", "VENDA DE MERCADORIA", "500", cancel=True), V, N) is None
+    assert ct.venda_do_vendedor(nota("4", "999999", "VENDA DE MERCADORIA", "700"), V, N) is None
+    assert ct.venda_do_vendedor(nota("5", "187187", "VENDA P/ ENTREGA FUTURA - REMESSA FISICA", "900"), V, N) is None
+
+
+def t_tirar_canceladas():
+    apagados = []
+    class Cli:
+        def delete(s, url, headers=None): apagados.append(url)
+    class SB:
+        dry, chave, cli = False, "k", Cli()
+    assert ct.tirar_canceladas(SB(), "carteira_truck_vendas", {("6", "10"), ("6", "11"), ("10", "5")}) == 3
+    assert len(apagados) == 2 and any("loja=eq.6&nota=in.(" in u for u in apagados)
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

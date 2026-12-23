@@ -450,7 +450,7 @@ const OUTRAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeir
   ["Fox Pneus Rio Branco", "Via Chico Mendes, nº 1473 - Vila do DNER", "https://maps.app.goo.gl/gDpSa2qPz4VSDRxk7"],
   ["Fox Pneus Manaus", "Av. Tarumã, nº 700 - Praça 14", "https://maps.app.goo.gl/um4ZbD6pmZmKV8Jj7"]];
 
-let EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
+let VENDAS_MES = null, EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 72) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
 let CID_F = "", CIDS_ULT = null;   // TI, 22/12/2026: filtro por cidade na Demanda do dia (só os clientes daquela cidade)
 const cidDe = c => String(c.cidade || "").trim().toUpperCase();
@@ -696,7 +696,12 @@ function metaAtual() {
 // Compras do mês (faturamento e positivados no topo). Sem o SQL 70: null (os quadros usam o Cont.)
 async function comprasDoMes() {
   const ini = hojePVH().slice(0, 8) + "01";
-  return emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, ate));
+  // TI, 23/12/2026 (SQL 95): o 💰 Faturamento soma as notas que o VENDEDOR emitiu (qualquer loja, qualquer cliente), menos as devoluções.
+  const [c, v] = await Promise.all([
+    emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, ate)),
+    emPartes((de, ate) => sb.from("carteira_truck_vendas").select("vendedor_cod,valor").gte("dia", ini).order("loja").order("nota").range(de, ate)).catch(() => null)]);
+  VENDAS_MES = v && v.length ? v : null;   // sem o SQL 95 (ou antes da 1ª rodada do robô): como antes, pelas compras dos clientes
+  return c;
 }
 // TI, 22/12/2026: Positivados, Inativos e Total contam como a lista: o grupo conta 1 (com o Cont. da empresa que comprou por último),
 // as empresas dentro dele não contam sozinhas. O faturamento continua somando as compras de todas as empresas.
@@ -707,6 +712,10 @@ function desenharKpis(base, unid) {
   if (COMPRAS_MES) {
     const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
     fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+    if (VENDAS_MES) {   // pelo vendedor da nota: quem vendeu é quem conta (TI, 23/12/2026)
+      const cv = !TUDO ? EU.cod_movere : $("f-vend").value;
+      fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
+    }
     const compraram = new Set(cmp.map(x => x.cod_cliente));
     pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
@@ -722,7 +731,7 @@ function desenharKpis(base, unid) {
       <span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
-      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
+      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : (VENDAS_MES ? "notas emitidas em " + mes + " (menos devoluções) · " : "compras de " + mes + " · ") + (VENDAS_MES && !TUDO ? "suas vendas" : quem)}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4)</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>

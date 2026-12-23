@@ -660,15 +660,76 @@ def por_marca(sb: Supa, orcs: list):
 def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date) -> int:
     t0 = time.time()
     brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=list(nomes), dias_por_parte=3, trabalhadores=8)
-    linhas = {}
+    linhas, canceladas = {}, set()
     for x in brutas:
         ln = compra_de(x, carteira, nomes)
         if ln:
             linhas[(ln["loja"], ln["nota"])] = ln
+        else:
+            nf = x.get("NF") or x.get("nf") or x
+            num = str(nf.get("idnotafiscal") or "").strip()
+            if num and ma.cancelada(nf):
+                canceladas.add((str(x.get("_loja") or ""), num))
     sb.upsert("carteira_truck_compras", list(linhas.values()), "loja,nota")
+    tirar_canceladas(sb, "carteira_truck_compras", canceladas - set(linhas))
     print(f"🛒 Compras de {ini:%d/%m/%Y} a {fim:%d/%m/%Y}: {len(brutas)} notas lidas · {len(linhas)} vendas de clientes da carteira"
           f" · {time.time() - t0:.0f}s", flush=True)
     return len(linhas)
+
+
+def tirar_canceladas(sb: Supa, tabela: str, chaves: set) -> int:
+    """TI, 23/12/2026: nota cancelada depois (vendeu dia 22, cancelou dia 23) = não teve a venda: sai da tabela."""
+    if sb.dry or not chaves:
+        return 0
+    por_loja = {}
+    for loja, nota in chaves:
+        por_loja.setdefault(loja, []).append(nota)
+    for loja, notas in por_loja.items():
+        for k in range(0, len(notas), 200):
+            sb.cli.delete(f"{SUPABASE_URL}/rest/v1/{tabela}?loja=eq.{loja}&nota=in.({','.join(notas[k:k + 200])})",
+                          headers={**_h(sb.chave), "Prefer": "return=minimal"})
+    return len(chaves)
+
+
+def venda_do_vendedor(x: dict, vendedores: set, nomes: dict):
+    """Nota da API → linha de carteira_truck_vendas (TI, 23/12/2026): VENDA (+) ou DEVOLUÇÃO (−) emitida por um vendedor do Truck,
+    em qualquer loja e para qualquer cliente. Cancelada, remessa e transferência não contam. Nada de cliente."""
+    nf = x.get("NF") or x.get("nf") or x
+    tipo = ma.tipo_nota(nf)
+    if tipo not in ("venda", "devolucao"):
+        return None
+    cm = nf.get("Comercial") or {}
+    vend = str(cm.get("idvendedor") or "").strip()
+    num = str(nf.get("idnotafiscal") or "").strip()
+    dia = ma._dia(nf.get("dtaemissao"))
+    if vend not in vendedores or not num or not dia:
+        return None
+    valor = abs(round(numero(nf.get("valortotalnota")) or numero(cm.get("valortotalnota")) or 0, 2))
+    loja = str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or "")
+    return {"loja": loja, "loja_nome": (nomes or {}).get(loja) or loja, "nota": num, "vendedor_cod": vend, "dia": dia.isoformat(),
+            "tipo": tipo, "valor": valor if tipo == "venda" else -valor, "atualizado_em": datetime.now(timezone.utc).isoformat()}
+
+
+def vendas_dos_vendedores(cli, tok, sb: Supa, vendedores: set, nomes: dict, hoje: date):
+    """"💰 Faturamento no mês" (SQL 95): relê o MÊS inteiro de todas as lojas em toda rodada e troca as notas do mês. O que
+    não veio mais (cancelada, virou outra coisa) sai. Sem o SQL 95, avisa e segue."""
+    if not tem_coluna(sb, "carteira_truck_vendas", "vendedor_cod"):
+        print("⚠️ Faturamento do vendedor: falta rodar o SQL 95 no Supabase")
+        return
+    t0, ini = time.time(), hoje.replace(day=1)
+    brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, hoje, lojas_=list(nomes), dias_por_parte=3, trabalhadores=8)
+    linhas = {}
+    for x in brutas:
+        ln = venda_do_vendedor(x, vendedores, nomes)
+        if ln:
+            linhas[(ln["loja"], ln["nota"])] = ln
+    antes = {(a["loja"], a["nota"]) for a in sb.get("carteira_truck_vendas", f"select=loja,nota&dia=gte.{ini.isoformat()}")}
+    sb.upsert("carteira_truck_vendas", list(linhas.values()), "loja,nota")
+    saiu = tirar_canceladas(sb, "carteira_truck_vendas", antes - set(linhas))
+    v = sum(x["valor"] for x in linhas.values() if x["tipo"] == "venda")
+    d = -sum(x["valor"] for x in linhas.values() if x["tipo"] == "devolucao")
+    print(f"💰 Faturamento dos vendedores do Truck ({ini:%m/%Y}): {len(linhas)} notas · vendas R$ {v:,.2f} − devoluções R$ {d:,.2f}"
+          f" · {saiu} nota(s) que saíram (cancelada depois) · {time.time() - t0:.0f}s", flush=True)
 
 
 def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
@@ -1045,6 +1106,10 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
+        try:   # TI, 23/12/2026: faturamento pelo vendedor da nota (SQL 95)
+            vendas_dos_vendedores(cli, tok, sb, set(vendedores), nomes, agora_pvh.date())
+        except Exception as e:
+            print(f"⚠️ Faturamento do vendedor: {type(e).__name__}; continuo na próxima rodada")
         cont_718(sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
