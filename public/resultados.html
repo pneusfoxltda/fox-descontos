@@ -104,13 +104,14 @@ td.pn.on{min-width:96px}
 .pb{display:inline-block;min-width:46px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:800;font-size:12px}
 .pb.vd{background:var(--fx-okbg,#0C2A18);color:var(--fx-oktx,#4ADE80)}.pb.vm{background:var(--fx-erbg,#2A1212);color:var(--fx-ertx,#F87171)}
 .mini i.vm,.prog i.vm{background:#EF4444}
-/* Ranking (TI, 18/12/2026): vermelho abaixo do desejado · verde no desejado · azul no ritmo da Super · roxo no ritmo da Mega */
+/* Ranking (TI, 18/12/2026): vermelho abaixo do desejado · verde no desejado · azul no ritmo da Super · rosa choque piscando no ritmo da Mega (TI, 23/12/2026) */
 .nv{font-weight:800;white-space:nowrap}
-.nv.vm{color:#DC2626}.nv.vd{color:#16A34A}.nv.az{color:#2563EB}.nv.rx{color:#9333EA}
+@keyframes pisca-mega{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.nv.rx{animation:none!important}}
+.nv.vm{color:#DC2626}.nv.vd{color:#16A34A}.nv.az{color:#2563EB}.nv.rx{color:#FF1493;animation:pisca-mega 1s steps(1,end) infinite}
 .leg-nv{font-size:12px;color:var(--fx-tx3,#888);margin:8px 2px 0}.leg-nv .nv{margin:0 6px 0 2px}
 .k .vd{color:var(--fx-oktx,#4ADE80)}.k .vm{color:var(--fx-ertx,#F87171)}
 /* cartões do mês (venda e pneus) com a cor do ritmo (TI, 18/12/2026) */
-.k .nv.vm{color:#DC2626}.k .nv.vd{color:#16A34A}.k .nv.az{color:#2563EB}.k .nv.rx{color:#9333EA}
+.k .nv.vm{color:#DC2626}.k .nv.vd{color:#16A34A}.k .nv.az{color:#2563EB}.k .nv.rx{color:#FF1493;animation:pisca-mega 1s steps(1,end) infinite}
 .atu{font-size:12px;font-weight:500;color:var(--fx-tx3,#888);margin-left:auto}
 .info-bt{background:none;border:none;color:var(--fx-ertx,#F87171);font-size:12.5px;font-weight:700;padding:6px 2px;cursor:pointer}
 #info-corpo{display:none;font-size:12px;color:var(--fx-tx3,#999);line-height:1.6;padding:4px 2px 10px}
@@ -538,7 +539,7 @@ function desenharVarejo() {
         <div><span>🏆 Melhor faturamento loja</span><b>${melhorOntem && melhorOntem.ontem.venda ? esc(nomeLoja(melhorOntem.loja)) : ""}</b><small>${melhorOntem && melhorOntem.ontem.venda ? fmtR0(melhorOntem.ontem.venda) + " · " + fmtN(melhorOntem.ontem.clientes) + " vendas" : ""}</small></div>
         <div><span>${PNEU} Melhor loja venda de pneus</span><b>${melhorPnOntem && melhorPnOntem.ontem.pneus ? esc(nomeLoja(melhorPnOntem.loja)) : ""}</b><small>${melhorPnOntem && melhorPnOntem.ontem.pneus ? PNEU + " " + fmtN(melhorPnOntem.ontem.pneus) + " pneus · em " + fmtN(melhorPnOntem.ontem.pneus_vendas) + " vendas" : ""}</small></div>
       </div></div>` : "";
-  // Cor do Mês (venda e pneus), pelo ritmo do dia (TI, 18/12/2026): roxo no ritmo da Mega · azul no ritmo da Super · verde no ritmo da Meta · vermelho abaixo.
+  // Cor do Mês (venda e pneus), pelo ritmo do dia (TI, 18/12/2026): rosa choque piscando no ritmo da Mega (23/12/2026) · azul no ritmo da Super · verde no ritmo da Meta · vermelho abaixo.
   // Venda: Super e Mega do ✏️ Metas (SQL 81, opcionais; vazio = Meta + 10% e + 20%, como no Televendas). Pneus: Meta · Super · Mega lançadas no ✏️ Metas.
   const nivel = (v, m, sp, mg) => {
     if (!m || v == null) return "";
@@ -596,7 +597,7 @@ function desenharVarejo() {
   if (atual) $("varejo-meta").textContent = `Vendas até ${new Date(atual).toLocaleDateString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit"})} · atualizado em ${new Date(atual).toLocaleString("pt-BR", {timeZone: "America/Porto_Velho", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})} · fonte: API do Movere`;
   $("tela").innerHTML = kpis + `<div class="sec"><h2>🏆 Ranking das lojas <span class="atu">${atual ? "Atualizado em " + horaPVH(atual) : ""}</span></h2>
     <div class="tabw"><table class="rank"><tr><th></th><th>Loja</th><th class="r">Hoje<br><small>faturamento</small></th><th class="r">Mês<br><small>venda</small></th><th class="r">Meta<br><small>vendas</small></th><th class="r pn">Hoje<br><small>pneus</small></th><th class="r pn">Mês<br><small>pneus</small></th><th class="r pn">Meta<br><small>pneus</small></th></tr>${linhas}</table></div>
-    <div class="leg-nv">Cor do Mês (venda e pneus), pelo ritmo de hoje (desejado ${desejado}%): <span class="nv vm">● vermelho: abaixo do desejado</span><span class="nv vd">● verde: no ritmo da Meta</span><span class="nv az">● azul: no ritmo da Super</span><span class="nv rx">● roxo: no ritmo da Mega</span>
+    <div class="leg-nv">Cor do Mês (venda e pneus), pelo ritmo de hoje (desejado ${desejado}%): <span class="nv vm">● vermelho: abaixo do desejado</span><span class="nv vd">● verde: no ritmo da Meta</span><span class="nv az">● azul: no ritmo da Super</span><span class="nv rx">● rosa choque: no ritmo da Mega</span>
       · venda: Super e Mega do ✏️ Metas (sem preencher = Meta + 10% e Meta + 20%) · passe o mouse no número para ver o % e as metas</div>
     </div>`
     + metasHtml
@@ -611,7 +612,7 @@ function desenharVarejo() {
         <b>tipo de preço VAREJO</b>, sem pneu de caminhão. Venda líquida (vendas menos devoluções) com o frete; notas canceladas não contam. Vendas = quantidade de vendas (clientes atendidos).<br>
       · ${PNEU} Pneus = pneus de carro vendidos (hoje e no mês) e em quantas vendas. Com metas de pneus: o % é sobre a <b>Meta</b> (verde no ritmo do dia, vermelho abaixo),
         com as faixas ✅ Meta · ⭐ Super · 🏆 Mega.<br>
-      · Cor da letra do <b>Mês</b> (venda e pneus), pelo ritmo de hoje: <span class="nv vm">vermelho</span> abaixo do desejado · <span class="nv vd">verde</span> no ritmo da Meta · <span class="nv az">azul</span> no ritmo da Super · <span class="nv rx">roxo</span> no ritmo da Mega. Venda: Super e Mega do ✏️ Metas (sem preencher: Meta + 10% e Meta + 20%); pneus: as 3 metas do ✏️ Metas. Hoje o desejado é ${desejado}% (${duFech} de ${du.length} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).
+      · Cor da letra do <b>Mês</b> (venda e pneus), pelo ritmo de hoje: <span class="nv vm">vermelho</span> abaixo do desejado · <span class="nv vd">verde</span> no ritmo da Meta · <span class="nv az">azul</span> no ritmo da Super · <span class="nv rx">rosa choque</span> no ritmo da Mega. Venda: Super e Mega do ✏️ Metas (sem preencher: Meta + 10% e Meta + 20%); pneus: as 3 metas do ✏️ Metas. Hoje o desejado é ${desejado}% (${duFech} de ${du.length} dias úteis já fechados, até ontem; domingos e feriados não contam; no fim do mês chega a 100%).
     </div>`;
 }
 const fmtMes = iso => ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][Number(iso.slice(5, 7)) - 1] + "/" + iso.slice(0, 4);
