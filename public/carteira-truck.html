@@ -1218,6 +1218,8 @@ $("lojas").onclick = e => {
 // ---------- 🛞 Pneu do cliente (o vendedor cadastra; ou a planilha do Caio) ----------
 const caminhao = m => !m.includes("/") || /R(\d+\.5|2\d)$/.test(m);
 const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace(",", ".");
+// Pneu do cliente e modelos: guarda o espaço ("295 RODO"; TI, 23/12/2026), vários espaços viram um só
+const normPn = t => String(t || "").toUpperCase().replace(/,/g, ".").replace(/\s+/g, " ").trim();
 let PC = null;
 async function pneus(cod) {
   PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia;
@@ -1233,10 +1235,12 @@ function desenharPneus() {
   $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
     + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">${PNEU} ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
   // Embaixo: os modelos (TI, 22/12/2026); clicou, vai para cima (verde)
-  const mods = (MODELOS || []).filter(m => !l.includes(m) && !dasEmpresas.includes(m));
+  // os modelos + as medidas que já estão em algum cliente (as mesmas do filtro "Pneu do cliente"; TI, 23/12/2026)
+  const todos = [...new Set((MODELOS || []).concat(Object.values(PNEUS || {}).flat()))].sort();
+  const mods = todos.filter(m => !l.includes(m) && !dasEmpresas.includes(m));
   $("pn-sug").innerHTML = MODELOS === undefined ? '<p class="sub">Carregando os modelos…</p>'
     : '<p class="sub" style="margin:12px 0 6px">Clique em um dos pneus que deseja adicionar para este cliente:</p>'
-      + (mods.length ? mods.map(m => `<button class="chip" data-sug="${esc(m)}">${esc(m)}</button>`).join(" ") : '<span class="sub">' + (MODELOS && MODELOS.length ? "Todos os modelos já estão neste cliente." : "Nenhum modelo cadastrado ainda.") + "</span>");
+      + (mods.length ? mods.map(m => `<button class="chip" data-sug="${esc(m)}">${esc(m)}</button>`).join(" ") : '<span class="sub">' + (todos.length ? "Todos os modelos já estão neste cliente." : "Nenhum modelo cadastrado ainda.") + "</span>");
 }
 // ---------- Modelos de pneu + importar (só o admin, pelo pneu do cabeçalho) ----------
 let MODELOS;
@@ -1259,11 +1263,16 @@ $("pa-mod").onclick = async e => {
 };
 $("pa-ok").onclick = async () => {
   const cli = [], mod = [];
+  // Coluna 1 = código do cliente (vazia = modelo), coluna 2 = medidas separadas por vírgula. Separador: tabulação (Excel) ou ";".
   $("pa-txt").value.split(/\n/).forEach(l => {
-    l = l.trim(); if (!l) return;
-    const m = l.match(/^(\d+)[\s;,\t]+(.+)$/);
-    if (m && !/^\d{3}\/\d/.test(l)) m[2].split(/[;,\t]|\s{2,}/).map(normMed).filter(x => x.length >= 3 && /\d/.test(x)).forEach(med => cli.push({cod: +m[1], medida: med}));
-    else l.split(/[;,\t]|\s{2,}/).map(normMed).filter(x => x.length >= 3 && /\d/.test(x)).forEach(med => mod.push(med));
+    if (!l.trim()) return;
+    let cod = "", meds = "";
+    const sep = l.includes("\t") ? "\t" : l.includes(";") ? ";" : null;
+    if (sep) { const i = l.indexOf(sep); cod = l.slice(0, i).trim(); meds = l.slice(i + 1); }
+    else { const m = l.trim().match(/^(\d{3,})\s+(.*\d.*)$/); if (m && !/^\d+\s+[A-Za-z]+$/.test(l.trim())) { cod = m[1]; meds = m[2]; } else meds = l; }
+    if (cod && !/^\d+$/.test(cod)) return;                     // linha de título ("codigo", "medida")
+    meds.split(/[,\t;]/).map(normPn).filter(x => x.length >= 3 && /\d/.test(x))
+      .forEach(med => cod ? cli.push({cod: +cod, medida: med}) : mod.push(med));
   });
   if (!cli.length && !mod.length) { toast("Cole as linhas: código do cliente e a medida, ou só a medida", true); return; }
   let msg = [];
@@ -1273,7 +1282,7 @@ $("pa-ok").onclick = async () => {
   PNEUS = await carregarPneus(); await carregarModelos(); desenharModelos(); desenhar();
 };
 async function mudarPneu(med, tirar) {
-  med = normMed(med);
+  med = normPn(med);
   if (!med || med.length < 3) { toast("Digite a medida", true); return; }
   const { error } = await sb.rpc("carteira_truck_pneu", {p_cod: PC.cod_cliente, p_medida: med, p_tirar: !!tirar});
   if (error) { toast("Não salvei: " + error.message, true); return; }
