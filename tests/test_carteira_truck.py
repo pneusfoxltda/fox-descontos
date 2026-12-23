@@ -434,6 +434,16 @@ def t_sc_primeiro_no_desafio():
     assert dist and dist[0]["cod_cliente"] == 5 and (len(dist) < 4 or dist[-1]["cod_cliente"] == 6)
 
 
+
+def t_compra_guarda_vendedor():
+    """SQL 98: a compra guarda o vendedor da nota (faturamento do cliente só com as vendas do dono da carteira)."""
+    x = {"NF": {"idnotafiscal": "1", "dtaemissao": "2026-11-21T10:00:00", "descricaoentradaesaida": "VENDAS DE MERC/SERV",
+                "valortotalnota": "1000,00", "Comercial": {"idvendedor": 2001}, "Cliente": {"idclifor": 99001}, "Produtos": []},
+         "_loja": "6"}
+    ln = ct.compra_de(x, {99001}, {"6": "CACOAL"})
+    assert ln["vendedor_cod"] == "2001" and ln["valor"] == 1000.0
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
