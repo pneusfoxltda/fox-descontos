@@ -245,7 +245,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <p class="sub" id="dem-leg">🔴 fundo vermelho claro = agendado para hoje (ou atrasado), sempre em cima até dar o retorno · 🔵 barra azul = agendado para outro dia ·
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Truck) ·
-      <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ·
+      <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
       <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
   </div>
   <div class="quadro" id="q-orc">
@@ -724,7 +724,7 @@ function desenharKpis(base, unid) {
     const compraram = new Set(cmp.map(x => x.cod_cliente));
     pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
-  const ina = unid.filter(c => c.cont != null && c.cont >= 4).length;
+  const ina = unid.filter(c => c.cont == null || c.cont >= 4).length;   // TI, 23/12/2026: S/C também é inativo
   base = unid;
   const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
@@ -738,7 +738,7 @@ function desenharKpis(base, unid) {
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
       <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
-    <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4)</span></div>
+    <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4) ou S/C</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>
     <div class="kpi av"><small>⚠️ Orç. sem cadastro 30D</small><b>${av == null ? "…" : av}</b><span class="sub">${AVULSAS === undefined ? "carregando…" : av == null ? "aguardando o robô (SQL 73)" : "cotações abertas sem o cadastro da empresa · últimos 30 dias"}</span></div>`;
 }
@@ -805,8 +805,10 @@ function desenhar() {
     const ehDes = c => DIA !== "todos" && c.dist_tipo === "desafio" && c.dist_dia === DIA;
     const nm = (a, b) => String(a.nome).localeCompare(String(b.nome));
     // TI, 22/12/2026: o Desafio do dia fica fixo em cima só enquanto está Pendente de contato; mudou o status, desce como os outros
-    const des = lista.filter(c => !agHoje(c) && ehDes(c) && pend(c)).sort((a, b) => ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
-    const resto = lista.filter(c => !agHoje(c) && !(ehDes(c) && pend(c))).sort((a, b) => (pend(b) - pend(a))
+    // TI, 23/12/2026: S/C (Cont. vazio) vale mais que qualquer Cont. alto (140, 150…): sempre em cima, em cada parte da lista
+    const sc = c => c.cont == null ? 1 : 0;
+    const des = lista.filter(c => !agHoje(c) && ehDes(c) && pend(c)).sort((a, b) => (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
+    const resto = lista.filter(c => !agHoje(c) && !(ehDes(c) && pend(c))).sort((a, b) => (pend(b) - pend(a)) || (sc(b) - sc(a))
       || (DIA === "todos" ? (b.cont || 0) - (a.cont || 0) : (a.cont ?? 99) - (b.cont ?? 99)) || nm(a, b));
     total = ags.length + des.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
@@ -873,7 +875,7 @@ function linha(c) {
     + (agFut ? `<span class="tag fut">Agendado ${diaCurto(c.agendado_para)}</span>` : "")
     + (desafio ? '<span class="tag des">Desafio do dia</span>' : "")
     + (vendaGanha(c) ? '<span class="tag ok">✅ Venda ganha</span>' : "")
-    + (cont != null && cont >= 4 ? '<span class="tag ina" title="4 meses ou mais sem comprar">💤 Inativo</span>' : "");   // TI, 18/12/2026: só a etiqueta Inativo
+    + (cont == null || cont >= 4 ? '<span class="tag ina" title="' + (cont == null ? "S/C: sem compra registrada" : "4 meses ou mais sem comprar") + '">💤 Inativo</span>' : "");   // TI, 23/12/2026: S/C também é inativo   // TI, 18/12/2026: só a etiqueta Inativo
   // TI, 22/12/2026: na linha do grupo só o nome do grupo (as empresas aparecem ao clicar no nome, no histórico)
   const lim = grupo ? ""
     : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
