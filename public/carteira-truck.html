@@ -160,6 +160,7 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
 th.thpn.adm{cursor:pointer}
+.xls-bt{display:inline-flex;align-items:center;gap:8px;font-weight:600}.xls-ic{width:26px;height:26px;flex:none}
 th.thpn .pneu-ic{width:24px;height:24px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
 #cid-pop{position:absolute;z-index:60;background:var(--fx-s1,#171a21);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;box-shadow:0 8px 24px #0005;padding:6px;max-height:320px;overflow:auto;min-width:220px}
@@ -334,7 +335,10 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   · <b>código do cliente; medida</b> → o pneu vai para esse cliente (fica verde em cima, na janela dele). Ex.: <code>277683; 295/80R22.5</code> (pode ter mais de uma medida separada por vírgula)<br>
   · <b>só a medida</b>, sem código → vira um <b>modelo</b>: aparece embaixo na janela de todos os clientes para o vendedor clicar. Ex.: <code>295/80R22.5</code></p>
   <textarea id="pa-txt" placeholder="277683; 295/80R22.5&#10;295/80R22.5"></textarea>
-  <p style="text-align:right"><button class="bt vm" id="pa-ok">Importar</button></p>
+  <p style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <button class="bt xls-bt" id="pa-arq" type="button" title="Escolher a planilha (Excel ou CSV): coluna A = código do cliente (vazia = modelo), coluna B = pneus"><svg class="xls-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 3h22l10 10v30a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#1D6F42"/><path d="M30 3v8a2 2 0 0 0 2 2h8z" fill="#c8e6c9"/><path d="M14 18l5 8-5 8h4.5l2.8-5 2.8 5H28.6l-5-8 5-8h-4.5l-2.8 5-2.8-5z" fill="#fff"/><path d="M36 30v8h-4l7 8 7-8h-4v-8z" fill="#475569" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>Escolher planilha</button>
+    <input type="file" id="pa-arq-in" accept=".xlsx,.xls,.csv" style="display:none">
+    <button class="bt vm" id="pa-ok">Importar</button></p>
   <h4 style="margin:6px 0">Modelos cadastrados</h4>
   <div id="pa-mod"></div>
 </div></div>
@@ -1260,6 +1264,25 @@ $("pa-mod").onclick = async e => {
   const { error } = await sb.rpc("carteira_truck_modelo_tirar", {p_medida: b.dataset.mtirar});
   if (error) { toast("Não tirei: " + error.message, true); return; }
   toast("Modelo tirado: " + b.dataset.mtirar); await carregarModelos(); desenharModelos();
+};
+// 📎 Planilha do Caio (Excel/CSV): coluna A = código (vazia = modelo), coluna B = pneus; vai para a caixa e o admin confere e clica em Importar
+function carregarXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, falhou) => { const sc = document.createElement("script"); sc.src = "/vendor/xlsx.mini.min.js";
+    sc.onload = ok; sc.onerror = () => falhou(new Error("não carregou o leitor de planilha")); document.head.appendChild(sc); });
+}
+$("pa-arq").onclick = () => { $("pa-arq-in").value = ""; $("pa-arq-in").click(); };
+$("pa-arq-in").onchange = async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try {
+    await carregarXlsx();
+    const wb = XLSX.read(await f.arrayBuffer(), {type: "array"});
+    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: false, defval: ""})
+      .map(l => [String(l[0] ?? "").trim(), String(l[1] ?? "").trim()]).filter(l => l[0] || l[1]);
+    if (!linhas.length) { toast("A planilha está vazia", true); return; }
+    $("pa-txt").value = linhas.map(l => l[0] + "\t" + l[1]).join("\n");
+    toast(linhas.length + " linha(s) lidas de " + f.name + ". Confira e clique em Importar");
+  } catch (err) { toast("Não consegui ler a planilha: " + err.message, true); }
 };
 $("pa-ok").onclick = async () => {
   const cli = [], mod = [];
