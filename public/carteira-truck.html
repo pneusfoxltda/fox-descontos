@@ -160,6 +160,9 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
 th.thpn.adm{cursor:pointer}
+.pa-como{margin:4px 0 10px;font-size:13.5px}.pa-como .bt{margin:8px 10px 0 0}
+.pa-tab{border-collapse:collapse;margin-top:6px;width:100%;font-size:13px}.pa-tab th,.pa-tab td{border:1px solid var(--fx-bd,#2c313c);padding:5px 8px;text-align:left}.pa-tab th{background:var(--fx-s2,#1f232c)}
+#pa-prev{max-height:260px;overflow:auto;margin:0 0 12px}#pa-prev .ok{color:#16a34a}#pa-prev .av{color:#b45309}#pa-prev .ig{color:#9aa1ae}
 .xls-bt{display:inline-flex;align-items:center;gap:8px;font-weight:600}.xls-ic{width:26px;height:26px;flex:none}
 th.thpn .pneu-ic{width:24px;height:24px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
@@ -331,14 +334,18 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 
 <div class="fundo" id="j-pnadm"><div class="jan" style="width:min(700px,100%)"><span class="x" data-fechar>×</span>
   <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Importar pneus (só o admin)</h2>
-  <p class="sub">Cole a planilha, uma linha por pneu:<br>
-  · <b>código do cliente; medida</b> → o pneu vai para esse cliente (fica verde em cima, na janela dele). Ex.: <code>277683; 295/80R22.5</code> (pode ter mais de uma medida separada por vírgula)<br>
-  · <b>só a medida</b>, sem código → vira um <b>modelo</b>: aparece embaixo na janela de todos os clientes para o vendedor clicar. Ex.: <code>295/80R22.5</code></p>
+  <div class="pa-como"><b>Como preencher a planilha</b> (2 colunas):
+    <table class="pa-tab"><tr><th>A · Código do cliente</th><th>B · Pneus (separados por vírgula)</th><th>O que acontece</th></tr>
+      <tr><td>12345</td><td>295 RODO, 275 MISTO</td><td>os pneus vão para esse cliente (verdes na janela dele)</td></tr>
+      <tr><td class="sub">(vazio)</td><td>295 RODO</td><td>vira <b>modelo</b>: aparece embaixo na janela de todos os clientes</td></tr></table>
+    <button class="bt" id="pa-modelo" type="button">⬇ Baixar modelo da planilha</button>
+    <span class="sub">Escolha a planilha preenchida ou cole as linhas na caixa; confira a prévia e clique em Importar.</span></div>
   <textarea id="pa-txt" placeholder="277683; 295/80R22.5&#10;295/80R22.5"></textarea>
   <p style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <button class="bt xls-bt" id="pa-arq" type="button" title="Escolher a planilha (Excel ou CSV): coluna A = código do cliente (vazia = modelo), coluna B = pneus"><svg class="xls-ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 3h22l10 10v30a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#1D6F42"/><path d="M30 3v8a2 2 0 0 0 2 2h8z" fill="#c8e6c9"/><path d="M14 18l5 8-5 8h4.5l2.8-5 2.8 5H28.6l-5-8 5-8h-4.5l-2.8 5-2.8-5z" fill="#fff"/><path d="M36 30v8h-4l7 8 7-8h-4v-8z" fill="#475569" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>Escolher planilha</button>
+    <button class="bt xls-bt" id="pa-arq" type="button" title="Escolher a planilha (Excel ou CSV): coluna A = código do cliente (vazia = modelo), coluna B = pneus"><svg class="xls-ic" viewBox="0 0 48 48" aria-hidden="true" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 16a2 2 0 0 1 2-2h11l3 3h24a2 2 0 0 1 2 2v23a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#F2A93B"/><path d="M12 4h19l7 7v30H12z" fill="#F4F6F8"/><path d="M31 4v7h7z" fill="#D7DCE6"/><path d="M16 9h9M16 13h6" fill="none"/><circle cx="25" cy="26" r="9" fill="#4CAF50"/><path d="M25 20v10M21 26.5l4 4 4-4" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M3 30h42v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#F2A93B"/><path d="M7 40h6" fill="none"/></svg>Escolher planilha</button>
     <input type="file" id="pa-arq-in" accept=".xlsx,.xls,.csv" style="display:none">
     <button class="bt vm" id="pa-ok">Importar</button></p>
+  <div id="pa-prev"></div>
   <h4 style="margin:6px 0">Modelos cadastrados</h4>
   <div id="pa-mod"></div>
 </div></div>
@@ -1254,7 +1261,7 @@ async function carregarModelos() {
 }
 async function abrirImportar() {
   if (!ADMIN) return;
-  abrir("j-pnadm"); $("pa-mod").innerHTML = '<p class="sub">Carregando…</p>'; await carregarModelos(); desenharModelos();
+  abrir("j-pnadm"); $("pa-mod").innerHTML = '<p class="sub">Carregando…</p>'; await carregarModelos(); desenharModelos(); previa();
 }
 function desenharModelos() {
   $("pa-mod").innerHTML = MODELOS.length ? MODELOS.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-mtirar="${esc(m)}" title="Tirar o modelo">✕</button></span>`).join("") : '<p class="sub">Nenhum modelo cadastrado ainda.</p>';
@@ -1281,27 +1288,61 @@ $("pa-arq-in").onchange = async e => {
       .map(l => [String(l[0] ?? "").trim(), String(l[1] ?? "").trim()]).filter(l => l[0] || l[1]);
     if (!linhas.length) { toast("A planilha está vazia", true); return; }
     $("pa-txt").value = linhas.map(l => l[0] + "\t" + l[1]).join("\n");
-    toast(linhas.length + " linha(s) lidas de " + f.name + ". Confira e clique em Importar");
+    previa(); toast(linhas.length + " linha(s) lidas de " + f.name + ". Confira a prévia e clique em Importar");
   } catch (err) { toast("Não consegui ler a planilha: " + err.message, true); }
+};
+// Lê as linhas da caixa: coluna 1 = código do cliente (vazia = modelo), coluna 2 = pneus separados por vírgula. Separador: tabulação (Excel) ou ";".
+function lerImport(texto) {
+  return String(texto || "").split(/\n/).map((l, k) => {
+    const r = {n: k + 1, cod: "", meds: [], tipo: "", b: ""};
+    if (!l.trim()) { r.tipo = "vazia"; return r; }
+    let meds = "";
+    const sep = l.includes("\t") ? "\t" : l.includes(";") ? ";" : null;
+    if (sep) { const i = l.indexOf(sep); r.cod = l.slice(0, i).trim(); meds = l.slice(i + 1); }
+    else { const m = l.trim().match(/^(\d{3,})\s+(.*\d.*)$/); if (m && !/^\d+\s+[A-Za-z]+$/.test(l.trim())) { r.cod = m[1]; meds = m[2]; } else meds = l; }
+    r.b = meds.replace(/\t/g, " ").trim();
+    if (r.cod && !/^\d+$/.test(r.cod)) { r.tipo = "titulo"; return r; }     // linha de título ("codigo", "medida")
+    r.meds = [...new Set(meds.split(/[,\t;]/).map(normPn).filter(x => x.length >= 3 && /\d/.test(x)))];
+    r.tipo = !r.meds.length ? "sem_pneu" : r.cod ? (IDX[+r.cod] ? "cli" : "fora") : "mod";
+    return r;
+  });
+}
+function previa() {
+  const L = lerImport($("pa-txt").value).filter(r => r.tipo !== "vazia");
+  if (!L.length) { $("pa-prev").innerHTML = ""; return; }
+  const c = t => L.filter(r => r.tipo === t).length;
+  const txt = r => r.tipo === "cli" ? `<span class="ok">✅ pneus do cliente ${esc((IDX[+r.cod].nome || IDX[+r.cod].fantasia || ""))}</span>`
+    : r.tipo === "mod" ? '<span class="ok">✅ vira modelo</span>'
+    : r.tipo === "fora" ? '<span class="av">⚠️ código não está na carteira: não entra</span>'
+    : r.tipo === "sem_pneu" ? '<span class="av">⚠️ sem pneu na coluna B: não entra</span>'
+    : '<span class="ig">título: ignorada</span>';
+  $("pa-prev").innerHTML = `<p class="sub" style="margin:0 0 6px"><b>Prévia:</b> ${c("cli")} cliente(s) · ${c("mod")} modelo(s)${c("fora") + c("sem_pneu") ? ` · <span class="av">${c("fora") + c("sem_pneu")} linha(s) com problema</span>` : ""}</p>
+    <table class="pa-tab"><tr><th>Linha</th><th>A · Código</th><th>B · Pneus</th><th>Vai ficar</th></tr>${L.slice(0, 300).map(r =>
+      `<tr><td>${r.n}</td><td>${esc(r.cod)}</td><td>${esc(r.meds.join(", ") || r.b)}</td><td>${txt(r)}</td></tr>`).join("")}</table>
+    ${L.length > 300 ? `<p class="sub">… e mais ${L.length - 300} linha(s)</p>` : ""}`;
+}
+let PREV_T;
+$("pa-txt").oninput = () => { clearTimeout(PREV_T); PREV_T = setTimeout(previa, 300); };
+$("pa-modelo").onclick = async () => {
+  try {
+    await carregarXlsx();
+    const ws = XLSX.utils.aoa_to_sheet([["Código do cliente", "Pneus (separados por vírgula)"], [12345, "295 RODO, 275 MISTO"], [67890, "1100 MISTO"], ["", "295 RODO"], ["", "275 MISTO"]]);
+    ws["!cols"] = [{wch: 20}, {wch: 40}];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pneus");
+    XLSX.writeFile(wb, "modelo-pneus-carteira.xlsx");
+  } catch (err) { toast("Não consegui gerar o modelo: " + err.message, true); }
 };
 $("pa-ok").onclick = async () => {
   const cli = [], mod = [];
-  // Coluna 1 = código do cliente (vazia = modelo), coluna 2 = medidas separadas por vírgula. Separador: tabulação (Excel) ou ";".
-  $("pa-txt").value.split(/\n/).forEach(l => {
-    if (!l.trim()) return;
-    let cod = "", meds = "";
-    const sep = l.includes("\t") ? "\t" : l.includes(";") ? ";" : null;
-    if (sep) { const i = l.indexOf(sep); cod = l.slice(0, i).trim(); meds = l.slice(i + 1); }
-    else { const m = l.trim().match(/^(\d{3,})\s+(.*\d.*)$/); if (m && !/^\d+\s+[A-Za-z]+$/.test(l.trim())) { cod = m[1]; meds = m[2]; } else meds = l; }
-    if (cod && !/^\d+$/.test(cod)) return;                     // linha de título ("codigo", "medida")
-    meds.split(/[,\t;]/).map(normPn).filter(x => x.length >= 3 && /\d/.test(x))
-      .forEach(med => cod ? cli.push({cod: +cod, medida: med}) : mod.push(med));
+  lerImport($("pa-txt").value).forEach(r => {
+    if (r.tipo === "cli") r.meds.forEach(med => cli.push({cod: +r.cod, medida: med}));
+    else if (r.tipo === "mod") r.meds.forEach(med => mod.push(med));
   });
-  if (!cli.length && !mod.length) { toast("Cole as linhas: código do cliente e a medida, ou só a medida", true); return; }
+  if (!cli.length && !mod.length) { toast("Nada para importar: escolha a planilha ou cole as linhas (veja a prévia)", true); return; }
   let msg = [];
   if (cli.length) { const { data, error } = await sb.rpc("carteira_truck_pneus_importar", {p_linhas: cli}); if (error) { toast("Não importei: " + error.message, true); return; } msg.push(data + " pneu(s) em clientes"); }
   if (mod.length) { const { data, error } = await sb.rpc("carteira_truck_modelos_importar", {p_medidas: mod}); if (error) { toast("Não importei os modelos: " + error.message + (/modelos/.test(error.message) ? "" : " (rodou o SQL 92?)"), true); return; } msg.push(data + " modelo(s) novo(s)"); }
-  toast("Importado: " + msg.join(" · ")); $("pa-txt").value = "";
+  toast("Importado: " + msg.join(" · ")); $("pa-txt").value = ""; previa();
   PNEUS = await carregarPneus(); await carregarModelos(); desenharModelos(); desenhar();
 };
 async function mudarPneu(med, tirar) {
