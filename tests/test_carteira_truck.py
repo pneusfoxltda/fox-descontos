@@ -383,6 +383,24 @@ def t_tirar_canceladas():
     assert len(apagados) == 2 and any("loja=eq.6&nota=in.(" in u for u in apagados)
 
 
+
+def t_orcamento_zerado_ganha_produto():
+    """TI, 23/12/2026: criado dia 22 sem produto; o produto entrou dia 23 → aparece no dia 23 e fica assim nas rodadas seguintes."""
+    class SB:
+        def __init__(s, rows): s.rows = rows
+        def get(s, t, params): return s.rows
+    L = lambda: {"900": {"numero": "900", "dia": "2026-12-22", "criado_em": "2026-12-22T11:20:00-04:00", "valor": 1500.0},
+                 "901": {"numero": "901", "dia": "2026-12-22", "criado_em": "x", "valor": 800.0}}
+    hoje = ct.date(2026, 12, 23)
+    ln = L()
+    assert ct.produto_hoje(SB([{"numero": "900", "valor": 0, "dia": "2026-12-22", "criado_em": "y"},
+                               {"numero": "901", "valor": 800, "dia": "2026-12-22", "criado_em": "x"}]), ln, hoje) == 1
+    assert ln["900"]["dia"] == "2026-12-23" and ln["901"]["dia"] == "2026-12-22"
+    ln = L()   # rodada seguinte: a API manda dia 22 de novo, mas no banco já está 23
+    assert ct.produto_hoje(SB([{"numero": "900", "valor": 1500, "dia": "2026-12-23", "criado_em": "z"}]), ln, ct.date(2026, 12, 24)) == 0
+    assert ln["900"]["dia"] == "2026-12-23" and ln["900"]["criado_em"] == "z"
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
