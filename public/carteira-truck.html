@@ -925,7 +925,8 @@ function desenharO3() {
   const v = $("f-vend").value, ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
   $("o3-corpo").innerHTML = ds.map((d, k) => {
-    const l = O3.filter(o => o.dia === d && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
+    // TI, 23/12/2026: orçamento que virou venda no Movere (e a mesma venda, mesma medida) sai do quadro
+    const l = O3.filter(o => o.dia === d && !o.venda_os && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
     const linhas = l.map(o => { const c = IDX[o.cod_cliente], u = unid(c), vv = VEND[c.vendedor_cod] || {};
       // SQL 89: "Venda ganha" só no orçamento que virou a venda no Movere, com a hora (TI, 22/12/2026); sem ele, a regra de antes
       const ok = SQL89 ? !!o.venda_os : comprou(o.cod_cliente, o.dia);
