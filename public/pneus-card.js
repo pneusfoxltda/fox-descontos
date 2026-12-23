@@ -32,9 +32,8 @@
   .pc-mini span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;font-weight:700;opacity:.65}
   .pc-mini b{display:block;font-size:17px;font-weight:800}
   @media(min-width:1000px){.pc-mini b{font-size:24px}.pc-mini span{font-size:11.5px}.pc-mini small{font-size:12px}}
-  @keyframes pisca-mega{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.pc-num.rx,.pc-nv.rx{animation:none!important}}
-  .pc-num.vm{color:#DC2626}.pc-num.vd{color:#16A34A}.pc-num.az{color:#2563EB}.pc-num.rx{color:#FF1493;animation:pisca-mega 1s steps(1,end) infinite}
-  .pc-nv{font-size:12px;font-weight:800}.pc-nv.vm{color:#DC2626}.pc-nv.vd{color:#16A34A}.pc-nv.az{color:#2563EB}.pc-nv.rx{color:#FF1493;animation:pisca-mega 1s steps(1,end) infinite}
+  .pc-num.vm{color:#DC2626}.pc-num.vd{color:#16A34A}.pc-num.az{color:#2563EB}.pc-num.rx{color:#FF1493}
+  .pc-nv{font-size:12px;font-weight:800}.pc-nv.vm{color:#DC2626}.pc-nv.vd{color:#16A34A}.pc-nv.az{color:#2563EB}.pc-nv.rx{color:#FF1493}
   .pc-mini small{font-size:11px;opacity:.7}`;
   let pronto = false;
   const N = v => Math.round(Number(v || 0)).toLocaleString("pt-BR");
