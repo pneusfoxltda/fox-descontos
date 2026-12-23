@@ -28,7 +28,7 @@ td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-
 .cli{font-weight:700;cursor:pointer}.cli:hover{text-decoration:underline}
 .lim{color:#ff5a5f;font-size:12.5px;font-weight:600;margin-top:2px}
 .anot{color:var(--fx-tx3,#9aa1ae);font-size:12px;margin-top:2px;max-width:420px}
-.cont{display:inline-block;min-width:30px;border-radius:12px;padding:2px 8px;font-weight:700;text-align:center}
+.cont{display:inline-block;min-width:30px;border-radius:12px;padding:2px 8px;font-weight:700;text-align:center}.cont.sc{color:var(--fx-tx3,#888)}
 .c0{background:#14532d;color:#86efac}.c1{background:#713f12;color:#fde68a}.c2{background:#7c2d12;color:#fdba74}.c3{background:#7f1d1d;color:#fca5a5}
 .bt{background:var(--fx-s2,#1f232c);border:1px solid var(--fx-bd,#2c313c);color:var(--fx-tx,#e8eaf0);border-radius:6px;padding:5px 9px;cursor:pointer;font:inherit}
 .bt.vm{background:var(--fx-ac,#CC1F1F);border-color:var(--fx-ac,#CC1F1F);color:#fff;font-weight:700}
@@ -885,7 +885,7 @@ function linha(c) {
     <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
     <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}${relogio(c)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
-    <td class="n">${cont == null ? "" : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
+    <td class="n">${cont == null ? `<span class="cont sc" title="Sem compra registrada">S/C</span>` : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
     <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">${PNEU}${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
     <td class="n">${selStatus(c)}</td>
