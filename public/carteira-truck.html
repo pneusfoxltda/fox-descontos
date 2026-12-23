@@ -1246,8 +1246,8 @@ function desenharPneus() {
   $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
     + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">${PNEU} ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
   // Embaixo: os modelos (TI, 22/12/2026); clicou, vai para cima (verde)
-  // os modelos + as medidas que já estão em algum cliente (as mesmas do filtro "Pneu do cliente"; TI, 23/12/2026)
-  const todos = [...new Set((MODELOS || []).concat(Object.values(PNEUS || {}).flat()))].sort();
+  // só os modelos (SQL 94: todo pneu dos clientes também é modelo; o ✕ do admin tira a opção de todos). Sem modelos ainda: as medidas dos clientes, como antes
+  const todos = (MODELOS && MODELOS.length) ? [...MODELOS].sort() : [...new Set(Object.values(PNEUS || {}).flat())].sort();
   const mods = todos.filter(m => !l.includes(m) && !dasEmpresas.includes(m));
   $("pn-sug").innerHTML = MODELOS === undefined ? '<p class="sub">Carregando os modelos…</p>'
     : '<p class="sub" style="margin:12px 0 6px">Clique em um dos pneus que deseja adicionar para este cliente:</p>'
@@ -1264,7 +1264,9 @@ async function abrirImportar() {
   abrir("j-pnadm"); $("pa-mod").innerHTML = '<p class="sub">Carregando…</p>'; await carregarModelos(); desenharModelos(); previa();
 }
 function desenharModelos() {
-  $("pa-mod").innerHTML = MODELOS.length ? MODELOS.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-mtirar="${esc(m)}" title="Tirar o modelo">✕</button></span>`).join("") : '<p class="sub">Nenhum modelo cadastrado ainda.</p>';
+  const usam = {}; Object.values(PNEUS || {}).forEach(l => l.forEach(m => { usam[m] = (usam[m] || 0) + 1; }));
+  $("pa-mod").innerHTML = MODELOS.length ? '<p class="sub" style="margin:0 0 6px">Opções que o vendedor vê na janela de cada cliente. O ✕ tira a opção de todos; quem já tem o pneu continua com ele.</p>'
+    + MODELOS.map(m => `<span class="medc">${PNEU} ${esc(m)} <small class="sub">· ${usam[m] || 0} cliente(s)</small> <button data-mtirar="${esc(m)}" title="Tirar o modelo">✕</button></span>`).join("") : '<p class="sub">Nenhum modelo cadastrado ainda.</p>';
 }
 $("pa-mod").onclick = async e => {
   const b = e.target.closest("[data-mtirar]"); if (!b) return;
