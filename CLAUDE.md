@@ -810,6 +810,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   (Super = Meta + 10%, Mega = Meta + 20%); Mega vazia nunca fica abaixo da Super escolhida (`megV` = maior entre Meta + 20% e Super + 10% da Meta).
   A cor do Mês (ranking, total e cartão "Vendido no mês") e o "passe o mouse" usam esses valores (`supV`/`megV`, `T.sup`/`T.mega`). Sem o SQL 81
   salva a meta e avisa que falta rodar o 81.
+- **Etiquetas ✅ Meta · ⭐ Super · 🏆 Mega maiores** (TI, 23/12/2026; `pneus-card.js` `.pc-faixas span` 13 px): do mesmo tamanho da linha "Faltam N pneus para a Meta" no cartão "Pneus no mês" do Varejo.
 - **Selo do cartão "Pneus no mês"** (TI, 18/12/2026; `pneus-card.js`): antes da Meta batida mostra "67% da Meta · desejado 63%", **verde** no ritmo
   (% ≥ desejado) e vermelho abaixo (antes ficava sempre vermelho e parecia erro). As contas não mudaram.
 - **Linha entre as colunas do ranking** (TI, 18/12/2026): `.rank th/td:nth-child(n+3)` com borda à esquerda (da coluna Hoje em diante, lojas e vendedores).
