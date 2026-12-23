@@ -750,6 +750,28 @@ def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos:
     return desde <= alvo
 
 
+def produto_hoje(sb: Supa, linhas: dict, hoje: date) -> int:
+    """TI, 23/12/2026: orçamento zerado (sem produto) não aparece na tela. Se depois o vendedor põe o produto (ex.: criado dia 22 e o
+    produto entrou dia 23), ele aparece no dia em que o produto entrou: a linha que estava gravada com valor 0 e agora tem valor ganha
+    dia = hoje e a hora de agora; nas rodadas seguintes essa data fica (a API continua mandando o dia da criação)."""
+    com_valor = [n for n, ln in linhas.items() if (ln.get("valor") or 0) > 0 and ln.get("dia") and ln["dia"] < hoje.isoformat()]
+    antes = {}
+    for k in range(0, len(com_valor), 200):
+        for r in sb.get("carteira_truck_orcamentos", f"select=numero,valor,dia,criado_em&numero=in.({','.join(com_valor[k:k + 200])})"):
+            antes[r["numero"]] = r
+    agora, novos = datetime.now(PVH).replace(microsecond=0).isoformat(), 0
+    for n, r in antes.items():
+        ln = linhas[n]
+        if (r.get("valor") or 0) <= 0:
+            ln["dia"], ln["criado_em"] = hoje.isoformat(), agora
+            novos += 1
+        elif r.get("dia") and r["dia"] > ln["dia"]:   # já tinha ganho o produto num dia depois da criação: fica
+            ln["dia"], ln["criado_em"] = r["dia"], r.get("criado_em") or ln.get("criado_em")
+    if novos:
+        print(f"🧾 {novos} orçamento(s) que estavam sem produto ganharam produto hoje: aparecem com a data de hoje", flush=True)
+    return novos
+
+
 def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje: date):
     """Cotações abertas dos clientes da carteira. 1x por dia, 90 dias (e fecha o que sumiu); senão, 2 dias + O.S. novas."""
     import conversao_cotacoes as cc
@@ -767,6 +789,7 @@ def orcamentos(cli, tok, sb: Supa, carteira: set, lojas: list, nomes: dict, hoje
     if not tem_coluna(sb, "carteira_truck_orcamentos", "vendedor_cod"):   # sem o SQL 75
         for ln in linhas.values():
             ln.pop("vendedor_cod", None)
+    produto_hoje(sb, linhas, hoje)
     sb.upsert("carteira_truck_orcamentos", list(linhas.values()), "numero")
     fechadas = set()
     if completo:   # o que estava aberto nesse período e sumiu da lista virou O.S. (ou foi apagado)

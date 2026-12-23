@@ -135,6 +135,11 @@ tr.agFut>td:first-child{box-shadow:inset 6px 0 0 #3b82f6}
 /* TI, 22/12/2026: a coluna do mês atual (cabeçalho e linhas) sem cor própria: segue a cor da linha, inclusive com o mouse em cima */
 /* TI, 22/12/2026: o pneu desenhado sem a caixinha em volta (a borda clara ficava estranha) */
 .pn{background:none!important;border:0!important;padding:0 2px!important}.pn .pneu-ic{width:1.6em;height:1.6em;vertical-align:middle;transition:transform .15s}.pn:hover .pneu-ic{transform:scale(1.15)}
+/* TI, 23/12/2026: o número de pneus fica DENTRO do pneu, no lugar da roda cinza, e todos os pneus alinhados no meio da coluna */
+.pn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.2em;height:2.2em;vertical-align:middle}
+.pn .pneu-ic{width:2em;height:2em}
+.pn b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0!important;padding:0!important;width:15px;height:15px;line-height:15px;border-radius:50%;font-size:11px;font-weight:800;text-align:center;background:#16a34a!important;color:#fff;pointer-events:none}
+.pn:hover b{transform:translate(-50%,-50%) scale(1.15)}
 td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}td.fat{font-weight:600}th.fat{color:var(--fx-tx3,#9aa1ae)}
 .medc{display:inline-flex;align-items:center;gap:6px;background:#14532d;color:#dcfce7;border-radius:16px;padding:5px 6px 5px 12px;margin:0 6px 6px 0;font-weight:700}
 .medc button{background:#0005;border:0;color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer}
@@ -164,7 +169,7 @@ th.thpn.adm{cursor:pointer}
 .pa-tab{border-collapse:collapse;margin-top:6px;width:100%;font-size:13px}.pa-tab th,.pa-tab td{border:1px solid var(--fx-bd,#2c313c);padding:5px 8px;text-align:left}.pa-tab th{background:var(--fx-s2,#1f232c)}
 #pa-prev{max-height:260px;overflow:auto;margin:0 0 12px}#pa-prev .ok{color:#16a34a}#pa-prev .av{color:#b45309}#pa-prev .ig{color:#9aa1ae}
 .xls-bt{display:inline-flex;align-items:center;gap:8px;font-weight:600}.xls-ic{width:26px;height:26px;flex:none}
-th.thpn .pneu-ic{width:24px;height:24px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
+th.thpn .pneu-ic{width:30px;height:30px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
 #cid-pop{position:absolute;z-index:60;background:var(--fx-s1,#171a21);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;box-shadow:0 8px 24px #0005;padding:6px;max-height:320px;overflow:auto;min-width:220px}
 #cid-pop button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
@@ -652,7 +657,7 @@ let SQL89 = true, SQL90 = true;   // SQL 90: venda_de = a mesma venda de outro o
 async function carregarO3(semCod) {
   const ini = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 10 * 864e5).toISOString().slice(0, 10);
   const [o, co] = await Promise.all([
-    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "") + (SQL89 && SQL90 ? ",venda_de" : "")).gte("dia", ini).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),
+    sb.from("carteira_truck_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "") + (SQL89 && SQL90 ? ",venda_de" : "")).gte("dia", ini).gt("valor", 0).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),   // TI, 23/12/2026: orçamento zerado (sem produto) não aparece
     sb.from("carteira_truck_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 4999)]);
   if (o.error && SQL90 && /venda_de/.test(o.error.message || "")) { SQL90 = false; return carregarO3(semCod); }   // sem o SQL 90
   if (o.error && SQL89 && /venda_/.test(o.error.message || "")) { SQL89 = false; return carregarO3(semCod); }   // sem o SQL 89: como antes
