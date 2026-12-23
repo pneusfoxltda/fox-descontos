@@ -22,7 +22,7 @@
   .pc-tick{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.45)}
   .pc-proj{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed currentColor;opacity:.6}
   .pc-faixas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-  .pc-faixas span{font-size:11.5px;font-weight:700;border-radius:8px;padding:3px 9px;background:rgba(127,127,127,.14)}
+  .pc-faixas span{font-size:13px;font-weight:700;border-radius:8px;padding:4px 10px;background:rgba(127,127,127,.14)}
   .pc-faixas span.ok{background:#dcfce7;color:#166534}
   .pc-falta{font-size:13px;font-weight:700;margin:2px 0 10px}
   .pc .pc-falta b{display:inline;font-size:15px;margin:0}
