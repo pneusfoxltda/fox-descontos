@@ -420,6 +420,20 @@ def t_comprou_so_no_mes():
     assert [h["cod_cliente"] for h in sb.ins] == [1, 3]
 
 
+
+def t_sc_primeiro_no_desafio():
+    """TI, 23/12/2026: Cont. vazio (S/C) vem antes de 190 meses no Desafio do dia; na distribuição fica por último."""
+    cl = [{"cod_cliente": 1, "cont": 190, "ult_compra": None, "dist_dia": None, "vendedor_cod": "1"},
+          {"cod_cliente": 2, "cont": None, "ult_compra": None, "dist_dia": None, "vendedor_cod": "1"},
+          {"cod_cliente": 3, "cont": None, "ult_compra": None, "dist_dia": None, "vendedor_cod": "1"},
+          {"cod_cliente": 4, "cont": 158, "ult_compra": None, "dist_dia": None, "vendedor_cod": "1"},
+          {"cod_cliente": 5, "cont": 3, "ult_compra": "2026-08-10", "dist_dia": None, "vendedor_cod": "1"},
+          {"cod_cliente": 6, "cont": None, "ult_compra": None, "dist_dia": None, "vendedor_cod": "1"}]
+    des, dist = ct.escolher_dia(cl, ct.date(2027, 1, 29), set())   # fim do mês: todos entram hoje
+    assert [c["cod_cliente"] for c in des] == [2, 3]
+    assert dist and dist[0]["cod_cliente"] == 5 and (len(dist) < 4 or dist[-1]["cod_cliente"] == 6)
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

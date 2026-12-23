@@ -167,7 +167,7 @@ def unidades(clientes: list) -> list:
 def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
     """Clientes de UM vendedor → (desafio, distribuição) de hoje (TI, 22/12/2026).
     Volta = o mês: só quem ainda não entrou na lista neste mês. Quantidade = os que faltam ÷ dias úteis que faltam (com hoje).
-    Desafio do dia: os 2 de maior Cont. (empate: comprou há mais tempo). Distribuição: de baixo para cima (menor Cont.; empate:
+    Desafio do dia: os S/C (Cont. vazio) primeiro, depois os 2 de maior Cont. (empate: comprou há mais tempo). Distribuição: de baixo para cima (menor Cont.; empate:
     comprou mais recente; nunca comprou por último). Quem comprou há 25 dias ou menos fica pausado."""
     if not dia_util(hoje, feriados):
         return [], []
@@ -178,10 +178,13 @@ def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
         n = min(n, por_dia(len(unidades(clientes)), hoje))
     cont = lambda c: c["cont"] if c.get("cont") is not None else CONT_SEM
     ordem_u = lambda c: (_data(c.get("ult_compra")) or date.min).toordinal()
-    des = sorted(faltam, key=lambda c: (-cont(c), ordem_u(c), c["cod_cliente"]))[:min(DESAFIO, n)]
+    # TI, 23/12/2026: S/C (Cont. vazio no Movere) é prioridade: vem antes de todos no Desafio do dia (acima de 158, 190 meses…),
+    # então no começo do mês os S/C são os desafios da equipe; na distribuição eles ficam por último (guardados para o desafio).
+    sc = lambda c: c.get("cont") is None
+    des = sorted(faltam, key=lambda c: (not sc(c), -cont(c), ordem_u(c), c["cod_cliente"]))[:min(DESAFIO, n)]
     ja = {c["cod_cliente"] for c in des}
     dist = sorted((c for c in faltam if c["cod_cliente"] not in ja),
-                  key=lambda c: (cont(c), -ordem_u(c) if c.get("ult_compra") else 1, c["cod_cliente"]))[:n - len(des)]
+                  key=lambda c: (sc(c), cont(c), -ordem_u(c) if c.get("ult_compra") else 1, c["cod_cliente"]))[:n - len(des)]
     return des, dist
 
 
