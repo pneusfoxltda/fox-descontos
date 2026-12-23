@@ -731,7 +731,7 @@ function desenharKpis(base, unid) {
       <span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
-      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : (VENDAS_MES ? "notas emitidas em " + mes + " (menos devoluções) · " : "compras de " + mes + " · ") + (VENDAS_MES && !TUDO ? "suas vendas" : quem)}</span></div>
+      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4)</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>
