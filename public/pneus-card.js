@@ -22,9 +22,9 @@
   .pc-tick{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.45)}
   .pc-proj{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed currentColor;opacity:.6}
   .pc-faixas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-  .pc-faixas span{font-size:13px;font-weight:700;border-radius:8px;padding:4px 10px;background:rgba(127,127,127,.14)}
+  .pc-faixas span{font-size:13px;font-weight:900;border-radius:8px;padding:4px 10px;background:rgba(127,127,127,.14)}
   .pc-faixas span.ok{background:#dcfce7;color:#166534}
-  .pc-falta{font-size:13px;font-weight:700;margin:2px 0 10px}
+  .pc-falta{font-size:13px;font-weight:900;margin:2px 0 10px}
   .pc .pc-falta b{display:inline;font-size:15px;margin:0}
   .pc .pc-faixas span,.pc .pc-mini span{margin:0}.pc .pc-selo{margin:0 0 0 auto}
   .pc-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
