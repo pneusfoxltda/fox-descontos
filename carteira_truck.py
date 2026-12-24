@@ -100,6 +100,7 @@ GRUPOS_FORA_NOMES = ["2-SERVIÇOS INATIVOS", "2-SERVICOS DE TERCEIROS", "2-SERVI
                      "2-SERVICO DESEMPENO DE RODA", "2-SERVIÇO DE SCANNER", "2-SERVICO DE LAVAGEM TERCERIZADA", "2-SERVICO BALANCEAMENTO",
                      "2-SERVICO ALINHAMENTO TRASEIRO", "2-SERVICO ALINHAMENTO DIANTEIRO", "2-OUTROS SERVICOS", "2-MONTAGEM PASSEIO",
                      "2-MONTAGEM TRUCK"]
+ITENS_CONT_FIXOS = {"10074"}   # o item 10074 (serviço prestado) continua contando: ele não vem no cadastro da API (diag 96, 24/12/2026)
 REGRA_CONT = "planilha-2026-12"     # muda quando a regra das famílias muda: o robô remarca o cont_ok de todas as compras
 CACHE_CONT = os.path.join(".cache", "truck_cont_itens2.json")
 ITENS_CONT = None      # códigos dos itens que contam (carregado no começo da etapa 2)
@@ -140,7 +141,7 @@ def itens_cont(cli, tok):
         with open(CACHE_CONT) as f:
             g = json.load(f)
         if g.get("dia") == hoje and g.get("itens"):
-            return set(g["itens"])
+            return set(g["itens"]) | ITENS_CONT_FIXOS
     except Exception:
         pass
     fams, grupos, faltam = familias_e_grupos(ma._lista(ma._get(cli, tok, "/api/EstruturasDeItens", {})))
@@ -170,7 +171,7 @@ def itens_cont(cli, tok):
             json.dump({"dia": hoje, "itens": sorted(cods)}, f)
     except Exception:
         pass
-    return cods
+    return cods | ITENS_CONT_FIXOS
 
 
 def conta_cont(itens, cods=None) -> bool:

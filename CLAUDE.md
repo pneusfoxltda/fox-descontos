@@ -1280,6 +1280,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   dos itens das famílias (`cont_ok`) feita com qualquer vendedor da rede Fox; o relógio de 25 dias, o status e o quadro Positivado continuam só
   com a venda do vendedor da carteira com item das famílias (`ult_compra`); o faturamento não muda. A base da 718 e o S/C também olham as compras
   de qualquer vendedor. Grupo: o menor Cont. das empresas (`carteira_truck_grupo_calc`, sem mudança).
+  **Cont. pela planilha "Novo Cont Truck" + API** (TI, 24/12/2026; SQL **`105_truck_cont_planilha.sql`** + carga única da planilha, gerada fora do
+  repositório porque tem códigos de cliente): a base do Cont. (`cont_base_mes`) = mês da última compra positiva na planilha do TI (jan/2021–dez/2026,
+  BI com as famílias MULTIMARCAS TRUCK, PNEUS IMPORTADOS TRUCK, TRUCK PROMETEON, TRUCK/AGRO BRIDGESTONE, VULCANIZAÇÃO / CONSERTO, RECAPAGEM e SERVICOS
+  PRESTADOS sem os grupos de serviço tirados; devolução não conta). Cont. = meses desde o mais recente entre essa base e a última compra desses itens
+  pela API (qualquer vendedor); sem nenhum dos dois = **S/C**. A carga cria a marca `carteira_truck_estado` 'cont_planilha' (sem ela o SQL 105 segue
+  como o 104). Famílias achadas PELO NOME em `/api/EstruturasDeItens` (`FAMILIAS_CONT_NOMES`, `GRUPOS_FORA_NOMES`, `familias_e_grupos`; diag 96:
+  1, 4, 7, 10, 17, 31, 35 = as 6 de antes + SERVICOS PRESTADOS com 48 itens, 772 de fora pelo grupo) + o item 10074 fixo (não vem no cadastro); se
+  faltar alguma pelo nome, nada muda na rodada. `REGRA_CONT`: regra nova = o robô remarca o `cont_ok` de todas as compras uma vez. A 718 não grava
+  mais a base (`cont_718` saiu da rodada; continua na conferência da carteira). As mesmas famílias valem para o timer e o Positivado (só do dono).
+  O workflow guarda `.cache` (actions/cache). Teste: `t_familias_pelo_nome`.
 
 
   **Orçamento do vendedor tira das tarefas futuras** (TI, 24/12/2026; SQL **`103_truck_orc_tira_do_mes.sql`**, coluna `carteira_truck.fora_mes`, rodar
