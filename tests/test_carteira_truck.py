@@ -526,6 +526,7 @@ def t_cont_familias():
         chamadas.append((ini, fim, so_cont))
         ler.notas = 0 if ini < D(2025, 3, 1) else 10
     ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT = ler, (lambda sb, t, c: True), {"10074"}
+    velho_pausa, ct.PAUSA_HIST_CONT = ct.PAUSA_HIST_CONT, False
     try:
         sb = SB()
         assert ct.historico_cont(None, None, sb, set(), {}, D(2026, 12, 24), 5)
@@ -537,6 +538,7 @@ def t_cont_familias():
         assert ct.historico_cont(None, None, sb, set(), {}, D(2026, 12, 24), 5) and len(chamadas) == n   # já lido: não lê de novo
     finally:
         ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT = velho_ler, velho_col, velho_it
+        ct.PAUSA_HIST_CONT = velho_pausa
 
 
 def t_orc_tira_do_mes():

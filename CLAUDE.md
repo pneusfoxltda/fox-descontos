@@ -1274,7 +1274,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   por `marcar_cont_ok`). **Histórico inteiro** (`historico_cont`, estado `compras_cont`): de hoje para trás, 1 mês por vez em cada rodada (12 meses
   com todas as compras, antes só as que contam), até 6 meses seguidos sem nota nenhuma. Enquanto não termina, quem não tem compra nos meses já
   lidos fica com o Cont. da 718 (como antes); terminou, não achou = **S/C** e a 718 não é mais usada para o Cont. O orçamento que vira venda só põe
-  Positivado se a O.S. é do dono e tem item que conta. Teste: `t_cont_familias`.
+  Positivado se a O.S. é do dono e tem item que conta. Teste: `t_cont_familias`. **Leitura do histórico PAUSADA** (TI, 24/12/2026: "vou mandar uma ideia nova
+  do Cont."; `PAUSA_HIST_CONT = True`): o `historico_cont` não lê nada e o recálculo segue com a 718 de base; o mês em que parou fica em `compras_cont`.
 
 
   **Orçamento do vendedor tira das tarefas futuras** (TI, 24/12/2026; SQL **`103_truck_orc_tira_do_mes.sql`**, coluna `carteira_truck.fora_mes`, rodar
