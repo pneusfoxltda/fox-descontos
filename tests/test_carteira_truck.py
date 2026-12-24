@@ -579,6 +579,18 @@ def t_orc_tira_do_mes():
     assert cods == {2, 3, 4}, cods
 
 
+def t_familias_pelo_nome():
+    """TI, 24/12/2026: famílias da planilha e grupos de fora achados pelo nome (sem acento, maiúscula)."""
+    est = [{"familiasDeItens": [
+        {"codigoFamilia": 31, "nomeFamilia": "Multimarcas Truck", "gruposDeItens": []},
+        {"codigoFamilia": 4, "nomeFamilia": "SERVIÇOS PRESTADOS", "gruposDeItens": [
+            {"codigoGrupo": 90, "nomeGrupo": "2-MONTAGEM TRUCK"}, {"codigoGrupo": 91, "nomeGrupo": "2-RECAPAGEM X"}]},
+        {"codigoFamilia": 30, "nomeFamilia": "PASSEIO BRIDGESTONE", "gruposDeItens": [{"codigoGrupo": 92, "nomeGrupo": "2-MONTAGEM TRUCK"}]}]}]
+    fams, grupos, faltam = ct.familias_e_grupos(est)
+    assert fams == {"31", "4"} and grupos == {"90"}, (fams, grupos)
+    assert "RECAPAGEM" in faltam and "MULTIMARCAS TRUCK" not in faltam, faltam
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

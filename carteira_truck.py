@@ -91,19 +91,50 @@ def por_dia(total: int, hoje: date) -> int:
     return math.ceil(total / max(1, dias_uteis(hoje.year, hoje.month))) if total else 0
 
 
-# TI, 24/12/2026: o Cont. (meses sem comprar), a pausa de 25 dias e o Positivado contam só a compra destes itens, feita pelo vendedor
-# da carteira: famílias 17, 31, 35, 10, 7 e 1 + o item 10074 (de "serviço prestado", família 4). Lido de TODO o histórico do Movere
-# (não só 12 meses); não achou = S/C.
-FAMILIAS_CONT = {"17", "31", "35", "10", "7", "1"}
-ITENS_CONT_FIXOS = {"10074"}
-CACHE_CONT = os.path.join(".cache", "truck_cont_itens.json")
+# Itens das famílias (TI, 24/12/2026, planilha "Novo Cont Truck" com os filtros do BI): o Cont. (de qualquer vendedor da rede), a pausa de 25
+# dias e o Positivado (só do vendedor da carteira) contam a compra destes itens. As famílias e os grupos de fora são achados PELO NOME na lista
+# do Movere (/api/EstruturasDeItens); o cadastro (/api/Itens) diz a família e o grupo de cada item.
+FAMILIAS_CONT_NOMES = ["MULTIMARCAS TRUCK", "PNEUS IMPORTADOS TRUCK", "TRUCK PROMETEON", "TRUCK/AGRO BRIDGESTONE",
+                       "VULCANIZAÇÃO / CONSERTO", "RECAPAGEM", "SERVICOS PRESTADOS"]
+GRUPOS_FORA_NOMES = ["2-SERVIÇOS INATIVOS", "2-SERVICOS DE TERCEIROS", "2-SERVICO TROCA", "2-SERVICO DESEMPENO DE RODA FOX",
+                     "2-SERVICO DESEMPENO DE RODA", "2-SERVIÇO DE SCANNER", "2-SERVICO DE LAVAGEM TERCERIZADA", "2-SERVICO BALANCEAMENTO",
+                     "2-SERVICO ALINHAMENTO TRASEIRO", "2-SERVICO ALINHAMENTO DIANTEIRO", "2-OUTROS SERVICOS", "2-MONTAGEM PASSEIO",
+                     "2-MONTAGEM TRUCK"]
+ITENS_CONT_FIXOS = {"10074"}   # o item 10074 (serviço prestado) continua contando: ele não vem no cadastro da API (diag 96, 24/12/2026)
+REGRA_CONT = "planilha-2026-12"     # muda quando a regra das famílias muda: o robô remarca o cont_ok de todas as compras
+CACHE_CONT = os.path.join(".cache", "truck_cont_itens2.json")
 ITENS_CONT = None      # códigos dos itens que contam (carregado no começo da etapa 2)
-PAUSA_HIST_CONT = True   # TI, 24/12/2026: leitura do histórico de notas para o novo Cont. PAUSADA (o TI vai mandar uma ideia nova)
+PAUSA_HIST_CONT = True   # TI, 24/12/2026: leitura do histórico de notas para o Cont. PAUSADA (a base agora é a planilha do TI)
 INICIO_HIST = date(2005, 1, 1)   # piso da leitura do histórico (para antes se 6 meses seguidos vierem sem nota nenhuma)
 
 
+def _nome(t) -> str:
+    """Nome para comparar: sem acento, maiúsculo, espaços simples."""
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode()
+    return " ".join(t.upper().split())
+
+
+def familias_e_grupos(estruturas: list):
+    """Lista do Movere (EstruturasDeItens) → (códigos das famílias do Cont., códigos dos grupos de fora, nomes não achados)."""
+    quer_f = {_nome(n) for n in FAMILIAS_CONT_NOMES}
+    quer_g = {_nome(n) for n in GRUPOS_FORA_NOMES}
+    fams, grupos, achou_f = set(), set(), set()
+    for li in estruturas or []:
+        for f in li.get("familiasDeItens") or []:
+            nf = _nome(f.get("nomeFamilia"))
+            if nf in quer_f:
+                fams.add(str(f.get("codigoFamilia")))
+                achou_f.add(nf)
+                for g in f.get("gruposDeItens") or []:
+                    if _nome(g.get("nomeGrupo")) in quer_g:
+                        grupos.add(str(g.get("codigoGrupo")))
+    return fams, grupos, sorted(quer_f - achou_f)
+
+
 def itens_cont(cli, tok):
-    """Códigos dos itens que contam para o Cont.: famílias FAMILIAS_CONT do cadastro da API + ITENS_CONT_FIXOS. Guardado 1 dia em .cache."""
+    """Códigos dos itens que contam: das famílias da planilha, menos os grupos de fora. Guardado 1 dia em .cache.
+    Se alguma família da planilha não for achada pelo nome, não muda nada nesta rodada (devolve None)."""
     import json
     hoje = datetime.now(timezone.utc).date().isoformat()
     try:
@@ -113,9 +144,25 @@ def itens_cont(cli, tok):
             return set(g["itens"]) | ITENS_CONT_FIXOS
     except Exception:
         pass
-    import resultados_varejo as rv
-    fam = rv._cadastro_api(cli, tok)
-    cods = {c for c, f in fam.items() if str(f).lstrip("0") in FAMILIAS_CONT}
+    fams, grupos, faltam = familias_e_grupos(ma._lista(ma._get(cli, tok, "/api/EstruturasDeItens", {})))
+    print(f"🔢 Famílias do Cont. achadas: {', '.join(sorted(fams, key=lambda x: int(x) if x.isdigit() else 0))} · grupos de fora: {len(grupos)}")
+    if faltam:
+        print(f"⚠️ Famílias da planilha que não achei pelo nome: {', '.join(faltam)}; o Cont. segue como estava nesta rodada")
+        return None
+    cods, p = set(), 1
+
+    def pagina(n):
+        return ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": n, "somenteModificados": "false"}))
+    with ThreadPoolExecutor(8) as ex:
+        while p < 3000:
+            lotes = list(ex.map(pagina, range(p, p + 8)))
+            for l in lotes:
+                for x in l:
+                    if str(x.get("codigoFamiliaDeItens") or "") in fams and str(x.get("codigoGrupoDeItens") or "") not in grupos:
+                        cods.add(str(x.get("codigoItem")))
+            if any(not l for l in lotes):
+                break
+            p += 8
     if not cods:
         return None
     try:
@@ -946,9 +993,20 @@ def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos:
 
 
 def marcar_cont_ok(sb: Supa) -> int:
-    """Compras gravadas antes do SQL 102 (cont_ok vazio): marca pelo código dos itens."""
+    """Compras com cont_ok vazio: marca pelo código dos itens. Regra das famílias nova (REGRA_CONT): remarca todas as compras uma vez."""
     if sb.dry or not ITENS_CONT or not tem_coluna(sb, "carteira_truck_compras", "cont_ok"):
         return 0
+    if (sb.estado("cont_regra") or {}).get("regra") != REGRA_CONT:
+        todas = sb.get("carteira_truck_compras", "select=loja,nota,itens&order=loja,nota")   # sb.get lê em partes de 1000
+        grupos = {}
+        for x in todas:
+            grupos.setdefault((x["loja"], conta_cont(x.get("itens"))), []).append(x["nota"])
+        for (loja, ok), notas in grupos.items():
+            for k in range(0, len(notas), 200):
+                sb.mudar("carteira_truck_compras", f"loja=eq.{loja}&nota=in.({','.join(notas[k:k + 200])})", {"cont_ok": ok})
+        sb.guardar("cont_regra", {"regra": REGRA_CONT, "compras": len(todas)})
+        print(f"🔢 Regra nova das famílias: {len(todas)} compras remarcadas para o Cont.", flush=True)
+        return len(todas)
     feitos = 0
     for _ in range(20):
         lote = sb.get("carteira_truck_compras", "select=loja,nota,itens&cont_ok=is.null&limit=1000")
@@ -1420,7 +1478,7 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
     global ITENS_CONT
     try:
         ITENS_CONT = itens_cont(cli, tok)
-        print(f"🔢 Itens que contam para o Cont.: {len(ITENS_CONT or ())} (famílias {', '.join(sorted(FAMILIAS_CONT, key=int))} + item 10074)")
+        print(f"🔢 Itens que contam para o Cont.: {len(ITENS_CONT or ())} (as 7 famílias da planilha, sem os grupos de fora)")
     except Exception as e:
         print(f"⚠️ Não li o cadastro dos itens do Cont. ({type(e).__name__}); sigo como antes nesta rodada")
     try:
@@ -1480,7 +1538,7 @@ def main():
             vendas_dos_vendedores(cli, tok, sb, set(vendedores), nomes, agora_pvh.date())
         except Exception as e:
             print(f"⚠️ Faturamento do vendedor: {type(e).__name__}; continuo na próxima rodada")
-        cont_718(sb, vendedores, agora_pvh.date())   # 1x por dia (718), depois dos orçamentos
+        # TI, 24/12/2026: a base do Cont. agora é a planilha "Novo Cont Truck" (carga única pelo SQL Editor); a 718 não grava mais a base
         falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
