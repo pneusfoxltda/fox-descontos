@@ -1656,7 +1656,9 @@ $("j-grp").addEventListener("click", async e => {
 // O robô NÃO tira o cliente e avisa aqui; só os supervisores do Truck e o admin veem. "✔ OK" dispensa (o robô tira sozinho quando resolver).
 let AL718 = null;
 async function carregarAlerta718() {
-  const r = await sb.from("carteira_truck_alerta_718").select("cod_cliente,vendedor_cod,cliente_nome,visto_em").is("ok_em", null).order("visto_em", {ascending: false}).range(0, 499);
+  const pedir = campos => sb.from("carteira_truck_alerta_718").select(campos).is("ok_em", null).order("visto_em", {ascending: false}).range(0, 499);
+  let r = await pedir("cod_cliente,vendedor_cod,cliente_nome,visto_em,tipo");
+  if (r.error) r = await pedir("cod_cliente,vendedor_cod,cliente_nome,visto_em");   // sem o SQL 100
   AL718 = r.error ? null : (r.data || []);
   desenharAlerta718();
 }
@@ -1664,10 +1666,11 @@ function desenharAlerta718() {
   const box = $("al718");
   if (!TUDO || !AL718 || !AL718.length) { box.style.display = "none"; return; }
   const nomeV = c => { const v = VEND[c]; return v ? (v.apelido || primeiro(v.nome)) : c; };
-  box.innerHTML = `<h3>⚠️ ${AL718.length === 1 ? "1 cliente" : AL718.length + " clientes"}: a API do Movere não mostrou, mas continua${AL718.length === 1 ? "" : "m"} na carteira do vendedor no Movere (rotina 718)</h3>
-    <p>O robô não tirou ${AL718.length === 1 ? "este cliente" : "estes clientes"} da carteira. Confira no Movere (rotina 43, Vendedor 1). Quando a API e a 718 baterem, o aviso sai sozinho.</p>
-    <table><thead><tr><th>Cód.</th><th>Cliente</th><th>Vendedor</th><th>Visto em</th><th></th></tr></thead><tbody>
-    ${AL718.map(a => `<tr><td>${esc(a.cod_cliente)}</td><td>${esc(a.cliente_nome || "")}</td><td>${esc(nomeV(a.vendedor_cod))}</td><td>${esc(horaDe(a.visto_em))}</td>
+  const SIT = {sem_api: "Não está na API com o vendedor, mas está na 718 dele", sem_718: "Está na API com o vendedor, mas não está na 718 dele"};
+  box.innerHTML = `<h3>⚠️ ${AL718.length === 1 ? "1 cliente" : AL718.length + " clientes"}: a API do Movere e a carteira do vendedor no Movere (rotina 718) não batem</h3>
+    <p>O robô não mexeu ${AL718.length === 1 ? "neste cliente" : "nestes clientes"}. Confira no Movere (rotina 43, Vendedor 1). Quando a API e a 718 baterem, o aviso sai sozinho.</p>
+    <table><thead><tr><th>Cód.</th><th>Cliente</th><th>Vendedor</th><th>Situação</th><th>Visto em</th><th></th></tr></thead><tbody>
+    ${AL718.map(a => `<tr><td>${esc(a.cod_cliente)}</td><td>${esc(a.cliente_nome || "")}</td><td>${esc(nomeV(a.vendedor_cod))}</td><td>${esc(SIT[a.tipo || "sem_api"])}</td><td>${esc(horaDe(a.visto_em))}</td>
       <td style="text-align:right"><button class="bt" data-al718="${esc(a.cod_cliente)}">✔ OK</button></td></tr>`).join("")}</tbody></table>`;
   box.style.display = "";
   box.querySelectorAll("[data-al718]").forEach(b => b.onclick = async () => {

@@ -445,49 +445,62 @@ def t_compra_guarda_vendedor():
 
 
 def t_saiu_da_api():
-    """TI, 24/12/2026: cliente que a API não devolve mais com vendedor do Truck é conferido na 718 do vendedor no fim da volta:
-    fora da 718 = sai (histórico fica) · ainda na 718 = fica e vira aviso (SQL 99) · 718 falhou = não mexe."""
+    """TI, 24/12/2026: no fim da volta a API e a 718 precisam concordar. Sumiu da API e não está na 718 = sai (histórico fica) ·
+    sumiu da API e está na 718 = aviso sem_api · está na API e não está na 718 = aviso sem_718 · 718 falhou = não mexe."""
     class SB:
-        def __init__(s, est, avisos=()):
-            s.est, s.mud, s.hist, s.up, s.apag, s.avisos = est, [], [], {}, [], list(avisos)
+        def __init__(s, est, avisos=(), tipo=True):
+            s.est, s.mud, s.hist, s.up, s.apag, s.avisos, s.tipo = est, [], [], [], [], dict(avisos), tipo
         def estado(s, k): return dict(s.est)
         def guardar(s, k, v): s.est = v
         def get(s, t, q):
             if t == "carteira_truck_alerta_718":
-                return [{"cod_cliente": a} for a in s.avisos]
+                if "tipo" in q and not s.tipo:
+                    raise RuntimeError("400 column tipo does not exist")
+                return [{"cod_cliente": c, "vendedor_cod": "100", "tipo": tp} for c, tp in s.avisos.items()]
             return [{"cod_cliente": 1, "vendedor_cod": "100", "na_carteira": True, "nome": "A"},
                     {"cod_cliente": 2, "vendedor_cod": "100", "na_carteira": True, "nome": "B"},
                     {"cod_cliente": 3, "vendedor_cod": "100", "na_carteira": False, "nome": "C"},
                     {"cod_cliente": -5, "vendedor_cod": "100", "na_carteira": True, "nome": "G"}]
-        def upsert(s, t, l, c): s.up.setdefault(t, []).extend(l)
+        def upsert(s, t, l, c):
+            if t == "carteira_truck_alerta_718":
+                s.up += l
         def mudar(s, t, f, c): s.mud.append((f, c))
         def inserir(s, t, l): s.hist += l
         def apagar(s, t, f): s.apag.append(f)
-    api = {1: [{"codigoCliente": 1, "vendedorResponsavel": 100}], 2: [{"codigoCliente": 9, "vendedorResponsavel": 555}]}
+    api = {1: [{"codigoCliente": 1, "vendedorResponsavel": 100, "razaoSocial": "A"}], 2: [{"codigoCliente": 9, "vendedorResponsavel": 555}]}
     velho_get, velho_lista, velho_718 = ct.ma._get, ct.ma._lista, ct.membros_718
     ct.ma._get = lambda cli, tok, rota, par: api.get(par["pagina"], [])
     ct.ma._lista = lambda x: x
+    pedidos = []
     try:
-        # 2 não está na 718 da vendedora: sai (1 apareceu na API; 3 já fora; -5 é grupo). O aviso antigo do 1 é apagado.
-        ct.membros_718 = lambda v: {"100": {1, 7}}
-        sb = SB({}, avisos=[1])
-        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        # 2 sumiu da API e não está na 718: sai (1 apareceu na API e está na 718; 3 já fora; -5 é grupo). O aviso antigo do 1 é apagado.
+        ct.membros_718 = lambda v: (pedidos.append(v), {"100": {1, 7}})[1]
+        sb = SB({}, avisos={1: "sem_api"})
+        ct.varrer(None, None, sb, {"100": "NATCHELY", "200": "WAGNER"}, 1)
+        assert pedidos == [["100", "200"]], pedidos                         # a 718 de todos os vendedores
         assert sb.mud == [("cod_cliente=in.(2)", {"na_carteira": False})], sb.mud
         assert len(sb.hist) == 1 and sb.hist[0]["cod_cliente"] == 2 and "NATCHELY" in sb.hist[0]["texto"]
-        assert sb.apag == ["cod_cliente=in.(1)"], sb.apag
+        assert sb.apag == ["cod_cliente=in.(1)"] and sb.up == [], (sb.apag, sb.up)
         assert sb.est["vistos"] == [] and sb.est["vistos_ok"] and sb.est["pagina"] == 1
-        # 2 ainda está na 718: NÃO sai e vira aviso
-        ct.membros_718 = lambda v: {"100": {1, 2}}
+        # 2 sumiu da API mas está na 718 → aviso sem_api; 1 está na API mas não na 718 → aviso sem_718. Ninguém sai.
+        ct.membros_718 = lambda v: {"100": {2}}
         sb = SB({})
         ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
         assert sb.mud == [] and sb.hist == [], (sb.mud, sb.hist)
-        al = sb.up["carteira_truck_alerta_718"]
-        assert [(a["cod_cliente"], a["vendedor_cod"], a["cliente_nome"]) for a in al] == [(2, "100", "B")], al
-        # a 718 da vendedora falhou: não mexe
-        ct.membros_718 = lambda v: {}
-        sb = SB({})
+        assert sorted((a["cod_cliente"], a["tipo"], a["cliente_nome"]) for a in sb.up) == [(1, "sem_718", "A"), (2, "sem_api", "B")], sb.up
+        # o aviso do 2 mudou de situação (era sem_718): aparece de novo mesmo se tinha OK
+        sb = SB({}, avisos={2: "sem_718"})
         ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
-        assert sb.mud == [] and sb.hist == [] and not sb.up.get("carteira_truck_alerta_718"), (sb.mud, sb.up)
+        assert [a for a in sb.up if a["cod_cliente"] == 2][0].get("ok_em", "x") is None, sb.up
+        # sem o SQL 100: o 2 continua avisado (sem_api), o caso "na API e fora da 718" fica de fora
+        sb = SB({}, tipo=False)
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert [a["cod_cliente"] for a in sb.up] == [2] and "tipo" not in sb.up[0], sb.up
+        # a 718 da vendedora falhou: não mexe e o aviso antigo fica
+        ct.membros_718 = lambda v: {}
+        sb = SB({}, avisos={1: "sem_718"})
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert sb.mud == [] and sb.hist == [] and sb.up == [] and sb.apag == [], (sb.mud, sb.up, sb.apag)
         # volta que começou no meio (sem a lista desde a página 1): ninguém sai
         ct.membros_718 = lambda v: {"100": set()}
         sb = SB({"pagina": 2, "ciclo": 3, "completa": True})

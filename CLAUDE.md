@@ -1258,6 +1258,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   aviso (SQL **`99_truck_alerta_718.sql`**, `carteira_truck_alerta_718`, quadro vermelho no topo da carteira só para supervisores do Truck e admin,
   `ve_carteira_truck_tudo`; "✔ OK" = `carteira_truck_alerta_718_ok`; o robô apaga o aviso quando a API volta a mostrar o cliente ou ele sai); 718 do
   vendedor falhou → não mexe. O histórico fica (é pelo código do cliente): se ele for para outro vendedor do Truck, aparece para essa pessoa com tudo.
+  **A API e a 718 precisam concordar** (TI, 24/12/2026; SQL **`100_truck_alerta_tipo.sql`**, coluna `tipo`): no fim da volta o robô gera a 718 dos 17
+  vendedores; sumiu da API e não está na 718 = sai sozinho, sem perguntar · `sem_api` (sumiu da API, está na 718) e `sem_718` (está na API com o vendedor,
+  mas não na 718 dele) = só aviso, coluna "Situação" no quadro, sem botão de tirar (só ✔ OK; aviso que muda de situação volta mesmo com OK). Quem vê:
+  quem tem Supervisor · Carteira Truck no 🔐 Acessos (`gerente_truck`) e o admin. Sem o SQL 100 o caso `sem_718` fica de fora.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).

@@ -371,36 +371,53 @@ def conferir_retiradas(sb: Supa) -> int:
 
 
 def sumiram_da_api(sb: Supa, ja: dict, vistos: set, vendedores: dict, ler718=None) -> int:
-    """Fim de uma volta completa do cadastro (TI, 24/12/2026). Cliente da carteira (código > 0; o grupo é negativo) que a API
-    não devolveu com um vendedor do Truck é conferido na rotina 718 do vendedor dele no sistema:
-      · não está na 718 → sai da carteira (na_carteira = false). O histórico fica (é pelo código do cliente): se um dia ele for
-        para outro vendedor do Truck, a API devolve com esse vendedor e ele aparece para essa pessoa com o histórico;
-      · ainda está na 718 → NÃO sai e vira aviso no topo da carteira (SQL 99, carteira_truck_alerta_718, supervisores e admin);
-      · a 718 do vendedor falhou → não mexe (confere de novo na próxima volta).
-    Aviso que se resolveu (a API voltou a mostrar o cliente ou ele saiu) é apagado."""
+    """Fim de uma volta completa do cadastro (TI, 24/12/2026): a API e a rotina 718 de cada vendedor do Truck precisam concordar.
+      · a API não mostra mais o cliente com o vendedor E ele não está na 718 do vendedor → sai da carteira (na_carteira = false),
+        sem perguntar. O histórico fica (é pelo código do cliente): se ele for para outro vendedor do Truck, a API devolve com esse
+        vendedor e ele aparece para essa pessoa com o histórico;
+      · a API não mostra, mas ainda está na 718 → NÃO sai e vira aviso 'sem_api' (SQL 99/100, carteira_truck_alerta_718);
+      · a API mostra com o vendedor, mas ele não está na 718 desse vendedor → aviso 'sem_718' (SQL 100);
+      · a 718 do vendedor falhou → não mexe nos clientes dele (confere de novo na próxima volta).
+    Os avisos aparecem só para os supervisores do Truck e o admin. Aviso que se resolveu é apagado."""
     cand = sorted(c for c, x in ja.items() if c > 0 and x.get("na_carteira") and c not in vistos)
     try:
-        avisos = {int(a["cod_cliente"]) for a in sb.get("carteira_truck_alerta_718", "select=cod_cliente")}
+        avisos = {int(a["cod_cliente"]): a for a in sb.get("carteira_truck_alerta_718", "select=cod_cliente,vendedor_cod")}
         tem_aviso = True
     except Exception:
-        avisos, tem_aviso = set(), False
-        print("   ⚠️ falta rodar o SQL 99 (aviso API × 718): quem ainda estiver na 718 fica na carteira sem o aviso")
-    sairam, alertas, sem_718 = [], [], 0
-    if cand:
-        vends = sorted({str(ja[c].get("vendedor_cod")) for c in cand})
+        avisos, tem_aviso = {}, False
+        print("   ⚠️ falta rodar o SQL 99 (aviso API × 718): ninguém que ainda estiver na 718 sai, mas sem o aviso")
+    tem_tipo = False
+    if tem_aviso:
         try:
-            membros = (ler718 or membros_718)(vends)
-        except Exception as e:
-            print(f"   ⚠️ rotina 718 não abriu ({type(e).__name__}); ninguém sai nesta volta")
-            membros = {}
-        for c in cand:
-            m = membros.get(str(ja[c].get("vendedor_cod")))
-            if m is None:
-                sem_718 += 1
-            elif c in m:
-                alertas.append(c)
-            else:
-                sairam.append(c)
+            antes = {int(a["cod_cliente"]): a.get("tipo") for a in sb.get("carteira_truck_alerta_718", "select=cod_cliente,tipo")}
+            tem_tipo = True
+        except Exception:
+            antes = {c: "sem_api" for c in avisos}
+            print("   ⚠️ falta rodar o SQL 100: o aviso \"está na API e não está na 718\" fica de fora")
+    vends = sorted(str(v) for v in vendedores)
+    try:
+        membros = (ler718 or membros_718)(vends)
+    except Exception as e:
+        print(f"   ⚠️ rotina 718 não abriu ({type(e).__name__}); ninguém sai nesta volta")
+        membros = {}
+    sairam, alertas, sem_718 = [], {}, 0
+    for c in cand:
+        m = membros.get(str(ja[c].get("vendedor_cod")))
+        if m is None:
+            sem_718 += 1
+        elif c in m:
+            alertas[c] = "sem_api"
+        else:
+            sairam.append(c)
+    na_api_fora = 0
+    if tem_tipo:
+        for c in sorted(vistos):
+            x = ja.get(c) or {}
+            if c > 0 and x.get("na_carteira"):
+                m = membros.get(str(x.get("vendedor_cod")))
+                if m is not None and c not in m:
+                    alertas[c] = "sem_718"
+                    na_api_fora += 1
     for k in range(0, len(sairam), 200):
         sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, sairam[k:k + 200]))})", {"na_carteira": False})
     sb.inserir("carteira_truck_hist", [{"cod_cliente": c, "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
@@ -412,14 +429,25 @@ def sumiram_da_api(sb: Supa, ja: dict, vistos: set, vendedores: dict, ler718=Non
         ja[c]["na_carteira"] = False
     if tem_aviso:
         agora = datetime.now(timezone.utc).isoformat()
-        sb.upsert("carteira_truck_alerta_718", [{"cod_cliente": c, "vendedor_cod": ja[c].get("vendedor_cod"),
-                                                 "cliente_nome": ja[c].get("nome"), "visto_em": agora} for c in alertas], "cod_cliente")
-        resolvidos = sorted(a for a in avisos if a in vistos or a in sairam or not (ja.get(a) or {}).get("na_carteira"))
+
+        def linha(c, novo):
+            ln = {"cod_cliente": c, "vendedor_cod": ja[c].get("vendedor_cod"), "cliente_nome": ja[c].get("nome"), "visto_em": agora}
+            if tem_tipo:
+                ln["tipo"] = alertas[c]
+            if novo:
+                ln["ok_em"] = None      # aviso novo ou que mudou de situação: aparece de novo mesmo se tinha OK
+            return ln
+        mudou = [c for c in alertas if c in antes and (antes[c] != alertas[c] or str(avisos[c].get("vendedor_cod")) != str(ja[c].get("vendedor_cod")))]
+        sb.upsert("carteira_truck_alerta_718", [linha(c, False) for c in alertas if c not in mudou], "cod_cliente")
+        sb.upsert("carteira_truck_alerta_718", [linha(c, True) for c in mudou], "cod_cliente")
+        # resolvido = não é mais aviso; se a 718 do vendedor falhou nesta volta, o aviso antigo fica
+        resolvidos = sorted(a for a in avisos if a not in alertas and (
+            not (ja.get(a) or {}).get("na_carteira") or membros.get(str((ja.get(a) or {}).get("vendedor_cod"))) is not None))
         for k in range(0, len(resolvidos), 200):
             sb.apagar("carteira_truck_alerta_718", f"cod_cliente=in.({','.join(map(str, resolvidos[k:k + 200]))})")
-    if cand or avisos:
-        print(f"🔎 Conferência API × 718: {len(cand)} cliente(s) que a API não mostrou · {len(sairam)} saíram (não estão na 718)"
-              f" · {len(alertas)} ainda na 718 (aviso no painel) · {sem_718} sem a 718 (confere na próxima volta)")
+    print(f"🔎 Conferência API × 718 ({len(membros)} de {len(vends)} vendedores com a 718): {len(cand)} cliente(s) que a API não mostrou"
+          f" · {len(sairam)} saíram (também não estão na 718) · {len(cand) - len(sairam) - sem_718} ainda na 718 (aviso)"
+          f" · {na_api_fora} na API mas fora da 718 (aviso) · {sem_718} sem a 718 (confere na próxima volta)")
     return len(sairam)
 
 
@@ -471,7 +499,8 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
                         elif antes and not antes.get("na_carteira"):
                             hist.append({"cod_cliente": ln["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
                                          "texto": f"Voltou para a carteira ({vendedores[ln['vendedor_cod']]} no Vendedor 1)"})
-                        ja[ln["cod_cliente"]] = {"cod_cliente": ln["cod_cliente"], "vendedor_cod": ln["vendedor_cod"], "na_carteira": True}
+                        ja[ln["cod_cliente"]] = {"cod_cliente": ln["cod_cliente"], "vendedor_cod": ln["vendedor_cod"], "na_carteira": True,
+                                                 "nome": ln.get("nome")}
                     elif antes and antes.get("na_carteira"):
                         sairam.append(antes["cod_cliente"])
                         hist.append({"cod_cliente": antes["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
