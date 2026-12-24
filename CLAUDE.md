@@ -1262,6 +1262,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   vendedores; sumiu da API e não está na 718 = sai sozinho, sem perguntar · `sem_api` (sumiu da API, está na 718) e `sem_718` (está na API com o vendedor,
   mas não na 718 dele) = só aviso, coluna "Situação" no quadro, sem botão de tirar (só ✔ OK; aviso que muda de situação volta mesmo com OK). Quem vê:
   quem tem Supervisor · Carteira Truck no 🔐 Acessos (`gerente_truck`) e o admin. Sem o SQL 100 o caso `sem_718` fica de fora.
+  **Positivado, filtro de orçamento e quem saiu** (TI, 24/12/2026; SQL **`101_truck_saiu_so_supervisor.sql`**, rodar ANTES de publicar): o status
+  "Comprou" aparece como **"✅ Positivado"** (só o texto; o valor no banco continua `comprou`, regras iguais). Filtro no cabeçalho "30 dias" da coluna
+  Orçamentos (`ORC_F`, `#forc`, mesmo ícone da Cidade): Todos · **Sim** (com orçamento em 30 dias) · **Não** (sem). Cliente que saiu da carteira
+  (na_carteira = false) não é apagado: o antigo dono não lê mais o cliente nem o histórico (regras de leitura do SQL 101 pedem `na_carteira`); o
+  supervisor e o admin acham pela 🔎 busca (`buscarSairam`, linha cinza "Saiu da carteira de NOME no Movere", clicar no nome abre o histórico).
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
