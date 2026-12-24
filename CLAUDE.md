@@ -1258,6 +1258,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   aviso (SQL **`99_truck_alerta_718.sql`**, `carteira_truck_alerta_718`, quadro vermelho no topo da carteira só para supervisores do Truck e admin,
   `ve_carteira_truck_tudo`; "✔ OK" = `carteira_truck_alerta_718_ok`; o robô apaga o aviso quando a API volta a mostrar o cliente ou ele sai); 718 do
   vendedor falhou → não mexe. O histórico fica (é pelo código do cliente): se ele for para outro vendedor do Truck, aparece para essa pessoa com tudo.
+  **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).
