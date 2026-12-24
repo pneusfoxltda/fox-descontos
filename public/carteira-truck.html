@@ -1694,7 +1694,8 @@ function badgeRet() {
   const l = (RET || []).filter(avisaRet), n = l.length, chave = l.map(r => r.id + (r.movere || "")).join(",");
   $("ret-badge").textContent = n; $("ret-badge").classList.toggle("on", n > 0);
   let fechado = ""; try { fechado = localStorage.getItem("truck_ret_aviso") || ""; } catch (e) {}
-  if (TUDO && n > 0 && chave !== fechado) {
+  // TI, 24/12/2026: a janelinha do canto (pop-up) saiu; fica só o número vermelho no botão "Tirar da carteira"
+  if (false && TUDO && n > 0 && chave !== fechado) {
     const esperando = l.filter(r => r.situacao === "aguardando").length, nao = n - esperando;
     $("aviso-ret-t").textContent = TUDO ? [esperando ? esperando + (esperando === 1 ? " pedido" : " pedidos") + " para tirar da carteira esperando você" : "",
       nao ? nao + (nao === 1 ? " pedido confirmado há 2 dias ou mais: o cliente ainda está" : " pedidos confirmados há 2 dias ou mais: os clientes ainda estão") + " com o vendedor no Movere" : ""].filter(Boolean).join(" · ")
