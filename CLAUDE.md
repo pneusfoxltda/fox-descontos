@@ -1290,6 +1290,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   faltar alguma pelo nome, nada muda na rodada. `REGRA_CONT`: regra nova = o robô remarca o `cont_ok` de todas as compras uma vez. A 718 não grava
   mais a base (`cont_718` saiu da rodada; continua na conferência da carteira). As mesmas famílias valem para o timer e o Positivado (só do dono).
   O workflow guarda `.cache` (actions/cache). Teste: `t_familias_pelo_nome`.
+  **Sem remarcar o passado** (TI, 24/12/2026: "a planilha já cobre o passado"): as compras já guardadas não são remarcadas com a regra nova
+  (`REGRA_CONT` saiu); só as notas novas seguem as 7 famílias. A leitura do histórico continua pausada.
+  **Conferência dos clientes só à noite** (TI, 24/12/2026): as rodadas de 30 em 30 min (seg–sex 6h40 … 19h10, sáb 6h40 … 13h10) fazem tudo
+  como antes (notas de hoje, orçamentos, distribuição, faturamento, virada do mês) MENOS a leitura do cadastro. O cadastro inteiro (Vendedor 1)
+  + a conferência com a 718 (sai sozinho / avisos `sem_api` e `sem_718`) roda 1x por dia depois da última rodada (`hora_da_conferencia`:
+  seg–sex a partir das 19h, sáb das 13h, domingo não; estado `conferencia`), sempre desde a página 1 (`recomecar_volta`), e continua sozinha em
+  partes de 50 min (entrada `so_cadastro` do carteira-truck.yml) até ler tudo (~3 a 4 h). Teste: `t_conferencia_so_a_noite`.
 
 
   **Orçamento do vendedor tira das tarefas futuras** (TI, 24/12/2026; SQL **`103_truck_orc_tira_do_mes.sql`**, coluna `carteira_truck.fora_mes`, rodar

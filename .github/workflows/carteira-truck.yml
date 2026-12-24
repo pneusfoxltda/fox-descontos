@@ -13,6 +13,10 @@ on:
       minutos:
         description: 'Minutos de cada rodada (a agenda do Supabase chama de 30 em 30 min com 20)'
         default: '20'
+      so_cadastro:
+        description: 'Só a conferência dos clientes (cadastro + 718); usado pela continuação da noite'
+        type: boolean
+        default: false
       orc_completo:
         description: 'Reler os orçamentos dos últimos 90 dias agora (normal: 1x por dia, às 6h40)'
         type: boolean
@@ -64,11 +68,12 @@ jobs:
           DRY_RUN: ${{ inputs.teste && '1' || '' }}
           MINUTOS: ${{ inputs.minutos || '20' }}
           ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}
+          SO_CADASTRO: ${{ inputs.so_cadastro && '1' || '' }}
         run: python carteira_truck.py
 
-      # 1ª leitura do cadastro ainda não terminou: chama a próxima parte
+      # Conferência dos clientes da noite (ou a 1ª leitura do cadastro) ainda não terminou: chama a próxima parte (só o cadastro)
       - name: Continuar a leitura
         if: steps.robo.outputs.continuar == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run carteira-truck.yml --ref "${{ github.ref_name }}"
+        run: gh workflow run carteira-truck.yml --ref "${{ github.ref_name }}" -f so_cadastro=true -f minutos=50
