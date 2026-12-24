@@ -444,6 +444,38 @@ def t_compra_guarda_vendedor():
     assert ln["vendedor_cod"] == "2001" and ln["valor"] == 1000.0
 
 
+def t_saiu_da_api():
+    """TI, 24/12/2026: cliente que a API não devolve mais com vendedor do Truck sai da carteira no fim da volta (histórico fica)."""
+    class SB:
+        def __init__(s, est):
+            s.est, s.mud, s.hist, s.up = est, [], [], []
+        def estado(s, k): return dict(s.est)
+        def guardar(s, k, v): s.est = v
+        def get(s, t, q): return [{"cod_cliente": 1, "vendedor_cod": "100", "na_carteira": True},
+                                  {"cod_cliente": 2, "vendedor_cod": "100", "na_carteira": True},
+                                  {"cod_cliente": 3, "vendedor_cod": "100", "na_carteira": False},
+                                  {"cod_cliente": -5, "vendedor_cod": "100", "na_carteira": True}]
+        def upsert(s, t, l, c): s.up += l
+        def mudar(s, t, f, c): s.mud.append((f, c))
+        def inserir(s, t, l): s.hist += l
+    api = {1: [{"codigoCliente": 1, "vendedorResponsavel": 100}], 2: [{"codigoCliente": 9, "vendedorResponsavel": 555}]}
+    velho_get, velho_lista = ct.ma._get, ct.ma._lista
+    ct.ma._get = lambda cli, tok, rota, par: api.get(par["pagina"], [])
+    ct.ma._lista = lambda x: x
+    try:
+        sb = SB({})
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert sb.mud == [("cod_cliente=in.(2)", {"na_carteira": False})], sb.mud    # 1 apareceu; 3 já fora; -5 é grupo
+        assert len(sb.hist) == 1 and sb.hist[0]["cod_cliente"] == 2 and "NATCHELY" in sb.hist[0]["texto"]
+        assert sb.est["vistos"] == [] and sb.est["vistos_ok"] and sb.est["pagina"] == 1
+        # volta que começou no meio (sem a lista desde a página 1): ninguém sai
+        sb = SB({"pagina": 2, "ciclo": 3, "completa": True})
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert sb.mud == [] and sb.hist == [], (sb.mud, sb.hist)
+    finally:
+        ct.ma._get, ct.ma._lista = velho_get, velho_lista
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

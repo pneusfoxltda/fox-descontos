@@ -363,6 +363,22 @@ def conferir_retiradas(sb: Supa) -> int:
     return ok + nao
 
 
+def sumiram_da_api(sb: Supa, ja: dict, vistos: set, vendedores: dict) -> int:
+    """Fim de uma volta completa do cadastro: cliente da carteira (código > 0; o grupo é negativo) que a API não devolveu
+    com um vendedor do Truck sai da carteira (na_carteira = false). O histórico fica (é pelo código do cliente): se um dia ele
+    for para outro vendedor do Truck, a API devolve com esse vendedor e ele aparece para essa pessoa com o histórico."""
+    sairam = sorted(c for c, x in ja.items() if c > 0 and x.get("na_carteira") and c not in vistos)
+    for k in range(0, len(sairam), 200):
+        sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, sairam[k:k + 200]))})", {"na_carteira": False})
+    sb.inserir("carteira_truck_hist", [{"cod_cliente": c, "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
+                                        "texto": "Saiu da carteira de " + str(vendedores.get(ja[c].get("vendedor_cod"), ja[c].get("vendedor_cod")))
+                                                 + ": a API do Movere não mostra mais o cliente com um vendedor do Truck no Vendedor 1"}
+                                       for c in sairam])
+    for c in sairam:
+        ja[c]["na_carteira"] = False
+    return len(sairam)
+
+
 def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     """Lê o cadastro de onde parou. Devolve True se ainda falta (1ª leitura não terminou)."""
     est = sb.estado("varredura") or {}
@@ -373,9 +389,16 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     marcas = {"ini_em": est.get("ini_em") or (agora0 if pagina == 1 else None),
               "fim_ini_em": est.get("fim_ini_em"), "fim_em": est.get("fim_em")}
     ja = {c["cod_cliente"]: c for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,na_carteira")}
+    # TI, 24/12/2026: quem a API devolveu nesta volta com um vendedor do Truck no Vendedor 1. No fim da volta, cliente da
+    # carteira que NÃO apareceu = saiu da carteira (a API deixa de devolver o cliente que vai para um vendedor que não
+    # acompanhamos). Só vale a volta lida desde a página 1 com a lista guardada (vistos_ok).
+    if pagina == 1:
+        vistos, vistos_ok = set(), True
+    else:
+        vistos, vistos_ok = {int(x) for x in (est.get("vistos") or [])}, bool(est.get("vistos_ok"))
     print(f"📚 Cadastro de clientes: continuo da página {pagina} (volta {ciclo}; 1ª leitura {'completa' if completa else 'em andamento'}) · {len(ja)} já na carteira")
     agora = datetime.now(timezone.utc).isoformat()
-    cods_v, t0, lidos, achados, saiu, mudou, fim = set(vendedores), time.time(), 0, 0, 0, 0, False
+    cods_v, t0, lidos, achados, saiu, mudou, fim, sumiu = set(vendedores), time.time(), 0, 0, 0, 0, False, 0
 
     def pag(p):
         return ma._lista(ma._get(cli, tok, "/api/Clientes", {"pagina": p, "somenteModificados": "false"}))
@@ -396,6 +419,7 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
                     antes = ja.get(int(cod)) if str(cod or "").isdigit() else None
                     if ln:
                         linhas.append(ln)
+                        vistos.add(ln["cod_cliente"])
                         if antes and antes.get("na_carteira") and antes["vendedor_cod"] != ln["vendedor_cod"]:
                             mudou += 1
                             hist.append({"cod_cliente": ln["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
@@ -418,14 +442,18 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
             vazias = [p for p, l in zip(paginas, lotes) if not l]
             if vazias and all(not l for l in lotes[paginas.index(vazias[0]):]):
                 fim = True
+                if vistos_ok:
+                    sumiu += sumiram_da_api(sb, ja, vistos, vendedores)
                 pagina, ciclo, completa = 1, ciclo + 1, True
                 marcas = {"ini_em": None, "fim_ini_em": marcas["ini_em"], "fim_em": agora}
-                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas})
+                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas, "vistos": [], "vistos_ok": True})
                 break
             pagina += AO_MESMO_TEMPO
-            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas})
+            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas,
+                                     "vistos": sorted(vistos), "vistos_ok": vistos_ok})
             print(f"   ⏱️ página {pagina - 1}: {lidos} clientes lidos, {achados} da carteira em {time.time() - t0:.0f}s", flush=True)
     print(f"📚 Nesta rodada: {lidos} clientes lidos · {achados} da carteira gravados · {mudou} mudaram de vendedor · {saiu} saíram"
+          + (f" · {sumiu} saíram (a API não devolveu mais com vendedor do Truck)" if sumiu else "")
           + (f" · ✅ cheguei ao fim do cadastro (volta {ciclo - 1} completa)" if fim else f" · parei na página {pagina}"))
     return not completa
 
