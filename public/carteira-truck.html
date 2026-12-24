@@ -72,6 +72,10 @@ tr.semMov td{background:#78350f33}
 textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:8px;padding:8px;min-height:70px;font:inherit}
 .vazio{padding:30px;text-align:center;color:var(--fx-tx3,#9aa1ae)}
 .aviso{background:#78350f55;border:1px solid #f5b30166;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.al718{background:#7f1d1d33;border:1px solid #dc2626;border-left:5px solid #dc2626;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.al718 h3{margin:0 0 4px;font-size:15px;color:#f87171}.al718 p{margin:0 0 10px;font-size:12.5px;color:var(--fx-tx3,#9aa1ae)}
+.al718 table{width:100%;border-collapse:collapse;font-size:13px}.al718 th{text-align:left;font-size:11.5px;color:var(--fx-tx3,#9aa1ae);font-weight:600;padding:4px 8px;border-bottom:1px solid #dc262655}
+.al718 td{padding:6px 8px;border-bottom:1px solid #dc262622}.al718 tr:last-child td{border-bottom:0}.al718 .bt{padding:4px 12px;font-size:12.5px}
 .login-box{max-width:340px;margin:60px auto;background:var(--fx-s1,#171a21);border:1px solid var(--fx-bd,#2c313c);border-radius:12px;padding:26px;display:flex;flex-direction:column;gap:10px;text-align:center}
 .login-box input{padding:10px;border:1px solid var(--fx-bd,#2c313c);border-radius:8px;font-size:14px;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0)}
 .login-erro{color:#f87171;font-size:12.5px;display:none}
@@ -199,6 +203,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro .tag.os{background:#e2e8f0;color:#334155}.fx-claro .tag.pd{background:#fee2e2;color:#991b1b}.fx-claro .tag.fut{background:#dbeafe;color:#1e3a8a}
 .fx-claro .avulsa{background:#fffbea}.fx-claro .avulsa b{color:#b45309}
 .fx-claro .aviso{background:#fef3c7;border-color:#f5b301}
+.fx-claro .al718{background:#fef2f2}.fx-claro .al718 h3{color:#b91c1c}
 .fx-claro .lojas .rec{background:#f0fdf4}
 .fx-claro .medc{background:#dcfce7;color:#14532d}.fx-claro .medc small{color:#166534}.fx-claro .medc button{background:#14532d22;color:#14532d}
 .fx-claro .pn b{background:#16a34a}
@@ -234,6 +239,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 
 <div class="wrap" id="app" style="display:none">
   <div id="aviso" class="aviso" style="display:none"></div>
+  <div id="al718" class="al718" style="display:none"></div>
   <div class="kpis" id="kpis"></div>
   <div class="linha" id="dias"></div>
   <div class="linha buscabar"><input class="busca" id="busca" placeholder="🔎 Código do cliente, nome da empresa ou parte do nome (ex.: Batalhão acha 12 BATALHAO DE SUPRIMENTO)">
@@ -594,6 +600,7 @@ async function carregar(silencioso) {
   CARREGANDO = false; CARGA1 = false;
   montarTela(true);
   if (SQL85 && silencioso) carregarRetiradas();
+  if (TUDO) carregarAlerta718();
   guardarOrcs4();
 }
 function montarTela(silencioso) {
@@ -1645,6 +1652,32 @@ $("j-grp").addEventListener("click", async e => {
 // Vendedor pede com motivo (obrigatório) → a gerente do Truck tira no Movere e conclui, ou recusa com o motivo.
 // TI, 22/12/2026: o cliente só sai da lista quando o robô confirmar no cadastro do Movere (o Concluir não esconde nada).
 // → o vendedor vê a resposta (bolinha no botão) → o robô confere no cadastro do Movere.
+// TI, 24/12/2026 (SQL 99): a API não mostrou o cliente com um vendedor do Truck, mas ele continua na 718 do vendedor no Movere.
+// O robô NÃO tira o cliente e avisa aqui; só os supervisores do Truck e o admin veem. "✔ OK" dispensa (o robô tira sozinho quando resolver).
+let AL718 = null;
+async function carregarAlerta718() {
+  const r = await sb.from("carteira_truck_alerta_718").select("cod_cliente,vendedor_cod,cliente_nome,visto_em").is("ok_em", null).order("visto_em", {ascending: false}).range(0, 499);
+  AL718 = r.error ? null : (r.data || []);
+  desenharAlerta718();
+}
+function desenharAlerta718() {
+  const box = $("al718");
+  if (!TUDO || !AL718 || !AL718.length) { box.style.display = "none"; return; }
+  const nomeV = c => { const v = VEND[c]; return v ? (v.apelido || primeiro(v.nome)) : c; };
+  box.innerHTML = `<h3>⚠️ ${AL718.length === 1 ? "1 cliente" : AL718.length + " clientes"}: a API do Movere não mostrou, mas continua${AL718.length === 1 ? "" : "m"} na carteira do vendedor no Movere (rotina 718)</h3>
+    <p>O robô não tirou ${AL718.length === 1 ? "este cliente" : "estes clientes"} da carteira. Confira no Movere (rotina 43, Vendedor 1). Quando a API e a 718 baterem, o aviso sai sozinho.</p>
+    <table><thead><tr><th>Cód.</th><th>Cliente</th><th>Vendedor</th><th>Visto em</th><th></th></tr></thead><tbody>
+    ${AL718.map(a => `<tr><td>${esc(a.cod_cliente)}</td><td>${esc(a.cliente_nome || "")}</td><td>${esc(nomeV(a.vendedor_cod))}</td><td>${esc(horaDe(a.visto_em))}</td>
+      <td style="text-align:right"><button class="bt" data-al718="${esc(a.cod_cliente)}">✔ OK</button></td></tr>`).join("")}</tbody></table>`;
+  box.style.display = "";
+  box.querySelectorAll("[data-al718]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const r = await sb.rpc("carteira_truck_alerta_718_ok", {p_cod: Number(b.dataset.al718)});
+    if (r.error) { b.disabled = false; return alert("Não consegui dispensar: " + r.error.message); }
+    AL718 = AL718.filter(a => String(a.cod_cliente) !== b.dataset.al718);
+    desenharAlerta718();
+  });
+}
 let RET, RT_F = "aguardando", RT_PEDIR = null, RT_RESP = null;
 async function carregarRetiradas() {
   const r = await sb.from("carteira_truck_retiradas").select("*").order("pedido_em", {ascending: false}).range(0, 999);

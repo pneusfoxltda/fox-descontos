@@ -239,6 +239,13 @@ class Supa:
         if r.status_code >= 300:
             raise RuntimeError(f"mudar {tabela}: {r.status_code} {r.text[:200]}")
 
+    def apagar(self, tabela, filtro):
+        if self.dry:
+            return
+        r = self.cli.delete(f"{SUPABASE_URL}/rest/v1/{tabela}?{filtro}", headers={**_h(self.chave), "Prefer": "return=minimal"})
+        if r.status_code >= 300:
+            raise RuntimeError(f"apagar {tabela}: {r.status_code} {r.text[:200]}")
+
     def estado(self, chave):
         r = self.get("carteira_truck_estado", f"chave=eq.{chave}&select=valor")
         return (r[0]["valor"] if r else None) or {}
@@ -363,6 +370,59 @@ def conferir_retiradas(sb: Supa) -> int:
     return ok + nao
 
 
+def sumiram_da_api(sb: Supa, ja: dict, vistos: set, vendedores: dict, ler718=None) -> int:
+    """Fim de uma volta completa do cadastro (TI, 24/12/2026). Cliente da carteira (código > 0; o grupo é negativo) que a API
+    não devolveu com um vendedor do Truck é conferido na rotina 718 do vendedor dele no sistema:
+      · não está na 718 → sai da carteira (na_carteira = false). O histórico fica (é pelo código do cliente): se um dia ele for
+        para outro vendedor do Truck, a API devolve com esse vendedor e ele aparece para essa pessoa com o histórico;
+      · ainda está na 718 → NÃO sai e vira aviso no topo da carteira (SQL 99, carteira_truck_alerta_718, supervisores e admin);
+      · a 718 do vendedor falhou → não mexe (confere de novo na próxima volta).
+    Aviso que se resolveu (a API voltou a mostrar o cliente ou ele saiu) é apagado."""
+    cand = sorted(c for c, x in ja.items() if c > 0 and x.get("na_carteira") and c not in vistos)
+    try:
+        avisos = {int(a["cod_cliente"]) for a in sb.get("carteira_truck_alerta_718", "select=cod_cliente")}
+        tem_aviso = True
+    except Exception:
+        avisos, tem_aviso = set(), False
+        print("   ⚠️ falta rodar o SQL 99 (aviso API × 718): quem ainda estiver na 718 fica na carteira sem o aviso")
+    sairam, alertas, sem_718 = [], [], 0
+    if cand:
+        vends = sorted({str(ja[c].get("vendedor_cod")) for c in cand})
+        try:
+            membros = (ler718 or membros_718)(vends)
+        except Exception as e:
+            print(f"   ⚠️ rotina 718 não abriu ({type(e).__name__}); ninguém sai nesta volta")
+            membros = {}
+        for c in cand:
+            m = membros.get(str(ja[c].get("vendedor_cod")))
+            if m is None:
+                sem_718 += 1
+            elif c in m:
+                alertas.append(c)
+            else:
+                sairam.append(c)
+    for k in range(0, len(sairam), 200):
+        sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, sairam[k:k + 200]))})", {"na_carteira": False})
+    sb.inserir("carteira_truck_hist", [{"cod_cliente": c, "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
+                                        "texto": "Saiu da carteira de " + str(vendedores.get(ja[c].get("vendedor_cod"), ja[c].get("vendedor_cod")))
+                                                 + ": a API do Movere não mostra mais o cliente com um vendedor do Truck no Vendedor 1"
+                                                 + " e ele não está mais na carteira do vendedor no Movere (rotina 718)"}
+                                       for c in sairam])
+    for c in sairam:
+        ja[c]["na_carteira"] = False
+    if tem_aviso:
+        agora = datetime.now(timezone.utc).isoformat()
+        sb.upsert("carteira_truck_alerta_718", [{"cod_cliente": c, "vendedor_cod": ja[c].get("vendedor_cod"),
+                                                 "cliente_nome": ja[c].get("nome"), "visto_em": agora} for c in alertas], "cod_cliente")
+        resolvidos = sorted(a for a in avisos if a in vistos or a in sairam or not (ja.get(a) or {}).get("na_carteira"))
+        for k in range(0, len(resolvidos), 200):
+            sb.apagar("carteira_truck_alerta_718", f"cod_cliente=in.({','.join(map(str, resolvidos[k:k + 200]))})")
+    if cand or avisos:
+        print(f"🔎 Conferência API × 718: {len(cand)} cliente(s) que a API não mostrou · {len(sairam)} saíram (não estão na 718)"
+              f" · {len(alertas)} ainda na 718 (aviso no painel) · {sem_718} sem a 718 (confere na próxima volta)")
+    return len(sairam)
+
+
 def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     """Lê o cadastro de onde parou. Devolve True se ainda falta (1ª leitura não terminou)."""
     est = sb.estado("varredura") or {}
@@ -372,10 +432,17 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     agora0 = datetime.now(timezone.utc).isoformat()
     marcas = {"ini_em": est.get("ini_em") or (agora0 if pagina == 1 else None),
               "fim_ini_em": est.get("fim_ini_em"), "fim_em": est.get("fim_em")}
-    ja = {c["cod_cliente"]: c for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,na_carteira")}
+    ja = {c["cod_cliente"]: c for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,na_carteira,nome")}
+    # TI, 24/12/2026: quem a API devolveu nesta volta com um vendedor do Truck no Vendedor 1. No fim da volta, cliente da
+    # carteira que NÃO apareceu = saiu da carteira (a API deixa de devolver o cliente que vai para um vendedor que não
+    # acompanhamos). Só vale a volta lida desde a página 1 com a lista guardada (vistos_ok).
+    if pagina == 1:
+        vistos, vistos_ok = set(), True
+    else:
+        vistos, vistos_ok = {int(x) for x in (est.get("vistos") or [])}, bool(est.get("vistos_ok"))
     print(f"📚 Cadastro de clientes: continuo da página {pagina} (volta {ciclo}; 1ª leitura {'completa' if completa else 'em andamento'}) · {len(ja)} já na carteira")
     agora = datetime.now(timezone.utc).isoformat()
-    cods_v, t0, lidos, achados, saiu, mudou, fim = set(vendedores), time.time(), 0, 0, 0, 0, False
+    cods_v, t0, lidos, achados, saiu, mudou, fim, sumiu = set(vendedores), time.time(), 0, 0, 0, 0, False, 0
 
     def pag(p):
         return ma._lista(ma._get(cli, tok, "/api/Clientes", {"pagina": p, "somenteModificados": "false"}))
@@ -396,6 +463,7 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
                     antes = ja.get(int(cod)) if str(cod or "").isdigit() else None
                     if ln:
                         linhas.append(ln)
+                        vistos.add(ln["cod_cliente"])
                         if antes and antes.get("na_carteira") and antes["vendedor_cod"] != ln["vendedor_cod"]:
                             mudou += 1
                             hist.append({"cod_cliente": ln["cod_cliente"], "por_nome": "🤖 Sistema (Movere)", "tipo": "vendedor",
@@ -418,14 +486,18 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
             vazias = [p for p, l in zip(paginas, lotes) if not l]
             if vazias and all(not l for l in lotes[paginas.index(vazias[0]):]):
                 fim = True
+                if vistos_ok:
+                    sumiu += sumiram_da_api(sb, ja, vistos, vendedores)
                 pagina, ciclo, completa = 1, ciclo + 1, True
                 marcas = {"ini_em": None, "fim_ini_em": marcas["ini_em"], "fim_em": agora}
-                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas})
+                sb.guardar("varredura", {"pagina": 1, "ciclo": ciclo, "completa": True, **marcas, "vistos": [], "vistos_ok": True})
                 break
             pagina += AO_MESMO_TEMPO
-            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas})
+            sb.guardar("varredura", {"pagina": pagina, "ciclo": ciclo, "completa": completa, **marcas,
+                                     "vistos": sorted(vistos), "vistos_ok": vistos_ok})
             print(f"   ⏱️ página {pagina - 1}: {lidos} clientes lidos, {achados} da carteira em {time.time() - t0:.0f}s", flush=True)
     print(f"📚 Nesta rodada: {lidos} clientes lidos · {achados} da carteira gravados · {mudou} mudaram de vendedor · {saiu} saíram"
+          + (f" · {sumiu} saíram (a API não devolveu mais com vendedor do Truck)" if sumiu else "")
           + (f" · ✅ cheguei ao fim do cadastro (volta {ciclo - 1} completa)" if fim else f" · parei na página {pagina}"))
     return not completa
 
@@ -993,8 +1065,29 @@ def _ler_718(caminho: str) -> dict:
 
 
 
-async def _rotina718(vendedores: list) -> dict:
-    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o Cont. de cada cliente."""
+def _codigos_718(caminho: str):
+    """Todos os códigos de cliente do Excel da 718 (com ou sem Cont.). None = não achei a tabela (Excel errado)."""
+    import openpyxl
+    wb = openpyxl.load_workbook(caminho, read_only=True)
+    cods, achou = set(), False
+    for ws in wb.worksheets:
+        rows = list(ws.iter_rows(values_only=True))
+        cab = next((i for i, r in enumerate(rows[:40]) if any(str(x or "").strip().lower() == "cont." for x in r)), None)
+        if cab is None:
+            continue
+        achou = True
+        tit = [str(x or "").strip().lower() for x in rows[cab]]
+        ic = next(j for j, t in enumerate(tit) if t.startswith("cód") or t.startswith("cod"))
+        for r in rows[cab + 1:]:
+            cod = r[ic] if ic < len(r) else None
+            if isinstance(cod, (int, float)) or (isinstance(cod, str) and cod.strip().isdigit()):
+                cods.add(int(cod))
+    return cods if achou else None
+
+
+async def _rotina718(vendedores: list, membros: bool = False) -> dict:
+    """Gera a rotina 718 (Carteira de Clientes) em Excel para cada vendedor do Truck (~3 s cada) e junta o Cont. de cada cliente.
+    membros=True: devolve {vendedor: códigos dos clientes da carteira dele}; vendedor cuja 718 falhou fica de fora."""
     from playwright.async_api import async_playwright
     import sync_televendas as st
     conts, falhas = {}, []
@@ -1021,6 +1114,12 @@ async def _rotina718(vendedores: list) -> dict:
                     async with pg.expect_download(timeout=180000) as d:
                         await pg.locator("#ctl00_ctl00_Corpo_Corpo_Ferramentas_b0").click()
                     await (await d.value).save_as(caminho)
+                    if membros:
+                        cods = _codigos_718(caminho)
+                        if cods is None:
+                            raise RuntimeError("Excel sem a tabela da carteira")
+                        conts[str(cod)] = cods
+                        continue
                     lidos = _ler_718(caminho)
                     if not lidos:
                         raise RuntimeError("Excel sem a coluna Cont.")
@@ -1043,6 +1142,15 @@ def conts_718(vendedores: list) -> dict:
     subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return asyncio.run(_rotina718(vendedores))
+
+
+def membros_718(vendedores: list) -> dict:
+    """{vendedor: códigos dos clientes na 718 dele}. Vendedor cuja 718 falhou não aparece (= não mexe nos clientes dele)."""
+    import asyncio
+    import subprocess
+    subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return asyncio.run(_rotina718(vendedores, membros=True))
 
 
 def mes_base(hoje: date, cont: int) -> date:
