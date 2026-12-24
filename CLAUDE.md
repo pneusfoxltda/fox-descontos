@@ -1275,6 +1275,13 @@ vendas para o televendas; `apps-script/` tem o do painel).
   com todas as compras, antes só as que contam), até 6 meses seguidos sem nota nenhuma. Enquanto não termina, quem não tem compra nos meses já
   lidos fica com o Cont. da 718 (como antes); terminou, não achou = **S/C** e a 718 não é mais usada para o Cont. O orçamento que vira venda só põe
   Positivado se a O.S. é do dono e tem item que conta. Teste: `t_cont_familias`.
+
+
+  **Orçamento do vendedor tira das tarefas futuras** (TI, 24/12/2026; SQL **`103_truck_orc_tira_do_mes.sql`**, coluna `carteira_truck.fora_mes`, rodar
+  ANTES de publicar): orçamento (com valor) feito neste mês PELO VENDEDOR DA CARTEIRA para um cliente que ainda não entrou na lista do mês →
+  `orc_tira_do_mes` (logo depois dos orçamentos, em toda rodada): status "Orçamento enviado" (só se estava Pendente de contato; agendado etc. não
+  mudam), `fora_mes` = 1º dia do mês e histórico "🧾 O vendedor fez o orçamento nº N…". O `escolher_dia` não escolhe quem tem `fora_mes` deste mês
+  (o vendedor fica com menos tarefas); na virada do mês volta para a fila. Grupo: vale o grupo. Teste: `t_orc_tira_do_mes`.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
