@@ -1276,6 +1276,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   lidos fica com o Cont. da 718 (como antes); terminou, não achou = **S/C** e a 718 não é mais usada para o Cont. O orçamento que vira venda só põe
   Positivado se a O.S. é do dono e tem item que conta. Teste: `t_cont_familias`. **Leitura do histórico PAUSADA** (TI, 24/12/2026: "vou mandar uma ideia nova
   do Cont."; `PAUSA_HIST_CONT = True`): o `historico_cont` não lê nada e o recálculo segue com a 718 de base; o mês em que parou fica em `compras_cont`.
+  **Cont. de QUALQUER vendedor da rede** (TI, 24/12/2026; SQL **`104_truck_cont_rede.sql`**, rodar depois do 102): o Cont. conta a última compra
+  dos itens das famílias (`cont_ok`) feita com qualquer vendedor da rede Fox; o relógio de 25 dias, o status e o quadro Positivado continuam só
+  com a venda do vendedor da carteira com item das famílias (`ult_compra`); o faturamento não muda. A base da 718 e o S/C também olham as compras
+  de qualquer vendedor. Grupo: o menor Cont. das empresas (`carteira_truck_grupo_calc`, sem mudança).
 
 
   **Orçamento do vendedor tira das tarefas futuras** (TI, 24/12/2026; SQL **`103_truck_orc_tira_do_mes.sql`**, coluna `carteira_truck.fora_mes`, rodar
