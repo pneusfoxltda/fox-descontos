@@ -1253,8 +1253,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Saiu da carteira pela API** (TI, 24/12/2026: o cliente 184768 foi para a "CARTEIRA 2.0 BEL" no Movere e continuou com a Natchely, porque a
   API simplesmente parou de devolver o cliente na leitura do cadastro): o `varrer` guarda em `varredura.vistos` quem a API devolveu na volta com um
   vendedor do Truck no Vendedor 1; no FIM de uma volta lida desde a página 1 (`vistos_ok`), cliente da carteira (código > 0) que não apareceu sai
-  (`sumiram_da_api`: na_carteira = false + histórico "Saiu da carteira de NOME: a API do Movere não mostra mais…"). Regra só pela API (sem a 718, sem
-  trava, decisão do TI). O histórico fica (é pelo código do cliente): se ele for para outro vendedor do Truck, aparece para essa pessoa com tudo.
+  (`sumiram_da_api`). **Trava pela 718** (TI, 24/12/2026): esses clientes são conferidos na rotina 718 do vendedor dele (`membros_718`/`_codigos_718`,
+  só os vendedores com cliente sumido): fora da 718 → sai (na_carteira = false + histórico "Saiu da carteira de NOME: …"); ainda na 718 → NÃO sai e vira
+  aviso (SQL **`99_truck_alerta_718.sql`**, `carteira_truck_alerta_718`, quadro vermelho no topo da carteira só para supervisores do Truck e admin,
+  `ve_carteira_truck_tudo`; "✔ OK" = `carteira_truck_alerta_718_ok`; o robô apaga o aviso quando a API volta a mostrar o cliente ou ele sai); 718 do
+  vendedor falhou → não mexe. O histórico fica (é pelo código do cliente): se ele for para outro vendedor do Truck, aparece para essa pessoa com tudo.
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
   **Endereço próprio** (TI, 21/12/2026): **https://carteira-fox-truck.vercel.app** (domínio criado pelo TI no Vercel, projeto fox-descontos).

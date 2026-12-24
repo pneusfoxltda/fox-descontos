@@ -445,36 +445,56 @@ def t_compra_guarda_vendedor():
 
 
 def t_saiu_da_api():
-    """TI, 24/12/2026: cliente que a API não devolve mais com vendedor do Truck sai da carteira no fim da volta (histórico fica)."""
+    """TI, 24/12/2026: cliente que a API não devolve mais com vendedor do Truck é conferido na 718 do vendedor no fim da volta:
+    fora da 718 = sai (histórico fica) · ainda na 718 = fica e vira aviso (SQL 99) · 718 falhou = não mexe."""
     class SB:
-        def __init__(s, est):
-            s.est, s.mud, s.hist, s.up = est, [], [], []
+        def __init__(s, est, avisos=()):
+            s.est, s.mud, s.hist, s.up, s.apag, s.avisos = est, [], [], {}, [], list(avisos)
         def estado(s, k): return dict(s.est)
         def guardar(s, k, v): s.est = v
-        def get(s, t, q): return [{"cod_cliente": 1, "vendedor_cod": "100", "na_carteira": True},
-                                  {"cod_cliente": 2, "vendedor_cod": "100", "na_carteira": True},
-                                  {"cod_cliente": 3, "vendedor_cod": "100", "na_carteira": False},
-                                  {"cod_cliente": -5, "vendedor_cod": "100", "na_carteira": True}]
-        def upsert(s, t, l, c): s.up += l
+        def get(s, t, q):
+            if t == "carteira_truck_alerta_718":
+                return [{"cod_cliente": a} for a in s.avisos]
+            return [{"cod_cliente": 1, "vendedor_cod": "100", "na_carteira": True, "nome": "A"},
+                    {"cod_cliente": 2, "vendedor_cod": "100", "na_carteira": True, "nome": "B"},
+                    {"cod_cliente": 3, "vendedor_cod": "100", "na_carteira": False, "nome": "C"},
+                    {"cod_cliente": -5, "vendedor_cod": "100", "na_carteira": True, "nome": "G"}]
+        def upsert(s, t, l, c): s.up.setdefault(t, []).extend(l)
         def mudar(s, t, f, c): s.mud.append((f, c))
         def inserir(s, t, l): s.hist += l
+        def apagar(s, t, f): s.apag.append(f)
     api = {1: [{"codigoCliente": 1, "vendedorResponsavel": 100}], 2: [{"codigoCliente": 9, "vendedorResponsavel": 555}]}
-    velho_get, velho_lista = ct.ma._get, ct.ma._lista
+    velho_get, velho_lista, velho_718 = ct.ma._get, ct.ma._lista, ct.membros_718
     ct.ma._get = lambda cli, tok, rota, par: api.get(par["pagina"], [])
     ct.ma._lista = lambda x: x
     try:
+        # 2 não está na 718 da vendedora: sai (1 apareceu na API; 3 já fora; -5 é grupo). O aviso antigo do 1 é apagado.
+        ct.membros_718 = lambda v: {"100": {1, 7}}
+        sb = SB({}, avisos=[1])
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert sb.mud == [("cod_cliente=in.(2)", {"na_carteira": False})], sb.mud
+        assert len(sb.hist) == 1 and sb.hist[0]["cod_cliente"] == 2 and "NATCHELY" in sb.hist[0]["texto"]
+        assert sb.apag == ["cod_cliente=in.(1)"], sb.apag
+        assert sb.est["vistos"] == [] and sb.est["vistos_ok"] and sb.est["pagina"] == 1
+        # 2 ainda está na 718: NÃO sai e vira aviso
+        ct.membros_718 = lambda v: {"100": {1, 2}}
         sb = SB({})
         ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
-        assert sb.mud == [("cod_cliente=in.(2)", {"na_carteira": False})], sb.mud    # 1 apareceu; 3 já fora; -5 é grupo
-        assert len(sb.hist) == 1 and sb.hist[0]["cod_cliente"] == 2 and "NATCHELY" in sb.hist[0]["texto"]
-        assert sb.est["vistos"] == [] and sb.est["vistos_ok"] and sb.est["pagina"] == 1
+        assert sb.mud == [] and sb.hist == [], (sb.mud, sb.hist)
+        al = sb.up["carteira_truck_alerta_718"]
+        assert [(a["cod_cliente"], a["vendedor_cod"], a["cliente_nome"]) for a in al] == [(2, "100", "B")], al
+        # a 718 da vendedora falhou: não mexe
+        ct.membros_718 = lambda v: {}
+        sb = SB({})
+        ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
+        assert sb.mud == [] and sb.hist == [] and not sb.up.get("carteira_truck_alerta_718"), (sb.mud, sb.up)
         # volta que começou no meio (sem a lista desde a página 1): ninguém sai
+        ct.membros_718 = lambda v: {"100": set()}
         sb = SB({"pagina": 2, "ciclo": 3, "completa": True})
         ct.varrer(None, None, sb, {"100": "NATCHELY"}, 1)
         assert sb.mud == [] and sb.hist == [], (sb.mud, sb.hist)
     finally:
-        ct.ma._get, ct.ma._lista = velho_get, velho_lista
-
+        ct.ma._get, ct.ma._lista, ct.membros_718 = velho_get, velho_lista, velho_718
 
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
