@@ -44,6 +44,13 @@ jobs:
       - name: Instalar dependências
         run: pip install httpx playwright beautifulsoup4 openpyxl
 
+      # Cadastro dos itens do Cont. (famílias da planilha do TI) guardado 1 dia: não precisa ler o cadastro inteiro em toda rodada
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: carteira-truck-${{ github.run_id }}
+          restore-keys: carteira-truck-
+
       - name: Movere → carteira do Truck
         id: robo
         env:
