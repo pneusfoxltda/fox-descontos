@@ -98,6 +98,7 @@ FAMILIAS_CONT = {"17", "31", "35", "10", "7", "1"}
 ITENS_CONT_FIXOS = {"10074"}
 CACHE_CONT = os.path.join(".cache", "truck_cont_itens.json")
 ITENS_CONT = None      # códigos dos itens que contam (carregado no começo da etapa 2)
+PAUSA_HIST_CONT = True   # TI, 24/12/2026: leitura do histórico de notas para o novo Cont. PAUSADA (o TI vai mandar uma ideia nova)
 INICIO_HIST = date(2005, 1, 1)   # piso da leitura do histórico (para antes se 6 meses seguidos vierem sem nota nenhuma)
 
 
@@ -972,6 +973,9 @@ def historico_cont(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, m
     e se a compra conta para o Cont. Nos últimos 12 meses guarda todas as compras (faturamento); antes disso só as que contam.
     Termina quando 6 meses seguidos vêm sem nota nenhuma (antes do Movere) ou em INICIO_HIST. Devolve True quando já leu tudo."""
     if not ITENS_CONT or not tem_coluna(sb, "carteira_truck_compras", "cont_ok"):
+        return False
+    if PAUSA_HIST_CONT:
+        print("⏸️ Histórico do Cont.: leitura pausada (o mês em que parou fica guardado)", flush=True)
         return False
     est = sb.estado("compras_cont") or {}
     if est.get("completo"):
