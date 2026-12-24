@@ -91,6 +91,47 @@ def por_dia(total: int, hoje: date) -> int:
     return math.ceil(total / max(1, dias_uteis(hoje.year, hoje.month))) if total else 0
 
 
+# TI, 24/12/2026: o Cont. (meses sem comprar), a pausa de 25 dias e o Positivado contam só a compra destes itens, feita pelo vendedor
+# da carteira: famílias 17, 31, 35, 10, 7 e 1 + o item 10074 (de "serviço prestado", família 4). Lido de TODO o histórico do Movere
+# (não só 12 meses); não achou = S/C.
+FAMILIAS_CONT = {"17", "31", "35", "10", "7", "1"}
+ITENS_CONT_FIXOS = {"10074"}
+CACHE_CONT = os.path.join(".cache", "truck_cont_itens.json")
+ITENS_CONT = None      # códigos dos itens que contam (carregado no começo da etapa 2)
+INICIO_HIST = date(2005, 1, 1)   # piso da leitura do histórico (para antes se 6 meses seguidos vierem sem nota nenhuma)
+
+
+def itens_cont(cli, tok):
+    """Códigos dos itens que contam para o Cont.: famílias FAMILIAS_CONT do cadastro da API + ITENS_CONT_FIXOS. Guardado 1 dia em .cache."""
+    import json
+    hoje = datetime.now(timezone.utc).date().isoformat()
+    try:
+        with open(CACHE_CONT) as f:
+            g = json.load(f)
+        if g.get("dia") == hoje and g.get("itens"):
+            return set(g["itens"]) | ITENS_CONT_FIXOS
+    except Exception:
+        pass
+    import resultados_varejo as rv
+    fam = rv._cadastro_api(cli, tok)
+    cods = {c for c, f in fam.items() if str(f).lstrip("0") in FAMILIAS_CONT}
+    if not cods:
+        return None
+    try:
+        os.makedirs(".cache", exist_ok=True)
+        with open(CACHE_CONT, "w") as f:
+            json.dump({"dia": hoje, "itens": sorted(cods)}, f)
+    except Exception:
+        pass
+    return cods | ITENS_CONT_FIXOS
+
+
+def conta_cont(itens, cods=None) -> bool:
+    """A compra tem algum item que conta para o Cont. (quantidade > 0 já filtrada em compra_de)."""
+    cods = ITENS_CONT if cods is None else cods
+    return bool(cods) and any(str(x.get("c") or "") in cods for x in (itens or []))
+
+
 PAUSA_DIAS = 25      # TI, 22/12/2026: comprou há 25 dias ou menos = pausado (dia da compra = 1º dia; volta no 26º)
 DESAFIO = 2          # TI, 22/12/2026: "Desafio do dia" = 2 clientes por dia, os de maior Cont., dentro da quantidade do dia
 CONT_SEM = 12        # Cont. desconhecido conta como 12 (12 meses ou mais sem comprar)
@@ -762,9 +803,11 @@ def por_marca(sb: Supa, orcs: list):
                 i["b"] = marcas[i["c"]]
 
 
-def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date) -> int:
+def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date, so_cont: bool = False) -> int:
+    """so_cont = True (histórico com mais de 12 meses): guarda só as compras com itens que contam para o Cont."""
     t0 = time.time()
     brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=list(nomes), dias_por_parte=3, trabalhadores=8)
+    ler_compras.notas = len(brutas)
     linhas, canceladas = {}, set()
     for x in brutas:
         ln = compra_de(x, carteira, nomes)
@@ -778,8 +821,16 @@ def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: 
     if linhas and not tem_coluna(sb, "carteira_truck_compras", "vendedor_cod"):   # sem o SQL 98: como antes
         for ln in linhas.values():
             ln.pop("vendedor_cod", None)
+    if ITENS_CONT and tem_coluna(sb, "carteira_truck_compras", "cont_ok"):          # SQL 102
+        for ln in linhas.values():
+            ln["cont_ok"] = conta_cont(ln["itens"])
+        if so_cont:
+            linhas = {k: v for k, v in linhas.items() if v["cont_ok"]}
+    elif so_cont:
+        linhas = {}
     sb.upsert("carteira_truck_compras", list(linhas.values()), "loja,nota")
-    tirar_canceladas(sb, "carteira_truck_compras", canceladas - set(linhas))
+    if not so_cont:
+        tirar_canceladas(sb, "carteira_truck_compras", canceladas - set(linhas))
     print(f"🛒 Compras de {ini:%d/%m/%Y} a {fim:%d/%m/%Y}: {len(brutas)} notas lidas · {len(linhas)} vendas de clientes da carteira"
           f" · {time.time() - t0:.0f}s", flush=True)
     return len(linhas)
@@ -885,6 +936,54 @@ def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos:
     sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat(), "vendedor3": est.get("vendedor3")})
     print(f"🛒 Histórico de compras lido desde {desde:%d/%m/%Y}" + (" (12 meses ✅)" if desde <= alvo else " (continua na próxima rodada)"))
     return desde <= alvo
+
+
+def marcar_cont_ok(sb: Supa) -> int:
+    """Compras gravadas antes do SQL 102 (cont_ok vazio): marca pelo código dos itens."""
+    if sb.dry or not ITENS_CONT or not tem_coluna(sb, "carteira_truck_compras", "cont_ok"):
+        return 0
+    feitos = 0
+    for _ in range(20):
+        lote = sb.get("carteira_truck_compras", "select=loja,nota,itens&cont_ok=is.null&limit=1000")
+        if not lote:
+            break
+        grupos = {}
+        for x in lote:
+            grupos.setdefault((x["loja"], conta_cont(x.get("itens"))), []).append(x["nota"])
+        for (loja, ok), notas in grupos.items():
+            for k in range(0, len(notas), 200):
+                sb.mudar("carteira_truck_compras", f"loja=eq.{loja}&nota=in.({','.join(notas[k:k + 200])})", {"cont_ok": ok})
+        feitos += len(lote)
+        if len(lote) < 1000:
+            break
+    if feitos:
+        print(f"🔢 Compras antigas conferidas para o Cont.: {feitos}", flush=True)
+    return feitos
+
+
+def historico_cont(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
+    """TI, 24/12/2026: lê TODO o histórico de notas, de hoje para trás, 1 mês por vez (continua na próxima rodada), gravando o vendedor
+    e se a compra conta para o Cont. Nos últimos 12 meses guarda todas as compras (faturamento); antes disso só as que contam.
+    Termina quando 6 meses seguidos vêm sem nota nenhuma (antes do Movere) ou em INICIO_HIST. Devolve True quando já leu tudo."""
+    if not ITENS_CONT or not tem_coluna(sb, "carteira_truck_compras", "cont_ok"):
+        return False
+    est = sb.estado("compras_cont") or {}
+    if est.get("completo"):
+        return True
+    desde = date.fromisoformat(est["desde"]) if est.get("desde") else (hoje.replace(day=1) + timedelta(days=32)).replace(day=1)
+    vazios, alvo12 = int(est.get("vazios") or 0), date(hoje.year - 1, hoje.month, 1)
+    t0 = time.time()
+    while time.time() - t0 < minutos * 60 and vazios < 6 and desde > INICIO_HIST:
+        ini = (desde - timedelta(days=1)).replace(day=1)
+        fim = min(desde - timedelta(days=1), hoje)
+        ler_compras(cli, tok, sb, carteira, nomes, ini, fim, so_cont=ini < alvo12)
+        vazios = vazios + 1 if getattr(ler_compras, "notas", 1) == 0 else 0
+        desde = ini
+        sb.guardar("compras_cont", {"desde": desde.isoformat(), "vazios": vazios})
+    completo = vazios >= 6 or desde <= INICIO_HIST
+    sb.guardar("compras_cont", {"desde": desde.isoformat(), "vazios": vazios, "completo": completo, "em": hoje.isoformat()})
+    print(f"🔢 Histórico do Cont. lido desde {desde:%m/%Y}" + (" (todo o histórico ✅)" if completo else " (continua na próxima rodada)"), flush=True)
+    return completo
 
 
 def produto_hoje(sb: Supa, linhas: dict, hoje: date) -> int:
@@ -1010,12 +1109,14 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
     e o status do cliente (ou do grupo dele) vira "Comprou", com a linha no histórico (TI, 22/12/2026)."""
     if not tem_coluna(sb, "carteira_truck_orcamentos", "venda_os"):
         return 0
-    vendas, medidas = {}, {}
+    vendas, medidas, quem = {}, {}, {}
     for o in com_nota:
         v = venda_do_orcamento(o)
         if v:
             vendas[v[0]] = v
             medidas[v[0]] = medidas_vendidas(o)
+            itens = [{"c": str(p.get("codigo") or "")} for p in (o.get("produtos") or []) if (numero(p.get("quantidade")) or 0) > 0]
+            quem[v[0]] = (digitos((o.get("comercial") or {}).get("idvendedor")), conta_cont(itens))
     if not vendas:
         return 0
     nums = sorted(vendas)
@@ -1031,7 +1132,7 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
     cods = sorted({n["cod_cliente"] for n in novos})
     clientes = {}
     for k in range(0, len(cods), 200):
-        for c in sb.get("carteira_truck", f"select=cod_cliente,grupo_cod,status&cod_cliente=in.({','.join(map(str, cods[k:k + 200]))})"):
+        for c in sb.get("carteira_truck", f"select=cod_cliente,grupo_cod,status,vendedor_cod&cod_cliente=in.({','.join(map(str, cods[k:k + 200]))})"):
             clientes[c["cod_cliente"]] = c
     agora, hist, comprou = datetime.now(timezone.utc).isoformat(), [], set()
     for n in novos:
@@ -1040,6 +1141,10 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
                  {"venda_os": os_ or "-", "venda_em": quando, "situacao": "fechado", "atualizado_em": agora})
         c = clientes.get(n["cod_cliente"])
         if not c:
+            continue
+        # TI, 24/12/2026: Positivado só com venda do vendedor da carteira e com item que conta para o Cont.
+        vend, ok = quem.get(cot, ("", True))
+        if ITENS_CONT and (vend != str(c.get("vendedor_cod") or "") or not ok):
             continue
         alvo = c.get("grupo_cod") or c["cod_cliente"]
         hora = ""
@@ -1258,12 +1363,23 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
         orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
     except Exception as e:
         print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
-    doze = False
+    global ITENS_CONT
     try:
-        doze = compras(cli, tok, sb, carteira, nomes, hoje, minutos)
+        ITENS_CONT = itens_cont(cli, tok)
+        print(f"🔢 Itens que contam para o Cont.: {len(ITENS_CONT or ())} (famílias {', '.join(sorted(FAMILIAS_CONT, key=int))} + item 10074)")
+    except Exception as e:
+        print(f"⚠️ Não li o cadastro dos itens do Cont. ({type(e).__name__}); sigo como antes nesta rodada")
+    try:
+        compras(cli, tok, sb, carteira, nomes, hoje, minutos)
     except Exception as e:
         print(f"⚠️ Compras: {type(e).__name__}; continuo na próxima rodada")
-    recalcular(sb, hoje, doze)
+    completo = False
+    try:
+        marcar_cont_ok(sb)
+        completo = historico_cont(cli, tok, sb, carteira, nomes, hoje, minutos)
+    except Exception as e:
+        print(f"⚠️ Histórico do Cont.: {type(e).__name__}; continuo na próxima rodada")
+    recalcular(sb, hoje, completo)
     try:
         conferir_retiradas(sb)
     except Exception as e:
