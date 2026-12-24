@@ -712,7 +712,8 @@ async function comprasDoMes() {
   const ini = hojePVH().slice(0, 8) + "01";
   // TI, 23/12/2026 (SQL 95): o 💰 Faturamento soma as notas que o VENDEDOR emitiu (qualquer loja, qualquer cliente), menos as devoluções.
   const [c, v] = await Promise.all([
-    emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor,vendedor_cod").gte("dia", ini).order("loja").order("nota").range(de, ate))
+    emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor,vendedor_cod,cont_ok").gte("dia", ini).order("loja").order("nota").range(de, ate))   // SQL 102
+      .then(r => r ?? emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor,vendedor_cod").gte("dia", ini).order("loja").order("nota").range(de, ate)))
       .then(r => r ?? emPartes((de, ate) => sb.from("carteira_truck_compras").select("cod_cliente,valor").gte("dia", ini).order("loja").order("nota").range(de, ate))),   // sem o SQL 98
     emPartes((de, ate) => sb.from("carteira_truck_vendas").select("vendedor_cod,valor").gte("dia", ini).order("loja").order("nota").range(de, ate)).catch(() => null)]);
   VENDAS_MES = v && v.length ? v : null;   // sem o SQL 95 (ou antes da 1ª rodada do robô): como antes, pelas compras dos clientes
@@ -732,7 +733,9 @@ function desenharKpis(base, unid) {
       fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
     }
     // TI, 23/12/2026: Positivados = clientes (grupo = 1) para quem o PRÓPRIO vendedor da carteira vendeu no mês (SQL 98: vendedor da nota)
-    const doDono = x => !("vendedor_cod" in x) || (IDX[x.cod_cliente] && x.vendedor_cod != null && String(x.vendedor_cod) === String(IDX[x.cod_cliente].vendedor_cod));
+    // TI, 24/12/2026 (SQL 102): só a compra dos itens do Cont. (famílias 17, 31, 35, 10, 7, 1 e o item 10074); vazio = compra de antes da marcação
+    const doDono = x => (!("vendedor_cod" in x) || (IDX[x.cod_cliente] && x.vendedor_cod != null && String(x.vendedor_cod) === String(IDX[x.cod_cliente].vendedor_cod)))
+      && x.cont_ok !== false;
     const compraram = new Set(cmp.filter(doDono).map(x => x.cod_cliente));
     pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;

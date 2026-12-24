@@ -1267,6 +1267,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Orçamentos (`ORC_F`, `#forc`, mesmo ícone da Cidade): Todos · **Sim** (com orçamento em 30 dias) · **Não** (sem). Cliente que saiu da carteira
   (na_carteira = false) não é apagado: o antigo dono não lê mais o cliente nem o histórico (regras de leitura do SQL 101 pedem `na_carteira`); o
   supervisor e o admin acham pela 🔎 busca (`buscarSairam`, linha cinza "Saiu da carteira de NOME no Movere", clicar no nome abre o histórico).
+  **Novo Cont. pelos itens do Truck, só do dono** (TI, 24/12/2026; SQL **`102_truck_cont_familias.sql`**, rodar ANTES de publicar): o Cont. (meses
+  desde a última compra), a pausa de 25 dias (relógio), o status Positivado e o quadro ✅ Positivados contam só a compra dos itens das famílias
+  **17, 31, 35, 10, 7 e 1** + o item **10074** (serviço prestado, família 4) (`FAMILIAS_CONT`, `ITENS_CONT_FIXOS`, `itens_cont` pelo cadastro da API,
+  guardado 1 dia em `.cache/truck_cont_itens.json`), feita pelo VENDEDOR DA CARTEIRA. `carteira_truck_compras.cont_ok` (o robô marca; as antigas
+  por `marcar_cont_ok`). **Histórico inteiro** (`historico_cont`, estado `compras_cont`): de hoje para trás, 1 mês por vez em cada rodada (12 meses
+  com todas as compras, antes só as que contam), até 6 meses seguidos sem nota nenhuma. Enquanto não termina, quem não tem compra nos meses já
+  lidos fica com o Cont. da 718 (como antes); terminou, não achou = **S/C** e a 718 não é mais usada para o Cont. O orçamento que vira venda só põe
+  Positivado se a O.S. é do dono e tem item que conta. Teste: `t_cont_familias`.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).

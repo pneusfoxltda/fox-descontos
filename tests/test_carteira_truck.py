@@ -509,6 +509,36 @@ def t_saiu_da_api():
     finally:
         ct.ma._get, ct.ma._lista, ct.membros_718 = velho_get, velho_lista, velho_718
 
+def t_cont_familias():
+    """TI, 24/12/2026: Cont. só pelos itens das famílias 17/31/35/10/7/1 e o item 10074; histórico inteiro, de hoje para trás."""
+    from datetime import date as D
+    assert ct.conta_cont([{"c": "500"}, {"c": "10074"}], {"10074"}) and not ct.conta_cont([{"c": "500"}], {"10074"})
+    assert not ct.conta_cont([{"c": "500"}], set())
+    chamadas, notas = [], {}
+
+    class SB:
+        def __init__(s): s.est = {}
+        def estado(s, k): return dict(s.est)
+        def guardar(s, k, v): s.est = v
+    velho_ler, velho_col, velho_it = ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT
+
+    def ler(cli, tok, sb, carteira, nomes, ini, fim, so_cont=False):
+        chamadas.append((ini, fim, so_cont))
+        ler.notas = 0 if ini < D(2025, 3, 1) else 10
+    ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT = ler, (lambda sb, t, c: True), {"10074"}
+    try:
+        sb = SB()
+        assert ct.historico_cont(None, None, sb, set(), {}, D(2026, 12, 24), 5)
+        assert chamadas[0] == (D(2026, 12, 1), D(2026, 12, 24), False), chamadas[0]       # começa no mês de hoje
+        assert (D(2025, 12, 1), D(2025, 12, 31), False) in chamadas                         # últimos 12 meses: todas as compras
+        assert (D(2025, 11, 1), D(2025, 11, 30), True) in chamadas                          # antes: só as que contam
+        assert chamadas[-1][0] == D(2024, 9, 1) and sb.est["completo"], (chamadas[-1], sb.est)   # 6 meses seguidos sem nota: fim
+        n = len(chamadas)
+        assert ct.historico_cont(None, None, sb, set(), {}, D(2026, 12, 24), 5) and len(chamadas) == n   # já lido: não lê de novo
+    finally:
+        ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT = velho_ler, velho_col, velho_it
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()
