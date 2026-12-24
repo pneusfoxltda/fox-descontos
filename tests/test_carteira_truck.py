@@ -539,6 +539,44 @@ def t_cont_familias():
         ct.ler_compras, ct.tem_coluna, ct.ITENS_CONT = velho_ler, velho_col, velho_it
 
 
+def t_orc_tira_do_mes():
+    """TI, 24/12/2026: orçamento do dono no mês tira das tarefas futuras (status Orçamento enviado); de outro vendedor não."""
+    from datetime import date as D
+
+    class SB:
+        dry = False
+        def __init__(s): s.mud, s.hist = [], []
+        def get(s, t, q):
+            if t == "carteira_truck_orcamentos":
+                return [{"numero": "1", "cod_cliente": 10, "vendedor_cod": "100", "dia": "2026-12-05"},
+                        {"numero": "2", "cod_cliente": 11, "vendedor_cod": "999", "dia": "2026-12-05"},   # outro vendedor
+                        {"numero": "3", "cod_cliente": 12, "vendedor_cod": "100", "dia": "2026-12-05"},   # já entrou na lista do mês
+                        {"numero": "4", "cod_cliente": 13, "vendedor_cod": "100", "dia": "2026-12-06"},   # empresa de grupo
+                        {"numero": "5", "cod_cliente": 14, "vendedor_cod": "100", "dia": "2026-12-06"}]   # agendado: não muda o status
+            base = {10: {"status": "pendente"}, 11: {"status": "pendente"}, 12: {"status": "pendente", "dist_dia": "2026-12-02"},
+                    13: {"status": "pendente", "grupo_cod": -1}, -1: {"status": "pendente"}, 14: {"status": "agendou"}}
+            return [{"cod_cliente": k, "vendedor_cod": "100", "na_carteira": True, **v} for k, v in base.items()
+                    if str(k) in q.split("in.(")[1].split(")")[0].split(",")]
+        def mudar(s, t, f, c): s.mud.append((f, c))
+        def inserir(s, t, l): s.hist += l
+    velho = ct.tem_coluna
+    ct.tem_coluna = lambda sb, t, c: True
+    try:
+        sb = SB()
+        assert ct.orc_tira_do_mes(sb, D(2026, 12, 8)) == 3
+        assert ("cod_cliente=in.(-1,10)", {"fora_mes": "2026-12-01", "status": "orcamento"}) in sb.mud, sb.mud
+        assert ("cod_cliente=in.(14)", {"fora_mes": "2026-12-01"}) in sb.mud, sb.mud
+        assert len({tuple(sorted(h)) for h in sb.hist}) == 1            # mesmas chaves em todas as linhas
+    finally:
+        ct.tem_coluna = velho
+    # a distribuição não escolhe quem tem fora_mes deste mês; de outro mês, sim
+    cl = [{"cod_cliente": i, "vendedor_cod": "1", "status": "pendente", "cont": i, "na_carteira": True} for i in range(1, 5)]
+    cl[0]["fora_mes"] = "2027-01-01"; cl[1]["fora_mes"] = "2026-12-01"
+    des, dist = ct.escolher_dia(cl, D(2027, 1, 30), set())     # último dia útil do mês: entram todos os que faltam
+    cods = {c["cod_cliente"] for c in des + dist}
+    assert cods == {2, 3, 4}, cods
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

@@ -213,7 +213,8 @@ def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
     if not dia_util(hoje, feriados):
         return [], []
     mes0 = hoje.replace(day=1).isoformat()
-    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje)]
+    # TI, 24/12/2026: cliente com orçamento do vendedor neste mês (fora_mes) sai das tarefas futuras do mês
+    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < mes0]
     n = math.ceil(len(faltam) / max(1, dias_uteis_restantes(hoje, feriados))) if faltam else 0
     if hoje < VOLTA_MES_DESDE:     # dezembro/2026: no máximo a quantidade de antes
         n = min(n, por_dia(len(unidades(clientes)), hoje))
@@ -322,6 +323,8 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
         print(f"📅 Distribuição de {hoje:%d/%m/%Y} já feita")
         return 0
     campos = "cod_cliente,vendedor_cod,status,agendado_para,dist_dia,ult_mov,na_carteira" + (",cont,ult_compra,grupo_cod,retirado_de" if nova else "")
+    if nova and tem_coluna(sb, "carteira_truck", "fora_mes"):      # SQL 103
+        campos += ",fora_mes"
     todos = sb.get("carteira_truck", f"select={campos}&na_carteira=is.true")
     if nova:
         print(f"📅 {dias_uteis_restantes(hoje, feriados)} dia(s) útil(eis) até o fim do mês (contando hoje)"
@@ -334,9 +337,12 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
             esc = des + dist
             u = unidades(meus)
             pausa = sum(1 for c in u if pausado(c, hoje))
-            faltam = sum(1 for c in u if (c.get("dist_dia") or "") < hoje.replace(day=1).isoformat() and not pausado(c, hoje))
+            m0 = hoje.replace(day=1).isoformat()
+            fora = sum(1 for c in u if (c.get("fora_mes") or "") >= m0 and (c.get("dist_dia") or "") < m0)
+            faltam = sum(1 for c in u if (c.get("dist_dia") or "") < m0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < m0)
             print(f"📥 {nome} ({cod_v}): {len(u)} na carteira · {faltam} ainda não passaram no mês · {pausa} pausados (compra há 25 dias ou menos)"
-                  f" · entraram {len(esc)} ({len(des)} desafio do dia)")
+                  + (f" · {fora} com orçamento do vendedor no mês (fora das tarefas)" if fora else "")
+                  + f" · entraram {len(esc)} ({len(des)} desafio do dia)")
         else:
             esc, des = escolher(meus, hoje), []
             print(f"📥 {nome} ({cod_v}): carteira {len(meus)} · {por_dia(len(meus), hoje)} por dia · entraram {len(esc)}")
@@ -986,6 +992,49 @@ def historico_cont(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, m
     return completo
 
 
+def orc_tira_do_mes(sb: Supa, hoje: date) -> int:
+    """TI, 24/12/2026 (SQL 103): orçamento feito neste mês PELO VENDEDOR DA CARTEIRA para um cliente que ainda não entrou na lista do mês
+    (estava planejado para um dia futuro): o status vira "Orçamento enviado" (se estava Pendente de contato) e o cliente sai das tarefas
+    futuras do mês (fora_mes = 1º dia do mês). Na virada do mês ele volta para a fila (fora_mes de outro mês não conta). Grupo: vale o grupo."""
+    if sb.dry or not tem_coluna(sb, "carteira_truck", "fora_mes"):
+        return 0
+    mes0 = hoje.replace(day=1).isoformat()
+    orcs = sb.get("carteira_truck_orcamentos", f"select=numero,cod_cliente,vendedor_cod,dia&dia=gte.{mes0}&valor=gt.0&order=dia,numero")
+    cods = sorted({o["cod_cliente"] for o in orcs if o.get("cod_cliente")})
+    cli = {}
+    for k in range(0, len(cods), 200):
+        for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,grupo_cod,status,dist_dia,fora_mes,na_carteira"
+                                          f"&cod_cliente=in.({','.join(map(str, cods[k:k + 200]))})"):
+            cli[c["cod_cliente"]] = c
+    gcods = sorted({c["grupo_cod"] for c in cli.values() if c.get("grupo_cod")} - set(cli))
+    if gcods:
+        for c in sb.get("carteira_truck", "select=cod_cliente,vendedor_cod,grupo_cod,status,dist_dia,fora_mes,na_carteira"
+                                          f"&cod_cliente=in.({','.join(map(str, gcods))})"):
+            cli[c["cod_cliente"]] = c
+    feitos, hist = {}, []
+    for o in orcs:
+        c = cli.get(o["cod_cliente"])
+        if not c or not c.get("na_carteira") or str(o.get("vendedor_cod") or "") != str(c.get("vendedor_cod") or ""):
+            continue
+        alvo = cli.get(c.get("grupo_cod")) or c
+        a = alvo["cod_cliente"]
+        if a in feitos or (alvo.get("dist_dia") or "") >= mes0 or (alvo.get("fora_mes") or "") >= mes0:
+            continue
+        feitos[a] = alvo.get("status") in (None, "", "pendente")
+        hist.append({"cod_cliente": a, "por_nome": "🤖 Sistema (Movere)", "tipo": "status" if feitos[a] else "distribuicao",
+                     "status": "orcamento" if feitos[a] else None,
+                     "texto": f"🧾 O vendedor fez o orçamento nº {o['numero']}: " + ("status Orçamento enviado e " if feitos[a] else "")
+                              + f"saiu das tarefas de {hoje:%m/%Y} (volta na virada do mês)"})
+    for muda, cods_ in ((True, sorted(a for a, m in feitos.items() if m)), (False, sorted(a for a, m in feitos.items() if not m))):
+        for k in range(0, len(cods_), 200):
+            sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, cods_[k:k + 200]))})",
+                     {"fora_mes": mes0, **({"status": "orcamento"} if muda else {})})
+    sb.inserir("carteira_truck_hist", hist)
+    if feitos:
+        print(f"🧾 Orçamento do vendedor no mês: {len(feitos)} cliente(s) saíram das tarefas futuras de {hoje:%m/%Y}", flush=True)
+    return len(feitos)
+
+
 def produto_hoje(sb: Supa, linhas: dict, hoje: date) -> int:
     """TI, 23/12/2026: orçamento zerado (sem produto) não aparece na tela. Se depois o vendedor põe o produto (ex.: criado dia 22 e o
     produto entrou dia 23), ele aparece no dia em que o produto entrou: a linha que estava gravada com valor 0 e agora tem valor ganha
@@ -1361,6 +1410,7 @@ def etapa2(cli, tok, sb: Supa, nomes: dict, hoje: date, minutos: float):
     # orçamentos de hoje só chegavam na tela ~25 min depois do começo da rodada.
     try:
         orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
+        orc_tira_do_mes(sb, hoje)
     except Exception as e:
         print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
     global ITENS_CONT
