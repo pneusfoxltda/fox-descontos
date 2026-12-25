@@ -591,6 +591,18 @@ def t_familias_pelo_nome():
     assert "RECAPAGEM" in faltam and "MULTIMARCAS TRUCK" not in faltam, faltam
 
 
+def t_conferencia_so_a_noite():
+    """TI, 24/12/2026: cadastro + 718 só depois da última rodada (seg–sex 19h10, sáb 13h10), 1x por dia, domingo não."""
+    from datetime import datetime as dt
+    tz = ct.PVH
+    assert not ct.hora_da_conferencia(dt(2026, 12, 23, 18, 40, tzinfo=tz), {})          # quarta 18h40: ainda não
+    assert ct.hora_da_conferencia(dt(2026, 12, 23, 19, 10, tzinfo=tz), {})              # quarta 19h10: a última
+    assert not ct.hora_da_conferencia(dt(2026, 12, 23, 19, 40, tzinfo=tz), {"dia": "2026-12-23"})   # já feita hoje
+    assert not ct.hora_da_conferencia(dt(2026, 12, 26, 12, 40, tzinfo=tz), {})          # sábado 12h40: ainda não
+    assert ct.hora_da_conferencia(dt(2026, 12, 26, 13, 10, tzinfo=tz), {})              # sábado 13h10
+    assert not ct.hora_da_conferencia(dt(2026, 12, 27, 20, 0, tzinfo=tz), {})           # domingo: não
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

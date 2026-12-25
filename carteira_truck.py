@@ -101,7 +101,6 @@ GRUPOS_FORA_NOMES = ["2-SERVIÇOS INATIVOS", "2-SERVICOS DE TERCEIROS", "2-SERVI
                      "2-SERVICO ALINHAMENTO TRASEIRO", "2-SERVICO ALINHAMENTO DIANTEIRO", "2-OUTROS SERVICOS", "2-MONTAGEM PASSEIO",
                      "2-MONTAGEM TRUCK"]
 ITENS_CONT_FIXOS = {"10074"}   # o item 10074 (serviço prestado) continua contando: ele não vem no cadastro da API (diag 96, 24/12/2026)
-REGRA_CONT = "planilha-2026-12"     # muda quando a regra das famílias muda: o robô remarca o cont_ok de todas as compras
 CACHE_CONT = os.path.join(".cache", "truck_cont_itens2.json")
 ITENS_CONT = None      # códigos dos itens que contam (carregado no começo da etapa 2)
 PAUSA_HIST_CONT = True   # TI, 24/12/2026: leitura do histórico de notas para o Cont. PAUSADA (a base agora é a planilha do TI)
@@ -623,7 +622,24 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     print(f"📚 Nesta rodada: {lidos} clientes lidos · {achados} da carteira gravados · {mudou} mudaram de vendedor · {saiu} saíram"
           + (f" · {sumiu} saíram (a API não devolveu mais com vendedor do Truck)" if sumiu else "")
           + (f" · ✅ cheguei ao fim do cadastro (volta {ciclo - 1} completa)" if fim else f" · parei na página {pagina}"))
+    varrer.terminou = fim
     return not completa
+
+
+def hora_da_conferencia(agora_pvh: datetime, est: dict) -> bool:
+    """TI, 24/12/2026: a conferência dos clientes (cadastro inteiro: Vendedor 1 + rotina 718) é 1x por dia, depois da ÚLTIMA rodada de
+    30 em 30 min (seg–sex 19h10, sáb 13h10). Domingo não tem."""
+    dow = agora_pvh.weekday()
+    if dow == 6 or est.get("dia") == agora_pvh.date().isoformat():
+        return False
+    return agora_pvh.hour >= (13 if dow == 5 else 19)
+
+
+def recomecar_volta(sb: Supa):
+    """A conferência da noite lê o cadastro desde a página 1 (assim vale a regra de quem sumiu da API)."""
+    est = sb.estado("varredura") or {}
+    if int(est.get("pagina") or 1) != 1:
+        sb.guardar("varredura", {**est, "pagina": 1, "ini_em": None, "vistos": [], "vistos_ok": True})
 
 
 def nomes_lojas(cli, tok) -> dict:
@@ -993,20 +1009,10 @@ def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos:
 
 
 def marcar_cont_ok(sb: Supa) -> int:
-    """Compras com cont_ok vazio: marca pelo código dos itens. Regra das famílias nova (REGRA_CONT): remarca todas as compras uma vez."""
+    """Compras com cont_ok vazio: marca pelo código dos itens. TI, 24/12/2026: as compras já guardadas NÃO são remarcadas com a regra
+    nova das famílias (a planilha cobre o passado); só as notas novas seguem as 7 famílias."""
     if sb.dry or not ITENS_CONT or not tem_coluna(sb, "carteira_truck_compras", "cont_ok"):
         return 0
-    if (sb.estado("cont_regra") or {}).get("regra") != REGRA_CONT:
-        todas = sb.get("carteira_truck_compras", "select=loja,nota,itens&order=loja,nota")   # sb.get lê em partes de 1000
-        grupos = {}
-        for x in todas:
-            grupos.setdefault((x["loja"], conta_cont(x.get("itens"))), []).append(x["nota"])
-        for (loja, ok), notas in grupos.items():
-            for k in range(0, len(notas), 200):
-                sb.mudar("carteira_truck_compras", f"loja=eq.{loja}&nota=in.({','.join(notas[k:k + 200])})", {"cont_ok": ok})
-        sb.guardar("cont_regra", {"regra": REGRA_CONT, "compras": len(todas)})
-        print(f"🔢 Regra nova das famílias: {len(todas)} compras remarcadas para o Cont.", flush=True)
-        return len(todas)
     feitos = 0
     for _ in range(20):
         lote = sb.get("carteira_truck_compras", "select=loja,nota,itens&cont_ok=is.null&limit=1000")
@@ -1502,6 +1508,7 @@ def main():
     chave = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
     dry = bool(os.environ.get("DRY_RUN"))
     minutos = float(os.environ.get("MINUTOS") or 20)
+    so_cadastro = bool(os.environ.get("SO_CADASTRO"))   # continuação da conferência da noite: só o cadastro
     if not chave or not ma.configurada():
         print("❌ Faltam os segredos SUPABASE_SERVICE_KEY / MOVERE_API_*")
         return 1
@@ -1520,6 +1527,16 @@ def main():
                 return 0
         vendedores = {v["cod"]: (v.get("apelido") or v["nome"]) for v in vend}
         print(f"👔 {len(vendedores)} vendedores do Truck: {', '.join(sorted(vendedores.values()))}" + (" (teste, nada gravado)" if dry else ""))
+        if so_cadastro:   # TI, 24/12/2026: a conferência da noite continua até ler o cadastro inteiro
+            tok = ma.login(cli)
+            print("🌙 Conferência dos clientes (cadastro + 718): continuação")
+            varrer(cli, tok, sb, vendedores, minutos)
+            seguir = not getattr(varrer, "terminou", False)
+            if seguir and not dry:
+                with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
+                    f.write("continuar=1\n")
+            print("🌙 " + ("Continua na próxima parte" if seguir else "Conferência dos clientes terminada ✅"))
+            return 0
         if sb.estado("varredura").get("completa"):
             distribuir(sb, vendedores, agora_pvh)
         else:
@@ -1539,12 +1556,26 @@ def main():
         except Exception as e:
             print(f"⚠️ Faturamento do vendedor: {type(e).__name__}; continuo na próxima rodada")
         # TI, 24/12/2026: a base do Cont. agora é a planilha "Novo Cont Truck" (carga única pelo SQL Editor); a 718 não grava mais a base
-        falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
+        # TI, 24/12/2026: o cadastro (Vendedor 1 + conferência com a 718) só é lido 1x por dia, depois da última rodada; as rodadas de
+        # 30 em 30 min não leem mais o cadastro. A leitura continua sozinha (partes de 50 min) até terminar.
+        noite = False
+        if not sb.estado("varredura").get("completa"):
+            falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
+        elif hora_da_conferencia(agora_pvh, sb.estado("conferencia") or {}):
+            print("🌙 Conferência dos clientes (cadastro + 718): começa agora e continua até ler o cadastro inteiro")
+            if not dry:
+                sb.guardar("conferencia", {"dia": agora_pvh.date().isoformat()})
+                recomecar_volta(sb)
+            falta = varrer(cli, tok, sb, vendedores, max(5, minutos - (time.time() - t0) / 60))
+            noite = not getattr(varrer, "terminou", False)
+        else:
+            falta = False
+            print("📚 Cadastro de clientes: só na conferência depois da última rodada do dia")
         if not falta and not sb.estado("distribuicao").get("dia") == agora_pvh.date().isoformat():
             distribuir(sb, vendedores, agora_pvh)
         if not dry:
             sb.guardar("rodada", {"fim": datetime.now(timezone.utc).isoformat()})
-    if falta and not dry:
+    if (falta or noite) and not dry:
         with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as f:
             f.write("continuar=1\n")
     return 0
