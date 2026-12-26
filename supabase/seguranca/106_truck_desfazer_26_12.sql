@@ -8,7 +8,7 @@
 --   · histórico: "↩️ Saiu da lista de 26/12/2026…".
 -- Quem já foi trabalhado hoje FICA na lista de 26/12 (o trabalho foi feito; não volta para ser distribuído de novo).
 -- Os que voltaram para a fila entram nas próximas distribuições (28, 29, 30 e 31/12), primeiro na fila, como seriam hoje.
--- Só roda se o dia 26 estiver marcado como "não conta" no calendário de 12/2026. Cópia de cada cliente em carteira_truck_desfeita_106.
+-- Também marca o dia 26 como "não conta" no calendário de 12/2026 (se ainda não estiver). Cópia de cada cliente em carteira_truck_desfeita_106.
 -- Pode rodar duas vezes (na 2ª não acha mais ninguém).
 
 create table if not exists public.carteira_truck_desfeita_106 (
@@ -24,10 +24,9 @@ declare
   marca constant text := '%Entrou na lista de 26/12/2026%';
   n_volta int; n_fica int;
 begin
-  if not exists (select 1 from public.carteira_truck_metas where mes = '2026-12' and vendedor_cod = 'feriado_26') then
-    raise notice 'O dia 26/12 não está marcado como "não conta" no ✏️ Editar metas: nada foi mudado.';
-    return;
-  end if;
+  -- TI pediu o dia 26 como "não conta" (a 1ª vez o calendário não tinha salvo: o robô ainda via só 19 e 25). Marca aqui também.
+  insert into public.carteira_truck_metas (mes, vendedor_cod, meta) values ('2026-12', 'feriado_26', 0)
+  on conflict (mes, vendedor_cod) do nothing;
 
   create temp table _dist on commit drop as
   select c.cod_cliente, c.status, c.agendado_para, c.dist_dia, c.dist_tipo,
@@ -75,5 +74,6 @@ begin
   raise notice 'Voltaram para a fila: % · ficaram na lista de 26/12 (já trabalhados hoje): %', n_volta, n_fica;
 end $$;
 
-select (select count(*) from public.carteira_truck where dist_dia = date '2026-12-26') as ficaram_em_26_12,
+select (select count(*) from public.carteira_truck_metas where mes = '2026-12' and vendedor_cod = 'feriado_26') as dia_26_marcado,
+       (select count(*) from public.carteira_truck where dist_dia = date '2026-12-26') as ficaram_em_26_12,
        (select count(*) from public.carteira_truck_desfeita_106)                      as voltaram_para_a_fila;
