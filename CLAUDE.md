@@ -1304,6 +1304,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `orc_tira_do_mes` (logo depois dos orçamentos, em toda rodada): status "Orçamento enviado" (só se estava Pendente de contato; agendado etc. não
   mudam), `fora_mes` = 1º dia do mês e histórico "🧾 O vendedor fez o orçamento nº N…". O `escolher_dia` não escolhe quem tem `fora_mes` deste mês
   (o vendedor fica com menos tarefas); na virada do mês volta para a fila. Grupo: vale o grupo. Teste: `t_orc_tira_do_mes`.
+  **Desfazer a lista de 26/12/2026** (TI, 26/12/2026: marcou o dia 26 como "não conta" depois que o robô já tinha distribuído; SQL **`106_truck_desfazer_26_12.sql`**): os clientes que o robô pôs na lista de 26/12 e ninguém mexeu depois voltam para a fila do mês (dist_dia/dist_tipo vazios, status de antes da distribuição, histórico "↩️ Saiu da lista…"; cópia em `carteira_truck_desfeita_106`); os já trabalhados no dia ficam. As próximas distribuições (28 a 31/12) pegam esses primeiro. Para outro dia no futuro: marcar o dia ANTES das 6h40 (o robô distribui na rodada das 6h40).
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
