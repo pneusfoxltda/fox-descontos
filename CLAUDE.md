@@ -855,6 +855,16 @@ vendas para o televendas; `apps-script/` tem o do painel).
   RECAP-VLH). FOX-GM não é linha da tabela. No dia 1º lê o mês anterior inteiro. Conferido 21/12/2026 (01–20/12): igual à planilha do TI no centavo
   (lojas R$ 6.555.775,16 · GM R$ 1.727.259,32). SQL **`82_resultado_rede.sql`**: `rede_resultado` (mes, loja, loja_valor, gm_valor, ate), `rede_metas`
   (objetivo; `feriado_DD`), `ve_rede()`; objetivos de dez/2026 da planilha e dias que não contam 19/12 e 25/12. Testes: `python tests/test_rede_fox.py`.
+- **Venda do dia · Loja Hoje e GM Hoje** (TI, 29/12/2026; SQL **`106_rede_dias.sql`**, tabela `rede_dias` dia × estabelecimento, `ve_rede()` lê):
+  botão **+ verde** ao lado do título "🌐 Faturamento …" abre as colunas **Loja Hoje** (do lado de Loja) e **GM Hoje** (do lado de Guajará-Mirim),
+  fundo verde clarinho, com o total; vira **− vermelho** e fecha. Fechado = a tabela de sempre (não fica guardado). **Filtro 📅 Hoje ▾** acima do
+  quadro (igual ao do Televendas: botão "Hoje", calendário, 1 clique = o dia, 2 cliques = o período, ✕ volta para hoje): escolher a data abre as
+  colunas sozinho e elas mostram a venda do dia/período escolhido. **Jeito 2** (escolha do TI): a tabela INTEIRA volta para o fim do dia escolhido
+  (o último dia do período): Loja, GM e Acumulado = soma de `rede_dias` do dia 1º até a data, %, desejado, dias úteis restantes e venda diária contados
+  como se o dia estivesse fechado (`ATE`, `ATE_DIA`; "Como estava no fim do dia DD/MM"; os cartões do topo seguem). O calendário só tem os dias do mês da
+  tabela. O título das colunas é sempre "Loja Hoje" / "GM Hoje" (a data fica só no botão do filtro).
+  `por_dia` no rede_fox.py grava cada dia do mês (no dia 1º também o mês anterior), mesmas regras do mês. Sem o SQL 106 o + e o filtro não aparecem.
+  Teste: `t_por_dia`.
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
@@ -1305,6 +1315,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
   mudam), `fora_mes` = 1º dia do mês e histórico "🧾 O vendedor fez o orçamento nº N…". O `escolher_dia` não escolhe quem tem `fora_mes` deste mês
   (o vendedor fica com menos tarefas); na virada do mês volta para a fila. Grupo: vale o grupo. Teste: `t_orc_tira_do_mes`.
   **Desfazer a lista de 26/12/2026** (TI, 26/12/2026: marcou o dia 26 como "não conta" depois que o robô já tinha distribuído; SQL **`106_truck_desfazer_26_12.sql`**): os clientes que o robô pôs na lista de 26/12 e ninguém mexeu depois voltam para a fila do mês (dist_dia/dist_tipo vazios, status de antes da distribuição, histórico "↩️ Saiu da lista…"; cópia em `carteira_truck_desfeita_106`); os já trabalhados no dia ficam. O SQL também grava o `feriado_26` (a 1ª vez o calendário não salvou: o robô seguia vendo só 19 e 25). As próximas distribuições (28 a 31/12) pegam esses primeiro. Para outro dia no futuro: marcar o dia ANTES das 6h40 (o robô distribui na rodada das 6h40).
+  **Status só pelo vendedor** (TI, 29/12/2026; SQL **`107_truck_status_manual.sql`**, rodar ANTES de publicar): (1) **o status NUNCA muda
+  sozinho**: orçamento do vendedor não vira mais "Orçamento enviado" (continua tirando das tarefas futuras do mês e fica a linha no histórico;
+  `orc_tira_do_mes`) e a compra / o orçamento que virou venda não viram Positivado (histórico "🛒 O orçamento nº N virou venda…", tipo `venda`;
+  `vendas_dos_orcamentos`; o SQL 107 tirou o "Comprou depois de entrar na lista" do `carteira_truck_recalcular`). O relógio de 25 dias continua.
+  A etiqueta "✅ Venda ganha" só aparece com o status Positivado marcado pelo vendedor. (2) **Roleta só com Pendente de contato**: cliente com
+  qualquer outro status (inclusive agendado para frente, por mais longe que seja) não é tarefa do mês (`escolher_dia`). (3) **Virada do mês**: TODOS
+  os status voltam para Pendente de contato, menos o **Agendou**, que fica com a data até o vendedor dar o retorno (`virar_mes`; fica quem teve o status
+  mudado no mês, histórico tipo status/retorno; agora roda ANTES da distribuição). (4) **Histórico com 30 dias · 90 dias · Tudo** (abre em 30 dias;
+  o filtro por data mostra só os dias do período escolhido; `H_PER`, `histDesde`). Testes: `t_roleta_so_pendente`, `t_comprou_so_no_mes`.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).

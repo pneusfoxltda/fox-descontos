@@ -122,6 +122,31 @@ td.pn.on{min-width:96px}
 /* cartões do mês (venda e pneus) com a cor do ritmo (TI, 18/12/2026) */
 .k .nv.vm{color:#DC2626}.k .nv.vd{color:#16A34A}.k .nv.az{color:#2563EB}.k .nv.rx{color:#FF1493}
 .atu{font-size:12px;font-weight:500;color:var(--fx-tx3,#888);margin-left:auto}
+/* 🌐 Rede · venda do dia (TI, 29/12/2026): botão + ao lado do título abre as colunas Loja Hoje e GM Hoje; filtro de data em cima do quadro */
+.rd-mais{width:24px;height:24px;border-radius:50%;border:none;background:#16A34A;color:#fff;font-size:18px;font-weight:900;line-height:24px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.rd-mais:hover{background:#15803D}.rd-mais.on{background:#DC2626}.rd-mais.on:hover{background:#B91C1C}
+.rank th.hj,.rank td.hj{background:rgba(22,163,74,.09)}
+.rank th.hj{color:#15803D}
+.rd-filtro{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:4px 0 10px}
+.rd-cal-wrap{position:relative}
+.rd-btn{background:var(--fx-s1,#141414);border:2px solid var(--fx-bd,#2A2A2A);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:700;color:var(--fx-tx,#eee);display:flex;align-items:center;gap:8px}
+.rd-btn:hover,.rd-btn.ativo{border-color:var(--fx-ac,#CC1F1F)}.rd-btn.ativo{color:var(--fx-ac,#CC1F1F)}
+.rd-x{background:none;border:none;cursor:pointer;font-size:12px;color:var(--fx-tx3,#888)}.rd-x:hover{color:var(--fx-ac,#CC1F1F)}
+.rd-pop{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--fx-s1,#141414);border:1px solid var(--fx-bd,#2A2A2A);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px;width:280px}
+.rd-pop.on{display:block}
+.rd-pop .cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:800;font-size:14px}
+.rd-pop .cab button{background:none;border:1px solid var(--fx-bd,#2A2A2A);border-radius:6px;width:28px;height:28px;cursor:pointer;color:var(--fx-tx,#eee);font-size:16px}
+.rd-pop .cab button:disabled{opacity:.3;cursor:default}
+.rd-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.rd-grid b{font-size:11px;color:var(--fx-tx3,#888);padding:3px 0}
+.rd-grid span{font-size:13px;padding:6px 0;border-radius:6px;cursor:pointer;font-weight:600}
+.rd-grid span:hover{background:var(--fx-s2,#262626)}
+.rd-grid span.off{opacity:.3;cursor:default;background:none}
+.rd-grid span.hoje{outline:1px solid var(--fx-ac,#CC1F1F)}
+.rd-grid span.sel,.rd-grid span.ini{background:var(--fx-ac,#CC1F1F);color:#fff}
+.rd-grid span.meio{background:rgba(204,31,31,.15)}
+.rd-pop .dica{font-size:11.5px;color:var(--fx-tx3,#888);margin-top:8px;line-height:1.4}
+.rd-pop .hj-bt{width:100%;margin-bottom:8px;background:var(--fx-s2,#262626);border:1px solid var(--fx-bd,#2A2A2A);border-radius:8px;padding:7px;font-weight:700;cursor:pointer;color:var(--fx-tx,#eee)}
 .info-bt{background:none;border:none;color:var(--fx-ertx,#F87171);font-size:12.5px;font-weight:700;padding:6px 2px;cursor:pointer}
 #info-corpo{display:none;font-size:12px;color:var(--fx-tx3,#999);line-height:1.6;padding:4px 2px 10px}
 .cal{display:grid;grid-template-columns:repeat(7,38px);gap:4px;margin:8px 0}
@@ -297,6 +322,63 @@ function inicio() {
 const linkRede = () => /^fox-resultados[.-]/i.test(location.hostname) ? "/redefoxpneus" : "/resultados#rede";
 const REDE_ORDEM = ["MATRIZ", "C.AUTO PVH", "JI-PARANA", "CACOAL", "ARIQUEMES", "C.AUTO VLH", "PARINTINS", "XAPURI", "MANAUS", "ATACADO", "RECAP-PVH", "RECAP-VLH"];
 let R = null, editandoRede = false, ferRedeEdit = null;
+// 🌐 Venda do dia (TI, 29/12/2026): o + abre as colunas "Loja Hoje" e "GM Hoje" (fechado = a tabela de sempre); o filtro de data escolhe
+// o dia (ou o período, 2 cliques, igual ao Televendas). As vendas de cada dia vêm de rede_dias (robô rede_fox.py, SQL 106).
+let RD_ABERTO = false, RD_INI = null, RD_FIM = null, RD_PRIMEIRO = null, RD_VER = null;
+function diaMenosRede(n) { return new Date(new Date(hojePVH() + "T12:00:00").getTime() - n * 864e5).toISOString().slice(0, 10); }
+function rdPeriodo() { const h = hojePVH(); return [RD_INI || h, RD_FIM || RD_INI || h]; }
+function rdRotulo() {
+  const [a, b] = rdPeriodo(), h = hojePVH();
+  if (a === b) return a === h ? "Hoje" : fmtD(a);
+  return fmtD(a) + " a " + fmtD(b);
+}
+function rdSomas() {
+  const [a, b] = rdPeriodo(), out = {};
+  (R.dias || []).forEach(x => { if (x.dia >= a && x.dia <= b) { const o = out[x.loja] || (out[x.loja] = {lv: 0, gv: 0}); o.lv += Number(x.loja_valor || 0); o.gv += Number(x.gm_valor || 0); } });
+  return out;
+}
+function rdFiltro() {
+  if (!R.dias) return "";
+  const ativo = !!RD_INI;
+  return `<div class="rd-filtro"><span class="sub" style="margin:0">📅</span><div class="rd-cal-wrap"><button class="rd-btn${ativo ? " ativo" : ""}" id="rd-btn" onclick="rdAbrirCal(event)">${esc(rdRotulo())} ▾</button>
+    <div class="rd-pop" id="rd-pop" onclick="event.stopPropagation()"></div></div>${ativo ? '<button class="rd-x" title="Voltar para hoje" onclick="rdLimpar()">✕</button>' : ""}</div>`;
+}
+function rdCal() {
+  const h = hojePVH(), [a, m] = (RD_VER || h).split("-").map(Number), fim = new Date(a, m, 0).getDate();
+  const meses = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const temDado = new Set((R.dias || []).map(x => x.dia)), min0 = (R.dias || []).reduce((x, r) => !x || r.dia < x ? r.dia : x, "") || h, min = min0 > R.mes ? min0 : R.mes;   // só o mês da tabela
+  const mesIso = `${a}-${String(m).padStart(2, "0")}`, ant = mesIso > min.slice(0, 7), prox = mesIso < h.slice(0, 7);
+  const [pa, pb] = RD_INI ? rdPeriodo() : [null, null];
+  let g = ["Do","Se","Te","Qu","Qu","Se","Sá"].map(x => `<b>${x}</b>`).join("") + "<span class='off'></span>".repeat(new Date(a, m - 1, 1).getDay());
+  for (let d = 1; d <= fim; d++) {
+    const iso = `${mesIso}-${String(d).padStart(2, "0")}`, off = iso > h || iso < min;
+    let c = off ? "off" : "";
+    if (iso === h) c += " hoje";
+    if (RD_PRIMEIRO === iso) c += " ini";
+    else if (!RD_PRIMEIRO && pa && (iso === pa || iso === pb)) c += " sel";
+    else if (!RD_PRIMEIRO && pa && iso > pa && iso < pb) c += " meio";
+    g += `<span class="${c.trim()}"${off ? "" : ` onclick="rdDia('${iso}')"`} title="${temDado.has(iso) || off ? "" : "sem vendas lidas neste dia"}">${d}</span>`;
+  }
+  return `<button class="hj-bt" onclick="rdLimpar()">Hoje</button><div class="cab"><button onclick="rdMes(-1)"${ant ? "" : " disabled"}>‹</button><span>${meses[m - 1]} ${a}</span><button onclick="rdMes(1)"${prox ? "" : " disabled"}>›</button></div>
+    <div class="rd-grid">${g}</div><div class="dica">${RD_PRIMEIRO ? "↑ Clique no dia final do período (ou no mesmo dia para ver só ele)" : "Clique num dia; para um período, clique no 1º e depois no último dia."}</div>`;
+}
+function rdAbrirCal(e) {
+  e.stopPropagation();
+  const pop = $("rd-pop"); RD_VER = RD_VER || rdPeriodo()[0]; RD_PRIMEIRO = null;
+  pop.innerHTML = rdCal(); pop.classList.toggle("on");
+  if (pop.classList.contains("on")) setTimeout(() => document.addEventListener("click", rdFecharFora), 10);
+}
+function rdFecharFora() { const pop = $("rd-pop"); if (pop) pop.classList.remove("on"); document.removeEventListener("click", rdFecharFora); RD_PRIMEIRO = null; }
+function rdMes(n) { const [a, m] = (RD_VER || hojePVH()).split("-").map(Number), d = new Date(a, m - 1 + n, 1); RD_VER = d.toISOString().slice(0, 7) + "-01"; $("rd-pop").innerHTML = rdCal(); }
+function rdDia(iso) {
+  if (!RD_PRIMEIRO) { RD_PRIMEIRO = iso; $("rd-pop").innerHTML = rdCal(); return; }
+  const a = RD_PRIMEIRO < iso ? RD_PRIMEIRO : iso, b = RD_PRIMEIRO < iso ? iso : RD_PRIMEIRO;
+  RD_PRIMEIRO = null; document.removeEventListener("click", rdFecharFora);
+  RD_INI = a; RD_FIM = b === a ? null : b; RD_ABERTO = true;   // escolheu a data: as colunas do dia abrem sozinhas
+  if (RD_INI === hojePVH() && !RD_FIM) RD_INI = null;
+  desenharRede();
+}
+function rdLimpar() { RD_INI = RD_FIM = RD_PRIMEIRO = null; RD_VER = null; document.removeEventListener("click", rdFecharFora); desenharRede(); }
 async function carregarRede() {
   $("sub-top").textContent = "Resultado Geral Rede Fox Pneus";
   if (!podeRede) { $("tela").innerHTML = '<div class="vazio">Esta página é só do administrador e dos supervisores.</div>'; return; }
@@ -304,10 +386,11 @@ async function carregarRede() {
   const ult = await sb.from("rede_resultado").select("mes").order("mes", {ascending: false}).limit(1);
   if (ult.error) { $("tela").innerHTML = `<div class="vazio">${/rede_resultado|does not exist|schema cache/i.test(ult.error.message || "") ? "Falta rodar o SQL 82 no Supabase." : "Erro: " + esc(ult.error.message)}</div>`; return; }
   const mes = (ult.data[0] || {}).mes || hojePVH().slice(0, 8) + "01";
-  const [l, m, c] = await Promise.all([sb.from("rede_resultado").select("*").eq("mes", mes), sb.from("rede_metas").select("*").eq("mes", mes),
-    sb.from("conferencia_bi").select("*").eq("sistema", "rede").order("mes", {ascending: false})]);
+  const [l, m, c, d] = await Promise.all([sb.from("rede_resultado").select("*").eq("mes", mes), sb.from("rede_metas").select("*").eq("mes", mes),
+    sb.from("conferencia_bi").select("*").eq("sistema", "rede").order("mes", {ascending: false}),
+    sb.from("rede_dias").select("dia,loja,loja_valor,gm_valor").gte("dia", diaMenosRede(62)).order("dia").range(0, 4999)]);   // SQL 106
   const cs = c.data || [], cm = (cs[0] || {}).mes;
-  R = {mes, lojas: l.data || [], metas: m.data || [], conf: cs.filter(x => x.mes === cm)};
+  R = {mes, lojas: l.data || [], metas: m.data || [], conf: cs.filter(x => x.mes === cm), dias: d.error ? null : (d.data || [])};
   desenharRede();
 }
 function desenharRede() {
@@ -315,28 +398,37 @@ function desenharRede() {
   const fer = new Set(metas.filter(x => /^feriado_\d+$/.test(x.loja)).map(x => Number(x.loja.slice(8))));
   const obj = Object.fromEntries(metas.filter(x => !/^feriado_/.test(x.loja)).map(x => [x.loja, Number(x.objetivo || 0)]));
   const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)), fim = new Date(a, m, 0).getDate(), hoje = hojePVH();
-  const mesAtual = hoje.slice(0, 7) === mes.slice(0, 7), diaHoje = mesAtual ? Number(hoje.slice(8, 10)) : fim + 1;
+  // Jeito 2 (TI, 29/12/2026): com uma data escolhida no filtro, a tabela inteira volta para o FIM daquele dia (dias úteis fechados até ele)
+  const ATE = R.dias && RD_INI ? rdPeriodo()[1] : null;
+  const mesAtual = hoje.slice(0, 7) === mes.slice(0, 7), diaHoje = ATE ? Number(ATE.slice(8, 10)) + 1 : mesAtual ? Number(hoje.slice(8, 10)) : fim + 1;
   const du = []; for (let d = 1; d <= fim; d++) if (new Date(a, m - 1, d).getDay() !== 0 && !fer.has(d)) du.push(d);
   const trab = du.filter(d => d < diaHoje).length, rest = Math.max(0, du.length - trab);
   const desejado = du.length ? Math.round(trab / du.length * 100) : 0;
   const ate = lojas.reduce((x, r) => (r.ate || "") > x ? r.ate : x, ""), atual = lojas.reduce((x, r) => (r.atualizado_em || "") > x ? r.atualizado_em : x, "");
+  const SOMA_DIA = R.dias ? rdSomas() : {}, VER_DIA = RD_ABERTO && !!R.dias;
+  const ATE_DIA = {};   // Jeito 2: Loja e GM do dia 1º até a data escolhida, pela venda de cada dia
+  if (ATE) R.dias.forEach(x => { if (x.dia >= mes && x.dia <= ATE) { const o = ATE_DIA[x.loja] || (ATE_DIA[x.loja] = {lv: 0, gv: 0}); o.lv += Number(x.loja_valor || 0); o.gv += Number(x.gm_valor || 0); } });
   const linhas = REDE_ORDEM.concat(lojas.map(x => x.loja).filter(x => !REDE_ORDEM.includes(x))).map(loja => {
-    const x = lojas.find(r => r.loja === loja) || {}, lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv, o = obj[loja] || 0;
-    return {loja, lv, gv, ac, o, pct: o ? ac / o * 100 : null, diaria: o && rest ? Math.max(0, o - ac) / rest : 0};
+    const x = ATE ? (ATE_DIA[loja] || {lv: 0, gv: 0}) : lojas.find(r => r.loja === loja) || {};
+    const lv = ATE ? x.lv : Number(x.loja_valor || 0), gv = ATE ? x.gv : Number(x.gm_valor || 0), ac = lv + gv, o = obj[loja] || 0;
+    const hj = SOMA_DIA[loja] || {lv: 0, gv: 0};
+    return {loja, lv, gv, ac, o, pct: o ? ac / o * 100 : null, diaria: o && rest ? Math.max(0, o - ac) / rest : 0, lh: hj.lv, gh: hj.gv};
   }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1) || y.ac - x.ac);
-  const T = {lv: linhas.reduce((s, x) => s + x.lv, 0), gv: linhas.reduce((s, x) => s + x.gv, 0), o: linhas.reduce((s, x) => s + x.o, 0)};
+  const T = {lv: linhas.reduce((s, x) => s + x.lv, 0), gv: linhas.reduce((s, x) => s + x.gv, 0), o: linhas.reduce((s, x) => s + x.o, 0),
+    lh: linhas.reduce((s, x) => s + x.lh, 0), gh: linhas.reduce((s, x) => s + x.gh, 0)};
+  const hjTd = v => VER_DIA ? `<td class="r hj">${fmtR(v)}</td>` : "";
   T.ac = T.lv + T.gv; T.pct = T.o ? T.ac / T.o * 100 : null; T.diaria = T.o && rest ? Math.max(0, T.o - T.ac) / rest : 0;
   // % arredondado PARA CIMA, igual à planilha do TI (64,47% → 65%); verde se ≥ desejado
   const cor = p => p == null ? "" : Math.ceil(p - 1e-9) >= desejado ? "vd" : "vm";
   const pctTxt = p => p == null ? "sem objetivo" : Math.ceil(p - 1e-9) + "%";
   const kpis = `<div class="kpis">
     <div class="k dest"><span>Acumulado da rede</span><b>${fmtR0(T.ac)}</b><small>Lojas ${fmtR0(T.lv)} · Guajará-Mirim ${fmtR0(T.gv)}</small></div>
-    <div class="k"><span>Objetivo do mês</span><b>${T.o ? fmtR0(T.o) : "sem objetivo"}</b>${T.o ? `<div class="prog"><i class="${cor(T.pct)}" style="width:${Math.min(100, T.pct)}%"></i></div><small><i class="${cor(T.pct)}" style="font-style:normal;font-weight:800">${pctTxt(T.pct)} atingido</i> · desejado hoje: ${desejado}%</small>` : `<small>${ehAdmin ? "clique em ✏️ Objetivos" : "ainda não lançado"}</small>`}</div>
+    <div class="k"><span>Objetivo do mês</span><b>${T.o ? fmtR0(T.o) : "sem objetivo"}</b>${T.o ? `<div class="prog"><i class="${cor(T.pct)}" style="width:${Math.min(100, T.pct)}%"></i></div><small><i class="${cor(T.pct)}" style="font-style:normal;font-weight:800">${pctTxt(T.pct)} atingido</i> · desejado ${ATE ? "em " + fmtD(ATE) : "hoje"}: ${desejado}%</small>` : `<small>${ehAdmin ? "clique em ✏️ Objetivos" : "ainda não lançado"}</small>`}</div>
     <div class="k"><span>Falta para o objetivo</span><b>${T.o ? fmtR0(Math.max(0, T.o - T.ac)) : ""}</b><small>${T.o ? fmtR0(T.diaria) + " por dia útil" : ""}</small></div>
     <div class="k"><span>Dias úteis</span><b>${du.length}</b><small>${trab} trabalhados · ${rest} restante${rest === 1 ? "" : "s"}</small></div>
   </div>`;
   const tr = (x, i) => `<tr class="loja"><td class="medalha">${i + 1}º</td><td><b>${esc(x.loja)}</b></td>
-    <td class="r">${fmtR(x.lv)}</td><td class="r">${x.gv ? fmtR(x.gv) : ""}</td><td class="r"><b>${fmtR(x.ac)}</b></td>
+    <td class="r">${fmtR(x.lv)}</td>${hjTd(x.lh)}<td class="r">${x.gv ? fmtR(x.gv) : ""}</td>${VER_DIA ? `<td class="r hj">${x.gv || x.gh ? fmtR(x.gh) : ""}</td>` : ""}<td class="r"><b>${fmtR(x.ac)}</b></td>
     <td class="r">${x.o ? fmtR0(x.o) : ""}</td><td class="r"><b class="nv ${cor(x.pct)}">${x.pct == null ? "" : pctTxt(x.pct)}</b></td>
     <td class="r">${x.o ? rest : ""}</td><td class="r">${x.o ? fmtR(x.diaria) : ""}</td></tr>`;
   const editor = !ehAdmin ? "" : `<div class="sec"><h2>🎯 Objetivos de ${esc(fmtMes(mes))} <button class="btn cz" onclick="editandoRede=!editandoRede;ferRedeEdit=null;desenharRede()">${editandoRede ? "Fechar" : "✏️ Objetivos"}</button></h2>
@@ -345,12 +437,13 @@ function desenharRede() {
     <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(mes))}</b>: clique num dia para marcar que <b>não conta</b> (feriado, sábado de folga). Domingo já não conta. <span id="du-rede"></span></div>
     <div class="cal" id="cal-rede">${calRede(fer)}</div>
     <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
-  $("tela").innerHTML = kpis + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus <span class="atu">${ate ? "Vendas até " + (ate === hoje ? "hoje, " : "") + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
-    <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th><th class="r">Guajará-Mirim</th><th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
+  const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Esconder" : "Mostrar"} a venda do dia (Loja e GM)" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>` : "";
+  $("tela").innerHTML = kpis + rdFiltro() + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus ${mais}<span class="atu">${ATE ? "Como estava no fim do dia " + fmtD(ATE) + (atual ? " · atualizado em " + horaPVH(atual) : "") : ate ? "Vendas até " + (ate === hoje ? "hoje, " : "") + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
+    <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th>${VER_DIA ? `<th class="r hj">Loja Hoje</th>` : ""}<th class="r">Guajará-Mirim</th>${VER_DIA ? `<th class="r hj">GM Hoje</th>` : ""}<th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
     ${linhas.map(tr).join("")}
-    <tr class="total"><td></td><td>TOTAL</td><td class="r">${fmtR(T.lv)}</td><td class="r">${fmtR(T.gv)}</td><td class="r">${fmtR(T.ac)}</td><td class="r">${T.o ? fmtR0(T.o) : ""}</td>
+    <tr class="total"><td></td><td>TOTAL</td><td class="r">${fmtR(T.lv)}</td>${hjTd(T.lh)}<td class="r">${fmtR(T.gv)}</td>${hjTd(T.gh)}<td class="r">${fmtR(T.ac)}</td><td class="r">${T.o ? fmtR0(T.o) : ""}</td>
       <td class="r"><b class="nv ${cor(T.pct)}">${T.pct == null ? "" : pctTxt(T.pct)}</b></td><td class="r">${T.o ? rest : ""}</td><td class="r">${T.o ? fmtR(T.diaria) : ""}</td></tr></table></div>
-    <div class="leg-nv">% em <span class="nv vd">verde</span>: no ritmo (≥ ${desejado}%, o desejado de hoje = ${trab} de ${du.length} dias úteis já fechados) · em <span class="nv vm">vermelho</span>: abaixo.
+    <div class="leg-nv">% em <span class="nv vd">verde</span>: no ritmo (≥ ${desejado}%, o desejado ${ATE ? "no fim do dia " + fmtD(ATE) : "de hoje"} = ${trab} de ${du.length} dias úteis já fechados) · em <span class="nv vm">vermelho</span>: abaixo.
       Loja = todas as vendas do estabelecimento pela API do Movere (vendas − devoluções; canceladas, remessas, transferências e o tipo INTERNO fora) · Guajará-Mirim = as vendas da FOX-GM na região de cada loja (vendedor e cidade do cliente, como os relatórios "Vendas Guajará Região …" do BI) · Venda diária = (Objetivo − Acumulado) ÷ dias úteis restantes.
       Os números vão até HOJE e atualizam de hora em hora. O BI do Kleber só confere (até ontem): quadro lá embaixo.</div></div>` + editor + confRede();
 }
