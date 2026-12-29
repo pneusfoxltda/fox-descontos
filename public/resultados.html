@@ -404,9 +404,11 @@ function desenharRede() {
   const desejado = du.length ? Math.round(trab / du.length * 100) : 0;
   const ate = lojas.reduce((x, r) => (r.ate || "") > x ? r.ate : x, ""), atual = lojas.reduce((x, r) => (r.atualizado_em || "") > x ? r.atualizado_em : x, "");
   const SOMA_DIA = R.dias ? rdSomas() : {}, VER_DIA = RD_ABERTO && !!R.dias, rotD = rdRotulo();
+  const DEPOIS = {}; if (window.RD_MODO === 2 && RD_INI) (R.dias || []).forEach(x => { if (x.dia > rdPeriodo()[1]) { const o = DEPOIS[x.loja] || (DEPOIS[x.loja] = {lv: 0, gv: 0}); o.lv += Number(x.loja_valor || 0); o.gv += Number(x.gm_valor || 0); } });
   const linhas = REDE_ORDEM.concat(lojas.map(x => x.loja).filter(x => !REDE_ORDEM.includes(x))).map(loja => {
-    const x = lojas.find(r => r.loja === loja) || {}, lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv, o = obj[loja] || 0;
+    const x = lojas.find(r => r.loja === loja) || {}, o = obj[loja] || 0; let lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv;
     const hj = SOMA_DIA[loja] || {lv: 0, gv: 0};
+    if (window.RD_MODO === 2 && DEPOIS[loja]) { lv -= DEPOIS[loja].lv; gv -= DEPOIS[loja].gv; ac = lv + gv; }   // PRÉVIA: a tabela até a data
     return {loja, lv, gv, ac, o, pct: o ? ac / o * 100 : null, diaria: o && rest ? Math.max(0, o - ac) / rest : 0, lh: hj.lv, gh: hj.gv};
   }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1) || y.ac - x.ac);
   const T = {lv: linhas.reduce((s, x) => s + x.lv, 0), gv: linhas.reduce((s, x) => s + x.gv, 0), o: linhas.reduce((s, x) => s + x.o, 0),
@@ -434,7 +436,7 @@ function desenharRede() {
     <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
   const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Esconder" : "Mostrar"} a venda do dia (Loja e GM)" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>` : "";
   $("tela").innerHTML = kpis + rdFiltro() + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus ${mais}<span class="atu">${ate ? "Vendas até " + (ate === hoje ? "hoje, " : "") + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
-    <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th>${VER_DIA ? `<th class="r hj">Loja ${esc(rotD)}</th>` : ""}<th class="r">Guajará-Mirim</th>${VER_DIA ? `<th class="r hj">GM ${esc(rotD)}</th>` : ""}<th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
+    <div class="tabw"><table class="rank"><tr><th>Ranking</th><th>Estabelecimento</th><th class="r">Loja</th>${VER_DIA ? `<th class="r hj">Loja Hoje</th>` : ""}<th class="r">Guajará-Mirim</th>${VER_DIA ? `<th class="r hj">GM Hoje</th>` : ""}<th class="r">Acumulado</th><th class="r">Objetivo</th><th class="r">%</th><th class="r">Dias úteis<br><small>restantes</small></th><th class="r">Venda diária<br><small>necessária</small></th></tr>
     ${linhas.map(tr).join("")}
     <tr class="total"><td></td><td>TOTAL</td><td class="r">${fmtR(T.lv)}</td>${hjTd(T.lh)}<td class="r">${fmtR(T.gv)}</td>${hjTd(T.gh)}<td class="r">${fmtR(T.ac)}</td><td class="r">${T.o ? fmtR0(T.o) : ""}</td>
       <td class="r"><b class="nv ${cor(T.pct)}">${T.pct == null ? "" : pctTxt(T.pct)}</b></td><td class="r">${T.o ? rest : ""}</td><td class="r">${T.o ? fmtR(T.diaria) : ""}</td></tr></table></div>
