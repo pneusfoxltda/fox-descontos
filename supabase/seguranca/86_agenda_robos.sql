@@ -70,6 +70,7 @@ declare
     {"n":"sync_1645","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"16:45","q":"Sync (pronto 17h)"},
     {"n":"sync_1725","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"17:25","q":"Sync (pronto 17h30)"},
     {"n":"sync_1745","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"17:45","q":"Sync (pronto 18h)"},
+    {"n":"sync_1755","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"17:55","q":"Sync (pronto 18h15: Televendas, Varejo, Atacado e a Rede)"},
     {"n":"sync_1825","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"18:25","q":"Sync (reforço, pronto 18h30)"},
     {"n":"sync_1855","w":"sync-televendas.yml","d":[1,2,3,4,5],"h":"18:55","q":"Sync (a última, pronta 19h, + fechamento do mês)"},
     {"n":"varejo_dom_0640","w":"varejo-extra.yml","d":[0],"h":"06:40","q":"Varejo completo de domingo (pronto 7h)"},
