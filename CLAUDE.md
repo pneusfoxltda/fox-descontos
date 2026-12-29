@@ -870,6 +870,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   do mês). **Objetivo do dia** = (Objetivo do mês − vendido até o dia anterior, por `rede_dias`) ÷ dias úteis que faltam contando o dia (período: × os
   dias úteis do período; dia que não conta = "não é dia útil") (`objDia`, `ANTES`, `trDia`). **% do dia** = (Loja Hoje + GM Hoje) ÷ objetivo do dia,
   arredondado para cima, verde quando ≥ 100% (`corDia`). Dias úteis restantes e venda diária necessária = as do mês; o **ranking é o do mês** (escolha do TI).
+  **Acumulado no lugar de Dias úteis/Venda diária** (TI, 29/12/2026): na visão do dia as colunas ficam **Ranking · Estabelecimento · Loja Hoje · GM Hoje ·
+  Acumulado (= Loja Hoje + GM Hoje) · Objetivo do dia · % do dia** (saíram Dias úteis restantes e Venda diária necessária; a tabela do mês não muda).
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
