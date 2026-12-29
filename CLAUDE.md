@@ -859,8 +859,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   botão **+ verde** ao lado do título "🌐 Faturamento …" abre as colunas **Loja Hoje** (do lado de Loja) e **GM Hoje** (do lado de Guajará-Mirim),
   fundo verde clarinho, com o total; vira **− vermelho** e fecha. Fechado = a tabela de sempre (não fica guardado). **Filtro 📅 Hoje ▾** acima do
   quadro (igual ao do Televendas: botão "Hoje", calendário, 1 clique = o dia, 2 cliques = o período, ✕ volta para hoje): escolher a data abre as
-  colunas sozinho e elas mostram a venda do dia/período escolhido. **Jeito 1** (escolha do TI): só as colunas do dia mudam; Loja, GM, Acumulado, %,
-  objetivo e venda diária continuam do mês até hoje. O título das colunas é sempre "Loja Hoje" / "GM Hoje" (a data fica só no botão do filtro).
+  colunas sozinho e elas mostram a venda do dia/período escolhido. **Jeito 2** (escolha do TI): a tabela INTEIRA volta para o fim do dia escolhido
+  (o último dia do período): Loja, GM e Acumulado = soma de `rede_dias` do dia 1º até a data, %, desejado, dias úteis restantes e venda diária contados
+  como se o dia estivesse fechado (`ATE`, `ATE_DIA`; "Como estava no fim do dia DD/MM"; os cartões do topo seguem). O calendário só tem os dias do mês da
+  tabela. O título das colunas é sempre "Loja Hoje" / "GM Hoje" (a data fica só no botão do filtro).
   `por_dia` no rede_fox.py grava cada dia do mês (no dia 1º também o mês anterior), mesmas regras do mês. Sem o SQL 106 o + e o filtro não aparecem.
   Teste: `t_por_dia`.
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
