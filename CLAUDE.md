@@ -865,6 +865,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
   tabela. O título das colunas é sempre "Loja Hoje" / "GM Hoje" (a data fica só no botão do filtro).
   `por_dia` no rede_fox.py grava cada dia do mês (no dia 1º também o mês anterior), mesmas regras do mês. Sem o SQL 106 o + e o filtro não aparecem.
   Teste: `t_por_dia`.
+  **Visão do dia no +** (TI, 29/12/2026, muda o + acima): clicando no **+** a tabela mostra SÓ o dia: **Ranking · Estabelecimento · Loja Hoje · GM Hoje ·
+  Objetivo do dia · % do dia · Dias úteis restantes · Venda diária necessária** (some Loja, GM, Acumulado, Objetivo e % do mês; o − volta para a tabela
+  do mês). **Objetivo do dia** = (Objetivo do mês − vendido até o dia anterior, por `rede_dias`) ÷ dias úteis que faltam contando o dia (período: × os
+  dias úteis do período; dia que não conta = "não é dia útil") (`objDia`, `ANTES`, `trDia`). **% do dia** = (Loja Hoje + GM Hoje) ÷ objetivo do dia,
+  arredondado para cima, verde quando ≥ 100% (`corDia`). Dias úteis restantes e venda diária necessária = as do mês; o **ranking é o do mês** (escolha do TI).
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
