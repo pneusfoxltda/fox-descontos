@@ -253,12 +253,12 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Truck) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
-      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = comprou depois de entrar na lista · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
+      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
   </div>
   <div class="quadro" id="q-orc">
     <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
     <div id="o3-corpo"></div>
-    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · ✅ Venda ganha = o orçamento virou venda no Movere (com a hora da venda); o status do cliente passa a Positivado sozinho (atualiza de 30 em 30 minutos).</p>
+    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente; o status só muda quando o vendedor muda (atualiza de 30 em 30 minutos).</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
@@ -270,7 +270,8 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <textarea id="h-txt" placeholder="Como está o cliente agora? Ex.: cotou e não fechou, veio na loja e não levou pneu, vai voltar dia 20…" style="margin-top:6px"></textarea>
     <div class="linha" style="margin:6px 0 0"><span class="sub" id="h-fuso"></span><span style="flex:1"></span><button class="bt vm" id="h-salvar">Salvar no histórico</button></div></div>
   <div id="h-mes"></div>
-  <div class="linha"><span class="sub">Filtrar por data (só os dias com movimentação):</span><select id="h-dia"></select></div>
+  <div class="linha"><span class="sub">Mostrar:</span><button class="chip on" data-hper="30">30 dias</button><button class="chip" data-hper="90">90 dias</button><button class="chip" data-hper="tudo">Tudo</button>
+    <span class="sub" style="margin-left:10px">Filtrar por data (só os dias com movimentação):</span><select id="h-dia"></select></div>
   <div class="tl" id="h-lista"></div>
 </div></div>
 
@@ -764,7 +765,7 @@ const doVend = () => { const v = $("f-vend").value; return CLI.filter(c => (!v |
 // Clientes de verdade (os quadros do topo contam as empresas, não os grupos)
 const reais = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && c.cod_cliente > 0 && !retirado(c)); };
 const agHoje = c => c.status === "agendou" && c.agendado_para && c.agendado_para <= hojePVH();
-const vendaGanha = c => c.status === "comprou" || (c.dist_dia && c.ult_compra && c.ult_compra >= c.dist_dia);
+const vendaGanha = c => c.status === "comprou";   // TI, 29/12/2026: só quando o vendedor marca Positivado (a compra sozinha não põe a etiqueta)
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Os 3 meses do faturamento: atual, o passado e o retrasado ("12/2026")
 function meses3() { const [a, m] = hojePVH().split("-").map(Number); return [0, 1, 2].map(k => { const d = new Date(a, m - 1 - k, 1); return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); }); }
@@ -1140,7 +1141,7 @@ $("rtp-salvar").onclick = async () => {
 };
 
 // ---------- histórico (movimentações + compras + orçamentos de qualquer loja) ----------
-let HIST = [], HC = null, ORCS = {};
+let HIST = [], HC = null, ORCS = {}, H_PER = "30";   // TI, 29/12/2026: o histórico abre nos últimos 30 dias (30 · 90 · Tudo)
 const qtd = q => Number(q || 0).toLocaleString("pt-BR", {maximumFractionDigits: 2});
 const itensTxt = (its, n) => (its || []).slice(0, n || 6).map(i => qtd(i.q) + "× " + i.d + (i.b ? " · " + i.b : "")).join(" · ") + ((its || []).length > (n || 6) ? " · +" + ((its || []).length - (n || 6)) + " itens" : "");
 async function historico(cod, escrever) {
@@ -1151,6 +1152,7 @@ async function historico(cod, escrever) {
   $("h-txt").value = ""; $("h-fuso").textContent = "🕒 A data e a hora entram sozinhas (horário de " + FUSO_NOME[fuso(HC)] + "). O que já foi escrito não muda: só dá para acrescentar.";
   if (escrever) setTimeout(() => $("h-txt").focus(), 80);
   $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
+  H_PER = "30"; document.querySelectorAll("[data-hper]").forEach(b => b.classList.toggle("on", b.dataset.hper === H_PER));
   abrir("j-hist");
   const desde = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
   const [h, co, orc] = await Promise.all([
@@ -1171,11 +1173,21 @@ async function historico(cod, escrever) {
   $("h-mes").innerHTML = empresas + (doMes.length ? `<div class="mes-orc"><h3>🧾 Orçamentos deste mês (${doMes.length})</h3>${doMes.map(x => `<div class="o1">
       <button class="orc-lk" data-orc="${esc(x.numero)}"><b>nº ${esc(x.numero)}</b></button> · ${diaBR(x.dia)} · ${esc(x.loja_nome || "")} · <b>${brl(x.valor)}</b> · ${x.situacao === "aberto" ? "não fechado" : "virou O.S."}
       <div class="itens">${esc(itensTxt(x.itens, 10))}</div></div>`).join("")}</div>` : "");
-  const dias = [...new Set(HIST.map(h => diaNoFuso(h.em, fuso(HC))))];
-  $("h-dia").innerHTML = '<option value="">Todas as datas</option>' + dias.map(d => `<option value="${d}">${diaBR(d)}</option>`).join("");
+  diasHist();
   desenharHist();
 }
+// As datas do filtro seguem o período escolhido (30 dias · 90 dias · Tudo)
+const histDesde = () => H_PER === "tudo" ? "" : new Date(new Date(hojePVH() + "T12:00:00").getTime() - (Number(H_PER) - 1) * 864e5).toISOString().slice(0, 10);
+function diasHist() {
+  const tz = fuso(HC), ini = histDesde(), sel = $("h-dia").value;
+  const dias = [...new Set(HIST.map(h => diaNoFuso(h.em, tz)))].filter(d => !ini || d >= ini);
+  $("h-dia").innerHTML = '<option value="">Todas as datas</option>' + dias.map(d => `<option value="${d}"${d === sel ? " selected" : ""}>${diaBR(d)}</option>`).join("");
+}
 $("h-dia").onchange = desenharHist;
+document.querySelectorAll("[data-hper]").forEach(b => b.onclick = () => {
+  H_PER = b.dataset.hper; document.querySelectorAll("[data-hper]").forEach(x => x.classList.toggle("on", x === b));
+  diasHist(); desenharHist();
+});
 $("h-salvar").onclick = async () => {
   const t = $("h-txt").value.trim();
   if (!t) { toast("Escreva o que aconteceu com o cliente", true); return; }
@@ -1194,13 +1206,13 @@ function textoEv(h) {
 }
 const ROBO = h => /Sistema|\(Movere\)/.test(h.por_nome || "");
 function desenharHist() {
-  const tz = fuso(HC), d = $("h-dia").value, l = HIST.filter(h => !d || diaNoFuso(h.em, tz) === d);
+  const tz = fuso(HC), d = $("h-dia").value, ini = histDesde(), l = HIST.filter(h => { const x = diaNoFuso(h.em, tz); return (!d || x === d) && (!ini || x >= ini); });
   $("h-lista").innerHTML = l.map(h => {
     const obs = (h.tipo === "status" || h.tipo === "anotacao" || h.tipo === "retorno") && h.texto ? `<div class="o">${esc(h.texto)}</div>` : "";
     const quando = h.so_dia ? diaBR(diaNoFuso(h.em, tz)) : horaDe(h.em, tz);
     const t = h.tipo === "orc" ? `<span class="lk" data-orc="${esc(h.numero)}">${esc(textoEv(h))}</span>` : esc(textoEv(h));
-    return `<div class="ev${h.tipo === "compra" ? " cmp" : h.tipo === "orc" ? " orc" : ROBO(h) ? " robo" : ""}"><div class="d">${quando}${h.por_nome ? " · " + esc(h.por_nome) : ""}</div><div class="t">${t}</div>${h.itens && h.itens.length ? `<div class="itens">${esc(itensTxt(h.itens))}</div>` : ""}${obs}</div>`;
-  }).join("") || '<div class="sub">Nenhuma movimentação ainda.</div>';
+    return `<div class="ev${h.tipo === "compra" || h.tipo === "venda" ? " cmp" : h.tipo === "orc" ? " orc" : ROBO(h) ? " robo" : ""}"><div class="d">${quando}${h.por_nome ? " · " + esc(h.por_nome) : ""}</div><div class="t">${t}</div>${h.itens && h.itens.length ? `<div class="itens">${esc(itensTxt(h.itens))}</div>` : ""}${obs}</div>`;
+  }).join("") || `<div class="sub">${H_PER === "tudo" ? "Nenhuma movimentação ainda." : "Nenhuma movimentação nos últimos " + H_PER + " dias. Clique em 90 dias ou Tudo para ver mais."}</div>`;
 }
 
 // ---------- imagem do orçamento (como na cotação do Movere) ----------

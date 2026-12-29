@@ -1314,6 +1314,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `orc_tira_do_mes` (logo depois dos orçamentos, em toda rodada): status "Orçamento enviado" (só se estava Pendente de contato; agendado etc. não
   mudam), `fora_mes` = 1º dia do mês e histórico "🧾 O vendedor fez o orçamento nº N…". O `escolher_dia` não escolhe quem tem `fora_mes` deste mês
   (o vendedor fica com menos tarefas); na virada do mês volta para a fila. Grupo: vale o grupo. Teste: `t_orc_tira_do_mes`.
+  **Status só pelo vendedor** (TI, 29/12/2026; SQL **`107_truck_status_manual.sql`**, rodar ANTES de publicar): (1) **o status NUNCA muda
+  sozinho**: orçamento do vendedor não vira mais "Orçamento enviado" (continua tirando das tarefas futuras do mês e fica a linha no histórico;
+  `orc_tira_do_mes`) e a compra / o orçamento que virou venda não viram Positivado (histórico "🛒 O orçamento nº N virou venda…", tipo `venda`;
+  `vendas_dos_orcamentos`; o SQL 107 tirou o "Comprou depois de entrar na lista" do `carteira_truck_recalcular`). O relógio de 25 dias continua.
+  A etiqueta "✅ Venda ganha" só aparece com o status Positivado marcado pelo vendedor. (2) **Roleta só com Pendente de contato**: cliente com
+  qualquer outro status (inclusive agendado para frente, por mais longe que seja) não é tarefa do mês (`escolher_dia`). (3) **Virada do mês**: TODOS
+  os status voltam para Pendente de contato, menos o **Agendou**, que fica com a data até o vendedor dar o retorno (`virar_mes`; fica quem teve o status
+  mudado no mês, histórico tipo status/retorno; agora roda ANTES da distribuição). (4) **Histórico com 30 dias · 90 dias · Tudo** (abre em 30 dias;
+  o filtro por data mostra só os dias do período escolhido; `H_PER`, `histDesde`). Testes: `t_roleta_so_pendente`, `t_comprou_so_no_mes`.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
