@@ -47,6 +47,25 @@ def t_somar_api():
     print("ok somar_api")
 
 
+def t_por_dia():
+    """TI, 29/12/2026: venda de cada dia × estabelecimento (zero quando não vendeu); a soma dos dias = o mês."""
+    nomes = {"1": "MATRIZ", "10": "FOX-GM"}
+    ns = [nota("1", "2026-12-20", 1000), nota("1", "2026-12-21", 500), nota("1", "2026-12-21", 200, "DEVOLUÇÃO DE VENDA"),
+          nota("1", "2026-12-21", 888, cancelada=True)]
+    orig = rf.gm_por_loja
+    rf.gm_por_loja = lambda n, c, a, b, r: {"CACOAL": 50.0} if a == date(2026, 12, 20) else {}
+    try:
+        d = rf.por_dia(ns, nomes, "10", date(2026, 12, 20), date(2026, 12, 21), [])
+    finally:
+        rf.gm_por_loja = orig
+    assert len(d) == 2 * len(rf.ESTAB), len(d)
+    m = {(x["dia"], x["loja"]): (x["loja_valor"], x["gm_valor"]) for x in d}
+    assert m[("2026-12-20", "MATRIZ")] == (1000.0, 0.0) and m[("2026-12-21", "MATRIZ")] == (300.0, 0.0), m
+    assert m[("2026-12-20", "CACOAL")] == (0.0, 50.0) and m[("2026-12-21", "CACOAL")] == (0.0, 0.0)
+    mes = rf.somar_api(ns, nomes, date(2026, 12, 20), date(2026, 12, 21))["MATRIZ"]
+    assert sum(x["loja_valor"] for x in d if x["loja"] == "MATRIZ") == mes
+    print("ok por_dia")
+
 
 if __name__ == "__main__":
     n = 0

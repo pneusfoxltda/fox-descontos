@@ -129,6 +129,18 @@ def gm_por_loja(notas: list, cod_gm: str, ini: date, fim: date, regioes: list) -
     return out
 
 
+def por_dia(notas: list, nomes: dict, cod_gm: str, ini: date, fim: date, regioes: list) -> list:
+    """TI, 29/12/2026 (SQL 106): a venda de cada dia de cada estabelecimento (Loja e Guajará-Mirim), com as mesmas regras do mês.
+    Uma linha por dia × estabelecimento (zero quando não vendeu), para as colunas "Loja Hoje" e "GM Hoje" e o filtro de data."""
+    agora, out, d = datetime.now(timezone.utc).isoformat(), [], ini
+    while d <= fim:
+        lj, gm = somar_api(notas, nomes, d, d), gm_por_loja(notas, cod_gm, d, d, regioes)
+        out += [{"dia": d.isoformat(), "loja": l, "loja_valor": round(lj.get(l, 0.0), 2), "gm_valor": round(gm.get(l, 0.0), 2),
+                 "atualizado_em": agora} for l in ESTAB]
+        d += timedelta(days=1)
+    return out
+
+
 def notas_conferir(notas: list, nomes: dict, ini: date, fim: date) -> tuple:
     """(notas no formato da conferência, notas INTERNO informativas): grupo = estabelecimento, canceladas marcadas."""
     api, interno = [], []
@@ -212,6 +224,8 @@ def main() -> int:
         print(f"   {x['loja']:11} loja R$ {x['loja_valor']:>14,.2f} · GM R$ {x['gm_valor']:>13,.2f} · hoje R$ "
               f"{lh.get(x['loja'], 0) + gh.get(x['loja'], 0):>12,.2f}")
     print(f"   TOTAL      loja R$ {sum(x['loja_valor'] for x in linhas):>14,.2f} · GM R$ {sum(x['gm_valor'] for x in linhas):>13,.2f}")
+    dias = por_dia(notas, nomes, cod_gm, ler_de, hoje, regioes)
+    print(f"📅 Venda do dia: {len({x['dia'] for x in dias})} dia(s) de {ler_de:%d/%m} a {hoje:%d/%m}")
     conf = None
     if c_fim >= c_ini:
         try:
@@ -236,6 +250,12 @@ def main() -> int:
             print("❌ Falta rodar o SQL 82 no Supabase."); return 1
         r.raise_for_status()
         print("✅ Gravado.")
+        r = cli.post(f"{cv.SUPABASE_URL}/rest/v1/rede_dias?on_conflict=dia,loja",
+                     headers=cv._sb_headers(chave, {"Prefer": "resolution=merge-duplicates,return=minimal"}), json=dias)
+        if r.status_code >= 400:
+            print(f"⚠️ Venda do dia não gravou ({r.status_code}): falta rodar o SQL 106?")
+        else:
+            print(f"✅ Venda do dia gravada ({len(dias)} linhas).")
         if conf is not None:
             import conferencia_bi as cb
             try:
