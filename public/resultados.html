@@ -403,12 +403,10 @@ function desenharRede() {
   const trab = du.filter(d => d < diaHoje).length, rest = Math.max(0, du.length - trab);
   const desejado = du.length ? Math.round(trab / du.length * 100) : 0;
   const ate = lojas.reduce((x, r) => (r.ate || "") > x ? r.ate : x, ""), atual = lojas.reduce((x, r) => (r.atualizado_em || "") > x ? r.atualizado_em : x, "");
-  const SOMA_DIA = R.dias ? rdSomas() : {}, VER_DIA = RD_ABERTO && !!R.dias, rotD = rdRotulo();
-  const DEPOIS = {}; if (window.RD_MODO === 2 && RD_INI) (R.dias || []).forEach(x => { if (x.dia > rdPeriodo()[1]) { const o = DEPOIS[x.loja] || (DEPOIS[x.loja] = {lv: 0, gv: 0}); o.lv += Number(x.loja_valor || 0); o.gv += Number(x.gm_valor || 0); } });
+  const SOMA_DIA = R.dias ? rdSomas() : {}, VER_DIA = RD_ABERTO && !!R.dias;
   const linhas = REDE_ORDEM.concat(lojas.map(x => x.loja).filter(x => !REDE_ORDEM.includes(x))).map(loja => {
-    const x = lojas.find(r => r.loja === loja) || {}, o = obj[loja] || 0; let lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv;
+    const x = lojas.find(r => r.loja === loja) || {}, lv = Number(x.loja_valor || 0), gv = Number(x.gm_valor || 0), ac = lv + gv, o = obj[loja] || 0;
     const hj = SOMA_DIA[loja] || {lv: 0, gv: 0};
-    if (window.RD_MODO === 2 && DEPOIS[loja]) { lv -= DEPOIS[loja].lv; gv -= DEPOIS[loja].gv; ac = lv + gv; }   // PRÉVIA: a tabela até a data
     return {loja, lv, gv, ac, o, pct: o ? ac / o * 100 : null, diaria: o && rest ? Math.max(0, o - ac) / rest : 0, lh: hj.lv, gh: hj.gv};
   }).sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1) || y.ac - x.ac);
   const T = {lv: linhas.reduce((s, x) => s + x.lv, 0), gv: linhas.reduce((s, x) => s + x.gv, 0), o: linhas.reduce((s, x) => s + x.o, 0),

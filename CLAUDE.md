@@ -855,6 +855,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   RECAP-VLH). FOX-GM não é linha da tabela. No dia 1º lê o mês anterior inteiro. Conferido 21/12/2026 (01–20/12): igual à planilha do TI no centavo
   (lojas R$ 6.555.775,16 · GM R$ 1.727.259,32). SQL **`82_resultado_rede.sql`**: `rede_resultado` (mes, loja, loja_valor, gm_valor, ate), `rede_metas`
   (objetivo; `feriado_DD`), `ve_rede()`; objetivos de dez/2026 da planilha e dias que não contam 19/12 e 25/12. Testes: `python tests/test_rede_fox.py`.
+- **Venda do dia · Loja Hoje e GM Hoje** (TI, 29/12/2026; SQL **`106_rede_dias.sql`**, tabela `rede_dias` dia × estabelecimento, `ve_rede()` lê):
+  botão **+ verde** ao lado do título "🌐 Faturamento …" abre as colunas **Loja Hoje** (do lado de Loja) e **GM Hoje** (do lado de Guajará-Mirim),
+  fundo verde clarinho, com o total; vira **− vermelho** e fecha. Fechado = a tabela de sempre (não fica guardado). **Filtro 📅 Hoje ▾** acima do
+  quadro (igual ao do Televendas: botão "Hoje", calendário, 1 clique = o dia, 2 cliques = o período, ✕ volta para hoje): escolher a data abre as
+  colunas sozinho e elas mostram a venda do dia/período escolhido. **Jeito 1** (escolha do TI): só as colunas do dia mudam; Loja, GM, Acumulado, %,
+  objetivo e venda diária continuam do mês até hoje. O título das colunas é sempre "Loja Hoje" / "GM Hoje" (a data fica só no botão do filtro).
+  `por_dia` no rede_fox.py grava cada dia do mês (no dia 1º também o mês anterior), mesmas regras do mês. Sem o SQL 106 o + e o filtro não aparecem.
+  Teste: `t_por_dia`.
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
