@@ -78,6 +78,7 @@ jobs:
           if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi
           # Horário (TI, 09/12/2026): seg a sex … 17h45 (pronta 18h), REFORÇO 18h25 (pronta 18h30) e a ÚLTIMA 18h55 (pronta 19h,
           # depois o fechamento do mês) · sábado … 11h45 (12h), reforço 12h25 (12h30) e a última 12h55 (13h). Saíram 17h55/11h55 e 18h10/12h10.
+          # A 17h55 de seg a sex VOLTOU (TI, 29/12/2026): pronta às 18h15 (Televendas, Varejo e Atacado ≈ 17h58, a Rede ≈ 18h15).
           FIM=19; if [ "$DOW" = "6" ]; then FIM=13; fi
           ULTIMA=false; if [ "$DOW" -le 6 ] && [ "$P" = "$FIM" ]; then ULTIMA=true; fi
           REFORCO=false; if [ "$DOW" -le 6 ] && [ "$M" -ge 20 ] && [ "$M" -lt 30 ] && [ "$H" = "$((FIM - 1))" ]; then REFORCO=true; fi
@@ -98,7 +99,7 @@ jobs:
           FV=$FE
           echo "fech_varejo=$FV" >> $GITHUB_OUTPUT
           echo "hora=$H" >> $GITHUB_OUTPUT; echo "resultados=$R" >> $GITHUB_OUTPUT; echo "rodada=$RD" >> $GITHUB_OUTPUT; echo "fechar=$FE" >> $GITHUB_OUTPUT; echo "dia=$DOW" >> $GITHUB_OUTPUT
-          echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às $([ "$REFORCO" = true ] && echo "${H}h30" || echo "${P}h") · última: $ULTIMA · rodada de resultados: $R · $RD · fechamento depois: $FE · fechamento do Varejo: $FV"
+          echo "Porto Velho: dia $DOW, ${H}h${M} · pronto às $([ "$REFORCO" = true ] && echo "${H}h30" || { [ "$H" = 17 ] && [ "$M" -ge 50 ] && echo "18h15"; } || echo "${P}h") · última: $ULTIMA · rodada de resultados: $R · $RD · fechamento depois: $FE · fechamento do Varejo: $FV"
 
       - name: Checkout do repositório
         if: steps.hora.outputs.resultados == 'true'
@@ -502,7 +503,7 @@ jobs:
           if [ "$EXTRA" = "true" ]; then H=EXTRA; fi
           acordar() { echo "→ acordando $1 $2"; gh workflow run "$1" --repo "$REPO" --ref main ${2:+-f modo=$2} || echo "⚠️ não consegui acordar $1"; }
           # Ordem: primeiro o Televendas (este Sync), DEPOIS os outros. Horário (TI, 09/12/2026), disparado pelo cron-job.org:
-          # seg a sex 6h40, 7h45 … 15h45, 16h25, 16h45, 17h25, 17h45, 18h25 e 18h55 (a última) · sáb 6h40, 7h45 … 11h45, 12h25 e 12h55.
+          # seg a sex 6h40, 7h45 … 15h45, 16h25, 16h45, 17h25, 17h45, 17h55 (pronta 18h15), 18h25 e 18h55 (a última) · sáb 6h40, 7h45 … 11h45, 12h25 e 12h55.
           DOW=$(TZ=America/Porto_Velho date +%u)
           # Descontos junto com os resultados (mesma conta do step "hora": pronto 7h … 18h, sáb 7h … 12h, + a última)
           if [ "$M" -ge 30 ]; then P=$((H + 1)); else P=$H; fi

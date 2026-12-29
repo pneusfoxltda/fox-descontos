@@ -34,6 +34,9 @@ Televendas, Varejo e Atacado)** · **sáb 6h40, 7h45 … 11h45, 12h25 (12h30) e 
 Televendas, Varejo, Atacado/GM, ligações não atendidas (jobs do Sync) e, acordados pelo `acordar-robos`: Descontos, Validação (+ 348),
 Ligações das lojas e Funil. Com hora própria: Avisos (acordados pelas :45 de 7/9/11/13/15/17h) e Seção 12 (6h40 e 23h chamada pela última).
 Domingo pelo cron-job.org: Varejo completo 6h40 (`varejo-extra.yml`, só domingo agora), Seção 12 23h (sáb e dom), e Validação sáb 17h45.
+**Rodada das 18h15** (TI, 29/12/2026): o cron-job.org dispara também **17h55 seg–sex** (pronta 18h15: Televendas, Varejo e Atacado ≈ 17h58, a Rede ≈ 18h15,
+porque espera a Rede da 17h45); SQL **`108_agenda_sync_1755.sql`** põe o mesmo horário na agenda do Supabase (`sync_1755`). `status-rodada.js`: pronta 18h15
+(começou 17h50–17h59 → "18h15"; conta se terminou a partir das 17h55).
 Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`.
 `status-rodada.js` `prontas`: 7h … 18h, 16h30, 17h30, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; domingo só o Varejo às 7h).
 **⏰ Agenda dos robôs DENTRO do Supabase** (TI, 22/12/2026; SQL **`86_agenda_robos.sql`**, troca o cron-job.org): o relógio do banco (**pg_cron**)
