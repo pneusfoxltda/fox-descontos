@@ -261,7 +261,10 @@ def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
         return [], []
     mes0 = hoje.replace(day=1).isoformat()
     # TI, 24/12/2026: cliente com orçamento do vendedor neste mês (fora_mes) sai das tarefas futuras do mês
-    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < mes0]
+    # TI, 29/12/2026: só quem está em Pendente de contato entra na roleta (com qualquer outro status, inclusive agendado para frente, não
+    # é tarefa do mês; na virada do mês os status voltam para Pendente, menos o Agendou)
+    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < mes0
+              and (c.get("status") or "pendente") == "pendente"]
     n = math.ceil(len(faltam) / max(1, dias_uteis_restantes(hoje, feriados))) if faltam else 0
     if hoje < VOLTA_MES_DESDE:     # dezembro/2026: no máximo a quantidade de antes
         n = min(n, por_dia(len(unidades(clientes)), hoje))
@@ -962,23 +965,24 @@ def vendas_dos_vendedores(cli, tok, sb: Supa, vendedores: set, nomes: dict, hoje
 
 
 def virar_mes(sb: Supa, hoje: date) -> int:
-    """TI, 23/12/2026: o status "Comprou" vale só no mês da compra. Virou o mês, volta para "Pendente de contato".
-    Fica Comprou quem comprou neste mês (ult_compra) ou foi marcado Comprou neste mês (histórico de status)."""
+    """TI, 29/12/2026: na virada do mês TODOS os status voltam para "Pendente de contato", menos o Agendou (fica com a data até o vendedor
+    dar o retorno). Fica como está quem teve o status mudado neste mês (pelo vendedor, no histórico de status ou de retorno)."""
     ini = hoje.replace(day=1).isoformat()
-    cand = {r["cod_cliente"] for r in sb.get("carteira_truck", "select=cod_cliente,ult_compra&status=eq.comprou&na_carteira=is.true")
-            if not r.get("ult_compra") or r["ult_compra"] < ini}
+    cand = {r["cod_cliente"]: r.get("status") for r in sb.get("carteira_truck", "select=cod_cliente,status&na_carteira=is.true&status=not.in.(pendente,agendou)")
+            if r.get("status")}
     if not cand:
         return 0
-    neste = {h["cod_cliente"] for h in sb.get("carteira_truck_hist",
-                                               f"select=cod_cliente&tipo=eq.status&status=eq.comprou&em=gte.{ini}T00:00:00-04:00")}
-    voltar = sorted(cand - neste)
+    neste = {h["cod_cliente"] for h in sb.get("carteira_truck_hist", f"select=cod_cliente&tipo=in.(status,retorno)&em=gte.{ini}T00:00:00-04:00")}
+    voltar = sorted(set(cand) - neste)
     for k in range(0, len(voltar), 200):
-        sb.mudar("carteira_truck", f"status=eq.comprou&cod_cliente=in.({','.join(map(str, voltar[k:k + 200]))})",
-                 {"status": "pendente", "agendado_para": None})
+        sb.mudar("carteira_truck", f"status=not.in.(pendente,agendou)&cod_cliente=in.({','.join(map(str, voltar[k:k + 200]))})",
+                 {"status": "pendente", "agendado_para": None, "motivo_perda": None})
+    nome = {"orcamento": "Orçamento enviado", "sem_interesse": "Cliente não tem interesse agora", "sem_contato": "Não consegui contato",
+            "comprou": "Positivado", "perdido": "Venda perdida", "aguardando_wa": "Aguardando retorno do WhatsApp", "retornar": "Retornar depois"}
     sb.inserir("carteira_truck_hist", [{"cod_cliente": c, "por_nome": "🤖 Sistema", "tipo": "status", "status": "pendente",
-                                        "texto": "📅 Virou o mês: o status Comprou volta para Pendente de contato"} for c in voltar])
+                                        "texto": f"📅 Virou o mês: o status {nome.get(cand[c], cand[c])} volta para Pendente de contato"} for c in voltar])
     if voltar:
-        print(f"📅 Virou o mês: {len(voltar)} cliente(s) com Comprou de mês passado voltaram para Pendente de contato", flush=True)
+        print(f"📅 Virou o mês: {len(voltar)} cliente(s) voltaram para Pendente de contato (o Agendou fica)", flush=True)
     return len(voltar)
 
 
@@ -1063,7 +1067,8 @@ def historico_cont(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, m
 def orc_tira_do_mes(sb: Supa, hoje: date) -> int:
     """TI, 24/12/2026 (SQL 103): orçamento feito neste mês PELO VENDEDOR DA CARTEIRA para um cliente que ainda não entrou na lista do mês
     (estava planejado para um dia futuro): o status vira "Orçamento enviado" (se estava Pendente de contato) e o cliente sai das tarefas
-    futuras do mês (fora_mes = 1º dia do mês). Na virada do mês ele volta para a fila (fora_mes de outro mês não conta). Grupo: vale o grupo."""
+    futuras do mês (fora_mes = 1º dia do mês). Na virada do mês ele volta para a fila (fora_mes de outro mês não conta). Grupo: vale o grupo.
+    TI, 29/12/2026: o status NUNCA muda sozinho (antes virava "Orçamento enviado"); fica só a linha no histórico."""
     if sb.dry or not tem_coluna(sb, "carteira_truck", "fora_mes"):
         return 0
     mes0 = hoje.replace(day=1).isoformat()
@@ -1088,15 +1093,12 @@ def orc_tira_do_mes(sb: Supa, hoje: date) -> int:
         a = alvo["cod_cliente"]
         if a in feitos or (alvo.get("dist_dia") or "") >= mes0 or (alvo.get("fora_mes") or "") >= mes0:
             continue
-        feitos[a] = alvo.get("status") in (None, "", "pendente")
-        hist.append({"cod_cliente": a, "por_nome": "🤖 Sistema (Movere)", "tipo": "status" if feitos[a] else "distribuicao",
-                     "status": "orcamento" if feitos[a] else None,
-                     "texto": f"🧾 O vendedor fez o orçamento nº {o['numero']}: " + ("status Orçamento enviado e " if feitos[a] else "")
-                              + f"saiu das tarefas de {hoje:%m/%Y} (volta na virada do mês)"})
-    for muda, cods_ in ((True, sorted(a for a, m in feitos.items() if m)), (False, sorted(a for a, m in feitos.items() if not m))):
-        for k in range(0, len(cods_), 200):
-            sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, cods_[k:k + 200]))})",
-                     {"fora_mes": mes0, **({"status": "orcamento"} if muda else {})})
+        feitos[a] = False   # TI, 29/12/2026: o status nunca muda sozinho; o orçamento fica no histórico
+        hist.append({"cod_cliente": a, "por_nome": "🤖 Sistema (Movere)", "tipo": "distribuicao", "status": None,
+                     "texto": f"🧾 O vendedor fez o orçamento nº {o['numero']}: saiu das tarefas de {hoje:%m/%Y} (volta na virada do mês)"})
+    cods_ = sorted(feitos)
+    for k in range(0, len(cods_), 200):
+        sb.mudar("carteira_truck", f"cod_cliente=in.({','.join(map(str, cods_[k:k + 200]))})", {"fora_mes": mes0})
     sb.inserir("carteira_truck_hist", hist)
     if feitos:
         print(f"🧾 Orçamento do vendedor no mês: {len(feitos)} cliente(s) saíram das tarefas futuras de {hoje:%m/%Y}", flush=True)
@@ -1259,24 +1261,17 @@ def vendas_dos_orcamentos(sb: Supa, com_nota: list) -> int:
         c = clientes.get(n["cod_cliente"])
         if not c:
             continue
-        # TI, 24/12/2026: Positivado só com venda do vendedor da carteira e com item que conta para o Cont.
-        vend, ok = quem.get(cot, ("", True))
-        if ITENS_CONT and (vend != str(c.get("vendedor_cod") or "") or not ok):
-            continue
         alvo = c.get("grupo_cod") or c["cod_cliente"]
         hora = ""
         if quando:
             d, h = quando[8:10] + "/" + quando[5:7] + "/" + quando[0:4], quando[11:16]
             hora = f" {d}" + (f" às {h}" if h != "00:00" else "")
-        hist.append({"cod_cliente": alvo, "por_nome": "🤖 Sistema (Movere)", "tipo": "status", "status": "comprou",
-                     "texto": f"✅ Comprou: o orçamento nº {cot} virou venda" + (f" (O.S. {os_})" if os_ else "") + f" · Venda confirmada: Sistema Movere{hora}"})
+        # TI, 29/12/2026: o status NUNCA muda sozinho (antes virava Positivado); a venda fica só no histórico
+        hist.append({"cod_cliente": alvo, "por_nome": "🤖 Sistema (Movere)", "tipo": "venda", "status": None,
+                     "texto": f"🛒 O orçamento nº {cot} virou venda" + (f" (O.S. {os_})" if os_ else "") + f" · Venda confirmada: Sistema Movere{hora}"})
         comprou.add(alvo)
-    lista = sorted(comprou)
-    for k in range(0, len(lista), 200):
-        sb.mudar("carteira_truck", f"status=neq.comprou&cod_cliente=in.({','.join(map(str, lista[k:k + 200]))})",
-                 {"status": "comprou", "agendado_para": None})
     sb.inserir("carteira_truck_hist", hist)
-    print(f"✅ Orçamentos que viraram venda: {len(novos)} · {len(lista)} cliente(s) passaram a Comprou", flush=True)
+    print(f"✅ Orçamentos que viraram venda: {len(novos)} · {len(comprou)} cliente(s) com a venda no histórico (o status não muda)", flush=True)
     try:
         mesma_venda(sb, vendas, medidas)
     except Exception as e:
@@ -1537,6 +1532,10 @@ def main():
                     f.write("continuar=1\n")
             print("🌙 " + ("Continua na próxima parte" if seguir else "Conferência dos clientes terminada ✅"))
             return 0
+        try:   # TI, 29/12/2026: a virada do mês vem ANTES da distribuição (no dia 1º os status já voltaram para Pendente)
+            virar_mes(sb, agora_pvh.date())
+        except Exception as e:
+            print(f"⚠️ Virar o mês: {type(e).__name__}; continuo na próxima rodada")
         if sb.estado("varredura").get("completa"):
             distribuir(sb, vendedores, agora_pvh)
         else:
@@ -1547,10 +1546,6 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, nomes, agora_pvh.date(), minutos / 3)
-        try:   # TI, 23/12/2026: Comprou só no mês da compra
-            virar_mes(sb, agora_pvh.date())
-        except Exception as e:
-            print(f"⚠️ Virar o mês: {type(e).__name__}; continuo na próxima rodada")
         try:   # TI, 23/12/2026: faturamento pelo vendedor da nota (SQL 95)
             vendas_dos_vendedores(cli, tok, sb, set(vendedores), nomes, agora_pvh.date())
         except Exception as e:

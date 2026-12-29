@@ -150,11 +150,10 @@ def t_distribuir():
     cl[19].update(status="agendou", agendado_para="2026-12-30")
     sb = _SbFalso(cl, feriados=(24, 31))
     n = ct.distribuir(sb, {"1": "Fulano"}, datetime(2026, 12, 22, 7, 0, tzinfo=ct.PVH))
-    assert n == 4, n                                    # 20 faltam ÷ 6 dias úteis (22,23,26,28,29,30; 24/31 marcados, 25 Natal) = 4
+    assert n == 4, n                                    # 19 faltam ÷ 6 dias úteis (22,23,26,28,29,30; 24/31 marcados, 25 Natal) = 4
     tipos = {c: d["dist_tipo"] for f, d in sb.mudou for c in f[len("cod_cliente=in.("):-1].split(",")}
-    assert tipos == {"20": "desafio", "19": "desafio", "1": "distribuicao", "2": "distribuicao"}, tipos
-    ag = [d for f, d in sb.mudou if "20" in f.split("(")[1]][0]
-    assert "status" not in ag                           # o agendado continua com a data dele
+    # TI, 29/12/2026: o agendado (20) não entra na roleta do mês; só quem está em Pendente de contato
+    assert tipos == {"19": "desafio", "18": "desafio", "1": "distribuicao", "2": "distribuicao"}, tipos
     assert any("Desafio do dia" in h["texto"] for h in sb.hist)
     assert ct.distribuir(sb, {"1": "Fulano"}, datetime(2026, 12, 22, 9, 0, tzinfo=ct.PVH)) == 0    # 1x por dia
     assert ct.distribuir(_SbFalso(cl, feriados=(24,)), {"1": "F"}, datetime(2026, 12, 24, 7, 0, tzinfo=ct.PVH)) == 0   # dia marcado
@@ -323,9 +322,10 @@ def t_orcamento_virou_venda():
     assert n == 2
     orc = [m for m in sb.mud if m[0] == "carteira_truck_orcamentos"]
     assert orc[0][2]["venda_os"] == "555" and orc[0][2]["situacao"] == "fechado"
-    st = [m for m in sb.mud if m[0] == "carteira_truck"][0]
-    assert st[1] == "status=neq.comprou&cod_cliente=in.(-3,82691)" and st[2]["status"] == "comprou"   # o grupo do 124364 é que muda
+    # TI, 29/12/2026: o status NÃO muda sozinho; a venda fica só no histórico (no grupo, a linha vai para o grupo)
+    assert not [m for m in sb.mud if m[0] == "carteira_truck"]
     assert {h["cod_cliente"] for h in sb.hist} == {82691, -3} and all("Venda confirmada: Sistema Movere" in h["texto"] for h in sb.hist)
+    assert all(h["status"] is None and h["tipo"] == "venda" for h in sb.hist)
     assert "às 10:25" in sb.hist[0]["texto"]
     ct.tem_coluna = antes
 
@@ -403,22 +403,22 @@ def t_orcamento_zerado_ganha_produto():
 
 
 def t_comprou_so_no_mes():
-    """TI, 23/12/2026: Comprou de mês passado volta para Pendente; quem comprou ou foi marcado Comprou neste mês fica."""
+    """TI, 29/12/2026: na virada do mês TODOS os status voltam para Pendente, menos o Agendou; quem teve o status mudado neste mês fica."""
     class SB:
         def __init__(s): s.mud, s.ins = [], []
         def get(s, t, params):
             if t == "carteira_truck":
-                return [{"cod_cliente": 1, "ult_compra": "2026-11-20"}, {"cod_cliente": 2, "ult_compra": "2026-12-05"},
-                        {"cod_cliente": 3, "ult_compra": None}, {"cod_cliente": 4, "ult_compra": "2026-11-02"}]
-            assert "em=gte.2026-12-01" in params
-            return [{"cod_cliente": 4}]   # marcado Comprou neste mês (pelo vendedor ou pelo robô)
+                assert "status=not.in.(pendente,agendou)" in params
+                return [{"cod_cliente": 1, "status": "comprou"}, {"cod_cliente": 2, "status": "perdido"},
+                        {"cod_cliente": 3, "status": "sem_interesse"}, {"cod_cliente": 4, "status": "orcamento"}]
+            assert "em=gte.2026-12-01" in params and "tipo=in.(status,retorno)" in params
+            return [{"cod_cliente": 4}]   # o vendedor mudou o status neste mês: fica
         def mudar(s, t, f, c): s.mud.append((f, c))
         def inserir(s, t, l): s.ins += l
     sb = SB()
-    assert ct.virar_mes(sb, ct.date(2026, 12, 23)) == 2
-    assert "cod_cliente=in.(1,3)" in sb.mud[0][0] and sb.mud[0][1]["status"] == "pendente"
-    assert [h["cod_cliente"] for h in sb.ins] == [1, 3]
-
+    assert ct.virar_mes(sb, ct.date(2026, 12, 1)) == 3
+    assert "cod_cliente=in.(1,2,3)" in sb.mud[0][0] and sb.mud[0][1] == {"status": "pendente", "agendado_para": None, "motivo_perda": None}
+    assert [h["cod_cliente"] for h in sb.ins] == [1, 2, 3] and "Venda perdida" in sb.ins[1]["texto"]
 
 
 def t_sc_primeiro_no_desafio():
@@ -566,9 +566,9 @@ def t_orc_tira_do_mes():
     try:
         sb = SB()
         assert ct.orc_tira_do_mes(sb, D(2026, 12, 8)) == 3
-        assert ("cod_cliente=in.(-1,10)", {"fora_mes": "2026-12-01", "status": "orcamento"}) in sb.mud, sb.mud
-        assert ("cod_cliente=in.(14)", {"fora_mes": "2026-12-01"}) in sb.mud, sb.mud
-        assert len({tuple(sorted(h)) for h in sb.hist}) == 1            # mesmas chaves em todas as linhas
+        # TI, 29/12/2026: o status nunca muda sozinho; só sai das tarefas do mês e fica a linha no histórico
+        assert sb.mud == [("cod_cliente=in.(-1,10,14)", {"fora_mes": "2026-12-01"})], sb.mud
+        assert all(h["status"] is None and "orçamento nº" in h["texto"] for h in sb.hist) and len(sb.hist) == 3
     finally:
         ct.tem_coluna = velho
     # a distribuição não escolhe quem tem fora_mes deste mês; de outro mês, sim
@@ -601,6 +601,15 @@ def t_conferencia_so_a_noite():
     assert not ct.hora_da_conferencia(dt(2026, 12, 26, 12, 40, tzinfo=tz), {})          # sábado 12h40: ainda não
     assert ct.hora_da_conferencia(dt(2026, 12, 26, 13, 10, tzinfo=tz), {})              # sábado 13h10
     assert not ct.hora_da_conferencia(dt(2026, 12, 27, 20, 0, tzinfo=tz), {})           # domingo: não
+
+
+def t_roleta_so_pendente():
+    """TI, 29/12/2026: só quem está em Pendente de contato entra na roleta do mês (agendado para frente ou qualquer outro status, não)."""
+    from datetime import date as D
+    cl = [{"cod_cliente": i, "vendedor_cod": "1", "status": st, "cont": i, "na_carteira": True}
+          for i, st in enumerate(["pendente", "agendou", "orcamento", "perdido", "comprou", "sem_contato", None], start=1)]
+    des, dist = ct.escolher_dia(cl, D(2027, 1, 30), set())     # último dia útil: entram todos os que faltam
+    assert {c["cod_cliente"] for c in des + dist} == {1, 7}, des + dist
 
 
 if __name__ == "__main__":
