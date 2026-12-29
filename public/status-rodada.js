@@ -29,7 +29,7 @@
     for (let h = 7; h <= fim; h++) r.push([h, 0]);
     r.push([fim, 30], [fim + 1, 0]);
     if (fim === 18) r.push([16, 30], [17, 30]);       // seg a sex: 16h30 e 17h30 para todos (TI, 09/12/2026: tudo junto)
-    if (fim === 18) r.push([18, 15]);                 // seg a sex: a das 18h15 (TI, 29/12/2026: começa às 17h55)
+    if (fim === 18) r.push([18, 15], [18, 20], [18, 45]);   // seg a sex (TI, 29/12/2026): 17h55 → 18h15 · 18h10 → 18h20 · 18h20 → 18h30 · 18h30 → 18h45
     return r.sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
   }
   // Próxima rodada ainda não feita: a hora pronta S depois de agora cuja rodada ainda não terminou. Uma rodada conta para S se
@@ -40,7 +40,7 @@
       for (const [h, m] of prontas(p.getUTCDay(), sistema)) {
         const alvo = new Date(Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate(), h, m) + 4 * 3600e3);
         // a das 18h15 começa às 17h55 e termina ≈ 17h58: conta se terminou a partir das 17h55 (a das 17h45 termina ≈ 17h48 e não conta)
-        const feita = ok && ok >= new Date(alvo.getTime() - (h === 18 && m === 15 ? 20 : m ? 10 : 15) * 6e4);
+        const feita = ok && ok >= new Date(alvo.getTime() - (h === 18 && m === 15 ? 20 : m && m !== 45 ? 10 : 15) * 6e4);
         if (alvo > agora && !feita) return alvo;
       }
     }
@@ -51,6 +51,8 @@
     const d = pvh(new Date(iso)), h = d.getUTCHours(), m = d.getUTCMinutes();
     // aos :30 ou depois → a hora seguinte · :20 a :29 → a das :30 (16h25 → 16h30, só o Varejo) · antes → a das :15 (18h10 → 18h15)
     if (h === 17 && m >= 50) return "18h15";                             // 17h55 → a das 18h15 (TI, 29/12/2026)
+    if (h === 18 && m >= 5 && m < 15) return "18h20";                    // 18h10 → a das 18h20
+    if (h === 18 && m >= 30 && m < 45) return "18h45";                   // 18h30 → a das 18h45
     return m >= 30 ? (h + 1) + "h" : m >= 20 ? h + "h30" : h + "h";     // 18h55 → 19h · 18h25 → 18h30 · fechamento 19h02 → 19h
   };
   const hora = iso => { const t = hhmm(iso); return t.endsWith("h00") ? t.slice(0, -2) : t; };
