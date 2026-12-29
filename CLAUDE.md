@@ -37,6 +37,9 @@ Domingo pelo cron-job.org: Varejo completo 6h40 (`varejo-extra.yml`, só domingo
 **Rodada das 18h15** (TI, 29/12/2026): o cron-job.org dispara também **17h55 seg–sex** (pronta 18h15: Televendas, Varejo e Atacado ≈ 17h58, a Rede ≈ 18h15,
 porque espera a Rede da 17h45); SQL **`108_agenda_sync_1755.sql`** põe o mesmo horário na agenda do Supabase (`sync_1755`). `status-rodada.js`: pronta 18h15
 (começou 17h50–17h59 → "18h15"; conta se terminou a partir das 17h55).
+**Fim do dia seg–sex** (TI, 29/12/2026; SQL **`109_agenda_fim_do_dia.sql`**): Sync às **17h45, 17h55, 18h10, 18h20, 18h30 e a última 18h55** (a 18h25 saiu;
+prontos 18h · 18h15 · 18h20 · 18h30 · 18h45 · 19h); o resto do dia igual. A última = começou aos :50+ (`ULTIMA` no step `hora`; a 18h30 não fecha o mês).
+A Rede (~13 min) junta: o grupo do rede-fox.yml guarda só 1 na fila.
 Step `hora`: `FIM` = 19 (sáb 13) = hora PRONTA da última; `REFORCO` = começou :20–:29 na hora antes da última; `fech_varejo` = `fechar`.
 `status-rodada.js` `prontas`: 7h … 18h, 16h30, 17h30, 18h30, 19h (sáb 7h … 12h, 12h30, 13h; domingo só o Varejo às 7h).
 **⏰ Agenda dos robôs DENTRO do Supabase** (TI, 22/12/2026; SQL **`86_agenda_robos.sql`**, troca o cron-job.org): o relógio do banco (**pg_cron**)
