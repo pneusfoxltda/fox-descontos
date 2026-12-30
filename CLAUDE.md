@@ -22,6 +22,7 @@ tokens), dados bancários nem a lista de IPs das lojas.
 | Painel do televendas | `/televendas.html` | `public/televendas.html` (dados de `televendas-dados.json` e Supabase) |
 | Fernanda (assistente) | aparece em todas as páginas | `public/fernanda.js` |
 | Trava por IP + domínios | todas as requisições | `middleware.js` (Vercel Routing Middleware) |
+| 📦 Carteira Atacado 2.0 | https://carteira-fox-atacado.vercel.app (também `/carteira-atacado`) | `public/carteira-atacado.html`, robô `carteira_atacado.py` |
 | **🔐 Acessos** (só admin) | https://foxnet-intranet.vercel.app/admin/acessos (também em fox-descontos) | `public/acessos.html` |
 | 🩺 Monitor (só admin) | https://foxnet-intranet.vercel.app/admin/monitor (e `/monitor`) | `public/monitor.html` |
 
@@ -1355,6 +1356,29 @@ vendas para o televendas; `apps-script/` tem o do painel).
   mais o Truck. Cron de reserva `25 10-22 * * 1-6`: pula se a rodada da agenda terminou há menos de 40 min (`carteira_truck_estado` chave `rodada`).
   **1ª carga**: o `workflow_dispatch` só funciona com o workflow na `main`, então a leitura começa depois do merge. **Prévia** com dados
   inventados: `/carteira-truck-previa.html`.
+
+## 📦 Carteira Atacado 2.0 — branch `carteira-atacado`
+
+- Pedido do TI (30/12/2026): **cópia SEPARADA** da Carteira de Clientes 2.0 (Truck) para o Atacado. Página `public/carteira-atacado.html`, robô
+  `carteira_atacado.py` (workflow `carteira-atacado.yml`), tabelas e funções `carteira_atacado_*` (SQL **`110_carteira_atacado.sql`**), testes
+  `python tests/test_carteira_atacado.py`. **Mudou uma carteira, a outra NÃO muda** (ajuste que o TI pedir numa só entra só nela). Endereço próprio
+  https://carteira-fox-atacado.vercel.app (`middleware.js`: `ehDominioCarteiraAtacado`); bloco no FOXNET.
+- **Vendedoras (Vendedor 1)**: 322540 Alyssandra · 309110 Camila Silva · 318707 Camila Ramos · 303101 Nayza · 291608 Niorrana · 324865 Rafaela
+  (`carteira_atacado_vendedores`). Cada uma vê só a dela, pelo **`perfis.cod_atacado`** (não é o `cod_movere` do Truck; a mesma pessoa pode ter os 2).
+  **Supervisor** (Kleber): `gerente_carteira_atacado` em `perfis.funcoes`, separado do `gerente_atacado` (metas do Resultado Atacado). No 🔐 Acessos:
+  Supervisor · 📦 Carteira Atacado, Vendedor · Só Carteira Atacado e "📦 Colar a lista das vendedoras" (código + e-mail). No lote:
+  "supervisor carteira atacado". O SQL 110 pôs o `cod_atacado` no `admin_salvar_perfil`.
+- **Diferenças do Truck**: Cont., relógio de 25 dias e Positivado contam **qualquer produto ou serviço** (sem famílias; sem `cont_ok`): Cont. =
+  última compra com qualquer vendedor da rede; relógio e Positivado = só a venda da dona da carteira. Base do Cont. pela **rotina 718**, uma vez por
+  cliente (`cont_base_mes`); sem compra = S/C. Volta do mês completa desde o 1º dia. Endereços: a Matriz primeiro, sem as recapagens; textos e imagem do
+  orçamento só "Fox Pneus". Pneus do cliente e modelos: lista própria, começou vazia, medidas de carro e de caminhão. Metas próprias (✏️ Editar
+  metas), começaram com as de dez/2026 do Resultado Atacado; sem meta cadastrada = 0.
+- **Horários** (SQL **`111_agenda_atacado_30min.sql`**, rodar SÓ no fim): 15 min depois do Truck, seg–sex 6h55 … 19h25, sáb 6h55 … 13h25;
+  conferência dos clientes seg–sex 23h10 e sáb 17h10 (espera até 25 min se a do Truck ainda lê: `esperar_truck`, só LÊ `carteira_truck_estado`).
+  A distribuição só começa quando a agenda chama (`agenda=true` → estado `agenda.ligada`), com a 1ª leitura completa, as compras dos 3 meses e o Cont. da
+  718 (`pode_distribuir`). O cron de reserva não faz nada antes disso.
+- **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
+  rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
 ## 📦 Resultado Atacado — branch `resultado-atacado`
 
