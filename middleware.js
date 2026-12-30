@@ -27,6 +27,7 @@
  *   /admin/acessos e /admin/monitor → Acessos e Monitor (só o admin), também no domínio da intranet.
  *   carteira-fox-truck.vercel.app (TI, 21/12/2026) → endereço próprio da 🚛 Carteira Ativa Truck: a raiz abre a carteira;
  *     o resto vai para SISTEMAS_URL. No FOXNET, /carteira-truck leva para lá. fox-descontos.vercel.app/carteira-truck continua.
+ *   carteira-fox-atacado.vercel.app (TI, 30/12/2026) → endereço próprio da 📦 Carteira Atacado 2.0, igual ao do Truck.
  *   fox-resultados.vercel.app (TI, 21/12/2026) → endereço dos 🏆 Resultados: / (início) · /varejo · /atacado · /truck · /redefoxpneus ·
  *     /televendas · /mercado; o resto vai para SISTEMAS_URL. No FOXNET, /resultados leva para lá. fox-descontos.vercel.app/resultados continua.
  */
@@ -34,6 +35,7 @@ import { ipAddress, next, rewrite } from '@vercel/functions';
 
 export const SISTEMAS_URL = 'https://fox-descontos.vercel.app';
 export const TRUCK_URL = 'https://carteira-fox-truck.vercel.app';
+export const CARTEIRA_ATACADO_URL = 'https://carteira-fox-atacado.vercel.app';
 export const RESULTADOS_URL = 'https://fox-resultados.vercel.app';
 
 export const config = {
@@ -116,6 +118,16 @@ export function ehDoTruck(caminho) {
     caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js' || caminho === '/paleta.js';
 }
 
+export function ehDominioCarteiraAtacado(hostname) {
+  return /^carteira-fox-atacado[.-]/i.test(String(hostname || ''));
+}
+
+// No endereço da Carteira Atacado só a carteira e o que ela carrega (login, tema, planilha, logo).
+export function ehDaCarteiraAtacado(caminho) {
+  return caminho === '/' || caminho === '/carteira-atacado' || caminho === '/carteira-atacado.html' || caminho.startsWith('/vendor/') ||
+    caminho === '/favicon.svg' || caminho === '/favicon.png' || caminho === '/logo-fox.png' || caminho === '/tema-comum.js' || caminho === '/paleta.js';
+}
+
 export function ehDominioResultados(hostname) {
   return /^fox-resultados[.-]/i.test(String(hostname || ''));
 }
@@ -143,8 +155,14 @@ function encaminhar(url, request) {
     if (caminho === '/' || caminho === '/carteira-truck') return rewrite(new URL('/carteira-truck.html', request.url));
     return next();
   }
+  if (ehDominioCarteiraAtacado(url.hostname)) {
+    if (!ehDaCarteiraAtacado(caminho)) return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
+    if (caminho === '/' || caminho === '/carteira-atacado') return rewrite(new URL('/carteira-atacado.html', request.url));
+    return next();
+  }
   if (ehDominioFoxnet(url.hostname)) {
     if (caminho === '/carteira-truck') return Response.redirect(TRUCK_URL + '/' + url.search, 307);
+    if (caminho === '/carteira-atacado') return Response.redirect(CARTEIRA_ATACADO_URL + '/' + url.search, 307);
     if (caminho === '/resultados') return Response.redirect(RESULTADOS_URL + '/' + url.search, 307);
     if (!ehDaIntranet(caminho)) {
       return Response.redirect(SISTEMAS_URL + url.pathname + url.search, 307);
@@ -174,5 +192,7 @@ function encaminhar(url, request) {
   if (caminho === '/cotacao') return rewrite(new URL('/cotacao.html', request.url));
   // 🚛 Carteira Ativa Truck (TI, 17/12/2026): clientes com Vendedor 1 do Truck, distribuídos de seg a sex. Pede o login.
   if (caminho === '/carteira-truck') return rewrite(new URL('/carteira-truck.html', request.url));
+  // 📦 Carteira Atacado 2.0 (TI, 30/12/2026): cópia separada da carteira do Truck, para o Atacado. Pede o login.
+  if (caminho === '/carteira-atacado') return rewrite(new URL('/carteira-atacado.html', request.url));
   return next();
 }

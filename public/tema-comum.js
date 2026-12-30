@@ -156,7 +156,7 @@
   const noFoxnet = /^foxnet[.-]/i.test(location.hostname) || /^\/foxnet(\/|$)/.test(location.pathname);
   if (!noFoxnet) {
     const RAPOSA = 'img[src$="/logo-fox.png"], .header .logo';
-    const destino = () => (location.hostname === "fox-descontos.vercel.app" || /^(carteira-fox-truck|fox-resultados)[.-]/i.test(location.hostname))
+    const destino = () => (location.hostname === "fox-descontos.vercel.app" || /^(carteira-fox-truck|carteira-fox-atacado|fox-resultados)[.-]/i.test(location.hostname))
       ? FoxTema.link("https://foxnet-intranet.vercel.app/" + (FoxTema.ehAdminAqui() ? "?monitor=1" : ""))
       : "/foxnet/";                                      // links de teste e computador local: o FOXNET do mesmo endereço
     const st = document.createElement("style");
@@ -179,10 +179,10 @@
     const URL_SB = "https://dxwkiaxpygibzmwzvcuz.supabase.co";
     const CHAVE_PUB = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4d2tpYXhweWdpYnptd3p2Y3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMTE3NzcsImV4cCI6MjA5Mjg4Nzc3N30.mVbUlLaRCI5OMf539Ehjt-XpfAY-wjr7_WCzPsgVvp0";   // chave pública (anon), a mesma das páginas
     const TELAS = [[/^\/(descontos)?$|index\.html/, "App de descontos"], [/cadastrardescontos/, "Cadastrar desconto"], [/consulta/, "Consulta"],
-      [/ligacoes/, "Ligações das lojas"], [/carteira-truck/, "Carteira Truck"], [/televendas/, "Televendas"], [/resultados/, "Resultados"],
+      [/ligacoes/, "Ligações das lojas"], [/carteira-truck/, "Carteira Truck"], [/carteira-atacado/, "Carteira Atacado"], [/televendas/, "Televendas"], [/resultados/, "Resultados"],
       [/atacado/, "Atacado"], [/cotacao/, "Cotação rápida"], [/precos/, "Preços e estoque"], [/mercado/, "Análise de mercado"],
       [/monitor/, "Monitor"], [/acessos/, "Acessos"], [/admin/, "Administração"], [/foxnet/, "FOXNET"]];
-    const tela = () => { const c = location.pathname; if (/^foxnet[.-]/i.test(location.hostname) && !/admin/.test(c)) return "FOXNET"; if (/^carteira-fox-truck[.-]/i.test(location.hostname)) return "Carteira Truck"; if (/^fox-resultados[.-]/i.test(location.hostname) && c === "/") return "Resultados"; const t = TELAS.find(x => x[0].test(c)); return t ? t[1] : (document.title || c).slice(0, 60); };
+    const tela = () => { const c = location.pathname; if (/^foxnet[.-]/i.test(location.hostname) && !/admin/.test(c)) return "FOXNET"; if (/^carteira-fox-truck[.-]/i.test(location.hostname)) return "Carteira Truck"; if (/^carteira-fox-atacado[.-]/i.test(location.hostname)) return "Carteira Atacado"; if (/^fox-resultados[.-]/i.test(location.hostname) && c === "/") return "Resultados"; const t = TELAS.find(x => x[0].test(c)); return t ? t[1] : (document.title || c).slice(0, 60); };
     const token = () => {
       try { const s = JSON.parse(localStorage.getItem("foxnet-auth") || "null");
         if (s && s.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now() + 5000)) return s.access_token; } catch (e) {}

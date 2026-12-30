@@ -1,0 +1,76 @@
+name: Carteira Atacado 2.0 (cadastro + distribuição)
+
+# Carteira Atacado 2.0 (TI, 30/12/2026): cópia separada do robô da Carteira de Clientes 2.0 (Truck), com tabelas próprias.
+# 1ª leitura do cadastro: rodar à mão uma vez (Run workflow); ele se chama de novo em partes até terminar (algumas horas).
+# Depois do SQL 111, a agenda do Supabase chama de 30 em 30 min. Registro público: só contagens.
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Só mostrar o que faria, sem gravar nada'
+        type: boolean
+        default: false
+      minutos:
+        description: 'Minutos de cada rodada (a agenda chama de 30 em 30 min com 20; a conferência da noite com 50)'
+        default: '20'
+      so_cadastro:
+        description: 'Só a leitura do cadastro + 718 (usado pela continuação)'
+        type: boolean
+        default: false
+      orc_completo:
+        description: 'Reler os orçamentos dos últimos 90 dias agora (normal: 1x por dia, na 1ª rodada)'
+        type: boolean
+        default: false
+      agenda:
+        description: 'Usado só pela agenda do Supabase (SQL 111): liga a distribuição do dia'
+        type: boolean
+        default: false
+  schedule:
+    # Só a reserva da agenda do Supabase: não faz nada antes do SQL 111 nem se a agenda rodou há menos de 40 min.
+    - cron: '40 10-23 * * 1-6'
+
+concurrency:
+  group: carteira-atacado
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  carteira:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install httpx playwright beautifulsoup4 openpyxl
+
+      - name: Movere → carteira do Atacado
+        id: robo
+        env:
+          PYTHONUNBUFFERED: '1'
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MOVERE_API_AMBIENTE: ${{ secrets.MOVERE_API_AMBIENTE }}
+          MOVERE_API_USUARIO: ${{ secrets.MOVERE_API_USUARIO }}
+          MOVERE_API_SENHA: ${{ secrets.MOVERE_API_SENHA }}
+          MOVERE_USER: ${{ secrets.MOVERE_USER }}
+          MOVERE_PASS: ${{ secrets.MOVERE_PASS }}
+          DRY_RUN: ${{ inputs.teste && '1' || '' }}
+          MINUTOS: ${{ inputs.minutos || '20' }}
+          ORC_COMPLETO: ${{ inputs.orc_completo && '1' || '' }}
+          SO_CADASTRO: ${{ inputs.so_cadastro && '1' || '' }}
+          AGENDA: ${{ inputs.agenda && '1' || '' }}
+        run: python carteira_atacado.py
+
+      # A leitura do cadastro (1ª vez ou a conferência da noite) ainda não terminou: chama a próxima parte
+      - name: Continuar a leitura
+        if: steps.robo.outputs.continuar == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run carteira-atacado.yml --ref "${{ github.ref_name }}" -f so_cadastro=true -f minutos=50
