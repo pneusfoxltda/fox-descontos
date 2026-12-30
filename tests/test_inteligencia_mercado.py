@@ -282,6 +282,54 @@ def t_produtos_pela_cotacao():
     assert im.proximo_cartao(lds) == {1: date(2026, 11, 1), 2: None, 3: None}
 
 
+class _KommoFalso:
+    """Imita o Kommo: recusa (400) o lote que tiver um cartão ruim; ou responde sempre `erro`."""
+    def __init__(self, ruins=(), erro=None):
+        self.ruins, self.erro, self.gravados, self.pedidos = set(ruins), erro, {}, 0
+
+    def request(self, metodo, url, headers=None, json=None):
+        import httpx
+        assert metodo == "PATCH"
+        self.pedidos += 1
+        req = httpx.Request(metodo, url)
+        if self.erro:
+            return httpx.Response(self.erro, request=req, json={"title": "erro"})
+        if self.ruins & {c["id"] for c in json}:
+            return httpx.Response(400, request=req, json={"title": "Bad Request", "validation-errors": [
+                {"request_id": "0", "errors": [{"code": "NotSupportedChoice", "path": "custom_fields_values.0", "detail": "valor 69999998888"}]}]})
+        self.gravados.update({c["id"]: c["custom_fields_values"] for c in json})
+        return httpx.Response(200, request=req, json={})
+
+
+def _preencher(falso, n):
+    dorme, im.time.sleep = im.time.sleep, lambda s: None
+    try:
+        return im.preencher_kommo(im.Kommo(falso, "x"), [(i, {"produtos": "185/65R15", "segmento": "Liso" if i % 2 else None}) for i in range(1, n + 1)])
+    finally:
+        im.time.sleep = dorme
+
+
+def t_kommo_recusa_so_o_cartao_ruim():
+    f = _KommoFalso()
+    assert _preencher(f, 120) == {"feitos": 120, "recusados": [], "parou": None} and f.pedidos == 3
+    f = _KommoFalso(ruins={7, 60, 61})
+    r = _preencher(f, 120)
+    assert r["feitos"] == 117 and [x for x, _ in r["recusados"]] == [7, 60, 61] and r["parou"] is None, r
+    assert set(f.gravados) == set(range(1, 121)) - {7, 60, 61}
+    assert len(f.gravados[1]) == 2 and len(f.gravados[2]) == 1        # sem segmento: só Produtos
+    motivo = r["recusados"][0][1]
+    assert "NotSupportedChoice" in motivo and "69999998888" not in motivo, motivo
+
+
+def t_kommo_problema_geral_nao_derruba():
+    f = _KommoFalso(ruins=range(1, 781))          # recusa tudo: para logo, sem centenas de pedidos
+    r = _preencher(f, 780)
+    assert r["feitos"] == 0 and r["parou"] and f.pedidos == im.MAX_RECUSAS_SEGUIDAS, (r, f.pedidos)
+    for erro in (401, 403, 500):
+        r = _preencher(_KommoFalso(erro=erro), 60)
+        assert r["feitos"] == 0 and r["parou"] and not r["recusados"], r
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):

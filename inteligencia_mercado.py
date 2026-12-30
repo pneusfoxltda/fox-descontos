@@ -478,19 +478,63 @@ def telefones(k: Kommo, cids) -> dict:
     return tel
 
 
-def preencher_kommo(k: Kommo, mudancas: list) -> int:
-    """PATCH /api/v4/leads em lotes de 50: só Produtos e Segmento, só nos cartões vazios."""
-    feitos = 0
-    for i in range(0, len(mudancas), 50):
-        corpo = []
-        for lid, p in mudancas[i:i + 50]:
-            cf = [{"field_id": C_PRODUTOS, "values": [{"value": p["produtos"]}]}]
-            if p.get("segmento"):
-                cf.append({"field_id": C_SEGMENTO, "values": [{"value": p["segmento"]}]})
-            corpo.append({"id": lid, "custom_fields_values": cf})
-        k.pedir("PATCH", "/leads", json=corpo)
-        feitos += len(corpo)
-    return feitos
+MAX_RECUSAS_SEGUIDAS = 40    # tantas recusas sem nenhum cartão aceito = o problema é geral (ex.: campo mudou no Kommo): para de insistir
+
+
+def _corpo_kommo(lid, p) -> dict:
+    cf = [{"field_id": C_PRODUTOS, "values": [{"value": p["produtos"]}]}]
+    if p.get("segmento"):
+        cf.append({"field_id": C_SEGMENTO, "values": [{"value": p["segmento"]}]})
+    return {"id": lid, "custom_fields_values": cf}
+
+
+def motivo_kommo(r) -> str:
+    """Explicação que o Kommo dá no erro 400 (código, campo e texto). O registro é público: números compridos viram ••••."""
+    try:
+        d = r.json()
+    except Exception:
+        d = None
+    d = d if isinstance(d, dict) else {}
+    partes = []
+    for v in d.get("validation-errors") or []:
+        for e in (v.get("errors") or [] if isinstance(v, dict) else []):
+            if isinstance(e, dict):
+                partes.append(" ".join(str(e[x]) for x in ("code", "path", "detail") if e.get(x)))
+    txt = " | ".join(dict.fromkeys(partes)) or str(d.get("detail") or d.get("title") or "sem explicação")
+    return re.sub(r"\d{7,}", "••••", txt)[:200]
+
+
+def preencher_kommo(k: Kommo, mudancas: list) -> dict:
+    """PATCH /api/v4/leads em lotes de 50: só Produtos e Segmento, só nos cartões vazios.
+    Lote recusado (400) é dividido ao meio até achar o cartão com problema: só ele fica de fora (TI, 30/12/2026: um lote recusado
+    parava o robô inteiro). Outro erro para o preenchimento e o que faltou fica para a próxima rodada.
+    Nunca derruba o robô. → {"feitos", "recusados": [(cartão, motivo)], "parou": texto ou None}"""
+    out = {"feitos": 0, "recusados": [], "parou": None}
+    recusas = 0
+    fila = [mudancas[i:i + 50] for i in range(0, len(mudancas), 50)]
+    while fila:
+        lote = fila.pop(0)
+        try:
+            k.pedir("PATCH", "/leads", json=[_corpo_kommo(lid, p) for lid, p in lote])
+            out["feitos"] += len(lote)
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code != 400:
+                out["parou"] = f"o Kommo respondeu {e.response.status_code}"
+                break
+            recusas += 1
+            if len(lote) == 1:
+                out["recusados"].append((lote[0][0], motivo_kommo(e.response)))
+            else:
+                m = len(lote) // 2
+                fila[:0] = [lote[:m], lote[m:]]
+            if not out["feitos"] and recusas >= MAX_RECUSAS_SEGUIDAS:
+                out["parou"] = f"o Kommo recusou {recusas} vezes sem aceitar nenhum cartão ({motivo_kommo(e.response)})"
+                break
+            time.sleep(0.25)          # a IA do Kommo usa a mesma conta: não passar do limite de pedidos
+        except Exception as e:
+            out["parou"] = f"{type(e).__name__}: {str(e)[:120]}"
+            break
+    return out
 
 
 # ── Movere ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1064,8 +1108,17 @@ def main() -> int:
                 print(f"   cartão {lid}: {p['produtos']} · {p['segmento'] or '(sem segmento)'}")
             DETALHES.update(kommo_para_preencher=len(final), kommo_pela_cotacao=len(pela_cot))
             if final and PREENCHER and not DRY:
-                DETALHES["kommo_preenchidos"] = preencher_kommo(k, list(final.items()))
-                print(f"✍️ Produtos/Segmento preenchidos no Kommo: {DETALHES['kommo_preenchidos']} cartões")
+                pk = preencher_kommo(k, list(final.items()))
+                DETALHES["kommo_preenchidos"] = pk["feitos"]
+                print(f"✍️ Produtos/Segmento preenchidos no Kommo: {pk['feitos']} de {len(final)} cartões")
+                if pk["recusados"]:
+                    DETALHES["kommo_recusados"] = len(pk["recusados"])
+                    print(f"⚠️ Cartões que o Kommo recusou (pulados): {len(pk['recusados'])}")
+                    for lid, motivo in pk["recusados"][:25]:
+                        print(f"   cartão {lid}: {motivo}")
+                if pk["parou"]:
+                    DETALHES["kommo_parou"] = pk["parou"]
+                    print(f"⚠️ O preenchimento parou no meio: {pk['parou']} (o que faltou fica para a próxima rodada; os números seguem)")
             else:
                 print(f"✍️ Cartões que seriam preenchidos no Kommo: {len(final)} ({'teste' if DRY else 'desligado'})" if final else "✍️ Nenhum cartão novo para preencher")
             os_lista = ler_os(INICIO, hoje)
