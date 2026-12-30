@@ -1339,6 +1339,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   mudado no mês, histórico tipo status/retorno; agora roda ANTES da distribuição). (4) **Histórico com 30 dias · 90 dias · Tudo** (abre em 30 dias;
   o filtro por data mostra só os dias do período escolhido; `H_PER`, `histDesde`). Testes: `t_roleta_so_pendente`, `t_comprou_so_no_mes`.
   **Sem a etiqueta "virou O.S."** (TI, 29/12/2026): no quadro "Orçamentos 4 dias" o orçamento fechado não mostra mais "virou O.S." ao lado do nº (o histórico continua igual).
+  **Remarcar o agendamento** (TI, 30/12/2026, sem SQL): cliente já em "📅 Agendou" pode escolher "📅 Agendou" de novo no status; abre a mesma janela com
+  "Agendamento atual: DD/MM/AAAA. Escolha a nova data." (anotação opcional). Antes não abria, porque o navegador só avisa quando a opção muda
+  (`selStatus`: o "Agendou" de agora é uma opção escondida). A data antiga continua no histórico. Fechar sem salvar não muda nada.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).

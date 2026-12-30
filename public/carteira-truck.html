@@ -278,6 +278,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 <!-- Agendar -->
 <div class="fundo" id="j-agenda"><div class="jan" style="width:min(420px,100%)"><span class="x" data-fechar>×</span>
   <h2>📅 Agendou: para qual dia?</h2>
+  <p class="sub" id="a-atual" style="display:none;margin:0 0 10px"></p>
   <input type="date" id="a-dia" style="width:100%">
   <textarea id="a-obs" placeholder="Anotação (opcional): o que foi combinado" style="margin-top:10px"></textarea>
   <p style="text-align:right"><button class="bt vm" id="a-salvar">Salvar agendamento</button></p>
@@ -925,7 +926,9 @@ function selStatus(c) {
   if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando a gerente do Truck" : "a gerente confirmou; o cliente sai quando o Movere confirmar"}"><option>⚠️ Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando a gerente" : "aguardando o Movere"}</div>`;
   const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">⚠️ Tirar da carteira</option>' : "";
   const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
-  return `<select data-st="${c.cod_cliente}">${antigo}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status ? " selected" : ""}>${r}</option>` + (k === "perdido" ? retirar : "")).join("")}</select>`
+  // TI, 30/12/2026: remarcar. O navegador só avisa quando a opção muda; por isso o "Agendou" de agora é uma opção escondida e o da lista pode ser clicado de novo
+  const marcado = c.status === "agendou" ? `<option value="agendou" selected disabled hidden>${NOME_ST.agendou}</option>` : "";
+  return `<select data-st="${c.cod_cliente}">${antigo}${marcado}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status && !marcado ? " selected" : ""}>${r}</option>` + (k === "perdido" ? retirar : "")).join("")}</select>`
     + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
 }
 
@@ -1111,7 +1114,12 @@ async function marcar(c, status, agendado, anot, mot) {
   return true;
 }
 let AG = null;
-function agendar(c) { AG = c; $("a-dia").value = ""; $("a-dia").min = hojePVH(); $("a-obs").value = ""; abrir("j-agenda"); }
+function agendar(c) {
+  const atual = c.status === "agendou" && c.agendado_para;   // já agendado = remarcar: mostra a data que está sendo trocada
+  $("a-atual").textContent = atual ? "Agendamento atual: " + diaBR(c.agendado_para) + ". Escolha a nova data." : "";
+  $("a-atual").style.display = atual ? "" : "none";
+  AG = c; $("a-dia").value = ""; $("a-dia").min = hojePVH(); $("a-obs").value = ""; abrir("j-agenda");
+}
 $("a-salvar").onclick = async () => {
   if (!$("a-dia").value) { toast("Escolha o dia do agendamento", true); return; }
   if (await marcar(AG, "agendou", $("a-dia").value, $("a-obs").value)) fechar();
