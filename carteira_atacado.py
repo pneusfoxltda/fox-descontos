@@ -1,14 +1,14 @@
 """Carteira Atacado 2.0 (TI, 30/12/2026) · robô carteira_atacado.py (workflow carteira-atacado.yml).
 
 Cópia SEPARADA do robô da Carteira de Clientes 2.0 (Truck), com tabelas próprias (carteira_atacado*, SQL 110). Nada daqui muda o Truck.
-O que é diferente do Truck: qualquer item ou serviço conta para o Cont., o relógio de 25 dias e o Positivado (sem famílias); a base do Cont.
+O que é diferente do Truck: qualquer item ou serviço conta para o Cont. e o Positivado (sem famílias); não tem a pausa de 25 dias; a base do Cont.
 é a rotina 718; a volta do mês vale desde o 1º dia; a conferência da noite começa depois da do Truck (mesmo login do Movere).
 
 1. Cadastro (/api/Clientes): copia os clientes cujo "Vendedor 1" é uma das vendedoras de carteira_atacado_vendedores. São ~10 clientes por
    segundo e a API não filtra: vai em partes, continuando da página em que parou (carteira_atacado_estado). Depois da 1ª leitura completa,
    1x por dia à noite, junto com a conferência da rotina 718 (só sai da carteira quem não está em nenhuma das duas).
 2. Distribuição, 1x por dia útil do ✏️ Editar metas: quem ainda não passou no mês ÷ dias úteis que faltam; 2 são o Desafio do dia (S/C e
-   maior Cont.), o resto do menor Cont. para o maior. Pausa de 25 dias depois da compra com a vendedora. Só Pendente de contato entra.
+   maior Cont.), o resto do menor Cont. para o maior. Sem pausa depois da compra (TI, 31/12/2026). Só Pendente de contato entra.
 3. Em toda rodada: orçamentos, compras (últimos dias e, aos poucos, 12 meses para trás), faturamento do mês pela vendedora da nota e o
    recálculo (carteira_atacado_recalcular). O custo NUNCA é guardado.
 4. Rotina 718 (Excel por vendedora), 1x por dia: o Cont. de quem ainda não tem base (cont_base_mes, gravado uma vez por cliente).
@@ -69,7 +69,6 @@ def linha_cliente(c: dict, vendedores: set, agora: str):
             "vendedor_cod": cod_v, "na_carteira": True, "atualizado_em": agora}
 
 
-PAUSA_DIAS = 25      # TI, 22/12/2026: comprou há 25 dias ou menos = pausado (dia da compra = 1º dia; volta no 26º)
 DESAFIO = 2          # TI, 22/12/2026: "Desafio do dia" = 2 clientes por dia, os de maior Cont., dentro da quantidade do dia
 CONT_SEM = 12        # Cont. desconhecido conta como 12 (12 meses ou mais sem comprar)
 
@@ -116,12 +115,6 @@ def _data(v):
         return None
 
 
-def pausado(c: dict, hoje: date) -> bool:
-    """Comprou há 25 dias ou menos: fora da demanda do dia (compra 01/12 → pausado até 25/12, volta em 26/12)."""
-    u = _data(c.get("ult_compra"))
-    return bool(u) and (hoje - u).days < PAUSA_DIAS
-
-
 def unidades(clientes: list) -> list:
     """O que entra na distribuição: clientes soltos e grupos (empresa de grupo, grupo vazio e cliente tirado da carteira não)."""
     com_empresa = {c.get("grupo_cod") for c in clientes if c.get("grupo_cod") and c.get("na_carteira", True)}
@@ -141,14 +134,15 @@ def escolher_dia(clientes: list, hoje: date, feriados: set) -> tuple:
     """Clientes de UM vendedor → (desafio, distribuição) de hoje (TI, 22/12/2026).
     Volta = o mês: só quem ainda não entrou na lista neste mês. Quantidade = os que faltam ÷ dias úteis que faltam (com hoje).
     Desafio do dia: os S/C (Cont. vazio) primeiro, depois os 2 de maior Cont. (empate: comprou há mais tempo). Distribuição: de baixo para cima (menor Cont.; empate:
-    comprou mais recente; nunca comprou por último). Quem comprou há 25 dias ou menos fica pausado."""
+    comprou mais recente; nunca comprou por último). Sem pausa depois da compra (TI, 31/12/2026: o
+    cliente do Atacado compra várias vezes no mês; no Truck a pausa de 25 dias continua)."""
     if not dia_util(hoje, feriados):
         return [], []
     mes0 = hoje.replace(day=1).isoformat()
     # TI, 24/12/2026: cliente com orçamento do vendedor neste mês (fora_mes) sai das tarefas futuras do mês
     # TI, 29/12/2026: só quem está em Pendente de contato entra na roleta (com qualquer outro status, inclusive agendado para frente, não
     # é tarefa do mês; na virada do mês os status voltam para Pendente, menos o Agendou)
-    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < mes0
+    faltam = [c for c in unidades(clientes) if (c.get("dist_dia") or "") < mes0 and (c.get("fora_mes") or "") < mes0
               and (c.get("status") or "pendente") == "pendente"]
     n = math.ceil(len(faltam) / max(1, dias_uteis_restantes(hoje, feriados))) if faltam else 0
     cont = lambda c: c["cont"] if c.get("cont") is not None else CONT_SEM
@@ -241,10 +235,9 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
         meus = [c for c in todos if c["vendedor_cod"] == cod_v]
         des, dist = escolher_dia(meus, hoje, feriados)
         u = unidades(meus)
-        pausa = sum(1 for c in u if pausado(c, hoje))
         fora = sum(1 for c in u if (c.get("fora_mes") or "") >= m0 and (c.get("dist_dia") or "") < m0)
-        faltam = sum(1 for c in u if (c.get("dist_dia") or "") < m0 and not pausado(c, hoje) and (c.get("fora_mes") or "") < m0)
-        print(f"📥 {nome} ({cod_v}): {len(u)} na carteira · {faltam} ainda não passaram no mês · {pausa} pausados (compra há 25 dias ou menos)"
+        faltam = sum(1 for c in u if (c.get("dist_dia") or "") < m0 and (c.get("fora_mes") or "") < m0)
+        print(f"📥 {nome} ({cod_v}): {len(u)} na carteira · {faltam} ainda não passaram no mês"
               + (f" · {fora} com orçamento do vendedor no mês (fora das tarefas)" if fora else "")
               + f" · entraram {len(des) + len(dist)} ({len(des)} desafio do dia)")
         for tipo, lista in (("desafio", des), ("distribuicao", dist)):

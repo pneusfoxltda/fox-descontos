@@ -19,30 +19,27 @@ def t_linha():
 
 
 def t_regra_nova():
-    """TI, 22/12/2026: Desafio do dia (2, maior Cont.) + de baixo para cima; pausa de 25 dias; volta = o mês; calendário."""
+    """TI, 22/12/2026: Desafio do dia (2, maior Cont.) + de baixo para cima; SEM pausa depois da compra (TI, 31/12/2026); volta = o mês; calendário."""
     hoje = date(2026, 12, 22)          # terça · dias úteis até o fim do mês: 22..31 sem o domingo 27 e o Natal 25 = 8
     assert ct.dias_uteis_restantes(hoje, set()) == 8
     assert ct.dias_uteis_restantes(hoje, {24, 31}) == 6
     assert not ct.dia_util(date(2026, 12, 27), set()) and not ct.dia_util(date(2026, 12, 24), {24}) and ct.dia_util(date(2026, 12, 26), set())
     assert not ct.dia_util(date(2026, 12, 25), set()) and not ct.dia_util(date(2027, 1, 1), set())
-    # pausa: compra em 01/12 → pausado até 25/12 (25 dias) e volta em 26/12 (o 26º dia)
-    c = {"ult_compra": "2026-12-01"}
-    assert ct.pausado(c, date(2026, 12, 25)) and not ct.pausado(c, date(2026, 12, 26)) and not ct.pausado({"ult_compra": None}, hoje)
     cl = []
     for i, cont in enumerate([142, 136, 0, 1, 1, 3, 5, 8, 12, 2, 4, 6, 7, 9, 10, 11, 20, 30], start=1):
         cl.append({"cod_cliente": i, "cont": cont, "ult_compra": None, "dist_dia": None, "na_carteira": True, "vendedor_cod": "1"})
-    cl[2]["ult_compra"] = "2026-12-10"     # cont 0: comprou há 13 dias → pausado
+    cl[2]["ult_compra"] = "2026-12-10"     # cont 0: comprou há 12 dias → entra (sem pausa)
     cl[3]["ult_compra"] = "2026-11-20"     # cont 1: 33 dias → entra
     cl[4]["ult_compra"] = "2026-11-25"     # cont 1: 28 dias, mais recente → antes do cod 4
     cl[5]["dist_dia"] = "2026-12-03"       # já passou neste mês → fora
     cl[6]["dist_dia"] = "2026-11-28"       # passou no mês passado → volta
     des, dist = ct.escolher_dia(cl, hoje, set())
-    # faltam: 18 − pausado(3) − já passou(6) = 16 · 8 dias → 2 por dia (os 2 do desafio)
+    # faltam: 18 − já passou(6) = 17 · 8 dias → 3 por dia (2 do desafio + 1)
     assert [c["cod_cliente"] for c in des] == [1, 2], des
-    assert dist == [], dist
-    des, dist = ct.escolher_dia(cl, hoje, {23, 24, 26, 28, 29, 30, 31})   # só 22/12 (o 25 é Natal) → os 16 hoje
+    assert [c["cod_cliente"] for c in dist] == [3], dist
+    des, dist = ct.escolher_dia(cl, hoje, {23, 24, 26, 28, 29, 30, 31})   # só 22/12 (o 25 é Natal) → os 17 hoje
     assert [c["cod_cliente"] for c in des] == [1, 2]
-    assert [c["cod_cliente"] for c in dist][:6] == [5, 4, 10, 11, 7, 12], [c["cod_cliente"] for c in dist]   # menor Cont.; Cont. 1: quem comprou mais recente
+    assert [c["cod_cliente"] for c in dist][:7] == [3, 5, 4, 10, 11, 7, 12], [c["cod_cliente"] for c in dist]   # menor Cont.; Cont. 1: quem comprou mais recente
     assert ct.escolher_dia(cl, date(2026, 12, 27), set()) == ([], [])    # domingo: ninguém
     # Grupo = 1 cliente (empresas dele não entram sozinhas); grupo vazio e cliente tirado da carteira também não
     g = [{"cod_cliente": -1, "cont": 0, "ult_compra": "2026-12-20", "na_carteira": True, "vendedor_cod": "1"},
@@ -51,10 +48,9 @@ def t_regra_nova():
          {"cod_cliente": 51, "cont": 7, "retirado_de": "1", "na_carteira": True, "vendedor_cod": "1"},
          {"cod_cliente": 52, "cont": 7, "retirado_de": "9", "na_carteira": True, "vendedor_cod": "1"}]
     assert [c["cod_cliente"] for c in ct.unidades(g)] == [-1, 52]
-    assert ct.pausado(g[0], hoje)          # o grupo segue a compra mais recente de qualquer empresa dele
-    # Em todos os dias úteis do mês, cada um passa uma vez (sem repetir) e os pausados entram quando completam 26 dias
+    # Em todos os dias úteis do mês, cada um passa uma vez (sem repetir)
     cl = [{"cod_cliente": i, "cont": i % 13, "ult_compra": None, "dist_dia": None, "na_carteira": True} for i in range(1, 101)]
-    cl[0]["ult_compra"] = "2026-11-20"     # volta a contar em 15/12
+    cl[0]["ult_compra"] = "2026-11-30"     # comprou ontem: entra igual
     vistos, d = [], date(2026, 12, 1)
     while d.month == 12:
         des, dist = ct.escolher_dia(cl, d, {25})
