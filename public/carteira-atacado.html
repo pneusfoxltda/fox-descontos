@@ -832,9 +832,10 @@ function desenhar() {
     CIDS_ULT = cids;
     $("abas").style.display = "none";   // TI, 31/12/2026: sem o filtro "Pneu do cliente" (o pneu virou o histórico de compras)
     lista = doDia;
-    // Desafio do Dia no topo; depois S/C (Cont. vazio) e o maior Cont. (como já era em "Toda a carteira")
+    // Desafio do Dia no topo; depois o maior valor em orçamentos de 30 dias (TI, 31/12/2026); sem orçamento ou empate: S/C e o maior Cont.
     const sc = c => c.cont == null ? 1 : 0, des = c => DES.has(c.cod_cliente) ? 1 : 0, dv = c => des(c) ? nomeVend(c.vendedor_cod) : "";
-    lista.sort((a, b) => (des(b) - des(a)) || dv(a).localeCompare(dv(b), "pt-BR") || (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
+    const ov = new Map(lista.map(c => [c, Number(resuDe(c).orc30_valor) || 0]));
+    lista.sort((a, b) => (des(b) - des(a)) || dv(a).localeCompare(dv(b), "pt-BR") || (des(a) ? 0 : ov.get(b) - ov.get(a)) || (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
     $("dem-tit").innerHTML = `👥 Carteira de clientes <span class="sub">${lista.length} cliente(s)${PRE_F === "sim" ? " 👑 ATACADO PREMIUM" : PRE_F === "nao" ? " sem coroa" : ""}${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
     porTabela(lista.map(lin), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
   }
