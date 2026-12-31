@@ -1348,6 +1348,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Remarcar o agendamento** (TI, 30/12/2026, sem SQL): cliente já em "📅 Agendou" pode escolher "📅 Agendou" de novo no status; abre a mesma janela com
   "Agendamento atual: DD/MM/AAAA. Escolha a nova data." (anotação opcional). Antes não abria, porque o navegador só avisa quando a opção muda
   (`selStatus`: o "Agendou" de agora é uma opção escondida). A data antiga continua no histórico. Fechar sem salvar não muda nada.
+  **Ordem da tela** (TI, 31/12/2026, sem SQL): quadros do topo → "🧾 Orçamentos 4 dias" → "Dia da lista" + busca → "📋 Demanda do dia"
+  (antes os orçamentos ficavam embaixo de tudo). Os dias e a busca ficam junto da lista porque só mexem nela.
   **Sem a janela de retorno do agendamento** (TI, 31/12/2026, sem SQL; desfaz o "Retorno obrigatório" de 17/12): a janela "Como foram os agendamentos?"
   (Comprou / Fechou em outro local / Não compareceu / Mudou a data / Ainda negociando) saiu. O agendado que passou do dia sem status continua no topo,
   em vermelho, todos os dias ("Agendado para DD/MM, sem retorno", a data original não muda), igual para vendedor, Bel e admin, até remarcar ou mudar o

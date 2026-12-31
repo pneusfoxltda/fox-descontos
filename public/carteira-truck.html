@@ -240,6 +240,12 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div id="aviso" class="aviso" style="display:none"></div>
   <div id="al718" class="al718" style="display:none"></div>
   <div class="kpis" id="kpis"></div>
+  <!-- TI, 31/12/2026: orçamentos logo abaixo dos quadros do topo; depois os dias, a busca e a Demanda do dia -->
+  <div class="quadro" id="q-orc">
+    <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
+    <div id="o3-corpo"></div>
+    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente na lista de baixo (mudou aqui, muda lá) · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente; o status só muda quando o vendedor muda (atualiza de 30 em 30 minutos).</p>
+  </div>
   <div class="linha" id="dias"></div>
   <div class="linha buscabar"><input class="busca" id="busca" placeholder="🔎 Código do cliente, nome da empresa ou parte do nome (ex.: Batalhão acha 12 BATALHAO DE SUPRIMENTO)">
     <button class="bt vm" id="bt-buscar">Buscar</button></div>
@@ -252,11 +258,6 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Truck) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
       <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
-  </div>
-  <div class="quadro" id="q-orc">
-    <div class="qtit">🧾 Orçamentos 4 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
-    <div id="o3-corpo"></div>
-    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente lá em cima (mudou aqui, muda lá) · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente; o status só muda quando o vendedor muda (atualiza de 30 em 30 minutos).</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
