@@ -16,18 +16,31 @@ const RX_MED = [
   /(?<![\d\/])(\d{3})\s*\/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d\/,.])/g,   // "185/65 15" (TI, 08/12/2026)
 ];
 
-export function medidas(texto) {
+// Medida sem barra e em polegadas (TI, 31/12/2026): "175 70 14" = 175/70R14, "185.65.15" = 185/65R15, "31 10.5 r15" = 31X10.5R15.
+// As MESMAS expressões do mercado_conversas.py (RX_SOLTA, RX_SOLTA_R, RX_POL, RX_POL_CLI). As soltas valem só no texto do cliente.
+const RX_SOLTAS = [
+  /(?<!\d)(?<!\d\d[ .\-])(?<!R\$)(?<!R\$ )([1-3]\d5)[ \t\u00a0]*[.\/\\x*-]?[ \t\u00a0]*([2-8][05])[ \t\u00a0]*[.\/\\x*,-]?[ \t\u00a0]*(?:z?r|zp|aro|ar)?[ \t\u00a0]*[.:-]?[ \t\u00a0]*((?:1[2-9]|2[0-4])(?:[.,]5)?)(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+  /(?<!\d)(?<!R\$)(?<!R\$ )([1-3]\d5)[ \t\u00a0]*,[ \t\u00a0]*([2-8][05])[ \t\u00a0]*,?[ \t\u00a0]*(?:z?r|aro)[ \t\u00a0]*-?[ \t\u00a0]*((?:1[2-9]|2[0-4])(?:[.,]5)?)(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+];
+const RX_POL = /(?<!\d)(2[7-9]|3\d|40)\s*x\s*(8|9|1[0-4])[.,]50?\s*(?:\/\s*)?z?r\s*-?\s*(1[4-9]|2[0-2])(?!\d)/gi;
+const RX_POL_CLI = [
+  /(?<![\d.,])(?<!R\$)(?<!R\$ )(2[7-9]|3\d|40)[ \t\u00a0]*[x*\/\\.-]?[ \t\u00a0]*(8|9|1[0-4])[.,]50?[ \t\u00a0]*[x*\/\\-]?[ \t\u00a0]*(?:z?r|aro)[ \t\u00a0]*-?[ \t\u00a0]*(1[4-9]|2[0-2])(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+  /(?<![\d.,])(?<!R\$)(?<!R\$ )(2[7-9]|3\d|40)(?:[ \t\u00a0]*[x*\/\\-][ \t\u00a0]*|[ \t\u00a0]+)(8|9|1[0-4])[.,]50?(?:[ \t\u00a0]*[x*\/\\-][ \t\u00a0]*|[ \t\u00a0]+)(1[4-9]|2[0-2])(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+  /(?<![\d.,])(?<!R\$)(?<!R\$ )(2[7-9]|3\d|40)[ \t\u00a0]*[x*\/\\-]?[ \t\u00a0]*(8|9|1[0-4])[ \t\u00a0]*50?[ \t\u00a0]*[\/-]?[ \t\u00a0]*(?:z?r|aro)[ \t\u00a0]*-?[ \t\u00a0]*(1[4-9]|2[0-2])(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+  /(?<![\d.,])(2[7-9]|3\d|40)[ \t\u00a0]*[x*][ \t\u00a0]*(8|9|1[0-4])[ \t\u00a0]*(?:z?r|aro)[ \t\u00a0]*-?[ \t\u00a0]*(1[4-9]|2[0-2])(?!\d)(?![.,\/-]\d)(?![ \t\u00a0]*(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))/gi,
+];
+
+export function medidas(texto, solto = true) {
   const out = new Set();
   const t = String(texto || "").replace(/ex(?:emplo)?\s*[:.]?\s*\d{3}\s*\/\s*\d{2}\s*r?\s*\d{2}/gi, " ");   // "Ex: 175/65R14" da IA
-  for (const rx of RX_MED) {
-    rx.lastIndex = 0;
-    let m;
-    while ((m = rx.exec(t))) {
+  for (const rx of [...RX_MED, ...(solto ? RX_SOLTAS : [])]) {
+    for (const m of t.matchAll(rx)) {
       const l = +m[1], p = +m[2], a = m[3].replace(",", ".");
       const an = parseFloat(a);
       if (l >= 135 && l <= 335 && p >= 25 && p <= 85 && an >= 12 && an <= 24) out.add(`${l}/${p}R${a}`);
     }
   }
+  for (const rx of [RX_POL, ...(solto ? RX_POL_CLI : [])]) for (const m of t.matchAll(rx)) out.add(`${m[1]}X${m[2]}.5R${m[3]}`);
   return [...out];
 }
 
@@ -68,7 +81,7 @@ export function resumir(msg) {
   const ia = new Set();
   for (const l of linhas) {
     const seg = segmentoDe(l);
-    for (const m of medidas(l)) ia.add(`${m}|${seg.length === 1 ? seg[0] : ""}`);
+    for (const m of medidas(l, false)) ia.add(`${m}|${seg.length === 1 ? seg[0] : ""}`);
   }
   const t = texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   return {cliente: false, medidas: [], medidas_ia: [...ia], segmentos: [], preco: texto.includes("⦿") && /por\s*\*?\s*r\$/i.test(texto),
