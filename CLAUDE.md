@@ -1436,6 +1436,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Truck; sem bloco próprio, que tinha 3 e saiu no mesmo dia; os filtros valem para eles também). Fila (`fila_desafio`): **só quem está sem orçamento em 30 dias**
   (de qualquer vendedor; grupo: nenhuma empresa com orçamento), do Cont. mais antigo (S/C primeiro) para o mais novo. O robô (`desafios_do_dia`, 1ª rodada do dia útil) pega os
   2 seguintes que ainda não foram desafio **no mês**; passaram todos, a vendedora fica sem desafio até virar o mês (sem repetir). A tela mostra só os de hoje. Grava só `dist_dia` e `dist_tipo` = 'desafio'; não mexe em status nem no histórico e não é a distribuição antiga (que segue desligada).
+- **Ordem da carteira** (TI, 31/12/2026, só no Atacado): Desafio do Dia, depois o maior valor na coluna Orçamentos 30 dias até o menor; os sem orçamento por último, por Cont. (S/C primeiro).
 - **Super Meta e Mega Meta** (TI, 31/12/2026; SQL 117: colunas `super_meta`/`mega_meta` em `carteira_atacado_metas`): o supervisor preenche no ✏️ Editar metas (podem ficar
   em branco; Super > Meta, Mega > Super). O quadro Faturamento no mês mostra o caminho em 3 trechos (`trilhaMetas`: cada trecho enche no seu intervalo) e a faixa com a meta batida e
   quanto falta para a próxima. Equipe = soma, só se todos com meta tiverem a deles. Sem o SQL 117 ou sem Super Meta: o quadro de antes. A meta do dia continua seguindo só a Meta.
