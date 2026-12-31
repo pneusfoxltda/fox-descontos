@@ -1,7 +1,7 @@
 // 📱 Aparelhos autorizados: a trava (middleware.js + aparelhos.js) com um banco de mentira. Rodar: node tests/test_aparelhos.mjs
 import assert from 'node:assert/strict';
 import middleware from '../middleware.js';
-import { esquecer, voltaSegura, nomeNavegador } from '../aparelhos.js';
+import { esquecer, voltaSegura, nomeNavegador, lerLink } from '../aparelhos.js';
 
 process.env.FOXNET_IPS_LIBERADOS = '10.0.0.1';
 let chamadas = [], fora = false, valendo = new Set(), passes = new Map(), n = 0;
@@ -58,6 +58,21 @@ valendo.delete(chaveR); assert.ok(passou(await pedir(R + '/varejo', { chave: cha
 fora = true; esquecer(); assert.equal((await pedir(C + '/', { chave: chaveC })).status, 503); fora = false;
 // Chave inventada ou torta não entra
 assert.equal((await pedir(C + '/', { chave: 'f'.repeat(64) })).status, 403); assert.equal((await pedir(C + '/', { chave: 'abc' })).status, 403);
+// Volta para o 1º link: abriu o /atacado bloqueado e digitou o código pelo link da mensagem (CENTRAL/aparelho)
+r = await pedir(C + '/aparelho/ponte?para=fox-resultados.vercel.app&volta=%2Fatacado');
+const link = r.headers.get('set-cookie').split(';')[0], comLink = (c) => ({ headers: new Headers({ cookie: c }) });
+assert.equal(lerLink(comLink(link)).href, R + '/atacado');
+const okCom = async (volta, c) => /class="bt" href="([^"]*)"/.exec(await (await middleware(new Request(C + '/aparelho/ok?volta=' + volta, { headers: { 'x-real-ip': '99.9.9.9', cookie: `${c}; __Host-fox_aparelho=${chaveC}` } }))).text())[1];
+assert.equal(await okCom('%2F', link), R + '/atacado');
+assert.equal(await okCom('%2Fadmin%2Facessos', link), C + '/admin/acessos', 'digitou na própria tela de bloqueio: vale ela');
+assert.equal(await okCom('%2F%23%2Fsetor', link), C + '/#/setor', 'link com #');
+for (const l of ['https://fox-descontos.vercel.app/ligacoes.html', 'https://fox-descontos.vercel.app/descontos', 'https://carteira-fox-truck.vercel.app/', 'https://carteira-fox-atacado.vercel.app/',
+  R + '/', R + '/televendas', R + '/truck', R + '/mercado?loja=1&mes=2', C + '/admin/monitor']) {
+  const u = new URL(l), h = await pedir(u.hostname === new URL(C).hostname ? l : `${C}/aparelho/ponte?para=${u.hostname}&volta=${encodeURIComponent(u.pathname + u.search)}`);
+  assert.equal(lerLink(comLink(h.headers.get('set-cookie').split(';')[0])).href, l);
+}
+for (const mau of ['https://mal.example/x', 'http://fox-resultados.vercel.app/', 'javascript:alert(1)', C + '/aparelho/ponte']) assert.equal(await okCom('%2F', '__Host-fox_link=' + encodeURIComponent(mau)), C + '/', mau);
+assert.match((await pedir(C + '/admin/acessos')).headers.get('set-cookie'), /fox_link=https%3A%2F%2Ffoxnet-intranet/);
 assert.equal(nomeNavegador('Mozilla/5.0 (Windows NT 10.0) AppleWebKit Chrome/140 Safari Edg/140'), 'Edge · Windows');
 assert.equal((await pedir(D + '/meu-ip')).status, 200);
 console.log('ok: aparelhos autorizados');

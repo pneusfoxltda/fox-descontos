@@ -131,7 +131,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   A pessoa digita na tela de bloqueio ou em **`foxnet-intranet.vercel.app/aparelho`** (abre também na loja). O navegador ganha uma chave (cookie
   `__Host-fox_aparelho`, que as páginas não leem; no banco só o hash). **IP liberado passa antes e nem pergunta ao banco** (banco fora = lojas normais).
   Um código vale nos 5 endereços (`ENDERECOS`; endereço novo: acrescentar lá): sem a chave, o endereço vai à `CENTRAL` (foxnet-intranet), que devolve
-  um passe (1 uso, 2 min). Bloquear vale em ~1 min (`GUARDA_MS`). Código novo no mesmo aparelho derruba o navegador antigo. Outro navegador, janela
+  um passe (1 uso, 2 min). Depois do código, volta sempre ao 1º link que a pessoa tentou abrir, mesmo digitando pelo
+  link da mensagem (`__Host-fox_link` na CENTRAL, 1 h). Bloquear vale em ~1 min (`GUARDA_MS`). Código novo no mesmo aparelho derruba o navegador antigo. Outro navegador, janela
   anônima, dados apagados ou ícone na Tela de Início do iPhone = outra autorização. Não muda login nem senha. Teste: `node tests/test_aparelhos.mjs`.
 - **Sem travessão (—) em nenhum texto da tela** (decisão do TI): usar vírgula, dois-pontos
   ou "·". Campo vazio fica em branco (sem "—"). Registros antigos de concorrência gravados

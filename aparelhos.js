@@ -19,6 +19,7 @@ const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 export const CENTRAL = 'foxnet-intranet.vercel.app';
 export const ENDERECOS = [CENTRAL, 'fox-descontos.vercel.app', 'fox-resultados.vercel.app', 'carteira-fox-truck.vercel.app', 'carteira-fox-atacado.vercel.app'];
 const COOKIE = '__Host-fox_aparelho';
+const COOKIE_LINK = '__Host-fox_link';   // na CENTRAL: o 1º link que a pessoa tentou abrir (1 hora)
 const MARCA = '_ap';              // "acabei de voltar da CENTRAL": se o navegador recusa cookies, não fica indo e voltando
 const GUARDA_MS = 60e3;           // confere no banco no máximo 1 vez por minuto (bloquear vale em ~1 minuto)
 const RESERVA_MS = 10 * 60e3;     // banco fora do ar: vale a última conferência certa por 10 minutos
@@ -34,7 +35,8 @@ export function formularioCodigo(volta, erro, esc) {
   return `<div class="sep"></div><h2>📱 Recebeu um código do TI?</h2><p class="m">Digite o código para autorizar este aparelho.</p>
 ${erro ? `<p class="er" role="alert">${esc(erro)}</p>` : ''}<form method="post" action="/aparelho"><input type="hidden" name="volta" value="${esc(volta)}">
 <input class="cod" name="codigo" aria-label="Código" placeholder="XXXX-XXXX" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-<button class="bt">Autorizar este aparelho</button></form>`;
+<button class="bt">Autorizar este aparelho</button></form>
+<script>{const v=document.querySelector('[name=volta]');if(location.hash&&!v.value.includes('#'))v.value+=location.hash}</script>`;   // o # do link não chega ao site
 }
 
 async function rpc(nome, args) {
@@ -51,6 +53,16 @@ export function lerChave(request) {
   return m ? m[1] : '';
 }
 const gravar = (chave) => `${COOKIE}=${chave}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Lax`;
+// A pessoa abre um link bloqueado (ex.: fox-resultados/atacado) e digita o código pelo link da mensagem (CENTRAL/aparelho): depois de
+// autorizada ela volta para o link que tentou abrir primeiro (TI, 31/12/2026). Só vale para os nossos endereços.
+const guardarLink = (link) => `${COOKIE_LINK}=${link.length < 1500 ? encodeURIComponent(link) : ''}; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax`;
+export function lerLink(request) {
+  const m = new RegExp('(?:^|;\\s*)' + COOKIE_LINK + '=([^;]+)').exec(request.headers.get('cookie') || '');
+  try {
+    const u = new URL(decodeURIComponent(m[1]));
+    return u.protocol === 'https:' && ENDERECOS.includes(u.host) && !ehDoAparelho(u.pathname) ? u : null;
+  } catch { return null; }
+}
 function ir(destino, chave) {
   const headers = new Headers({ location: String(destino), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
   if (chave) headers.append('set-cookie', gravar(chave));
@@ -112,7 +124,9 @@ export async function conferirAparelho(request, url, telas) {
     p.searchParams.set('para', url.hostname); p.searchParams.set('volta', url.pathname + url.search);
     return ir(p);
   }
-  return telas.bloqueio('');
+  const tela = telas.bloqueio('');
+  if (pag && url.hostname === CENTRAL) tela.headers.append('set-cookie', guardarLink(url.href));
+  return tela;
 }
 
 export async function rotaAparelho(request, url, ip, telas) {
@@ -140,7 +154,9 @@ export async function rotaAparelho(request, url, ip, telas) {
       const d = new URL(r.passe ? '/aparelho/passe' : '/aparelho', alvo);
       if (r.passe) d.searchParams.set('p', r.passe);
       d.searchParams.set('volta', q.get('volta') || '/');
-      return ir(d);
+      const resp = ir(d);
+      if (!r.passe) resp.headers.append('set-cookie', guardarLink(voltaSegura(q.get('volta'), alvo).href));
+      return resp;
     }
     if (caminho === '/aparelho/passe') {
       const r = await rpc('aparelho_passe_usar', { p_passe: String(q.get('p') || '').slice(0, 80) });
@@ -157,9 +173,10 @@ export async function rotaAparelho(request, url, ip, telas) {
       const chave = lerChave(request);
       const r = chave ? await rpc('aparelho_conferir', { p_chave: chave }) : {};
       if (!r.ok) return telas.bloqueio(chave ? '' : 'Este navegador não guardou a autorização. Saia da janela anônima, libere os cookies e peça um novo código ao TI.');
-      const d = voltaSegura(q.get('volta'), url.origin);
+      let d = voltaSegura(q.get('volta'), url.origin);
+      if (url.hostname === CENTRAL && d.pathname + d.search + d.hash === '/') d = lerLink(request) || d;
       return telas.pagina('✅ Aparelho autorizado', 'Este navegador agora abre os sistemas da Fox Pneus em qualquer internet.', null, 200,
-        `<div class="ip" style="font-family:inherit;font-size:17px;word-break:break-word">${telas.esc(r.nome)}</div><p class="m" style="margin:16px 0 0">O login e a senha continuam iguais. Use sempre este mesmo navegador.</p><a class="bt" href="${telas.esc(d.pathname + d.search)}">Abrir o sistema</a>`);
+        `<div class="ip" style="font-family:inherit;font-size:17px;word-break:break-word">${telas.esc(r.nome)}</div><p class="m" style="margin:16px 0 0">O login e a senha continuam iguais. Use sempre este mesmo navegador.</p><a class="bt" href="${telas.esc(d.href)}">Abrir o sistema</a>`);
     }
     return telas.bloqueio('');
   } catch {
