@@ -1372,8 +1372,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Supervisor** (Kleber): `gerente_carteira_atacado` em `perfis.funcoes`, separado do `gerente_atacado` (metas do Resultado Atacado). No 🔐 Acessos:
   Supervisor · 📦 Carteira Atacado, Vendedor · Só Carteira Atacado e "📦 Colar a lista das vendedoras" (código + e-mail). No lote:
   "supervisor carteira atacado". O SQL 110 pôs o `cod_atacado` no `admin_salvar_perfil`.
-- **Diferenças do Truck**: Cont., relógio de 25 dias e Positivado contam **qualquer produto ou serviço** (sem famílias; sem `cont_ok`): Cont. =
-  última compra com qualquer vendedor da rede; relógio e Positivado = só a venda da dona da carteira. Base do Cont. pela **rotina 718**, uma vez por
+- **Diferenças do Truck**: Cont. e Positivado contam **qualquer produto ou serviço** (sem famílias; sem `cont_ok`): Cont. =
+  última compra com qualquer vendedor da rede; Positivado = só a venda da dona da carteira. Base do Cont. pela **rotina 718**, uma vez por
   cliente (`cont_base_mes`); sem compra = S/C. Volta do mês completa desde o 1º dia. Endereços: a Matriz primeiro, sem as recapagens; textos e imagem do
   orçamento só "Fox Pneus". Pneus do cliente e modelos: lista própria, começou vazia, medidas de carro e de caminhão. Metas próprias (✏️ Editar
   metas), começaram com as de dez/2026 do Resultado Atacado; sem meta cadastrada = 0.
@@ -1385,6 +1385,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   orçamentos continuam embaixo.
 - **Orçamentos 2 dias** (TI, 31/12/2026, só no Atacado): blocos **Atual** (verde) e **1 dia** (rosa, a cor do "3 dias" do Truck); domingo não conta
   (`dias3(2)`). O Dia da lista continua com 3 dias. No Truck continuam 4 blocos.
+- **Sem o timer de 25 dias** (TI, 31/12/2026, só no Atacado: o cliente compra várias vezes no mês): saíram o cronômetro da tela e a pausa depois da
+  compra na distribuição. Continua 1 vez por mês por cliente, só quem está em Pendente de contato e sem orçamento do vendedor no mês. No Truck o
+  timer continua.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
