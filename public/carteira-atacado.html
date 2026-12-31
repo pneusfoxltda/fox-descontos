@@ -162,8 +162,9 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 /* Coluna do cliente: os selos quebram dentro da célula (não passam por cima de Pot. e Celular) */
 #q-dem td:nth-child(2) .tag{white-space:normal;line-height:1.3;display:inline-block;max-width:100%}
 #q-dem td:nth-child(2){overflow:hidden;word-break:break-word}
-#q-dem td:nth-child(4),#q-dem th:nth-child(4){width:48px}
-#q-dem td:nth-child(3){white-space:nowrap}
+#q-dem td:nth-child(5),#q-dem th:nth-child(5){width:48px}
+#q-dem td:nth-child(4){white-space:nowrap}
+#q-dem .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
 th.thpn .pneu-ic{width:30px;height:30px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
@@ -251,7 +252,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Atacado) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
-      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = histórico de pneus que o cliente comprou</p>
+      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = histórico de pneus que o cliente comprou · 👑 = tabela de preço ATACADO PREMIUM</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
@@ -483,6 +484,8 @@ $("bt-sair").onclick = async () => { await sb.auth.signOut(); location.reload();
 // SQL85 = já rodou o SQL 85 (Desafio do dia, Grupos Atacado, Tirar da carteira). Sem ele a página fica como antes.
 let SQL85 = false;
 async function buscarTudo() {
+  try { const l = await buscarCampos(CAMPOS + ",motivo_perda,dist_tipo,grupo_cod,retirado_de,tabela_preco"); SQL85 = true; return l; }
+  catch (e) { if (!/tabela_preco/.test(e.message || "")) throw e; }   // sem o SQL 114: sem a coroa
   try { const l = await buscarCampos(CAMPOS + ",motivo_perda,dist_tipo,grupo_cod,retirado_de"); SQL85 = true; return l; }
   catch (e) { if (!/dist_tipo|grupo_cod|retirado_de/.test(e.message || "")) throw e; }
   SQL85 = false;
@@ -544,7 +547,7 @@ let CARREGANDO = false, CARGA1 = true;
 async function carregar(silencioso) {
   if (CARREGANDO) return;
   CARREGANDO = true; TEMPOS = {}; const t0 = performance.now();
-  if (!silencioso) limparTabela('<tr><td colspan="12" class="vazio">Carregando…</td></tr>');
+  if (!silencioso) limparTabela('<tr><td colspan="13" class="vazio">Carregando…</td></tr>');
   // tudo pedido ao mesmo tempo (antes: clientes primeiro, o resto depois)
   const pCli = medir("clientes", Promise.all([buscarTudo(), sb.from("carteira_atacado_vendedores").select("cod,nome,apelido,loja,ativo"), carregarMetas()]));
   const pExtra = Promise.all([medir("compras do mês", comprasDoMes()), medir("faturamento e orç. 30 dias", carregarResumo()), medir("pneus", carregarPneus()),
@@ -560,7 +563,7 @@ async function carregar(silencioso) {
   } catch (e) {
     CARREGANDO = false;
     if (silencioso) return;   // a atualização automática falhou: fica a lista que já está na tela
-    limparTabela('<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_atacado/.test(e.message || "") ? " (rodou o SQL 110?)" : "") + '</td></tr>');
+    limparTabela('<tr><td colspan="13" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_atacado/.test(e.message || "") ? " (rodou o SQL 110?)" : "") + '</td></tr>');
     return;
   }
   // 1ª carga: a lista aparece já; faturamento, orçamentos, pneus e os quadros se completam quando chegarem (undefined = carregando)
@@ -749,8 +752,8 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
-  const NCOL = 12;
+  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  const NCOL = 13;
   let lista, total;
   if (BUSCA) {
     // Busca (só olhar): código, nome ou parte do nome. Não muda nada na lista do dia; o ✕ volta para a demanda.
@@ -832,6 +835,8 @@ function porTabela(linhas, vazio) {
   olharFim();
 }
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
+// TI, 31/12/2026 (SQL 114): 👑 = tabela de preço ATACADO PREMIUM no cadastro do Movere; no grupo, se alguma empresa dele for Premium
+const premium = c => membrosDe(c).some(m => /PREMIUM/i.test(m.tabela_preco || ""));
 function linha(c) {
   const cont = c.cont, hoje = hojePVH(), r = resuDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
   const ag = agHoje(c), agFut = c.status === "agendou" && !ag && c.agendado_para;
@@ -854,6 +859,7 @@ function linha(c) {
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
     <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
     <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
+    <td class="n cor">${premium(c) ? `<span title="${grupo ? "Grupo com empresa" : "Cliente"} na tabela de preço ATACADO PREMIUM">👑</span>` : ""}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? `<span class="cont sc" title="Sem compra registrada">S/C</span>` : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>

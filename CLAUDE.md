@@ -1402,6 +1402,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   ("II E IPI EM GM", "COD FAB ANTIGO…"); pelo nome dez/2026 dava 3.006 pneus e eram ~14.200. `cadastro_pneus` lê `/api/Itens` 1 vez por dia (famílias
   1/17/30 a 36, sem câmara/protetor; guardado em `carteira_atacado_estado` chave `pneus`), `marcar_pneus` põe o nome do cadastro e `p: true` no item da compra e
   `arrumar_compras` acerta as já guardadas. O resumo e o pneuzinho usam o `p`.
+- **Coroa 👑 = ATACADO PREMIUM** (TI, 31/12/2026, SQL 114, só no Atacado): coluna depois do Cliente. `/api/Clientes` traz `tabelaDePreco`
+  (2 ATACADO, 5 ATACADO PREMIUM) → `carteira_atacado.tabela_preco`, atualizada na conferência da noite; grupo tem coroa se alguma empresa dele for Premium.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
