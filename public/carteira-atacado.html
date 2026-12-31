@@ -717,10 +717,12 @@ function desenharKpis(base, unid) {
   base = unid;
   const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
-  // TI, 31/12/2026 (só no Atacado): meta do dia = meta do mês ÷ dias úteis do mês (o mesmo calendário do ✏️ Editar metas).
+  // TI, 31/12/2026 (só no Atacado): meta do dia = o que falta para a meta do mês (até ontem) ÷ dias úteis que restam, contando hoje
+  // (calendário do ✏️ Editar metas): vendeu a mais, a meta cai; vendeu a menos, sobe. Não muda durante o dia.
   // Domingo e dia marcado como feriado não têm meta. O faturamento do dia segue a regra do mês: notas do vendedor menos as devoluções.
   const util = !domingo(hoje.slice(0, 7), +hoje.slice(8)) && !feriadosDe(hoje.slice(0, 7)).has(+hoje.slice(8));
-  const metaDia = util && du.total ? meta / du.total : 0, pctDia = metaDia && fatDia != null ? fatDia / metaDia * 100 : 0, okDia = pctDia >= 100;
+  const restam = du.total - du.fechados, faltaMes = fat == null ? null : meta - (fat - fatDia), mesBatido = meta > 0 && faltaMes != null && faltaMes <= 0;
+  const metaDia = util && restam && faltaMes > 0 ? faltaMes / restam : 0, pctDia = metaDia && fatDia != null ? fatDia / metaDia * 100 : 0, okDia = pctDia >= 100;
   const pctF = x => x.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%";
   const v = $("f-vend").value, cod = TUDO ? v : EU.cod_atacado;
   const av = AVULSAS ? AVULSAS.filter(a => a.aberta !== false && (!cod || a.vendedor_cod === cod)).length : null;
@@ -731,10 +733,11 @@ function desenharKpis(base, unid) {
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
       <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
     <div class="kpi fat" id="k-dia"><small>📅 Faturamento no dia</small><b>${fatDia == null ? "…" : brl0(fatDia)}</b>
-      ${metaDia ? `<span class="meta-l">meta do dia ${brl0(metaDia)}${TUDO && !v ? " (soma dos vendedores)" : ""}${fatDia != null ? ` · <span class="pct ${okDia ? "ok" : "nok"}">${pctF(pctDia)}</span>` : ""}</span>
+      ${metaDia ? `<span class="meta-l">meta do dia ${brl0(metaDia)}${fatDia != null ? ` · <span class="pct ${okDia ? "ok" : "nok"}">${pctF(pctDia)}</span>` : ""}</span>
       <span class="meta-l">${fatDia == null ? "" : okDia ? "meta do dia batida ✅" : `falta hoje: <b style="display:inline;font-size:inherit;color:inherit">${brl0(metaDia - fatDia)}</b>`}</span>
+      <span class="meta-l">${restam > 1 ? `faltavam ${brl0(faltaMes)} para ${restam} dias úteis` : `último dia útil: faltavam ${brl0(faltaMes)}`}</span>
       <div class="barra"><i style="width:${Math.max(0, Math.min(100, pctDia)).toFixed(1)}%;background:${okDia ? "#16a34a" : "#dc2626"}"></i></div>`
-      : `<span class="meta-l">${util ? "sem meta cadastrada no mês" : "hoje não tem meta (domingo ou feriado)"}</span>`}
+      : `<span class="meta-l">${fat == null ? "" : mesBatido ? "meta do mês já batida ✅" : util ? "sem meta cadastrada no mês" : "hoje não tem meta (domingo ou feriado)"}</span>`}
       <span class="sub">vendas de hoje, ${diaCurto(hoje)} · ${TUDO ? quem : "suas vendas"}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4) ou S/C</span></div>
