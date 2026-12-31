@@ -509,7 +509,8 @@ def t_conferencia_depois_do_truck():
 def t_pode_distribuir():
     """Ninguém recebe lista antes da agenda ligada (SQL 111), da 1ª leitura completa, das compras e do Cont. da 718."""
     sb = _SbFalso([])
-    assert not ct.pode_distribuir(sb)
+    assert ct.DISTRIBUIR is False and not ct.pode_distribuir(sb)            # TI, 31/12/2026: desligada até o método novo
+    ct.DISTRIBUIR = True
     sb.est["varredura"] = {"completa": True}
     assert not ct.pode_distribuir(sb)
     sb.est["agenda"] = {"ligada": True}
@@ -518,6 +519,8 @@ def t_pode_distribuir():
     assert not ct.pode_distribuir(sb)
     sb.est["compras"] = {"vendedor3": "2027-01-04"}
     assert ct.pode_distribuir(sb)
+    ct.DISTRIBUIR = False
+    assert not ct.pode_distribuir(sb)
 
 
 def t_volta_do_mes_completa():
@@ -558,7 +561,7 @@ def t_main_ordem():
     class SB(_SbFalso):
         def __init__(s, *a): super().__init__([]); s.est, s.dry = est, False
         def get(s, t, q): return [{"cod": "322540", "nome": "X", "apelido": "Alyssandra"}] if t.endswith("_vendedores") else []
-    guarda = {n: getattr(ct, n) for n in ("Supa", "varrer", "etapa2", "distribuir", "virar_mes", "nomes_lojas", "lojas_dos_vendedores", "vendas_dos_vendedores", "hora_da_conferencia", "esperar_truck")}
+    guarda = {n: getattr(ct, n) for n in ("DISTRIBUIR", "Supa", "varrer", "etapa2", "distribuir", "virar_mes", "nomes_lojas", "lojas_dos_vendedores", "vendas_dos_vendedores", "hora_da_conferencia", "esperar_truck")}
     login, conf, env = ct.ma.login, ct.ma.configurada, dict(os.environ)
 
     def varrer(*a):
@@ -566,6 +569,7 @@ def t_main_ordem():
         return not est.get("varredura", {}).get("completa")
     varrer.terminou = False
     saida = tempfile.mktemp()
+    ct.DISTRIBUIR = True
     try:
         ct.Supa, ct.varrer, ct.ma.login, ct.ma.configurada = SB, varrer, (lambda c: "t"), (lambda: True)
         ct.hora_da_conferencia, ct.esperar_truck = (lambda *a: False), (lambda *a: feito.append("esperou"))
