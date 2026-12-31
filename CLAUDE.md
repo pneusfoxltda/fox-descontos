@@ -1390,6 +1390,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   timer continua.
 - **Agendamento igual ao Truck** (TI, 31/12/2026, sem SQL): remarcar escolhendo "📅 Agendou" de novo (veio na cópia) e **sem a janela** "Como foram os
   agendamentos?". O agendado que passou do dia fica no topo, em vermelho, até remarcar ou mudar o status. `carteira_atacado_retorno` ficou no banco sem uso.
+- **Pneus embaixo do faturamento** (TI, 31/12/2026, só no Atacado; SQL **`112_atacado_pneus_mes.sql`**): nas 3 colunas de mês, "N pneus" menor e mais claro, só onde há
+  faturamento (0 pneus = comprou outra coisa). `carteira_atacado_resumo` ganhou `pn_m0..2`; `carteira_atacado_eh_pneu` = a mesma regra do `eh_pneu` do Resultado Atacado
+  (medida no nome; câmara, protetor e bico não). Só as vendas da dona da carteira, como o faturamento. Mudou o `eh_pneu`? Mudar os dois.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 

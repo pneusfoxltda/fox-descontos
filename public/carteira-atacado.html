@@ -186,6 +186,7 @@ th.mes,td.mes{border-left:1px solid var(--fx-bd,#2c313c);min-width:0;padding-rig
 th.mes,td.mes{text-align:center!important}th.mes.m2,td.mes.m2{border-left:2px solid var(--fx-bd,#2c313c)}th.mes.m0,td.mes.m0{border-right:2px solid var(--fx-bd,#2c313c)}th.o30,td.o30,tr.grp th.o30{text-align:center!important}
 tr.grp th{padding:5px 8px 0!important;font-size:11px;font-weight:600}tr.grp th.mesg{text-align:center;border-left:2px solid var(--fx-bd,#2c313c);border-right:2px solid var(--fx-bd,#2c313c);border-bottom:1px solid var(--fx-bd,#2c313c)}
 td.o30,th.o30{border-left:1px solid var(--fx-bd,#2c313c);border-right:1px solid var(--fx-bd,#2c313c);padding-right:6px!important;padding-left:4px!important}
+td.mes .pnm{font-size:11px;line-height:1.2;font-weight:400;color:var(--fx-tx3,#9aa1ae)}
 td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 /* Modo claro: cores mais firmes (no escuro fica igual) */
 .fx-claro .kpi.fat b{color:#15803d}.fx-claro .kpi.pos b{color:#1d4ed8}.fx-claro .kpi.ina b{color:#dc2626}
@@ -528,7 +529,7 @@ function resuDe(c) {
   if (!ehGrupo(c)) return (RESU || {})[c.cod_cliente] || {};
   const t = {};
   membrosDe(c).forEach(m => { const r = (RESU || {})[m.cod_cliente]; if (!r) return;
-    ["fat_m0", "fat_m1", "fat_m2", "orc30_valor", "orc30_qtd"].forEach(k => { if (r[k] != null) t[k] = (t[k] || 0) + Number(r[k]); }); });
+    ["fat_m0", "fat_m1", "fat_m2", "orc30_valor", "orc30_qtd", "pn_m0", "pn_m1", "pn_m2"].forEach(k => { if (r[k] != null) t[k] = (t[k] || 0) + Number(r[k]); }); });
   return t;
 }
 const pnDe = c => [...new Set([c].concat(ehGrupo(c) ? membrosDe(c) : []).flatMap(x => (PNEUS || {})[x.cod_cliente] || []))];
@@ -876,7 +877,9 @@ function linha(c) {
   const lim = grupo ? ""
     : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
   const cel = c.celular || c.telefone;
-  const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) : '<span class="zero">R$ 0</span>'}</td>`;
+  // TI, 31/12/2026: embaixo do faturamento, os pneus do mês (SQL 112; sem ele não aparece). Menor e mais claro, sem aumentar a linha
+  const pnMes = i => { const q = r["pn_m" + i]; return q == null ? "" : `<div class="pnm">${Number(q).toLocaleString("pt-BR")} pneu${Number(q) === 1 ? "" : "s"}</div>`; };
+  const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) + pnMes(i) : '<span class="zero">R$ 0</span>'}</td>`;
   // amarelo até mudar o status. Na busca (TI, 18/12/2026): amarelo também, se o cliente já entrou na distribuição (5%) e ainda está pendente
   const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
   return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
