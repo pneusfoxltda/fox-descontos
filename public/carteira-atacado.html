@@ -40,7 +40,7 @@ td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-
 .wapin .ico-wa{color:#86EFAC;width:15px;height:15px}.wapin .ico-pin{width:15px;height:15px}
 .tel,.wai{display:inline-flex;align-items:center;justify-content:center;height:30px;min-width:34px;padding:0 8px;border-radius:7px;background:#0F3D24;color:#86EFAC;border:0;text-decoration:none;cursor:pointer}
 .tel:hover,.wai:hover{filter:brightness(1.25)}.tel svg,.wai svg{width:17px;height:17px}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
 .kpi .meta-l{display:block;color:var(--fx-tx3,#9aa1ae);font-size:12px;margin-top:2px}
 .barra{height:8px;border-radius:5px;background:var(--fx-s2,#2c313c);overflow:hidden;margin:6px 0 4px}.barra i{display:block;height:100%;background:#16a34a;border-radius:5px}
 .kpi.av b{color:#f59e0b}.fx-claro .kpi.av b{color:#b45309}
@@ -689,8 +689,8 @@ async function comprasDoMes() {
   const ini = hojePVH().slice(0, 8) + "01";
   // TI, 23/12/2026 (SQL 110): o 💰 Faturamento soma as notas que o VENDEDOR emitiu (qualquer loja, qualquer cliente), menos as devoluções.
   const [c, v] = await Promise.all([
-    emPartes((de, ate) => sb.from("carteira_atacado_compras").select("cod_cliente,valor,vendedor_cod").gte("dia", ini).order("loja").order("nota").range(de, ate)),
-    emPartes((de, ate) => sb.from("carteira_atacado_vendas").select("vendedor_cod,valor").gte("dia", ini).order("loja").order("nota").range(de, ate)).catch(() => null)]);
+    emPartes((de, ate) => sb.from("carteira_atacado_compras").select("cod_cliente,valor,vendedor_cod,dia").gte("dia", ini).order("loja").order("nota").range(de, ate)),
+    emPartes((de, ate) => sb.from("carteira_atacado_vendas").select("vendedor_cod,valor,dia").gte("dia", ini).order("loja").order("nota").range(de, ate)).catch(() => null)]);
   VENDAS_MES = v && v.length ? v : null;   // sem o SQL 95 (ou antes da 1ª rodada do robô): como antes, pelas compras dos clientes
   return c;
 }
@@ -699,13 +699,15 @@ async function comprasDoMes() {
 function desenharKpis(base, unid) {
   unid = unid || base;
   const meus = new Set(base.map(c => c.cod_cliente)), mes = hojePVH().slice(5, 7) + "/" + hojePVH().slice(0, 4);
-  let fat = null, pos;
+  let fat = null, fatDia = null, pos;
+  const hoje = hojePVH(), soma = l => l.reduce((t, x) => t + (Number(x.valor) || 0), 0), deHoje = x => x.dia === hoje;
   if (COMPRAS_MES) {
     const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
-    fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+    fat = soma(cmp); fatDia = soma(cmp.filter(deHoje));
     if (VENDAS_MES) {   // pelo vendedor da nota: quem vendeu é quem conta (TI, 23/12/2026)
       const cv = !TUDO ? EU.cod_atacado : $("f-vend").value;
-      fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
+      const vs = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv));
+      fat = soma(vs); fatDia = soma(vs.filter(deHoje));
     }
     // TI, 31/12/2026 (só no Atacado): Positivado = comprou qualquer produto ou serviço no mês, com qualquer vendedor da rede (grupo = 1)
     const compraram = new Set(cmp.map(x => x.cod_cliente));
@@ -715,6 +717,10 @@ function desenharKpis(base, unid) {
   base = unid;
   const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
+  // TI, 31/12/2026 (só no Atacado): meta do dia = meta do mês ÷ dias úteis do mês (o mesmo calendário do ✏️ Editar metas).
+  // Domingo e dia marcado como feriado não têm meta. O faturamento do dia segue a regra do mês: notas do vendedor menos as devoluções.
+  const util = !domingo(hoje.slice(0, 7), +hoje.slice(8)) && !feriadosDe(hoje.slice(0, 7)).has(+hoje.slice(8));
+  const metaDia = util && du.total ? meta / du.total : 0, pctDia = metaDia && fatDia != null ? fatDia / metaDia * 100 : 0, okDia = pctDia >= 100;
   const pctF = x => x.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%";
   const v = $("f-vend").value, cod = TUDO ? v : EU.cod_atacado;
   const av = AVULSAS ? AVULSAS.filter(a => a.aberta !== false && (!cod || a.vendedor_cod === cod)).length : null;
@@ -724,6 +730,12 @@ function desenharKpis(base, unid) {
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
       <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
       <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
+    <div class="kpi fat" id="k-dia"><small>📅 Faturamento no dia</small><b>${fatDia == null ? "…" : brl0(fatDia)}</b>
+      ${metaDia ? `<span class="meta-l">meta do dia ${brl0(metaDia)}${TUDO && !v ? " (soma dos vendedores)" : ""}${fatDia != null ? ` · <span class="pct ${okDia ? "ok" : "nok"}">${pctF(pctDia)}</span>` : ""}</span>
+      <span class="meta-l">${fatDia == null ? "" : okDia ? "meta do dia batida ✅" : `falta hoje: <b style="display:inline;font-size:inherit;color:inherit">${brl0(metaDia - fatDia)}</b>`}</span>
+      <div class="barra"><i style="width:${Math.max(0, Math.min(100, pctDia)).toFixed(1)}%;background:${okDia ? "#16a34a" : "#dc2626"}"></i></div>`
+      : `<span class="meta-l">${util ? "sem meta cadastrada no mês" : "hoje não tem meta (domingo ou feriado)"}</span>`}
+      <span class="sub">vendas de hoje, ${diaCurto(hoje)} · ${TUDO ? quem : "suas vendas"}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4) ou S/C</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>
