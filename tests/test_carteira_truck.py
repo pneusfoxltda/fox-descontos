@@ -373,6 +373,21 @@ def t_faturamento_do_vendedor():
     assert ct.venda_do_vendedor(nota("5", "187187", "VENDA P/ ENTREGA FUTURA - REMESSA FISICA", "900"), V, N) is None
 
 
+def t_faturamento_da_gerente():
+    """TI, 31/12/2026: as 2 vendedoras da gerente contam no geral, pelo nome da nota; ninguém parecido entra."""
+    def nota(nome, desc="VENDA DE MERCADORIA", cod=555):
+        return {"_loja": "6", "NF": {"idnotafiscal": "1", "dtaemissao": "2026-12-10", "descricaoentradaesaida": desc, "valortotalnota": "100",
+                                     "Comercial": {"idvendedor": cod, "nomevendedor": nome}}}
+    v = lambda *a, **k: ct.venda_do_vendedor(nota(*a, **k), {"187187"}, {})
+    assert v("BELIZIA  AMÉLIA DE ALMEIDA SILVA")["vendedor_cod"] == "fat_bel"
+    assert v("Belizia")["vendedor_cod"] == "fat_bel"
+    assert v("CARTEIRA 2.0 BEL ")["vendedor_cod"] == "fat_carteira20"
+    assert v("CARTEIRA 2.0 BEL", "DEVOLUÇÃO DE VENDA")["valor"] == -100
+    assert v("BELIZIA", cod=187187)["vendedor_cod"] == "187187"
+    for n in ("BELIZIA SOUZA", "CARTEIRA 2.0", "CARTEIRA 2.0 BELA", "AMELIA DE ALMEIDA SILVA", "", None):
+        assert v(n) is None, n
+
+
 def t_tirar_canceladas():
     apagados = []
     class Cli:
