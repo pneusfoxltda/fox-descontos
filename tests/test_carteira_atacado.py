@@ -526,12 +526,13 @@ def t_pode_distribuir():
 def t_desafio_fila():
     c = lambda i, cont, **k: dict({"cod_cliente": i, "cont": cont, "vendedor_cod": "1", "na_carteira": True}, **k)
     cl = [c(1, 2), c(2, None), c(3, 40), c(4, 0), c(5, 9), c(6, 1), c(-7, 3), c(8, 3, grupo_cod=-7), c(9, 50, grupo_cod=-7), c(10, 99, retirado_de="1")]
-    # zerados: S/C, 40, 2; depois o menor valor (o grupo soma as empresas: 30 + 40 = 70)
-    assert [x["cod_cliente"] for x in ct.fila_desafio(cl, {4: 100, 5: 50, 6: 900, 8: 30, 9: 40})] == [2, 3, 1, 5, -7, 4, 6]
+    # só os sem orçamento: S/C, 40, 2 (o grupo -7 fica fora porque uma empresa dele tem; o 10 foi tirado da carteira)
+    assert [x["cod_cliente"] for x in ct.fila_desafio(cl, {4, 5, 6, 8})] == [2, 3, 1]
+    assert [x["cod_cliente"] for x in ct.fila_desafio(cl, {4, 5, 6})] == [2, 3, -7, 1]
 
 
 def t_desafio_rodizio():
-    """3 por dia útil, sem repetir até a fila acabar; quem abre orçamento no meio não faz ninguém ser pulado; no fim recomeça."""
+    """2 por dia útil, só sem orçamento, 1 vez por mês cada; passaram todos: nenhum desafio até virar o mês."""
     from datetime import datetime, timedelta
 
     class SB(_SbFalso):
@@ -546,24 +547,24 @@ def t_desafio_rodizio():
             for c in s.linhas:
                 if c["cod_cliente"] in cods:
                     c.update(campos)
-    cl = [{"cod_cliente": i, "vendedor_cod": "1", "cont": 100 - i, "ult_compra": None, "dist_dia": None, "dist_tipo": None, "na_carteira": True} for i in range(1, 21)]
+    cl = [{"cod_cliente": i, "vendedor_cod": "1", "cont": 100 - i, "ult_compra": None, "dist_dia": None, "dist_tipo": None, "na_carteira": True} for i in range(1, 11)]
     sb = SB(cl, feriados=(6,))
     sb.est["compras"] = {"vendedor3": "x"}
     d, dias = datetime(2027, 1, 1, 7, 0, tzinfo=ct.PVH), []
-    while len(dias) < 9:
+    while d.month == 1 or len(dias) < 7:
         n = ct.desafios_do_dia(sb, {"1": "F"}, d)
-        if d.weekday() == 6 or d.day in (1, 6):
+        esc = sorted(c["cod_cliente"] for c in cl if c["dist_dia"] == d.date().isoformat())
+        assert n == len(esc)
+        if d.weekday() == 6 or (d.month == 1 and d.day in (1, 6)):
             assert n == 0, d                                         # domingo, 01/01 e o dia marcado no calendário
-        else:
-            assert n == 3, (d, n)
-            dias.append(sorted(c["cod_cliente"] for c in cl if c["dist_dia"] == d.date().isoformat()))
+        elif n:
+            dias.append((d.month, esc))
             assert ct.desafios_do_dia(sb, {"1": "F"}, d) == 0        # 1 vez por dia
         if len(dias) == 2:
-            sb.orc = [{"numero": 1, "cod_cliente": 1, "valor": 10}, {"numero": 2, "cod_cliente": 8, "valor": 5}]
+            sb.orc = [{"numero": 1, "cod_cliente": 1}, {"numero": 2, "cod_cliente": 6}]
         d += timedelta(days=1)
-    assert dias[:3] == [[1, 2, 3], [4, 5, 6], [7, 9, 10]], dias      # o 8 abriu orçamento: vai para o fim da fila
-    assert sorted(sum(dias[:6], []) + dias[6][:0]) == [i for i in range(1, 20) if i != 8][:18] and 8 in dias[6] and 20 in dias[6], dias
-    assert not set(dias[7]) & set(dias[6]) and dias[8] != dias[7]    # recomeçou, sem repetir os de ontem
+    # o 6 abriu orçamento: não vem mais; sobrou 1 no último dia; o resto de janeiro fica sem desafio; em fevereiro recomeça (sem o 1 e o 6)
+    assert dias == [(1, [1, 2]), (1, [3, 4]), (1, [5, 7]), (1, [8, 9]), (1, [10]), (2, [2, 3]), (2, [4, 5])], dias
 
 
 def t_volta_do_mes_completa():
