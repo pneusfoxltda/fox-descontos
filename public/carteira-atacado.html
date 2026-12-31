@@ -158,13 +158,13 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .o3g .tab{flex:1;margin:0}
 :is(#q-dem,#q-des) table{font-size:13px}:is(#q-dem,#q-des) td{padding:8px 5px}:is(#q-dem,#q-des) th{padding:8px 5px}:is(#q-dem,#q-des) .pn{padding:2px 4px;font-size:15px}:is(#q-dem,#q-des) .acoes{gap:4px}
 :is(#q-dem,#q-des) select{max-width:160px;padding:6px 4px}:is(#q-dem,#q-des) .tag{font-size:11px;padding:1px 5px;margin-left:4px}
-:is(#q-dem,#q-des) td.fat{font-size:12.5px}:is(#q-dem,#q-des) td:nth-child(2){min-width:200px;max-width:270px}
+:is(#q-dem,#q-des) td.fat{font-size:12.5px}:is(#q-dem,#q-des) td:nth-child(3){min-width:200px;max-width:270px}
 .tags{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.tags .tag{margin-left:0}:is(#q-dem,#q-des) .cli{line-height:1.5}
 .avulsa{display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:4px solid #f5b301;background:var(--fx-s2,#1f232c);border-radius:8px;padding:9px 14px;margin:4px 0 10px;font-size:14px}
 .avulsa b{font-size:18px;color:#fbbf24}
 /* Coluna do cliente: os selos quebram dentro da célula (não passam por cima de Pot. e Celular) */
-:is(#q-dem,#q-des) td:nth-child(2) .tag{white-space:normal;line-height:1.3;display:inline-block;max-width:100%}
-:is(#q-dem,#q-des) td:nth-child(2){overflow:hidden;word-break:break-word}
+:is(#q-dem,#q-des) td:nth-child(3) .tag{white-space:normal;line-height:1.3;display:inline-block;max-width:100%}
+:is(#q-dem,#q-des) td:nth-child(3){overflow:hidden;word-break:break-word}
 :is(#q-dem,#q-des) td:nth-child(5),:is(#q-dem,#q-des) th:nth-child(5){width:48px}
 :is(#q-dem,#q-des) td:nth-child(4){white-space:nowrap}
 :is(#q-dem,#q-des) .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}:is(#q-dem,#q-des) th.cor{white-space:nowrap}:is(#q-dem,#q-des) th.cor .fcid{margin-left:3px}
@@ -766,7 +766,7 @@ function desenhar() {
   // TI, 31/12/2026: sem status do cliente e sem distribuição (o TI está criando outro método): a lista é a carteira toda
   $("dias").innerHTML = ""; $("dias").style.display = "none";
   const m3 = meses3();
-  const cab = sem => `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑${BUSCA || sem ? "" : `<button class="fcid${PRE_F ? " on" : ""}" id="fpre" title="Filtrar: com ou sem coroa (ATACADO PREMIUM)">${ICONE_FILTRO}</button>${PRE_F ? `<div class="fcid-sel">${PRE_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA || sem ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA || sem ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;   // sem = sem os filtros (Desafios do Dia)
+  const cab = sem => `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑${BUSCA || sem ? "" : `<button class="fcid${PRE_F ? " on" : ""}" id="fpre" title="Filtrar: com ou sem coroa (ATACADO PREMIUM)">${ICONE_FILTRO}</button>${PRE_F ? `<div class="fcid-sel">${PRE_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA || sem ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA || sem ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;   // sem = sem os filtros (Desafios do Dia)
   $("th").innerHTML = cab();
   desenharDesafio(base, cab(true));
   const NCOL = 12;
@@ -781,9 +781,9 @@ function desenhar() {
     $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · em toda a carteira</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     const ja = new Set(lista.map(c => c.cod_cliente));
-    const sairam = SAIRAM.filter(c => !ja.has(c.cod_cliente) && !c.na_carteira).map(c => `<tr class="saiu"><td class="n">${esc(c.cod_cliente)}</td>
+    const sairam = SAIRAM.filter(c => !ja.has(c.cod_cliente) && !c.na_carteira).map(c => `<tr class="saiu"><td class="n">${esc(c.cod_cliente)}</td><td></td>
       <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div></td>
-      <td colspan="${NCOL - 2}" class="sub">Saiu da carteira${VEND[c.vendedor_cod] ? " de " + esc(VEND[c.vendedor_cod].apelido || primeiro(VEND[c.vendedor_cod].nome)) : ""} no Movere · clique no nome para ver o histórico</td></tr>`);
+      <td colspan="${NCOL - 3}" class="sub">Saiu da carteira${VEND[c.vendedor_cod] ? " de " + esc(VEND[c.vendedor_cod].apelido || primeiro(VEND[c.vendedor_cod].nome)) : ""} no Movere · clique no nome para ver o histórico</td></tr>`);
     if (sairam.length) $("dem-tit").querySelector(".sub").textContent = `${total} cliente(s) + ${sairam.length} que saíram da carteira`;
     porTabela(lista.slice(0, 200).map(c => linha(c)).concat(sairam), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`);
   } else {
@@ -874,8 +874,8 @@ function linha(c, etq = "") {
   const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) + pnMes(i) : '<span class="zero">R$ 0</span>'}</td>`;
   return `<tr>
     <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
-    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n cor">${premium(c) ? `<span title="${grupo ? "Grupo com empresa" : "Cliente"} na tabela de preço ATACADO PREMIUM">👑</span>` : ""}</td>
+    <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? `<span class="cont sc" title="Sem compra registrada">S/C</span>` : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
