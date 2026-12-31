@@ -591,6 +591,40 @@ def t_main_ordem():
         os.environ.clear(); os.environ.update(env)
 
 
+def t_pneu_pelo_cadastro():
+    """TI, 31/12/2026: a nota traz "II E IPI EM GM" no lugar do nome; o pneu é achado pelo código (passeio e caminhão)."""
+    cad = {"10": "175/70R13 LISO VI-785 82H", "20": "295/80R22.5 BOR MISTO", "30": "31X10.5R15 MISTO A/T"}
+    itens = [{"c": "10", "d": "II E IPI EM GM", "m": "", "q": 4, "t": 800}, {"c": "20", "d": "295/80R22.5 BOR MISTO", "q": 2, "t": 3000},
+             {"c": "99", "d": "ALINHAMENTO", "m": "", "q": 1, "t": 90}]
+    assert ct.marcar_pneus(itens, cad) is True
+    assert itens[0] == {"c": "10", "d": cad["10"], "m": "175/70R13", "q": 4, "t": 800, "p": True}
+    assert itens[1]["p"] is True and "p" not in itens[2] and itens[2]["d"] == "ALINHAMENTO"
+    assert ct.marcar_pneus(itens, cad) is False                                # 2ª vez não muda nada
+    assert ct.marcar_pneus(itens, {}) is False and ct.marcar_pneus(None, cad) is False
+
+
+def t_cadastro_pneus_guardado_e_falha():
+    from datetime import date
+
+    class SB:
+        def __init__(self, est): self.est, self.gravou = est, None
+        def estado(self, k): return self.est
+        def guardar(self, k, v): self.gravou = v
+    pags = {1: [{"codigoItem": 1, "codigoFamiliaDeItens": 32, "descricao": "175/70R13 LISO"}, {"codigoItem": 2, "codigoFamiliaDeItens": 17, "descricao": "295/80R22.5"},
+                {"codigoItem": 3, "codigoFamiliaDeItens": 1, "descricao": "CAMARA 20 (1000-20)"}, {"codigoItem": 4, "codigoFamiliaDeItens": 5, "descricao": "FILTRO"}]}
+    guarda = ct.ma._get, ct.ma._lista
+    ct.ma._get, ct.ma._lista = (lambda c, t, u, p: pags.get(p["pagina"], [])), (lambda x: x)
+    try:
+        sb = SB({})
+        assert ct.cadastro_pneus(None, None, sb, date(2026, 12, 31)) == ({"1": "175/70R13 LISO", "2": "295/80R22.5"}, True)
+        assert sb.gravou["dia"] == "2026-12-31"
+        assert ct.cadastro_pneus(None, None, SB(sb.gravou), date(2026, 12, 31))[1] is False      # já lido hoje
+        velho = {"dia": "2026-12-30", "itens": {str(k): "x" for k in range(50)}}
+        assert ct.cadastro_pneus(None, None, SB(velho), date(2026, 12, 31)) == (velho["itens"], False)   # veio pequeno: fica o guardado
+    finally:
+        ct.ma._get, ct.ma._lista = guarda
+
+
 if __name__ == "__main__":
     for t in [v for k, v in sorted(globals().items()) if k.startswith("t_") and callable(v)]:
         t()

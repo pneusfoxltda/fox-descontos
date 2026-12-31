@@ -541,6 +541,70 @@ def _cod_cliente(bloco: dict):
     return int(v) if v.isdigit() else None
 
 
+# Famílias de pneu do cadastro do Movere (carro, caminhonete, caminhão, agrícola). Câmara e protetor ficam nelas, mas não são pneu.
+FAMILIAS_PNEU = {"1", "17", "30", "31", "32", "33", "34", "35", "36"}
+RX_NAO_PNEU = re.compile(r"\s*(CAMARA|CÂMARA|PROTETOR|BICO|VALVULA|VÁLVULA|FLAP)", re.I)
+
+
+def cadastro_pneus(cli, tok, sb: Supa, hoje: date) -> tuple:
+    """TI, 31/12/2026: {código do item: nome} de TODOS os pneus do cadastro (carro e caminhão). Na nota, o Movere troca o nome de muitos
+    pneus por um texto fiscal ("II E IPI EM GM"), então a quantidade de pneus não pode depender do nome da nota. Lido 1 vez por dia.
+    Devolve (cadastro, lido agora)."""
+    est = sb.estado("pneus")
+    guardado = est.get("itens") or {}
+    if guardado and est.get("dia") == hoje.isoformat():
+        return guardado, False
+
+    def pagina(p):
+        for _ in range(3):
+            try:
+                return ma._lista(ma._get(cli, tok, "/api/Itens", {"pagina": p, "somenteModificados": "false"}))
+            except Exception:
+                time.sleep(5)
+        raise RuntimeError(f"página {p}")
+    t0, out, p = time.time(), {}, 1
+    try:
+        with ThreadPoolExecutor(8) as ex:
+            while p < 3000:
+                lotes = list(ex.map(pagina, range(p, p + 8)))
+                for x in (x for l in lotes for x in l):
+                    nome = str(x.get("descricao") or "").strip()[:120]
+                    if str(x.get("codigoFamiliaDeItens")) in FAMILIAS_PNEU and x.get("codigoItem") is not None and nome and not RX_NAO_PNEU.match(nome):
+                        out[str(x["codigoItem"])] = nome
+                if any(not l for l in lotes):
+                    break
+                p += 8
+    except Exception as e:
+        print(f"⚠️ Cadastro dos pneus: {type(e).__name__}; uso o guardado ({len(guardado)})")
+        return guardado, False
+    if not out or len(out) < 0.9 * len(guardado):
+        print(f"⚠️ Cadastro dos pneus veio pequeno ({len(out)} × {len(guardado)}): uso o guardado")
+        return guardado, False
+    print(f"🛞 Cadastro dos pneus: {len(out)} itens lidos em {time.time() - t0:.0f}s")
+    sb.guardar("pneus", {"dia": hoje.isoformat(), "itens": out})
+    return out, True
+
+
+def marcar_pneus(itens: list, pneus: dict) -> bool:
+    """Põe o nome do cadastro e p = pneu nos itens da compra, pelo código. Devolve True se mudou algum."""
+    mudou = False
+    for i in itens or []:
+        nome = pneus.get(str(i.get("c") or ""))
+        if nome and (i.get("d") != nome or not i.get("p")):
+            i.update(d=nome, m=medida(nome), p=True)
+            mudou = True
+    return mudou
+
+
+def arrumar_compras(sb: Supa, pneus: dict) -> int:
+    """Passa o cadastro nas compras já guardadas (1 vez por dia, quando o cadastro é lido)."""
+    linhas = sb.get("carteira_atacado_compras", "select=loja,nota,loja_nome,cod_cliente,dia,valor,vendedor_cod,itens&order=loja,nota")
+    muda = [ln for ln in linhas if marcar_pneus(ln.get("itens"), pneus)]
+    sb.upsert("carteira_atacado_compras", muda, "loja,nota")
+    print(f"🛞 Pneus das compras pelo cadastro: {len(muda)} de {len(linhas)} compras acertadas")
+    return len(muda)
+
+
 def compra_de(x: dict, carteira: set, nomes: dict = None):
     """Nota da API → linha de carteira_atacado_compras (só VENDA, não cancelada, de cliente da carteira)."""
     nf = x.get("NF") or x.get("nf") or x
@@ -690,13 +754,14 @@ def por_marca(sb: Supa, orcs: list):
                 i["b"] = marcas[i["c"]]
 
 
-def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date) -> int:
+def ler_compras(cli, tok, sb: Supa, carteira: set, nomes: dict, ini: date, fim: date, pneus: dict = None) -> int:
     t0 = time.time()
     brutas = ma.buscar_paralelo(cli, tok, "/api/NotasFiscaisEmitidas", ini, fim, lojas_=list(nomes), dias_por_parte=3, trabalhadores=8)
     linhas, canceladas = {}, set()
     for x in brutas:
         ln = compra_de(x, carteira, nomes)
         if ln:
+            marcar_pneus(ln["itens"], pneus or {})
             linhas[(ln["loja"], ln["nota"])] = ln
         else:
             nf = x.get("NF") or x.get("nf") or x
@@ -787,25 +852,28 @@ def virar_mes(sb: Supa, hoje: date) -> int:
 def compras(cli, tok, sb: Supa, carteira: set, nomes: dict, hoje: date, minutos: float) -> bool:
     """Últimos dias em toda rodada + 1 mês para trás por rodada (até 12 meses). Devolve True quando os 12 meses já foram lidos."""
     est = sb.estado("compras") or {}
+    pneus, lido_agora = cadastro_pneus(cli, tok, sb, hoje)
     # 1 vez só, relê os 3 meses das colunas do faturamento do cliente para gravar o vendedor de cada nota
     if not est.get("vendedor3"):
         m0 = hoje.replace(day=1)
         ini3 = (m0 - timedelta(days=1)).replace(day=1)
         ini3 = (ini3 - timedelta(days=1)).replace(day=1)
-        ler_compras(cli, tok, sb, carteira, nomes, ini3, hoje)
+        ler_compras(cli, tok, sb, carteira, nomes, ini3, hoje, pneus)
         est.update(vendedor3=hoje.isoformat(), ate=hoje.isoformat(), desde=min(est.get("desde") or ini3.isoformat(), ini3.isoformat()))
         sb.guardar("compras", est)
     recente = date.fromisoformat(est["ate"]) - timedelta(days=2) if est.get("ate") else hoje - timedelta(days=3)
-    ler_compras(cli, tok, sb, carteira, nomes, max(recente, hoje - timedelta(days=10)), hoje)
+    ler_compras(cli, tok, sb, carteira, nomes, max(recente, hoje - timedelta(days=10)), hoje, pneus)
     alvo = date(hoje.year - 1, hoje.month, 1)
     desde = date.fromisoformat(est["desde"]) if est.get("desde") else hoje - timedelta(days=3)
     t0 = time.time()
     while desde > alvo and time.time() - t0 < minutos * 60:
         ini = max(alvo, (desde - timedelta(days=1)).replace(day=1))
-        ler_compras(cli, tok, sb, carteira, nomes, ini, desde - timedelta(days=1))
+        ler_compras(cli, tok, sb, carteira, nomes, ini, desde - timedelta(days=1), pneus)
         desde = ini
         sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat(), "vendedor3": est.get("vendedor3")})
     sb.guardar("compras", {"ate": hoje.isoformat(), "desde": desde.isoformat(), "vendedor3": est.get("vendedor3")})
+    if lido_agora:
+        arrumar_compras(sb, pneus)
     print(f"🛒 Histórico de compras lido desde {desde:%d/%m/%Y}" + (" (12 meses ✅)" if desde <= alvo else " (continua na próxima rodada)"))
     return desde <= alvo
 

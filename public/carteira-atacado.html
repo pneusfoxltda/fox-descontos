@@ -1259,16 +1259,16 @@ $("lojas").onclick = e => {
 const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace(",", ".");
 // ---------- 🛞 Histórico de pneus do cliente (TI, 31/12/2026; só no Atacado, no lugar do "Pneu do cliente" do Truck) ----------
 // Medida = tamanho + tipo, como o TI cadastra no nome do produto: "175/70R14 MISTO A/T …", "175/65R14 LISO …" (o campo medidaPneu do Movere está vazio).
-// O que é pneu: a mesma regra do carteira_atacado_eh_pneu (SQL 112) e do eh_pneu do Resultado Atacado.
+// O que é pneu: o robô marca pelo código no cadastro (p); sem a marca, a mesma regra do carteira_atacado_eh_pneu (SQL 112) e do eh_pneu do Resultado Atacado.
 const RX_NAO_PNEU = /^\s*(CAMARA|CÂMARA|PROTETOR|BICO|VALVULA|VÁLVULA)/i;
-const RX_PNEU = [/\b(?:LT)?\d{3}\/\d{2}\s*Z?R\s*\d{2}(?:[.,]5)?\b/i, /\b\d{2}X\d{1,2}[.,]\d{2}\s*R\s*\d{2}\b/i,
+const RX_PNEU = [/\b(?:LT)?\d{3}\/\d{2}\s*Z?R\s*\d{2}(?:[.,]5)?\b/i, /\b\d{2}X\d{1,2}[.,]\d{1,2}\s*R\s*\d{2}\b/i,
   /\b(?:\d{3,4}|\d{1,2}[.,]\d{2})\s*[-R]\s*(?:15|16|17|20|22|24)\b/i, /\b\d{1,2}[.,]\d{1,2}\s*-\s*(?:24|25|26|28|30|32|34|36|38|42)\b/];
 const TIPO_PNEU = new Set(["LISO", "MISTO", "MUD", "CARGA", "BOR", "BORRACHUDO", "ROD", "RODO", "URB", "DIR"]);
-function medidaTipo(desc) {
+function medidaTipo(desc, pneu) {   // pneu = o robô achou o código no cadastro de pneus: conta mesmo com medida fora do padrão (12-16.5, 12.5/80-18)
   const d = String(desc || "").toUpperCase();
   if (RX_NAO_PNEU.test(d)) return "";
-  const m = RX_PNEU.map(x => x.exec(d)).find(Boolean); if (!m) return "";
-  const tam = m[0].replace(/\s+/g, "").replace(/,/g, "."), toks = d.slice(m.index + m[0].length).split(/\s+/).filter(Boolean), tp = [];
+  const m = RX_PNEU.map(x => x.exec(d)).find(Boolean) || (pneu ? /\S*\d\S*/.exec(d) : null); if (!m) return pneu ? d.trim() : "";
+  const tam = m[0].replace(/\s+/g, "").replace(/,/g, ".").replace(/(X\d+\.\d)(?=R)/, (x, a) => a + "0"), toks = d.slice(m.index + m[0].length).split(/\s+/).filter(Boolean), tp = [];
   while (toks.length && /^(C|LT|XL)$/.test(toks[0])) toks.shift();
   for (const x of toks) { if (!TIPO_PNEU.has(x) && !/^[A-Z]\/[A-Z]\+?$/.test(x)) break; tp.push(x); }
   if (!tp.length) { const a = toks.find(x => /^(LISO|MISTO|MUD|BORRACHUDO)$/.test(x)); if (a) tp.push(a); }
@@ -1293,7 +1293,7 @@ async function pneus(cod) {
     .gte("dia", diaMenos(365)).order("dia", {ascending: false}).order("loja").order("nota").range(de, ate));
   if (PC !== c) return;   // já abriu outro cliente
   if (!l) { $("pn-res").innerHTML = '<p class="sub">Não consegui ler as compras. Feche e tente de novo.</p>'; return; }
-  l.forEach(n => (n.itens || []).forEach(i => { const med = medidaTipo(i.d), q = Number(i.q);
+  l.forEach(n => (n.itens || []).forEach(i => { const med = medidaTipo(i.d, i.p), q = Number(i.q);
     if (med && q > 0) PN_H.push({med, dia: n.dia, cod: n.cod_cliente, nota: n.loja + "|" + n.nota, d: i.d, q, u: Number(i.t || 0) / q}); }));
   desenharHist();
 }
