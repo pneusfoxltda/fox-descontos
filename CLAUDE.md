@@ -1343,6 +1343,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Remarcar o agendamento** (TI, 30/12/2026, sem SQL): cliente já em "📅 Agendou" pode escolher "📅 Agendou" de novo no status; abre a mesma janela com
   "Agendamento atual: DD/MM/AAAA. Escolha a nova data." (anotação opcional). Antes não abria, porque o navegador só avisa quando a opção muda
   (`selStatus`: o "Agendou" de agora é uma opção escondida). A data antiga continua no histórico. Fechar sem salvar não muda nada.
+  **Sem a janela de retorno do agendamento** (TI, 31/12/2026, sem SQL; desfaz o "Retorno obrigatório" de 17/12): a janela "Como foram os agendamentos?"
+  (Comprou / Fechou em outro local / Não compareceu / Mudou a data / Ainda negociando) saiu. O agendado que passou do dia sem status continua no topo,
+  em vermelho, todos os dias ("Agendado para DD/MM, sem retorno", a data original não muda), igual para vendedor, Bel e admin, até remarcar ou mudar o
+  status. O histórico ainda mostra os retornos antigos e o Dashboard continua com "Agendados sem retorno". A função `carteira_truck_retorno` ficou no banco sem uso.
   **Sem a janelinha do canto** (TI, 24/12/2026): o aviso flutuante dos pedidos de "Tirar da carteira" (`aviso-ret`) não aparece mais; fica só o número vermelho no botão "Tirar da carteira".
   **Sem a Fernanda** (TI, 22/12/2026: "remover por enquanto; no futuro, se eu quiser, informo"): o `fernanda.js` não é carregado na carteira
   (linha comentada no fim do carteira-truck.html; para voltar, descomentar).
