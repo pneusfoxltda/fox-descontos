@@ -1613,6 +1613,12 @@ vendas para o televendas; `apps-script/` tem o do painel).
   robô parava ANTES de gravar os números): `preencher_kommo` divide o lote recusado ao meio até achar o cartão com problema, pula só ele e mostra o nº do
   cartão e o motivo no registro (`motivo_kommo`, números compridos viram ••••); recusa geral (`MAX_RECUSAS_SEGUIDAS`) ou outro erro para só o
   preenchimento e os números são gravados. Detalhes: `kommo_recusados`, `kommo_parou`. Testes: `t_kommo_recusa_so_o_cartao_ruim`, `t_kommo_problema_geral_nao_derruba`.
+- **Medida sem barra e em polegadas** (TI, 31/12/2026: "175 70 14 é o mesmo que 175/70R14, 185.65.15 é o mesmo que 185/65R15 e 31 10.5 r15 ou 3110.5r15
+  é 31X10.5R15"; muda a regra de 08/12 que não aceitava "185.65.15"): `RX_SOLTA`/`RX_POL_CLI` no `mercado_conversas.py`, só no texto do CLIENTE (espaço,
+  ponto, traço, x ou nada entre os números; não vale preço "R$"/"185,65", pedaço de telefone, "15 dias", "15x"). Polegadas saem sempre **31X10.5R15**
+  (também 33X12.5R18…), lidas também no nome do produto da cotação, na nota e no campo Produtos (`im.medidas`, `item_da_cotacao`). Cartão com preço ou
+  orçamento da IA e sem medida do cliente é relido uma vez (`REGRA_PARTES`). A função **kommo-mensagens** (webhook) tem as mesmas expressões: mudou o
+  .py, mudar o index.ts e o TI cola de novo no Supabase. Os 2 testes usam os mesmos exemplos.
 - **Leitura segura do banco** (TI, 23/12/2026: erro 500 na rodada das 7h45, com vários robôs juntos, ao ler os ~212 mil `funil_leads` pela posição): `sb_todas` lê pelo id (`id=gt.último`, partes de 1000 com o mesmo tempo do começo ao fim) e `_get_tentando` repete até 3x (15 s, 30 s) em erro 5xx ou queda de conexão. A mensagem "falta rodar o passo 33" só aparece com 400/404 (tabela não existe). Teste: `python tests/test_funil_leitura.py`.
 - SQL **`33_funil_televendas.sql`**: `funil_resumo` (jsonb por período mes/30d/90d) e `funil_abertos` (lead_id do Kommo, sem nome nem
   telefone); lê quem tem `ve_funil()`. Testes: `python tests/test_funil_estatistica.py` e `python tests/test_funil_calculo.py`.
