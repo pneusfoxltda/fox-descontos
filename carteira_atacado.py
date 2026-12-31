@@ -66,6 +66,7 @@ def linha_cliente(c: dict, vendedores: set, agora: str):
             "cidade": str(c.get("cidade") or "").strip()[:80] or None, "uf": str(c.get("uf") or c.get("estado") or "").strip()[:2] or None,
             "limite": numero(c.get("limiteCredito")), "limite_disp": numero(c.get("limiteCreditoDisponivel")),
             "situacao_credito": str(c.get("situacaoCreditoDesc") or "").strip()[:60] or None,
+            "tabela_preco": str(c.get("tabelaDePreco") or "").strip()[:60] or None,   # TI, 31/12/2026 (SQL 114): 👑 = ATACADO PREMIUM
             "vendedor_cod": cod_v, "na_carteira": True, "atualizado_em": agora}
 
 
@@ -375,6 +376,12 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
     marcas = {"ini_em": est.get("ini_em") or (agora0 if pagina == 1 else None),
               "fim_ini_em": est.get("fim_ini_em"), "fim_em": est.get("fim_em")}
     ja = {c["cod_cliente"]: c for c in sb.get("carteira_atacado", "select=cod_cliente,vendedor_cod,na_carteira,nome")}
+    try:
+        sb.get("carteira_atacado", "select=tabela_preco&cod_cliente=eq.0")
+        com_tabela = True
+    except httpx.HTTPStatusError:
+        com_tabela = False
+        print("⚠️ Sem a tabela de preço dos clientes: rodou o SQL 114?")
     # TI, 24/12/2026: quem a API devolveu nesta volta com um vendedor do Atacado no Vendedor 1. No fim da volta, cliente da
     # carteira que NÃO apareceu = saiu da carteira (a API deixa de devolver o cliente que vai para um vendedor que não
     # acompanhamos). Só vale a volta lida desde a página 1 com a lista guardada (vistos_ok).
@@ -404,6 +411,8 @@ def varrer(cli, tok, sb: Supa, vendedores: dict, minutos: float) -> bool:
                     cod = c.get("codigoCliente")
                     antes = ja.get(int(cod)) if str(cod or "").isdigit() else None
                     if ln:
+                        if not com_tabela:
+                            ln.pop("tabela_preco")
                         linhas.append(ln)
                         vistos.add(ln["cod_cliente"])
                         if antes and antes.get("na_carteira") and antes["vendedor_cod"] != ln["vendedor_cod"]:

@@ -12,6 +12,7 @@ def t_linha():
          "telefone": "", "cidade": "PORTO VELHO", "uf": "RO", "limiteCredito": 50000, "limiteCreditoDisponivel": "35.000,50",
          "situacaoCreditoDesc": "Aprovado", "vendedorResponsavel": 311580}
     ln = ct.linha_cliente(c, {"311580"}, "x")
+    assert ln["tabela_preco"] is None and ct.linha_cliente(dict(c, tabelaDePreco="ATACADO PREMIUM"), {"311580"}, "x")["tabela_preco"] == "ATACADO PREMIUM"
     assert ln["cod_cliente"] == 200240 and ln["vendedor_cod"] == "311580" and ln["celular"] == "69999991234"
     assert ln["limite_disp"] == 35000.5 and ln["telefone"] is None
     assert ct.linha_cliente(dict(c, vendedorResponsavel=0), {"311580"}, "x") is None
