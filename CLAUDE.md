@@ -894,7 +894,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
   `resultados.html` lê a página pelo caminho (`PELO_CAMINHO`) ou pelo #; `resultados-abas.js` usa os caminhos no domínio novo (`CAMINHO`) e mostra a aba
-  da Rede só com a marca `fox_rede` (posta pelo /resultados para quem pode ver).
+  da Rede só com a marca `fox_rede` (posta pelo /resultados para quem pode ver e, desde 31/12/2026, por `FoxAbas.perfil(p)` no /atacado e no Televendas,
+  para quem entra direto neles; a regra é a mesma do `ve_rede`).
 
 ## 🏷️ Preços e estoque — branch `precos-estoque`
 

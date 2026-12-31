@@ -13,7 +13,8 @@
     // Análise de mercado (TI, 14/12/2026): só o Jonathan (gerente de todas as lojas) e o admin. A marca "fox_mercado" é posta
     // pelo /resultados e pelo /mercado quando a pessoa logada pode ver (o banco também só responde a eles: SQL 68).
     // 📊 Análise de mercado saiu daqui (TI, 22/12/2026): fica DENTRO do Resultado Varejo (botão "📊 Análise mercado Varejo").
-    // 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): admin e supervisores (marca "fox_rede" posta pelo /resultados; o banco também: SQL 82)
+    // 🌐 Resultado Geral Rede Fox Pneus (TI, 21/12/2026): admin e supervisores (marca "fox_rede", posta pelo /resultados e, para quem
+    // entra direto no /atacado ou no Televendas, por FoxAbas.perfil; TI, 31/12/2026; o banco também: SQL 82)
     {id: "rede", t: "🌐 Resultado Geral Rede Fox Pneus", href: "/resultados#rede", rede: true},
   ];
   // Endereço próprio (TI, 21/12/2026): fox-resultados.vercel.app/varejo · /atacado · /truck · /redefoxpneus (cada aba é um caminho)
@@ -74,7 +75,16 @@
     window.addEventListener("resize", desenhar);
     desenhar();
   }
-  window.FoxAbas = {desenhar};
+  // Quem entrou (linha de perfis): quem vê a aba da Rede. Igual ao /resultados (podeRede) e ao banco (ve_rede, SQL 82)
+  function perfil(p) {
+    if (!p) return;
+    const f = p.funcoes || [], ve = ["admin", "gerente_atacado", "gerente_truck"].some(x => f.includes(x)) ||
+      ((p.papel_ligacoes === "gerente" || !!p.dash_ligacoes) && !p.loja);
+    try { if (ve) localStorage.setItem("fox_rede", "1"); else localStorage.removeItem("fox_rede"); } catch (e) {}
+    desenhar();
+  }
+  window.FoxAbas = {desenhar, perfil};
+  if (window.FoxPerfil) perfil(window.FoxPerfil);   // a página entrou antes de este arquivo carregar
   window.addEventListener("hashchange", desenhar);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
