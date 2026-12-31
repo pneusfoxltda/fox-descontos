@@ -114,6 +114,7 @@ td.pn.on{min-width:96px}
 .atu{font-size:12px;font-weight:500;color:var(--fx-tx3,#888);margin-left:auto}
 /* 🌐 Rede · venda do dia (TI, 29/12/2026): botão + ao lado do título abre as colunas Loja Hoje e GM Hoje; filtro de data em cima do quadro */
 .rd-mais{width:24px;height:24px;border-radius:50%;border:none;background:#16A34A;color:#fff;font-size:18px;font-weight:900;line-height:24px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.btn.rd-env{font-size:26px;line-height:1;padding:6px 14px}   /* 📤 maior (TI, 31/12/2026) */
 .rd-mais:hover{background:#15803D}.rd-mais.on{background:#DC2626}.rd-mais.on:hover{background:#B91C1C}
 .rank th.hj,.rank td.hj{background:rgba(22,163,74,.09)}
 .rank th.hj{color:#15803D}
@@ -439,7 +440,7 @@ function desenharRede() {
     <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(mes))}</b>: clique num dia para marcar que <b>não conta</b> (feriado, sábado de folga). Domingo já não conta. <span id="du-rede"></span></div>
     <div class="cal" id="cal-rede">${calRede(fer)}</div>
     <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
-  const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Voltar à tabela do mês" : "Ver só o dia (Loja Hoje, GM Hoje e o objetivo do dia)"}" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>${VER_DIA ? '<button class="btn cz" title="Resultado para enviar aos vendedores (imagem)" aria-label="Resultado para enviar aos vendedores" onclick="RedeImagem.abrir(R.imagem)">📤</button>' : ""}` : "";
+  const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Voltar à tabela do mês" : "Ver só o dia (Loja Hoje, GM Hoje e o objetivo do dia)"}" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>${VER_DIA ? '<button class="btn cz rd-env" title="Resultado para enviar aos vendedores (imagem)" aria-label="Resultado para enviar aos vendedores" onclick="RedeImagem.abrir(R.imagem)">📤</button>' : ""}` : "";
   // 📤 Imagem para os vendedores (rede-imagem.js): os mesmos números da visão do dia
   R.imagem = {id: PA + (PA === PB ? "" : "_" + PB), periodo: PA !== PB, diaUtil: duPer > 0,
     selo: PA !== PB ? fmtD(PA) + " a " + fmtD(PB) : PA === hoje && atual ? fmtD(PA) + " · " + horaPVH(atual).slice(-5) : fmtD(PA),
