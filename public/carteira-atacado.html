@@ -87,6 +87,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .o30-tot{font-size:16px;margin:2px 0 10px}.o30-tot b{color:#4ade80;font-size:18px}
 .o30-tab{overflow-x:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:8px}
 .o30-tab table{border-collapse:collapse;width:100%}.o30-tab th,.o30-tab td{border:1px solid var(--fx-bd,#2c313c);padding:7px 9px;font-size:13px}
+.o30-tab td.so30{vertical-align:middle;background:none!important}.o30-tab td.so30 select{max-width:190px}
 .o30-tab th{position:sticky;top:0}.o30-tab tbody tr:nth-child(even) td{background:#ffffff08}
 .o30-tab td.v,.o30-tab th.v{text-align:right;white-space:nowrap;font-weight:700}.o30-tab td.c,.o30-tab th.c{text-align:center;white-space:nowrap}
 .fx-claro .o30-tot b{color:#15803d}.fx-claro .o30-tab tbody tr:nth-child(even) td{background:#00000006}
@@ -151,7 +152,9 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .medc small{font-weight:400;color:#bbf7d0}
 .o3g{display:flex;gap:10px;align-items:stretch;margin-bottom:12px}
 .o3l{flex:0 0 86px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border-radius:10px;font-weight:800;font-size:15px;padding:8px 4px}
-.o3l small{font-weight:400;font-size:12px;opacity:.85}.o3l.d0{background:#14532d;color:#dcfce7}.o3l.d1{background:#1e3a8a;color:#dbeafe}.o3l.d2{background:#fecaca;color:#000}
+.o3l small{font-weight:400;font-size:12px;opacity:.85}.o3l.d0{background:#14532d;color:#dcfce7}.o3l.d1{background:#1e3a8a;color:#dbeafe}.o3l.d2{background:#fecaca;color:#000}.o3l.dag{background:var(--fx-ac,#CC1F1F);color:#fff;font-size:13px}
+#o3-corpo tr.agHoje>td{background:#991b1b55}.fx-claro #o3-corpo tr.agHoje>td{background:#fee2e2}
+#h-tirar{margin-left:auto}
 .o3g .tab{flex:1;margin:0}
 #q-dem table{font-size:13px}#q-dem td{padding:8px 5px}#q-dem th{padding:8px 5px}#q-dem .pn{padding:2px 4px;font-size:15px}#q-dem .acoes{gap:4px}
 #q-dem select{max-width:160px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
@@ -239,7 +242,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div class="quadro" id="q-orc">
     <div class="qtit">🧾 Orçamentos 3 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
     <div id="o3-corpo"></div>
-    <p class="sub">Clique no número para ver os produtos do orçamento · o status é o mesmo do cliente na carteira, lá embaixo (mudou aqui, muda lá) · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente; o status só muda quando o vendedor muda (atualiza de 30 em 30 minutos).</p>
+    <p class="sub">Clique no número para ver os produtos do orçamento · cada orçamento tem o seu status · o agendado volta para cima no dia marcado e fica até mudar o status ou a data · orçamento com mais de 3 dias: na coluna 30 dias do cliente · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente (atualiza de 30 em 30 minutos).</p>
   </div>
   <div class="linha" id="dias"></div>
   <div class="linha buscabar"><input class="busca" id="busca" placeholder="🔎 Código do cliente, nome da empresa ou parte do nome (ex.: Batalhão acha 12 BATALHAO DE SUPRIMENTO)">
@@ -248,11 +251,9 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <div class="qtit" id="dem-tit"></div>
     <div class="linha" id="abas"></div>
     <div class="tab"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-    <p class="sub" id="dem-leg">🔴 fundo vermelho claro = agendado para hoje (ou atrasado), sempre em cima até remarcar ou mudar o status · 🔵 barra azul = agendado para outro dia ·
-      🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
-      <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Atacado) ·
+    <p class="sub" id="dem-leg">Grupo = várias empresas numa linha só (Grupos Atacado) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
-      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = histórico de pneus que o cliente comprou · 👑 = tabela de preço ATACADO PREMIUM</p>
+      Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = histórico de pneus que o cliente comprou · 👑 = tabela de preço ATACADO PREMIUM</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
@@ -263,6 +264,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div class="escrever"><b>✍️ Escrever no histórico</b>
     <textarea id="h-txt" placeholder="Como está o cliente agora? Ex.: cotou e não fechou, veio na loja e não levou pneu, vai voltar dia 20…" style="margin-top:6px"></textarea>
     <div class="linha" style="margin:6px 0 0"><span class="sub" id="h-fuso"></span><span style="flex:1"></span><button class="bt vm" id="h-salvar">Salvar no histórico</button></div></div>
+  <div class="linha" id="h-ret" style="display:none"><span class="sub" id="h-ret-t"></span><button class="bt" id="h-tirar">⚠️ Tirar da carteira</button></div>
   <div id="h-mes"></div>
   <div class="linha"><span class="sub">Mostrar:</span><button class="chip on" data-hper="30">30 dias</button><button class="chip" data-hper="90">90 dias</button><button class="chip" data-hper="tudo">Tudo</button>
     <span class="sub" style="margin-left:10px">Filtrar por data (só os dias com movimentação):</span><select id="h-dia"></select></div>
@@ -272,6 +274,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 <!-- Agendar -->
 <div class="fundo" id="j-agenda"><div class="jan" style="width:min(420px,100%)"><span class="x" data-fechar>×</span>
   <h2>📅 Agendou: para qual dia?</h2>
+  <p class="sub" id="a-orc" style="margin:0 0 6px"></p>
   <p class="sub" id="a-atual" style="display:none;margin:0 0 10px"></p>
   <input type="date" id="a-dia" style="width:100%">
   <textarea id="a-obs" placeholder="Anotação (opcional): o que foi combinado" style="margin-top:10px"></textarea>
@@ -315,9 +318,9 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div class="linha"><span class="sub">Dia:</span><input type="date" id="d-dia"><button class="bt vm" id="d-ver">Ver</button><span class="sub" id="d-info"></span></div>
   <div class="linha" id="d-av"><span class="sub">📝 Cotação avulsa (orçamento sem o cadastro da empresa):</span>
     <button class="chip on" data-per="hoje">Hoje</button><button class="chip" data-per="3">3 dias</button><button class="chip" data-per="30">30 dias</button><span class="sub" id="d-av-tot"></span></div>
-  <div class="tab"><table class="dash"><thead><tr><th>Vendedor</th><th>Carteira</th><th>Por dia</th><th>Recebeu no dia</th><th>Trabalhou (clientes)</th>
-    <th>Sem movimentação</th><th>Orçamentos criados</th><th>Compras</th><th>Valor comprado</th><th>Agendados para o dia</th><th>Agendados sem retorno</th><th id="d-av-th">Cotação avulsa</th></tr></thead><tbody id="d-tb"></tbody></table></div>
-  <p class="sub">Trabalhou = clientes em que o vendedor mudou o status ou escreveu anotação no dia (o que o robô faz não conta). Sem movimentação = recebeu na lista do dia e ninguém mexeu.
+  <div class="tab"><table class="dash"><thead><tr><th>Vendedor</th><th>Carteira</th><th>Trabalhou (clientes)</th>
+    <th>Orçamentos criados</th><th>Compras</th><th>Valor comprado</th><th>Agendados para o dia</th><th>Agendados sem retorno</th><th id="d-av-th">Cotação avulsa</th></tr></thead><tbody id="d-tb"></tbody></table></div>
+  <p class="sub">Trabalhou = clientes em que o vendedor mudou o status de um orçamento ou escreveu no histórico no dia (o que o robô faz não conta). Agendados = orçamentos.
     Orçamentos e compras = de qualquer loja, dos clientes da carteira do vendedor. Cotação avulsa = orçamento aberto pelo vendedor sem escolher a empresa cadastrada (período escolhido acima).</p>
 </div></div>
 
@@ -418,9 +421,11 @@ const waUrl = (num, texto) => "https://api.whatsapp.com/send?phone=55" + num + "
 const waDireto = num => "https://api.whatsapp.com/send?phone=55" + String(num || "").replace(/\D/g, "");
 
 // TI, 22/12/2026: saíram "Aguardando retorno do WhatsApp" e "Retornar depois". Quem já está com um deles mostra "(status antigo)" até mudar.
-const STATUS = [["pendente", "Pendente de contato"], ["orcamento", "Orçamento enviado"], ["sem_interesse", "Cliente não tem interesse agora"],
-  ["sem_contato", "Não consegui contato"], ["agendou", "📅 Agendou"], ["comprou", "✅ Positivado"], ["perdido", "❌ Venda perdida"]];
-const STATUS_ANTIGO = {aguardando_wa: "Aguardando retorno do WhatsApp", retornar: "Retornar depois"};
+// TI, 31/12/2026 (SQL 115): no Atacado o status é de cada ORÇAMENTO (o cliente não tem mais status)
+const STATUS = [["pendente", "Pendente de contato"], ["agendou", "📅 Agendou"], ["sem_retorno", "Sem retorno do cliente"], ["perdido", "❌ Venda perdida"]];
+// nomes do status antigo do cliente: só para ler o histórico
+const STATUS_ANTIGO = {orcamento: "Orçamento enviado", sem_interesse: "Cliente não tem interesse agora", sem_contato: "Não consegui contato", comprou: "✅ Positivado",
+  aguardando_wa: "Aguardando retorno do WhatsApp", retornar: "Retornar depois"};
 const MOTIVOS = ["Preço", "Comprou em outro lugar", "Não tinha a medida / sem estoque", "Condição de pagamento / crédito", "Desistiu / adiou a compra", "Outro motivo"];
 const NOME_ST = Object.assign(Object.fromEntries(STATUS), STATUS_ANTIGO);
 // Endereços: a Matriz primeiro, depois as outras lojas Fox
@@ -433,7 +438,7 @@ const LOJAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeira
   ["Fox Pneus Rio Branco", "Via Chico Mendes, nº 1473 - Vila do DNER", "https://maps.app.goo.gl/gDpSa2qPz4VSDRxk7"],
   ["Fox Pneus Manaus", "Av. Tarumã, nº 700 - Praça 14", "https://maps.app.goo.gl/um4ZbD6pmZmKV8Jj7"]];
 
-let VENDAS_MES = null, EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", ABA = "pendente", CARREGADO_EM = null, COMPRAS_MES = null;
+let VENDAS_MES = null, EU = null, TUDO = false, CLI = [], VEND = {}, CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 110) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
 let CID_F = "", CIDS_ULT = null;
 let ORC_F = "";   // TI, 24/12/2026: filtro "Orçamentos 30 dias": "" todos · "sim" com orçamento · "nao" sem orçamento   // TI, 22/12/2026: filtro por cidade na Demanda do dia (só os clientes daquela cidade)
@@ -547,7 +552,7 @@ let CARREGANDO = false, CARGA1 = true;
 async function carregar(silencioso) {
   if (CARREGANDO) return;
   CARREGANDO = true; TEMPOS = {}; const t0 = performance.now();
-  if (!silencioso) limparTabela('<tr><td colspan="13" class="vazio">Carregando…</td></tr>');
+  if (!silencioso) limparTabela('<tr><td colspan="12" class="vazio">Carregando…</td></tr>');
   // tudo pedido ao mesmo tempo (antes: clientes primeiro, o resto depois)
   const pCli = medir("clientes", Promise.all([buscarTudo(), sb.from("carteira_atacado_vendedores").select("cod,nome,apelido,loja,ativo"), carregarMetas()]));
   const pExtra = Promise.all([medir("compras do mês", comprasDoMes()), medir("faturamento e orç. 30 dias", carregarResumo()), medir("pneus", carregarPneus()),
@@ -563,7 +568,7 @@ async function carregar(silencioso) {
   } catch (e) {
     CARREGANDO = false;
     if (silencioso) return;   // a atualização automática falhou: fica a lista que já está na tela
-    limparTabela('<tr><td colspan="13" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_atacado/.test(e.message || "") ? " (rodou o SQL 110?)" : "") + '</td></tr>');
+    limparTabela('<tr><td colspan="12" class="vazio">Não consegui carregar: ' + esc(e.message || e) + (/carteira_atacado/.test(e.message || "") ? " (rodou o SQL 110?)" : "") + '</td></tr>');
     return;
   }
   // 1ª carga: a lista aparece já; faturamento, orçamentos, pneus e os quadros se completam quando chegarem (undefined = carregando)
@@ -592,7 +597,6 @@ function montarTela(silencioso) {
   } else $("aviso").style.display = "none";
   $("bt-grp").style.display = SQL85 ? "" : "none";
   if (SQL85 && RET === undefined) carregarRetiradas();
-  if (!DIA) DIA = hojePVH();   // TI, 18/12/2026: abre sempre nos clientes de hoje
   desenhar();
 }
 // Orçamentos do quadro "3 dias" já guardados com os produtos: o clique abre na hora (TI, 20/12/2026)
@@ -632,12 +636,14 @@ function dias3(n) {
   while (out.length < n) { if (d.getDay() !== 0 || out.length === 0) out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() - 864e5); }
   return out;
 }
+let SQL115 = true;   // status por orçamento
 let SQL89 = true, SQL90 = true;   // SQL 90: venda_de = a mesma venda de outro orçamento do cliente (mesma medida)   // SQL 89 (TI, 22/12/2026): o orçamento que virou venda (venda_os, venda_em)
 async function carregarO3(semCod) {
   const ini = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 10 * 864e5).toISOString().slice(0, 10);
   const [o, co] = await Promise.all([
-    sb.from("carteira_atacado_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "") + (SQL89 && SQL90 ? ",venda_de" : "")).gte("dia", ini).gt("valor", 0).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),   // TI, 23/12/2026: orçamento zerado (sem produto) não aparece
+    sb.from("carteira_atacado_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor" + (semCod ? "" : ",vendedor_cod") + (SQL89 ? ",venda_os,venda_em" : "") + (SQL89 && SQL90 ? ",venda_de" : "") + (SQL115 ? ",status,agendado_para,motivo_perda" : ""))[SQL115 ? "or" : "gte"](...(SQL115 ? ["dia.gte." + ini + ",status.eq.agendou"] : ["dia", ini])).gt("valor", 0).order("dia", {ascending: false}).order("numero", {ascending: false}).range(0, 4999),   // TI, 23/12/2026: orçamento zerado (sem produto) não aparece
     sb.from("carteira_atacado_compras").select("cod_cliente,dia").gte("dia", ini).range(0, 4999)]);
+  if (o.error && SQL115 && /status|agendado_para|motivo_perda/.test(o.error.message || "")) { SQL115 = false; return carregarO3(semCod); }   // sem o SQL 115
   if (o.error && SQL90 && /venda_de/.test(o.error.message || "")) { SQL90 = false; return carregarO3(semCod); }   // sem o SQL 90
   if (o.error && SQL89 && /venda_/.test(o.error.message || "")) { SQL89 = false; return carregarO3(semCod); }   // sem o SQL 89: como antes
   if (o.error) return !semCod && /vendedor_cod/.test(o.error.message || "") ? carregarO3(true) : null;   // sem o SQL 75: pelo nome
@@ -730,48 +736,36 @@ function desenharKpis(base, unid) {
 const doVend = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && !c.grupo_cod && !retirado(c) && (!ehGrupo(c) || membrosDe(c).length)); };
 // Clientes de verdade (os quadros do topo contam as empresas, não os grupos)
 const reais = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && c.cod_cliente > 0 && !retirado(c)); };
-const agHoje = c => c.status === "agendou" && c.agendado_para && c.agendado_para <= hojePVH();
-const vendaGanha = c => c.status === "comprou";   // TI, 29/12/2026: só quando o vendedor marca Positivado (a compra sozinha não põe a etiqueta)
+const orcAgHoje = o => o.status === "agendou" && o.agendado_para && o.agendado_para <= hojePVH();   // agendado para hoje ou atrasado
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Os 3 meses do faturamento: atual, o passado e o retrasado ("12/2026")
 function meses3() { const [a, m] = hojePVH().split("-").map(Number); return [0, 1, 2].map(k => { const d = new Date(a, m - 1 - k, 1); return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); }); }
-function noDia(c, dias) {
-  if (agHoje(c)) return true;   // agendado de hoje (ou atrasado) aparece sempre, no topo
-  if (DIA === "todos") return true;
-  return c.dist_dia === DIA;
-}
 function desenhar() {
-  const base = doVend(), hoje = hojePVH();
+  const base = doVend();
   desenharKpis(reais(), doVend());
-  // TI, 18/12/2026: a Demanda do dia é só os agendados e a distribuição; os orçamentos ficam só no quadro "Orçamentos 3 dias"
-  // TI, 18/12/2026: só os 3 dias (hoje e os 2 dias antes, sem domingo), como o quadro dos orçamentos
-  const dias = dias3();
-  // TI, 18/12/2026: o número de cada dia = quantos clientes daquele dia ainda estão em "Pendente de contato"
-  const nDia = d => base.filter(c => c.dist_dia === d && c.status === "pendente").length;
-  const chipDia = (v, rot, n) => `<button class="chip${DIA === v && !BUSCA ? " on" : ""}" data-dia="${v}">${rot}${n != null ? " <small>" + n + "</small>" : ""}</button>`;
-  $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
-    + chipDia("todos", "Toda a carteira", base.length);
+  // TI, 31/12/2026: sem status do cliente e sem distribuição (o TI está criando outro método): a lista é a carteira toda
+  $("dias").innerHTML = ""; $("dias").style.display = "none";
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="8"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
-  const NCOL = 13;
-  let lista, total;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  const NCOL = 12;
+  let lista;
   if (BUSCA) {
-    // Busca (só olhar): código, nome ou parte do nome. Não muda nada na lista do dia; o ✕ volta para a demanda.
+    // Busca (só olhar): código, nome ou parte do nome. O ✕ volta para a carteira toda.
     const q = semAcento(BUSCA), soNum = /^\d+$/.test(BUSCA);
     const bate = x => (soNum && x.cod_cliente > 0 && String(x.cod_cliente).includes(BUSCA)) || [x.nome, x.fantasia].some(y => semAcento(y).includes(q));
     lista = base.filter(c => bate(c) || (ehGrupo(c) && membrosDe(c).some(bate)));   // o grupo aparece também pelo nome ou código de uma empresa dele
     lista.sort((a, b) => String(a.nome || a.fantasia).localeCompare(String(b.nome || b.fantasia)));
-    total = lista.length;
-    $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · só para olhar, não entra na lista do dia</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
+    const total = lista.length;
+    $("dem-tit").innerHTML = `🔎 Busca: "${esc(BUSCA)}" <span class="sub">${total} cliente(s) · em toda a carteira</span><button class="bt" id="bt-fbusca">✕ Fechar a busca</button>`;
     $("abas").innerHTML = ""; $("abas").style.display = "none";
     const ja = new Set(lista.map(c => c.cod_cliente));
     const sairam = SAIRAM.filter(c => !ja.has(c.cod_cliente) && !c.na_carteira).map(c => `<tr class="saiu"><td class="n">${esc(c.cod_cliente)}</td>
       <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div></td>
       <td colspan="${NCOL - 2}" class="sub">Saiu da carteira${VEND[c.vendedor_cod] ? " de " + esc(VEND[c.vendedor_cod].apelido || primeiro(VEND[c.vendedor_cod].nome)) : ""} no Movere · clique no nome para ver o histórico</td></tr>`);
-    if (sairam.length) $("dem-tit").querySelector(".sub").textContent = `${total} cliente(s) + ${sairam.length} que saíram da carteira · só para olhar, não entra na lista do dia`;
+    if (sairam.length) $("dem-tit").querySelector(".sub").textContent = `${total} cliente(s) + ${sairam.length} que saíram da carteira`;
     porTabela(lista.slice(0, 200).map(linha).concat(sairam), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`);
   } else {
-    const doDiaT = base.filter(c => noDia(c, dias));
+    const doDiaT = base;
     const cids = {};
     doDiaT.forEach(c => { const k = cidDe(c); if (k) cids[k] = (cids[k] || 0) + 1; });
     const doDia0 = CID_F ? doDiaT.filter(c => cidDe(c) === CID_F) : doDiaT;
@@ -781,25 +775,11 @@ function desenhar() {
     CIDS_ULT = cids;
     $("abas").style.display = "none";   // TI, 31/12/2026: sem o filtro "Pneu do cliente" (o pneu virou o histórico de compras)
     lista = doDia;
-    const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
-    // Pendente de contato em cima (creme); quem já mudou de status embaixo (branco). Anotação não muda a ordem.
-    // TI, 22/12/2026: Agendados · Desafio do dia (maior Cont. primeiro) · Distribuição do dia (de baixo para cima: menor Cont. primeiro)
-    const pend = c => c.status === "pendente";
-    const ehDes = c => DIA !== "todos" && c.dist_tipo === "desafio" && c.dist_dia === DIA;
-    const nm = (a, b) => String(a.nome).localeCompare(String(b.nome));
-    // TI, 22/12/2026: o Desafio do dia fica fixo em cima só enquanto está Pendente de contato; mudou o status, desce como os outros
-    // TI, 23/12/2026: S/C (Cont. vazio) vale mais que qualquer Cont. alto (140, 150…): sempre em cima, em cada parte da lista
+    // S/C (Cont. vazio) primeiro, depois o maior Cont. (como já era em "Toda a carteira")
     const sc = c => c.cont == null ? 1 : 0;
-    const des = lista.filter(c => !agHoje(c) && ehDes(c) && pend(c)).sort((a, b) => (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || nm(a, b));
-    const resto = lista.filter(c => !agHoje(c) && !(ehDes(c) && pend(c))).sort((a, b) => (pend(b) - pend(a)) || (sc(b) - sc(a))
-      || (DIA === "todos" ? (b.cont || 0) - (a.cont || 0) : (a.cont ?? 99) - (b.cont ?? 99)) || nm(a, b));
-    total = ags.length + des.length + resto.length;
-    const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
-    const nPend = des.filter(pend).length + resto.filter(pend).length;
-    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
-    // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
-    porTabela(ags.map(linha).concat(des.map(linha), resto.slice(0, 400).map(linha)), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
-    if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
+    lista.sort((a, b) => (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
+    $("dem-tit").innerHTML = `👥 Carteira de clientes <span class="sub">${lista.length} cliente(s)${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
+    porTabela(lista.map(linha), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
   }
   desenharO3();
   $("meta").textContent = (CARREGADO_EM ? "Atualizado às " + CARREGADO_EM.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) + "." : "")
@@ -838,15 +818,8 @@ const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 // TI, 31/12/2026 (SQL 114): 👑 = tabela de preço ATACADO PREMIUM no cadastro do Movere; no grupo, se alguma empresa dele for Premium
 const premium = c => membrosDe(c).some(m => /PREMIUM/i.test(m.tabela_preco || ""));
 function linha(c) {
-  const cont = c.cont, hoje = hojePVH(), r = resuDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
-  const ag = agHoje(c), agFut = c.status === "agendou" && !ag && c.agendado_para;
-  // TI, 22/12/2026: etiquetas de texto, sem emoji (Agendado, Desafio do dia)
-  const desafio = c.dist_tipo === "desafio" && c.dist_dia && c.dist_dia === (DIA === "todos" || BUSCA ? hoje : DIA);
-  const tags = (ag ? `<span class="tag ag">Agendado ${c.agendado_para < hoje ? "para " + diaCurto(c.agendado_para) + ", sem retorno" : "hoje"}</span>` : "")
-    + (agFut ? `<span class="tag fut">Agendado ${diaCurto(c.agendado_para)}</span>` : "")
-    + (desafio ? '<span class="tag des">Desafio do dia</span>' : "")
-    + (vendaGanha(c) ? '<span class="tag ok">✅ Venda ganha</span>' : "")
-    + (cont == null || cont >= 4 ? '<span class="tag ina" title="' + (cont == null ? "S/C: sem compra registrada" : "4 meses ou mais sem comprar") + '">💤 Inativo</span>' : "");   // TI, 23/12/2026: S/C também é inativo   // TI, 18/12/2026: só a etiqueta Inativo
+  const cont = c.cont, r = resuDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
+  const tags = (cont == null || cont >= 4 ? '<span class="tag ina" title="' + (cont == null ? "S/C: sem compra registrada" : "4 meses ou mais sem comprar") + '">💤 Inativo</span>' : "");   // TI, 23/12/2026: S/C também é inativo   // TI, 18/12/2026: só a etiqueta Inativo
   // TI, 22/12/2026: na linha do grupo só o nome do grupo (as empresas aparecem ao clicar no nome, no histórico)
   const lim = grupo ? ""
     : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
@@ -854,9 +827,7 @@ function linha(c) {
   // TI, 31/12/2026: embaixo do faturamento, os pneus do mês (SQL 112; sem ele não aparece). Menor e mais claro, sem aumentar a linha
   const pnMes = i => { const q = r["pn_m" + i]; return q == null ? "" : `<div class="pnm">${Number(q).toLocaleString("pt-BR")} pneu${Number(q) === 1 ? "" : "s"}</div>`; };
   const fat = (x, i) => `<td class="fat mes m${i}">${RESU === undefined ? "" : x ? brl0(x) + pnMes(i) : '<span class="zero">R$ 0</span>'}</td>`;
-  // amarelo até mudar o status. Na busca (TI, 18/12/2026): amarelo também, se o cliente já entrou na distribuição (5%) e ainda está pendente
-  const pend = c.status === "pendente" && (BUSCA ? !!c.dist_dia : DIA !== "todos");
-  return `<tr class="${ag ? "agHoje" : agFut ? "agFut" : pend ? "pend" : ""}">
+  return `<tr>
     <td class="n">${grupo ? `<span class="gcod">Grupo<small>${mem.length} cadastro${mem.length === 1 ? "" : "s"}</small></span>` : c.cod_cliente}</td>
     <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${tags ? `<div class="tags">${tags}</div>` : ""}${lim}</td>
     <td class="n cor">${premium(c) ? `<span title="${grupo ? "Grupo com empresa" : "Cliente"} na tabela de preço ATACADO PREMIUM">👑</span>` : ""}</td>
@@ -864,22 +835,22 @@ function linha(c) {
     <td class="n">${cont == null ? `<span class="cont sc" title="Sem compra registrada">S/C</span>` : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
     <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="Ver o histórico de pneus do cliente">${PNEU}</button></td>
-    <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
     <td><div class="acoes">${cel ? `<a class="wai" href="${waDireto(cel)}" target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp">${ICONE_WA}</a><button class="wapin" data-loja="${c.cod_cliente}" title="WhatsApp: endereço de uma loja">${ICONE_WA}${ICONE_PIN}</button>` : '<span class="sub">sem celular</span>'}</div></td></tr>`;
 }
 // TI, 22/12/2026 (SQL 110): pedido para tirar da carteira em andamento = o status mostra "Tirar da carteira" e fica travado
 const pedidoAtivo = c => c && c.cod_cliente > 0 && (RET || []).find(r => r.cod_cliente === c.cod_cliente && (r.situacao === "aguardando" || (r.situacao === "concluido" && r.movere !== "ok")));
-function selStatus(c) {
-  const pa = pedidoAtivo(c);
-  if (pa) return `<select disabled title="Pedido para tirar da carteira: ${pa.situacao === "aguardando" ? "esperando o supervisor" : "o supervisor confirmou; o cliente sai quando o Movere confirmar"}"><option>⚠️ Tirar da carteira</option></select><div class="mot">${pa.situacao === "aguardando" ? "aguardando o supervisor" : "aguardando o Movere"}</div>`;
-  const retirar = c.cod_cliente > 0 && RET ? '<option value="retirar">⚠️ Tirar da carteira</option>' : "";
-  const antigo = STATUS_ANTIGO[c.status] ? `<option value="${c.status}" selected disabled>${esc(STATUS_ANTIGO[c.status])} (status antigo)</option>` : "";
-  // TI, 30/12/2026: remarcar. O navegador só avisa quando a opção muda; por isso o "Agendou" de agora é uma opção escondida e o da lista pode ser clicado de novo
-  const marcado = c.status === "agendou" ? `<option value="agendou" selected disabled hidden>${NOME_ST.agendou}</option>` : "";
-  return `<select data-st="${c.cod_cliente}">${antigo}${marcado}${STATUS.map(([k, r]) => `<option value="${k}"${k === c.status && !marcado ? " selected" : ""}>${r}</option>` + (k === "perdido" ? retirar : "")).join("")}</select>`
-    + (c.status === "perdido" && c.motivo_perda ? `<div class="mot">motivo: ${esc(c.motivo_perda)}</div>` : "");
+// O status de cada orçamento (SQL 115). Orçamento que virou venda não tem status.
+const semOrc115 = "O status do orçamento aparece depois do SQL 115";
+function selOrc(o) {
+  if (o.venda_os) return '<span class="tag ok">✅ Venda ganha</span>';
+  if (!SQL115) return `<select disabled title="${semOrc115}"><option>Pendente de contato</option></select>`;
+  // remarcar: o "Agendou" de agora é uma opção escondida e o da lista pode ser clicado de novo
+  const st = o.status || "pendente", marcado = st === "agendou" ? `<option value="agendou" selected disabled hidden>${NOME_ST.agendou}</option>` : "";
+  return `<select data-so="${esc(o.numero)}">${marcado}${STATUS.map(([k, r]) => `<option value="${k}"${k === st && !marcado ? " selected" : ""}>${r}</option>`).join("")}</select>`
+    + (st === "perdido" && o.motivo_perda ? `<div class="mot">motivo: ${esc(o.motivo_perda)}</div>` : "")
+    + (st === "agendou" && o.agendado_para ? `<div><span class="tag ${orcAgHoje(o) ? "ag" : "fut"}" style="margin:4px 0 0">Agendado ${o.agendado_para === hojePVH() ? "hoje" : o.agendado_para < hojePVH() ? "para " + diaCurto(o.agendado_para) + ", sem retorno" : diaCurto(o.agendado_para)}</span></div>` : "");
 }
 
 // TI, 18/12/2026: só o orçamento que o próprio vendedor fez para o cliente da carteira dele.
@@ -900,29 +871,33 @@ function vendaHora(em) {
 function desenharO3() {
   if (O3 === undefined) { $("o3-corpo").innerHTML = '<div class="vazio">Carregando os orçamentos…</div>'; return; }
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 110).</div>'; return; }
-  const v = $("f-vend").value, ds = dias3(), rot = ["Atual", "1 dia", "2 dias"];
+  const v = $("f-vend").value, rot = ["Atual", "1 dia", "2 dias"];
+  const meus = O3.filter(o => !o.venda_os && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
+  // TI, 31/12/2026: o orçamento agendado volta para cima no dia marcado e fica até o vendedor mudar o status ou a data
+  const ags = meus.filter(orcAgHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.numero).localeCompare(String(b.numero)));
+  const blocos = (ags.length ? [{cls: "dag", rot: "Agendados", sub: "para hoje", l: ags}] : [])
+    .concat(dias3().map((d, k) => ({cls: "d" + k, rot: rot[k], sub: diaCurto(d), l: meus.filter(o => o.dia === d && !orcAgHoje(o))})));
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
-  $("o3-corpo").innerHTML = ds.map((d, k) => {
+  $("o3-corpo").innerHTML = blocos.map(b => {
     // TI, 23/12/2026: orçamento que virou venda no Movere (e a mesma venda, mesma medida) sai do quadro
-    const l = O3.filter(o => o.dia === d && !o.venda_os && IDX[o.cod_cliente] && !retirado(IDX[o.cod_cliente]) && (!v || IDX[o.cod_cliente].vendedor_cod === v) && feitoPeloDono(o, IDX[o.cod_cliente]));
+    const l = b.l;
     const linhas = l.map(o => { const c = IDX[o.cod_cliente], u = unid(c), vv = VEND[c.vendedor_cod] || {};
       // SQL 89: "Venda ganha" só no orçamento que virou a venda no Movere, com a hora (TI, 22/12/2026); sem ele, a regra de antes
       const ok = SQL89 ? !!o.venda_os : comprou(o.cod_cliente, o.dia);
       const conf = SQL89 && o.venda_os ? '<div class="sub vconf">' + (o.venda_de ? "Mesma venda do orçamento nº " + esc(o.venda_de) + " (mesma medida) · " : "")
         + 'Venda confirmada: Sistema Movere' + vendaHora(o.venda_em) + '</div>' : "";
-      return `<tr><td>${c.cod_cliente}</td>
+      return `<tr${orcAgHoje(o) ? ' class="agHoje"' : ""}><td>${c.cod_cliente}</td>
         <td><div class="cli" data-hist="${u.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div>${u !== c ? `<div class="sub">grupo: ${esc(u.nome)}</div>` : ""}
-          <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
+          <div class="sub">${o.vendedor ? "feito por " + esc(o.vendedor) + " · " : ""}${esc(o.loja_nome || "")}${b.cls === "dag" ? " · orçamento de " + diaCurto(o.dia) : o.criado_em ? " · " + horaDe(o.criado_em, fuso(c)).slice(-5) : ""}${TUDO ? " · carteira: " + esc(vv.apelido || vv.nome || c.vendedor_cod) : ""}</div></td>
         <td><button class="orc-lk" data-orc="${esc(o.numero)}" title="Ver os produtos"><b>nº ${esc(o.numero)}</b></button>${ok ? ' <span class="tag ok">✅ Venda ganha</span>' : ""}${conf}</td>
-        <td class="n">${selStatus(u)}</td>
+        <td class="n">${selOrc(o)}</td>
         <td class="fat"><b>${brl(o.valor)}</b></td></tr>`; }).join("");
     const tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
-    return `<div class="o3g"><div class="o3l d${k}">${rot[k]}<small>${diaCurto(d)}</small><small>${l.length} orç.</small></div>
+    return `<div class="o3g"><div class="o3l ${b.cls}">${b.rot}<small>${b.sub}</small><small>${l.length} orç.</small></div>
       <div class="tab"><table><thead><tr><th>Cód.</th><th>Empresa</th><th>Nº do orçamento</th><th>Status</th><th class="fat">Valor do orçamento${l.length ? "<br><span class=sub>total " + brl(tot) + "</span>" : ""}</th></tr></thead>
       <tbody>${linhas || '<tr><td colspan="5" class="vazio" style="padding:12px">Nenhum orçamento de cliente da carteira neste dia.</td></tr>'}</tbody></table></div></div>`;
   }).join("");
 }
-$("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; BUSCA = null; $("busca").value = ""; desenhar(); } };
 // TI, 22/12/2026: filtro da cidade no cabeçalho da coluna Cidade (ícone de filtro, como no Excel)
 function abrirFiltroCid(bt) {
   fecharFiltroCid();
@@ -978,7 +953,7 @@ async function buscar() {
 $("bt-buscar").onclick = buscar;
 $("busca").onkeydown = e => { if (e.key === "Enter") buscar(); };
 $("dem-tit").onclick = e => { if (e.target.closest("#bt-fbusca")) { BUSCA = null; $("busca").value = ""; desenhar(); } };
-$("f-vend").onchange = () => { DIA = hojePVH(); desenhar(); };
+$("f-vend").onchange = () => desenhar();
 // ---------- ✏️ Editar metas (o supervisor e o admin) ----------
 $("bt-metas").onclick = () => {
   const mes = hojePVH().slice(0, 7);
@@ -1029,7 +1004,7 @@ $("mt-salvar").onclick = async () => {
   METAS = (await carregarMetas()) || [];
   fechar(); toast("✔ Metas salvas"); desenhar();
 };
-["tb", "o3-corpo"].forEach(id => {
+["tb", "o3-corpo", "o30-lista"].forEach(id => {
   $(id).addEventListener("click", e => {
     const t = e.target.closest("[data-hist],[data-loja],[data-anot],[data-orc],[data-orc30],[data-pneu]"); if (!t) return;
     if (t.dataset.orc) verOrc(t.dataset.orc);
@@ -1040,12 +1015,11 @@ $("mt-salvar").onclick = async () => {
     else if (t.dataset.anot) historico(+t.dataset.anot, true);
   });
   $(id).addEventListener("change", e => {
-    const s = e.target.closest("[data-st]"); if (!s) return;
-    const c = IDX[s.dataset.st];
-    if (s.value === "agendou") { s.value = c.status; agendar(c); return; }
-    if (s.value === "perdido") { s.value = c.status; perder(c); return; }
-    if (s.value === "retirar") { s.value = c.status; pedirRetirar(c); return; }
-    marcar(c, s.value, null, null);
+    const s = e.target.closest("[data-so]"); if (!s) return;
+    const o = orcDe(s.dataset.so), st = o.status || "pendente";
+    if (s.value === "agendou") { s.value = st; agendar(o); return; }
+    if (s.value === "perdido") { s.value = st; perder(o); return; }
+    marcarOrc(o, s.value, null, null);
   });
 });
 
@@ -1060,16 +1034,32 @@ async function marcar(c, status, agendado, anot, mot) {
   desenhar();
   return true;
 }
+// Status do orçamento (SQL 115): vale no quadro de cima e na janela dos 30 dias
+let O30 = [], O30_COD = null;
+const orcDe = n => (O3 || []).find(o => String(o.numero) === String(n)) || O30.find(o => String(o.numero) === String(n));
+async function marcarOrc(o, status, agendado, anot, mot) {
+  const arg = {p_numero: String(o.numero), p_status: status, p_agendado: agendado, p_anotacao: anot};
+  if (mot) arg.p_motivo = mot;
+  const { data, error } = await sb.rpc("carteira_atacado_orc_marcar", arg);
+  if (error) toast("Não salvei: " + error.message, true);
+  else {
+    [...(O3 || []), ...O30].forEach(x => { if (String(x.numero) === String(o.numero)) Object.assign(x, data); });
+    if (data.status === "agendou" && O3 && !O3.some(x => String(x.numero) === String(o.numero))) O3.push(Object.assign({}, o, data));   // orçamento antigo agendado: já entra no quadro
+    toast("Salvo no orçamento nº " + o.numero + ": " + NOME_ST[status] + (agendado ? " para " + diaBR(agendado) : "") + (mot ? " · " + mot : ""));
+  }
+  desenharO3(); if ($("j-orc30").classList.contains("on")) desenharO30();
+  return !error;
+}
 let AG = null;
-function agendar(c) {
+function agendar(c) {   // c = o orçamento
   const atual = c.status === "agendou" && c.agendado_para;   // já agendado = remarcar: mostra a data que está sendo trocada
   $("a-atual").textContent = atual ? "Agendamento atual: " + diaBR(c.agendado_para) + ". Escolha a nova data." : "";
   $("a-atual").style.display = atual ? "" : "none";
-  AG = c; $("a-dia").value = ""; $("a-dia").min = hojePVH(); $("a-obs").value = ""; abrir("j-agenda");
+  AG = c; $("a-dia").value = ""; $("a-dia").min = hojePVH(); $("a-obs").value = ""; $("a-orc").textContent = "Orçamento nº " + c.numero + " · " + ((IDX[c.cod_cliente] || {}).nome || ""); abrir("j-agenda");
 }
 $("a-salvar").onclick = async () => {
   if (!$("a-dia").value) { toast("Escolha o dia do agendamento", true); return; }
-  if (await marcar(AG, "agendou", $("a-dia").value, $("a-obs").value)) fechar();
+  if (await marcarOrc(AG, "agendou", $("a-dia").value, $("a-obs").value)) fechar();
 };
 // Venda perdida: escolher o motivo ("Outro motivo" pede a anotação)
 let PD = null;
@@ -1079,12 +1069,19 @@ $("p-salvar").onclick = async () => {
   const m = $("p-mot").value, o = $("p-obs").value.trim();
   if (!m) { toast("Escolha o motivo da perda", true); return; }
   if (m === "Outro motivo" && !o) { toast("Escreva qual foi o motivo", true); return; }
-  if (await marcar(PD, "perdido", null, o || null, m)) fechar();
+  if (await marcarOrc(PD, "perdido", null, o || null, m)) fechar();
 };
 
 // Tirar da carteira pelo status (TI, 22/12/2026): motivo obrigatório → "Salvar pedido" → vai para o supervisor
 let RTP = null;
 function pedirRetirar(c) { RTP = c; $("rtp-nome").textContent = (c.nome || c.fantasia || "") + " · cód. " + c.cod_cliente; $("rtp-mot").value = ""; abrir("j-rtpedir"); setTimeout(() => $("rtp-mot").focus(), 60); }
+// TI, 31/12/2026: o pedido para tirar da carteira fica no histórico do cliente (antes era uma opção do status)
+function desenharTirar() {
+  const pa = pedidoAtivo(HC), pode = !!RET && HC.cod_cliente > 0 && HC.na_carteira !== false && !retirado(HC);
+  $("h-ret").style.display = pode ? "" : "none"; $("h-tirar").style.display = pa ? "none" : "";
+  $("h-ret-t").textContent = pa ? "⚠️ Pedido para tirar da carteira: " + (pa.situacao === "aguardando" ? "aguardando o supervisor" : "aguardando o Movere") : "";
+}
+$("h-tirar").onclick = () => { const c = HC; fechar(); pedirRetirar(c); };
 $("rtp-salvar").onclick = async () => {
   const mot = ($("rtp-mot").value || "").trim();
   if (mot.length < 3) return toast("Escreva o motivo do pedido", true);
@@ -1106,6 +1103,7 @@ async function historico(cod, escrever) {
   $("h-nome").textContent = grupo ? HC.nome + " · grupo com " + mem.length + " empresa" + (mem.length === 1 ? "" : "s") : (HC.nome || HC.fantasia) + " · cód. " + cod;
   $("h-txt").value = ""; $("h-fuso").textContent = "🕒 A data e a hora entram sozinhas (horário de " + FUSO_NOME[fuso(HC)] + "). O que já foi escrito não muda: só dá para acrescentar.";
   if (escrever) setTimeout(() => $("h-txt").focus(), 80);
+  desenharTirar();
   $("h-lista").innerHTML = '<div class="sub">Carregando…</div>'; $("h-dia").innerHTML = ""; $("h-mes").innerHTML = "";
   H_PER = "30"; document.querySelectorAll("[data-hper]").forEach(b => b.classList.toggle("on", b.dataset.hper === H_PER));
   abrir("j-hist");
@@ -1153,7 +1151,8 @@ $("h-salvar").onclick = async () => {
 };
 $("j-hist").addEventListener("click", e => { const t = e.target.closest("[data-orc]"); if (t) verOrc(t.dataset.orc); });
 function textoEv(h) {
-  if (h.tipo === "status") return (h.status === "agendou" ? "📅 Agendou para " + diaBR((h.dados || {}).agendado_para || "")
+  const doOrc = (h.dados || {}).orcamento ? "Orçamento nº " + h.dados.orcamento + " · " : "";
+  if (h.tipo === "status") return doOrc + (h.status === "agendou" ? "📅 Agendou para " + diaBR((h.dados || {}).agendado_para || "")
     : h.status === "perdido" ? "❌ Venda perdida" + ((h.dados || {}).motivo ? ": " + h.dados.motivo : "") : "📞 Status: " + (NOME_ST[h.status] || h.status));
   if (h.tipo === "anotacao") return "✍️ Escreveu no histórico";
   if (h.tipo === "retorno") { const d = h.dados || {}; return "📅 Retorno do agendamento" + (d.agendado_era ? " de " + diaBR(d.agendado_era) : "") + ": " + (RES[d.resultado] || d.resultado) + (d.nova_data ? " (nova data " + diaBR(d.nova_data) + ")" : ""); }
@@ -1328,24 +1327,28 @@ async function orc30(cod) {
   $("o30-nome").textContent = ehGrupo(c) ? c.nome + " · grupo" : (c.nome || c.fantasia) + " · cód. " + cod;
   $("o30-lista").innerHTML = '<div class="sub">Carregando…</div>'; abrir("j-orc30");
   const desde = new Date(new Date(hojePVH() + "T12:00:00").getTime() - 29 * 864e5).toISOString().slice(0, 10);
-  const { data, error } = await sb.from("carteira_atacado_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens")
+  const { data, error } = await sb.from("carteira_atacado_orcamentos").select("numero,cod_cliente,loja_nome,dia,criado_em,valor,situacao,vendedor,pagamento,itens" + (SQL115 ? ",vendedor_cod,venda_os,status,agendado_para,motivo_perda" : ""))
     .in("cod_cliente", cods).gte("dia", desde).order("dia", {ascending: false}).order("numero", {ascending: false});
   if (error) { $("o30-lista").innerHTML = '<div class="sub">Não consegui ler: ' + esc(error.message) + "</div>"; return; }
-  const l = data || [], tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
-  l.forEach(o => ORCS[o.numero] = o);
+  O30 = data || []; O30_COD = cod; O30.forEach(o => ORCS[o.numero] = o);
+  desenharO30();
+}
+function desenharO30() {
+  const l = O30, tot = l.reduce((t, o) => t + (Number(o.valor) || 0), 0);
   // TI, 18/12/2026: tabela tipo Excel, uma linha por produto (Data · CBA · Descrição · Marca · Qtd. · Valor enviado · Orçamento)
   const linhas = l.flatMap(o => {
     const its = (o.itens || []).filter(i => Number(i.q) > 0);
     const orc = `<td class="c"><button class="orc-lk" data-orc="${esc(o.numero)}" title="${esc(diaBR(o.dia) + " · " + (o.loja_nome || "") + (o.vendedor ? " · feito por " + o.vendedor : "") + " · " + (o.situacao === "aberto" ? "não fechado" : "virou O.S."))}"><b>${esc(o.numero)}</b></button></td>`;
     const dt = `<td class="c">${diaBR(o.dia)}</td>`;
-    if (!its.length) return [`<tr>${dt}<td></td><td class="sub">sem produtos na cotação</td><td></td><td></td><td class="v">${brl(o.valor)}</td>${orc}</tr>`];
-    return its.map(i => `<tr>${dt}<td>${esc(i.c || "")}</td><td>${esc(i.d || "")}</td><td>${esc(i.b || "")}</td><td class="c">${qtd(Number(i.q))}</td><td class="v">${brl(Number(i.t) || Number(i.p || 0) * Number(i.q))}</td>${orc}</tr>`);
+    // status só no orçamento feito pela dona da carteira, 1 vez por orçamento (a linha é por produto)
+    const st = `<td class="c so30" rowspan="${its.length || 1}">${IDX[o.cod_cliente] && feitoPeloDono(o, IDX[o.cod_cliente]) ? selOrc(o) : '<span class="sub">de outro vendedor</span>'}</td>`;
+    if (!its.length) return [`<tr>${dt}<td></td><td class="sub">sem produtos na cotação</td><td></td><td></td><td class="v">${brl(o.valor)}</td>${orc}${st}</tr>`];
+    return its.map((i, k) => `<tr>${dt}<td>${esc(i.c || "")}</td><td>${esc(i.d || "")}</td><td>${esc(i.b || "")}</td><td class="c">${qtd(Number(i.q))}</td><td class="v">${brl(Number(i.t) || Number(i.p || 0) * Number(i.q))}</td>${orc}${k ? "" : st}</tr>`);
   });
   $("o30-lista").innerHTML = l.length ? `<div class="o30-tot">${l.length} orçamento${l.length > 1 ? "s" : ""} · total <b>${brl(tot)}</b></div>
-    <div class="o30-tab"><table><thead><tr><th class="c">Data</th><th>CBA</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="v">Valor enviado</th><th class="c">Orçamento</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
+    <div class="o30-tab"><table><thead><tr><th class="c">Data</th><th>CBA</th><th>Descrição</th><th>Marca</th><th class="c">Qtd.</th><th class="v">Valor enviado</th><th class="c">Orçamento</th><th class="c">Status</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
     <div class="sub" style="margin-top:8px">Clique no código do orçamento para ver como foi enviado (pagamento, quantidade, valor unitário e total).</div>` : '<div class="sub">Nenhum orçamento nos últimos 30 dias.</div>';
 }
-$("o30-lista").onclick = e => { const t = e.target.closest("[data-orc]"); if (t) verOrc(t.dataset.orc); };
 
 // ---------- 🛞 Medidas: ⭐ pneu do cliente (potencial) · 📉 quem comprava e parou ----------
 let MEDS = [], MD_MODO = "pri", MED_ATUAL = null;
@@ -1431,7 +1434,7 @@ async function irHoje(cod, comAnotacao) {
   }
   fechar();
   if (TUDO && $("f-vend").value && $("f-vend").value !== c.vendedor_cod) $("f-vend").value = "";
-  DIA = hojePVH(); ABA = "todos"; $("busca").value = ""; BUSCA = null;
+  $("busca").value = ""; BUSCA = null;
   desenhar();
   terminarTabela();
   const tr = document.querySelector(`#tb .cli[data-hist="${cod}"]`)?.closest("tr");
@@ -1700,26 +1703,25 @@ async function dashboard() {
   } catch (e) { $("d-tb").innerHTML = '<tr><td colspan="12" class="vazio">Erro: ' + esc(e.message) + "</td></tr>"; return; }
   const trab = new Set(hist.filter(h => h.por).map(h => h.cod_cliente));
   const du = SQL85 ? (duMeta(d.slice(0, 7)).total || diasUteis(d)) : diasUteis(d), lin = {};
-  const L = cod => lin[cod] = lin[cod] || {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
+  const L = cod => lin[cod] = lin[cod] || {cart: 0, trab: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
   const avDe = AV_PER === "hoje" ? hojePVH() : diaMenos(AV_PER === "3" ? 2 : 29);
   (AVULSAS || []).forEach(a => { if (a.dia >= avDe && VEND[a.vendedor_cod]) L(a.vendedor_cod).av++; });
   Object.keys(VEND).forEach(L);
   CLI.forEach(c => { if (c.cod_cliente > 0 && !retirado(c)) L(c.vendedor_cod).cart++; });
   CLI.filter(c => !c.grupo_cod && !retirado(c)).forEach(c => { const x = L(c.vendedor_cod);
-    if (c.dist_dia === d) { x.rec++; if (!trab.has(c.cod_cliente)) x.sem++; }
-    if (trab.has(c.cod_cliente)) x.trab++;
-    if (c.status === "agendou" && c.agendado_para === d) x.ag++;
-    if (c.status === "agendou" && c.agendado_para && c.agendado_para < hoje) x.semret++; });
+    if (trab.has(c.cod_cliente)) x.trab++; });
+  (O3 || []).forEach(o => { const c = IDX[o.cod_cliente]; if (!c || retirado(c) || o.venda_os || o.status !== "agendou" || !o.agendado_para) return;
+    if (o.agendado_para === d) L(c.vendedor_cod).ag++;
+    if (o.agendado_para < hoje) L(c.vendedor_cod).semret++; });
   orc.forEach(o => { const c = IDX[o.cod_cliente]; if (c && !retirado(c)) L(c.vendedor_cod).orc++; });
   cmp.forEach(o => { const c = IDX[o.cod_cliente]; if (c) { const x = L(c.vendedor_cod); x.cmp++; x.val += Number(o.valor || 0); } });
-  const tot = {cart: 0, rec: 0, trab: 0, sem: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
+  const tot = {cart: 0, trab: 0, orc: 0, cmp: 0, val: 0, ag: 0, semret: 0, av: 0};
   const linhas = Object.entries(lin).map(([cod, x]) => { Object.keys(tot).forEach(k => tot[k] += x[k]); const v = VEND[cod] || {}; return [v.apelido || v.nome || cod, x]; })
     .sort((a, b) => b[1].cart - a[1].cart);
-  const td = (x, nome, cls) => `<tr class="${cls || ""}"><td>${esc(nome)}</td><td>${x.cart}</td><td>${Math.ceil(x.cart / du) || 0}</td><td>${x.rec}</td><td>${x.trab}</td>
-    <td>${x.sem ? `<span class="tag am">${x.sem}</span>` : 0}</td><td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td><td>${AVULSAS === null ? "" : x.av ? `<b style="color:#fbbf24">${x.av}</b>` : 0}</td></tr>`;
+  const td = (x, nome, cls) => `<tr class="${cls || ""}"><td>${esc(nome)}</td><td>${x.cart}</td><td>${x.trab}</td>
+    <td>${x.orc}</td><td>${x.cmp}</td><td>${x.val ? brl(x.val) : ""}</td><td>${x.ag}</td><td>${x.semret ? `<span class="tag ag">${x.semret}</span>` : 0}</td><td>${AVULSAS === null ? "" : x.av ? `<b style="color:#fbbf24">${x.av}</b>` : 0}</td></tr>`;
   $("d-tb").innerHTML = linhas.map(([n, x]) => td(x, n)).join("") + td(tot, "TOTAL", "tot");
-  $("d-info").textContent = SQL85 ? du + " dias úteis no mês (calendário do Editar metas) · distribuição = clientes que ainda não passaram no mês ÷ dias úteis que faltam (2 deles = Desafio do dia; feriado nacional não distribui)"
-    : du + " dias úteis no mês (seg a sex) · distribuição = carteira ÷ dias úteis";
+  $("d-info").textContent = du + " dias úteis no mês (calendário do Editar metas)";
   const rotAv = {hoje: "hoje", "3": "3 dias", "30": "30 dias"}[AV_PER];
   $("d-av-th").textContent = "Cotação avulsa (" + rotAv + ")";
   $("d-av-tot").textContent = AVULSAS === null ? "aparece depois do SQL 110" : "total " + rotAv + ": " + tot.av;

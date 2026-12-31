@@ -1277,7 +1277,8 @@ def etapa2(cli, tok, sb: Supa, vendedores: dict, nomes: dict, hoje: date, minuto
     print(f"🏬 {len(lojas)} lojas · {len(carteira)} clientes na carteira")
     try:   # orçamentos PRIMEIRO (segundos), para aparecerem logo na tela
         orcamentos(cli, tok, sb, carteira, lojas, nomes, hoje)
-        orc_tira_do_mes(sb, hoje)
+        if DISTRIBUIR:
+            orc_tira_do_mes(sb, hoje)
     except Exception as e:
         print(f"⚠️ Orçamentos: {type(e).__name__}; continuo na próxima rodada")
     cont_718(sb, vendedores, hoje)
@@ -1292,8 +1293,13 @@ def etapa2(cli, tok, sb: Supa, vendedores: dict, nomes: dict, hoje: date, minuto
         print(f"⚠️ Tirar da carteira: {type(e).__name__}; confiro na próxima rodada")
 
 
+DISTRIBUIR = False   # TI, 31/12/2026: sem distribuição por status no Atacado; o TI está criando outro método
+
+
 def pode_distribuir(sb: Supa) -> bool:
     """Só depois da 1ª leitura completa do cadastro E das compras e do Cont. da 718 (sem eles todos pareceriam S/C)."""
+    if not DISTRIBUIR:
+        return False
     if not sb.estado("varredura").get("completa"):
         print("📅 Distribuição: espera a 1ª leitura completa do cadastro")
         return False
@@ -1354,7 +1360,8 @@ def main():
             print("🌙 " + ("Conferência dos clientes terminada ✅" if varrer.terminou else "Continua na próxima parte"))
             return 0
         try:   # a virada do mês vem ANTES da distribuição (no dia 1º os status já voltaram para Pendente)
-            virar_mes(sb, agora_pvh.date())
+            if DISTRIBUIR:   # sem status do cliente não há o que voltar para Pendente
+                virar_mes(sb, agora_pvh.date())
         except Exception as e:
             print(f"⚠️ Virar o mês: {type(e).__name__}; continuo na próxima rodada")
         if pode_distribuir(sb):
