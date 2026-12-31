@@ -439,7 +439,11 @@ function desenharRede() {
     <div class="sub" style="margin-top:14px"><b>Dias úteis de ${esc(fmtMes(mes))}</b>: clique num dia para marcar que <b>não conta</b> (feriado, sábado de folga). Domingo já não conta. <span id="du-rede"></span></div>
     <div class="cal" id="cal-rede">${calRede(fer)}</div>
     <button class="btn" onclick="salvarRede()">Salvar objetivos e dias úteis</button> <span id="rede-msg" class="nota"></span>` : `<div class="sub">Total: ${T.o ? fmtR0(T.o) : "nenhum objetivo lançado"}.</div>`}</div>`;
-  const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Voltar à tabela do mês" : "Ver só o dia (Loja Hoje, GM Hoje e o objetivo do dia)"}" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>` : "";
+  const mais = R.dias ? `<button class="rd-mais${VER_DIA ? " on" : ""}" title="${VER_DIA ? "Voltar à tabela do mês" : "Ver só o dia (Loja Hoje, GM Hoje e o objetivo do dia)"}" onclick="RD_ABERTO=!RD_ABERTO;desenharRede()">${VER_DIA ? "−" : "+"}</button>${VER_DIA ? '<button class="btn cz" title="Resultado para enviar aos vendedores (imagem)" aria-label="Resultado para enviar aos vendedores" onclick="RedeImagem.abrir(R.imagem)">📤</button>' : ""}` : "";
+  // 📤 Imagem para os vendedores (rede-imagem.js): os mesmos números da visão do dia
+  R.imagem = {id: PA + (PA === PB ? "" : "_" + PB), periodo: PA !== PB, diaUtil: duPer > 0,
+    selo: PA !== PB ? fmtD(PA) + " a " + fmtD(PB) : PA === hoje && atual ? fmtD(PA) + " · " + horaPVH(atual).slice(-5) : fmtD(PA),
+    lojas: linhas.map(x => ({loja: x.loja, venda: x.lh + x.gh, meta: x.od, objetivo: x.o}))};
   $("tela").innerHTML = kpis + rdFiltro() + `<div class="sec"><h2>🌐 Faturamento ${esc(fmtMes(mes))} · Rede Fox Pneus ${mais}<span class="atu">${ATE ? "Como estava no fim do dia " + fmtD(ATE) + (atual ? " · atualizado em " + horaPVH(atual) : "") : ate ? "Vendas até " + (ate === hoje ? "hoje, " : "") + fmtD(ate) + (atual ? " · atualizado em " + horaPVH(atual) : "") : "aguardando a 1ª rodada do robô"}</span></h2>
     <div class="tabw"><table class="rank">${VER_DIA ? `<tr><th>Ranking</th><th>Estabelecimento</th><th class="r hj">Loja Hoje</th><th class="r hj">GM Hoje</th><th class="r">Acumulado</th><th class="r">Objetivo<br><small>do dia</small></th><th class="r">%<br><small>do dia</small></th></tr>
     ${linhas.map(trDia).join("")}
@@ -794,6 +798,7 @@ function conferencia(conf) {
 }
 </script>
 <script src="/resultados-abas.js"></script>
+<script src="/rede-imagem.js"></script>   <!-- 📤 imagem da Rede para os vendedores -->
 <script src="/conferencia-bi.js" data-sistema="varejo" data-depois="#tela" data-rota="varejo" defer></script>   <!-- API × BI até ontem, nota por nota (SQL 36) -->
 <!-- TI, 23/12/2026: a Fernanda saiu dos Resultados (Início, Varejo e Rede) por enquanto. Para voltar: <script src="/fernanda.js" defer></script> -->
 <script src="/status-rodada.js" defer></script>

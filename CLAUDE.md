@@ -891,6 +891,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   arredondado para cima, verde quando ≥ 100% (`corDia`). Dias úteis restantes e venda diária necessária = as do mês; o **ranking é o do mês** (escolha do TI).
   **Acumulado no lugar de Dias úteis/Venda diária** (TI, 29/12/2026): na visão do dia as colunas ficam **Ranking · Estabelecimento · Loja Hoje · GM Hoje ·
   Acumulado (= Loja Hoje + GM Hoje) · Objetivo do dia · % do dia** (saíram Dias úteis restantes e Venda diária necessária; a tabela do mês não muda).
+- **📤 Imagem do dia para os vendedores** (TI, 31/12/2026, pedido e modelo do Kleber; `public/rede-imagem.js`): na visão do dia, botão **📤** ao lado do −
+  abre a imagem "FATURAMENTO DIA REDE FOX" (canvas 980 px em 2x; Copiar · Baixar · Enviar no celular). Os MESMOS números da tabela do dia (`R.imagem`; segue o
+  filtro de data; a meta da rede é o TOTAL do objetivo do dia, nada é digitado). Ordem: meta do mês batida → % do dia → sem meta. Pílula: verde ≥ 100%, amarelo
+  50 a 99%, vermelho abaixo. Fonte Poppins copiada em `public/vendor/` (OFL). Logo = a raposa (o logo "é + que pneu" do modelo não está no repositório).
 - **Endereço próprio** (TI, 21/12/2026): **https://fox-resultados.vercel.app** (domínio criado pelo TI no Vercel): `/` início · `/varejo` · `/atacado` ·
   `/truck` (em construção) · `/redefoxpneus` · `/televendas` · `/mercado` (`middleware.js`: `ehDominioResultados`, `PAGINAS_RESULTADOS`, `ehDosResultados`;
   o resto vai para fox-descontos). No FOXNET `/resultados` leva para lá. `fox-descontos.vercel.app/resultados` (com `#varejo`, `#rede`, `#truck`) continua.
