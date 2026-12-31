@@ -1398,6 +1398,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   ele pagou; a soma dos itens bate com a nota). **Medida = tamanho + tipo no nome do produto** ("175/70R14 MISTO A/T"; `medidaTipo`): o campo `medidaPneu` do
   Movere está vazio nos pneus de carro (conferido 31/12). A busca aceita sem barra ("757014 misto at"; `chaveMed`/`achaMed`). Saíram do Atacado o cadastro de
   pneu do cliente, a importação (pneu do cabeçalho) e o filtro "Pneu do cliente"; as tabelas `carteira_atacado_pneus*` ficaram no banco sem uso.
+- **Pneu se conta pelo CÓDIGO no cadastro, não pelo nome da nota** (TI, 31/12/2026, SQL 113): na nota o Movere troca o nome de muitos pneus por texto fiscal
+  ("II E IPI EM GM", "COD FAB ANTIGO…"); pelo nome dez/2026 dava 3.006 pneus e eram ~14.200. `cadastro_pneus` lê `/api/Itens` 1 vez por dia (famílias
+  1/17/30 a 36, sem câmara/protetor; guardado em `carteira_atacado_estado` chave `pneus`), `marcar_pneus` põe o nome do cadastro e `p: true` no item da compra e
+  `arrumar_compras` acerta as já guardadas. O resumo e o pneuzinho usam o `p`.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
