@@ -1381,10 +1381,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   conferência dos clientes seg–sex 23h10 e sáb 17h10 (espera até 25 min se a do Truck ainda lê: `esperar_truck`, só LÊ `carteira_truck_estado`).
   A distribuição só começa quando a agenda chama (`agenda=true` → estado `agenda.ligada`), com a 1ª leitura completa, as compras dos 3 meses e o Cont. da
   718 (`pode_distribuir`). O cron de reserva não faz nada antes disso.
-- **Ordem da tela** (TI, 31/12/2026, só no Atacado): quadros do topo → 🧾 Orçamentos 2 dias → carteira de clientes (dias, busca e lista). No Truck os
+- **Ordem da tela** (TI, 31/12/2026, só no Atacado): quadros do topo → 🧾 Orçamentos 3 dias → carteira de clientes (dias, busca e lista). No Truck os
   orçamentos continuam embaixo.
-- **Orçamentos 2 dias** (TI, 31/12/2026, só no Atacado): blocos **Atual** (verde) e **1 dia** (rosa, a cor do "3 dias" do Truck); domingo não conta
-  (`dias3(2)`). O Dia da lista continua com 3 dias. No Truck continuam 4 blocos.
+- **Orçamentos 3 dias** (TI, 31/12/2026, só no Atacado): blocos **Atual** (verde), **1 dia** (azul, a cor do "1 dia" do Truck) e **2 dias** (rosa, a cor
+  do "3 dias" do Truck); domingo não conta (`dias3()`, os mesmos dias do Dia da lista). No Truck continuam 4 blocos.
 - **Sem o timer de 25 dias** (TI, 31/12/2026, só no Atacado: o cliente compra várias vezes no mês): saíram o cronômetro da tela e a pausa depois da
   compra na distribuição. Continua 1 vez por mês por cliente, só quem está em Pendente de contato e sem orçamento do vendedor no mês. No Truck o
   timer continua.
