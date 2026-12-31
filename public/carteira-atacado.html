@@ -706,10 +706,8 @@ function desenharKpis(base, unid) {
       const cv = !TUDO ? EU.cod_atacado : $("f-vend").value;
       fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
     }
-    // TI, 23/12/2026: Positivados = clientes (grupo = 1) para quem o PRÓPRIO vendedor da carteira vendeu no mês (SQL 98: vendedor da nota)
-    // Atacado: vale a compra de qualquer produto ou serviço
-    const doDono = x => (!("vendedor_cod" in x) || (IDX[x.cod_cliente] && x.vendedor_cod != null && String(x.vendedor_cod) === String(IDX[x.cod_cliente].vendedor_cod)));
-    const compraram = new Set(cmp.filter(doDono).map(x => x.cod_cliente));
+    // TI, 31/12/2026 (só no Atacado): Positivado = comprou qualquer produto ou serviço no mês, com qualquer vendedor da rede (grupo = 1)
+    const compraram = new Set(cmp.map(x => x.cod_cliente));
     pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
   const ina = unid.filter(c => c.cont == null || c.cont >= 4).length;   // TI, 23/12/2026: S/C também é inativo

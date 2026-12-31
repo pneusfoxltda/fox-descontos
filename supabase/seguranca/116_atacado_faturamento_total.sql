@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════════
 -- 116 · CARTEIRA ATACADO: o faturamento e os pneus do cliente somam TUDO que ele comprou na rede, com qualquer vendedor (TI, 31/12/2026)
--- Muda só as 3 colunas de mês da lista de clientes. Os quadros do topo (Faturamento no mês e Positivados) não mudam. Nada do Truck muda.
+-- Muda só as 3 colunas de mês da lista de clientes. O Faturamento no mês, no topo, não muda. Nada do Truck muda.
 -- Pode rodar 2 vezes. Rodar depois do 113.
 -- ════════════════════════════════════════════════════════════════════
 begin;

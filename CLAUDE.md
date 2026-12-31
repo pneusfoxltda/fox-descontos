@@ -1416,7 +1416,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Sem distribuição** (TI, 31/12/2026): `DISTRIBUIR = False` no robô (nem virada do mês do status) até o TI definir o método novo. O SQL 111 liga só a atualização.
 - **Faturamento do cliente = a rede toda** (TI, 31/12/2026, SQL **`116_atacado_faturamento_total.sql`**, só no Atacado): as 3 colunas de mês (valor e pneus) somam tudo que
   o cliente comprou, com qualquer vendedor (vale sobre "só as vendas da dona" acima). O topo não muda: Faturamento no mês = notas da vendedora menos
-  devoluções; Positivados = venda da dona. Devolução não é descontada das colunas do cliente (o TI decidiu deixar assim).
+  devoluções. **Positivados** também é a rede toda: cliente que comprou no mês com qualquer vendedor (na página, sem SQL). Devolução não é descontada das colunas do cliente (o TI decidiu deixar assim).
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
