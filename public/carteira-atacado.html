@@ -1301,9 +1301,9 @@ async function pneus(cod) {
   if (!l) { $("pn-res").innerHTML = '<p class="sub">Não consegui ler as compras. Feche e tente de novo.</p>'; return; }
   l.forEach(n => (n.itens || []).forEach(i => { const med = medidaTipo(i.d, i.p), q = Number(i.q);
     if (med && q > 0) PN_H.push({med, dia: n.dia, cod: n.cod_cliente, nota: n.loja + "|" + n.nota, d: i.d, q, u: Number(i.t || 0) / q}); }));
-  desenharHist();
+  desenharPneus();
 }
-function desenharHist() {
+function desenharPneus() {
   const q = $("pn-q").value.trim(), tot = {};
   PN_H.forEach(x => tot[x.med] = (tot[x.med] || 0) + x.q);
   const meds = Object.keys(tot).filter(m => !q || achaMed(q, m)).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b));
@@ -1318,9 +1318,9 @@ function desenharHist() {
     <div class="o30-tab"><table><thead><tr><th class="c">Data</th><th>Produto</th>${grupo ? "<th>Empresa</th>" : ""}<th class="c">Qtd.</th><th class="v">Valor unitário</th></tr></thead><tbody>${l.map(x =>
       `<tr><td class="c">${diaBR(x.dia)}</td><td>${esc(x.d)}</td>${grupo ? `<td>${esc((IDX[x.cod] || {}).nome || x.cod)}</td>` : ""}<td class="c">${qtd(x.q)}</td><td class="v">${brl(x.u)}</td></tr>`).join("")}</tbody></table></div>`;
 }
-$("pn-q").oninput = () => { PN_MED = ""; desenharHist(); };
-$("pn-q").onkeydown = e => { if (e.key === "Enter") { const b = $("pn-meds").querySelector("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharHist(); } } };
-$("pn-meds").onclick = e => { const b = e.target.closest("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharHist(); } };
+$("pn-q").oninput = () => { PN_MED = ""; desenharPneus(); };
+$("pn-q").onkeydown = e => { if (e.key === "Enter") { const b = $("pn-meds").querySelector("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharPneus(); } } };
+$("pn-meds").onclick = e => { const b = e.target.closest("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharPneus(); } };
 
 // ---------- 🧾 Orçamentos dos últimos 30 dias de um cliente ----------
 async function orc30(cod) {
