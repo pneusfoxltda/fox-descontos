@@ -1521,9 +1521,15 @@ function fecharLogin() {
 }
 async function entrarTV(sessao) {
   if(!sessao) return false;
-  const { data: p } = await sbAuth.from('perfis').select('nome,email,funcoes,ativo').eq('id', sessao.user.id).maybeSingle();
+  const { data: p, error } = await sbAuth.from('perfis').select('nome,email,funcoes,ativo').eq('id', sessao.user.id).maybeSingle();
   const funcoes = (p && p.funcoes) || [];
-  if(!p || !p.ativo || !funcoes.some(f => NIVEIS_TV.includes(f))) { await sbAuth.auth.signOut(); return null; }
+  if(!p || !p.ativo || !funcoes.some(f => NIVEIS_TV.includes(f))) {
+    // Sem função no Televendas: vê só o painel aberto e CONTINUA logado nos outros sistemas (o login é o mesmo; TI, 31/12/2026).
+    // Só sai de verdade quem foi desativado ou não tem perfil (erro de leitura não conta).
+    ['fox_tv_auth', 'fox_tv_auth_user', 'fox_tv_auth_admin'].forEach(k => sessionStorage.removeItem(k));
+    if(!error && (!p || !p.ativo)) await sbAuth.auth.signOut();
+    return null;
+  }
   sessionStorage.setItem('fox_tv_auth', '1');
   sessionStorage.setItem('fox_tv_auth_user', p.nome || p.email);
   if(funcoes.includes('admin')) { sessionStorage.setItem('fox_tv_auth_admin', '1'); if(window.FoxTema&&FoxTema.admin) FoxTema.admin(); mostrarBotoesAdmin(); }
