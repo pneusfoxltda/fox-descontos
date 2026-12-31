@@ -167,7 +167,7 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #q-dem td:nth-child(2){overflow:hidden;word-break:break-word}
 #q-dem td:nth-child(5),#q-dem th:nth-child(5){width:48px}
 #q-dem td:nth-child(4){white-space:nowrap}
-#q-dem .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}
+#q-dem .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}#q-dem th.cor{white-space:nowrap}#q-dem th.cor .fcid{margin-left:3px}
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
 th.thpn .pneu-ic{width:30px;height:30px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
@@ -441,6 +441,7 @@ const LOJAS = [["Fox Pneus Matriz (Porto Velho)", "Av. Governador Jorge Teixeira
 let VENDAS_MES = null, EU = null, TUDO = false, CLI = [], VEND = {}, CARREGADO_EM = null, COMPRAS_MES = null;
 // RESU = faturamento dos 3 meses e orçamentos de 30 dias por cliente (SQL 110) · PNEUS = pneu do cliente · O3 = orçamentos 3 dias
 let CID_F = "", CIDS_ULT = null;
+let PRE_F = "";   // TI, 31/12/2026: filtro da coroa: "" todos · "sim" ATACADO PREMIUM · "nao" os outros
 let ORC_F = "";   // TI, 24/12/2026: filtro "Orçamentos 30 dias": "" todos · "sim" com orçamento · "nao" sem orçamento   // TI, 22/12/2026: filtro por cidade na Demanda do dia (só os clientes daquela cidade)
 const cidDe = c => String(c.cidade || "").trim().toUpperCase();
 
@@ -706,10 +707,8 @@ function desenharKpis(base, unid) {
       const cv = !TUDO ? EU.cod_atacado : $("f-vend").value;
       fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
     }
-    // TI, 23/12/2026: Positivados = clientes (grupo = 1) para quem o PRÓPRIO vendedor da carteira vendeu no mês (SQL 98: vendedor da nota)
-    // Atacado: vale a compra de qualquer produto ou serviço
-    const doDono = x => (!("vendedor_cod" in x) || (IDX[x.cod_cliente] && x.vendedor_cod != null && String(x.vendedor_cod) === String(IDX[x.cod_cliente].vendedor_cod)));
-    const compraram = new Set(cmp.filter(doDono).map(x => x.cod_cliente));
+    // TI, 31/12/2026 (só no Atacado): Positivado = comprou qualquer produto ou serviço no mês, com qualquer vendedor da rede (grupo = 1)
+    const compraram = new Set(cmp.map(x => x.cod_cliente));
     pos = unid.filter(u => membrosDe(u).some(m => compraram.has(m.cod_cliente))).length;
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
   const ina = unid.filter(c => c.cont == null || c.cont >= 4).length;   // TI, 23/12/2026: S/C também é inativo
@@ -746,7 +745,7 @@ function desenhar() {
   // TI, 31/12/2026: sem status do cliente e sem distribuição (o TI está criando outro método): a lista é a carteira toda
   $("dias").innerHTML = ""; $("dias").style.display = "none";
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑${BUSCA ? "" : `<button class="fcid${PRE_F ? " on" : ""}" id="fpre" title="Filtrar: com ou sem coroa (ATACADO PREMIUM)">${ICONE_FILTRO}</button>${PRE_F ? `<div class="fcid-sel">${PRE_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 12;
   let lista;
   if (BUSCA) {
@@ -770,7 +769,8 @@ function desenhar() {
     doDiaT.forEach(c => { const k = cidDe(c); if (k) cids[k] = (cids[k] || 0) + 1; });
     const doDia0 = CID_F ? doDiaT.filter(c => cidDe(c) === CID_F) : doDiaT;
     const temOrc = c => ((resuDe(c) || {}).orc30_qtd || 0) > 0;
-    const doDia = ORC_F && RESU ? doDia0.filter(c => ORC_F === "sim" ? temOrc(c) : !temOrc(c)) : doDia0;
+    const doDia1 = PRE_F ? doDia0.filter(c => premium(c) === (PRE_F === "sim")) : doDia0;
+    const doDia = ORC_F && RESU ? doDia1.filter(c => ORC_F === "sim" ? temOrc(c) : !temOrc(c)) : doDia1;
     // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente. TI, 22/12/2026: + filtro por cidade
     CIDS_ULT = cids;
     $("abas").style.display = "none";   // TI, 31/12/2026: sem o filtro "Pneu do cliente" (o pneu virou o histórico de compras)
@@ -778,7 +778,7 @@ function desenhar() {
     // S/C (Cont. vazio) primeiro, depois o maior Cont. (como já era em "Toda a carteira")
     const sc = c => c.cont == null ? 1 : 0;
     lista.sort((a, b) => (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
-    $("dem-tit").innerHTML = `👥 Carteira de clientes <span class="sub">${lista.length} cliente(s)${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
+    $("dem-tit").innerHTML = `👥 Carteira de clientes <span class="sub">${lista.length} cliente(s)${PRE_F === "sim" ? " 👑 ATACADO PREMIUM" : PRE_F === "nao" ? " sem coroa" : ""}${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
     porTabela(lista.map(linha), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
   }
   desenharO3();
@@ -924,12 +924,26 @@ function abrirFiltroOrc(bt) {
   pop.style.left = Math.max(8, Math.min(r.left + window.scrollX - 90, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + "px";
   pop.onclick = e => { const b = e.target.closest("[data-orcf]"); if (!b) return; ORC_F = b.dataset.orcf; fecharFiltroCid(); desenhar(); };
 }
+function abrirFiltroPre(bt) {
+  fecharFiltroCid();
+  const pop = document.createElement("div");
+  pop.id = "cid-pop";
+  pop.innerHTML = [["", "Todos os clientes"], ["sim", "Sim: com coroa 👑 (ATACADO PREMIUM)"], ["nao", "Não: sem coroa"]]
+    .map(([v, t]) => `<button data-pref="${v}"${v === PRE_F ? ' class="on"' : ""}>${t}</button>`).join("");
+  document.body.appendChild(pop);
+  const r = bt.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 4) + "px";
+  pop.style.left = Math.max(8, Math.min(r.left + window.scrollX - 90, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + "px";
+  pop.onclick = e => { const b = e.target.closest("[data-pref]"); if (!b) return; PRE_F = b.dataset.pref; fecharFiltroCid(); desenhar(); };
+}
 function fecharFiltroCid() { const p = document.getElementById("cid-pop"); if (p) p.remove(); }
 document.addEventListener("click", e => {
   const bt = e.target.closest && e.target.closest("#fcid");
   if (bt) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroCid(bt); return; }
   const bo = e.target.closest && e.target.closest("#forc");
   if (bo) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroOrc(bo); return; }
+  const bp = e.target.closest && e.target.closest("#fpre");
+  if (bp) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroPre(bp); return; }
   if (!(e.target.closest && e.target.closest("#cid-pop"))) fecharFiltroCid();
 }, true);
 // TI, 24/12/2026: cliente que saiu da carteira (Movere: API e 718) não aparece para o antigo dono, mas o supervisor e o admin acham pela busca

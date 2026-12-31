@@ -1409,11 +1409,15 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `arrumar_compras` acerta as já guardadas. O resumo e o pneuzinho usam o `p`.
 - **Coroa 👑 = ATACADO PREMIUM** (TI, 31/12/2026, SQL 114, só no Atacado): coluna depois do Cliente. `/api/Clientes` traz `tabelaDePreco`
   (2 ATACADO, 5 ATACADO PREMIUM) → `carteira_atacado.tabela_preco`, atualizada na conferência da noite; grupo tem coroa se alguma empresa dele for Premium.
+  Filtro no cabeçalho da coroa (`PRE_F`: todos · com · sem), igual ao dos orçamentos; soma com os de cidade e de orçamento.
 - **Status por ORÇAMENTO, não por cliente** (TI, 31/12/2026, SQL 115, só no Atacado): `carteira_atacado_orcamentos.status` = pendente · agendou (data) ·
   sem_retorno · perdido (motivo); salva com `carteira_atacado_orc_marcar`, que grava no histórico do cliente com o nº do orçamento. O robô não mexe no status.
   Agendado para hoje ou atrasado vai para o bloco **Agendados**, em cima; orçamento com mais de 3 dias muda o status na janela "30 dias". O cliente não tem mais
   coluna Status, "Dia da lista", Desafio do dia nem etiqueta Venda ganha; a lista é a carteira toda. "Tirar da carteira" fica no histórico do cliente.
 - **Sem distribuição** (TI, 31/12/2026): `DISTRIBUIR = False` no robô (nem virada do mês do status) até o TI definir o método novo. O SQL 111 liga só a atualização.
+- **Faturamento do cliente = a rede toda** (TI, 31/12/2026, SQL **`116_atacado_faturamento_total.sql`**, só no Atacado): as 3 colunas de mês (valor e pneus) somam tudo que
+  o cliente comprou, com qualquer vendedor (vale sobre "só as vendas da dona" acima). O topo não muda: Faturamento no mês = notas da vendedora menos
+  devoluções. **Positivados** também é a rede toda: cliente que comprou no mês com qualquer vendedor (na página, sem SQL). Devolução não é descontada das colunas do cliente (o TI decidiu deixar assim).
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
