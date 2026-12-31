@@ -812,7 +812,7 @@ function desenhar() {
     const meds = {};
     doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
     const doDia1 = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
-    const temOrc = c => ((resuDe(c) || {}).orc30_qtd || 0) > 0;
+    const temOrc = c => Number((resuDe(c) || {}).orc30_valor || 0) > 0;   // TI, 31/12/2026: igual à coluna; orçamento zerado (sem produto) não conta
     const doDia = ORC_F && RESU ? doDia1.filter(c => ORC_F === "sim" ? temOrc(c) : !temOrc(c)) : doDia1;
     // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente. TI, 22/12/2026: + filtro por cidade
     CIDS_ULT = cids;

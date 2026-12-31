@@ -1357,6 +1357,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Remarcar o agendamento** (TI, 30/12/2026, sem SQL): cliente já em "📅 Agendou" pode escolher "📅 Agendou" de novo no status; abre a mesma janela com
   "Agendamento atual: DD/MM/AAAA. Escolha a nova data." (anotação opcional). Antes não abria, porque o navegador só avisa quando a opção muda
   (`selStatus`: o "Agendou" de agora é uma opção escondida). A data antiga continua no histórico. Fechar sem salvar não muda nada.
+  **Filtro de orçamento ignora o zerado** (TI, 31/12/2026, sem SQL): "Sim" = valor maior que zero em 30 dias (`orc30_valor`, a mesma regra da
+  coluna); antes contava a quantidade (`orc30_qtd`) e trazia cliente só com orçamento de R$ 0, sem produto, com a coluna vazia.
   **Ordem da tela** (TI, 31/12/2026, sem SQL): quadros do topo → "🧾 Orçamentos 4 dias" → "Dia da lista" + busca → "📋 Demanda do dia"
   (antes os orçamentos ficavam embaixo de tudo). Os dias e a busca ficam junto da lista porque só mexem nela.
   **Sem a janela de retorno do agendamento** (TI, 31/12/2026, sem SQL; desfaz o "Retorno obrigatório" de 17/12): a janela "Como foram os agendamentos?"
