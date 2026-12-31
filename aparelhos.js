@@ -35,7 +35,8 @@ export function formularioCodigo(volta, erro, esc) {
   return `<div class="sep"></div><h2>📱 Recebeu um código do TI?</h2><p class="m">Digite o código para autorizar este aparelho.</p>
 ${erro ? `<p class="er" role="alert">${esc(erro)}</p>` : ''}<form method="post" action="/aparelho"><input type="hidden" name="volta" value="${esc(volta)}">
 <input class="cod" name="codigo" aria-label="Código" placeholder="XXXX-XXXX" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-<button class="bt">Autorizar este aparelho</button></form>`;
+<button class="bt">Autorizar este aparelho</button></form>
+<script>{const v=document.querySelector('[name=volta]');if(location.hash&&!v.value.includes('#'))v.value+=location.hash}</script>`;   // o # do link não chega ao site
 }
 
 async function rpc(nome, args) {
@@ -173,7 +174,7 @@ export async function rotaAparelho(request, url, ip, telas) {
       const r = chave ? await rpc('aparelho_conferir', { p_chave: chave }) : {};
       if (!r.ok) return telas.bloqueio(chave ? '' : 'Este navegador não guardou a autorização. Saia da janela anônima, libere os cookies e peça um novo código ao TI.');
       let d = voltaSegura(q.get('volta'), url.origin);
-      if (url.hostname === CENTRAL && d.pathname + d.search === '/') d = lerLink(request) || d;
+      if (url.hostname === CENTRAL && d.pathname + d.search + d.hash === '/') d = lerLink(request) || d;
       return telas.pagina('✅ Aparelho autorizado', 'Este navegador agora abre os sistemas da Fox Pneus em qualquer internet.', null, 200,
         `<div class="ip" style="font-family:inherit;font-size:17px;word-break:break-word">${telas.esc(r.nome)}</div><p class="m" style="margin:16px 0 0">O login e a senha continuam iguais. Use sempre este mesmo navegador.</p><a class="bt" href="${telas.esc(d.href)}">Abrir o sistema</a>`);
     }
