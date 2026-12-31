@@ -923,6 +923,20 @@ def tirar_canceladas(sb: Supa, tabela: str, chaves: set) -> int:
     return len(chaves)
 
 
+# TI, 31/12/2026: as vendas da gerente do Truck contam no faturamento geral, separadas em 2 (o login dela e a "CARTEIRA 2.0 BEL").
+# Só faturamento: não é vendedora da carteira (sem clientes, sem distribuição, sem meta). Pelo NOME do vendedor na nota, porque o
+# código que o TI tem é o de usuário do Movere, diferente do idvendedor da API. A chave vai em carteira_truck_vendas.vendedor_cod.
+FAT_GERENTE = {"fat_bel": "Bel", "fat_carteira20": "Carteira 2.0"}
+_NOME_BEL = {"BELIZIA", "AMELIA", "DE", "ALMEIDA", "SILVA"}
+
+
+def fat_gerente(nome) -> str | None:
+    p = _sem_acento(nome).split()
+    if p == ["CARTEIRA", "2.0", "BEL"]:
+        return "fat_carteira20"
+    return "fat_bel" if p and p[0] == "BELIZIA" and set(p) <= _NOME_BEL else None
+
+
 def venda_do_vendedor(x: dict, vendedores: set, nomes: dict):
     """Nota da API → linha de carteira_truck_vendas (TI, 23/12/2026): VENDA (+) ou DEVOLUÇÃO (−) emitida por um vendedor do Truck,
     em qualquer loja e para qualquer cliente. Cancelada, remessa e transferência não contam. Nada de cliente."""
@@ -932,9 +946,11 @@ def venda_do_vendedor(x: dict, vendedores: set, nomes: dict):
         return None
     cm = nf.get("Comercial") or {}
     vend = str(cm.get("idvendedor") or "").strip()
+    if vend not in vendedores:
+        vend = fat_gerente(cm.get("nomevendedor")) or vend
     num = str(nf.get("idnotafiscal") or "").strip()
     dia = ma._dia(nf.get("dtaemissao"))
-    if vend not in vendedores or not num or not dia:
+    if (vend not in vendedores and vend not in FAT_GERENTE) or not num or not dia:
         return None
     valor = abs(round(numero(nf.get("valortotalnota")) or numero(cm.get("valortotalnota")) or 0, 2))
     loja = str(x.get("_loja") or (nf.get("Emissor") or {}).get("idestab") or "")
@@ -962,6 +978,8 @@ def vendas_dos_vendedores(cli, tok, sb: Supa, vendedores: set, nomes: dict, hoje
     d = -sum(x["valor"] for x in linhas.values() if x["tipo"] == "devolucao")
     print(f"💰 Faturamento dos vendedores do Truck ({ini:%m/%Y}): {len(linhas)} notas · vendas R$ {v:,.2f} − devoluções R$ {d:,.2f}"
           f" · {saiu} nota(s) que saíram (cancelada depois) · {time.time() - t0:.0f}s", flush=True)
+    print("👩‍💼 Notas da gerente dentro desse total: " + " · ".join(
+        f"{r} {sum(x['vendedor_cod'] == k for x in linhas.values())}" for k, r in FAT_GERENTE.items()), flush=True)
 
 
 def virar_mes(sb: Supa, hoje: date) -> int:

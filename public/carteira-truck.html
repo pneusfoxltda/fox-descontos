@@ -605,7 +605,8 @@ function montarTela(silencioso) {
   if (TUDO) {
     const v = $("f-vend").value;
     const vs = Object.values(VEND).sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome));
-    $("f-vend").innerHTML = '<option value="">Todos os vendedores</option>' + vs.map(v => `<option value="${esc(v.cod)}">${esc(v.apelido || v.nome)} (${CLI.filter(c => c.vendedor_cod === v.cod).length})</option>`).join("");
+    $("f-vend").innerHTML = '<option value="">Todos os vendedores</option>' + vs.map(v => `<option value="${esc(v.cod)}">${esc(v.apelido || v.nome)} (${CLI.filter(c => c.vendedor_cod === v.cod).length})</option>`).join("")
+      + Object.entries(FAT_GERENTE).map(([k, r]) => `<option value="${k}">${rotFat(r)}</option>`).join("");
     $("f-vend").value = v;   // a atualização não desfaz o vendedor escolhido
     $("f-vend").style.display = "";
   }
@@ -691,9 +692,14 @@ function duMeta(mes, fer) {
   }
   return {total, fechados, desejado: total ? fechados / total * 100 : 0};
 }
+// TI, 31/12/2026: vendas da gerente do Truck (o robô grava com estas chaves, pelo nome do vendedor na nota). Contam no geral; no filtro
+// mudam só o quadro 💰 Faturamento no mês (ela não tem clientes na carteira nem meta): a lista e os outros quadros ficam com todos.
+const FAT_GERENTE = {fat_bel: "Bel", fat_carteira20: "carteira 2.0"};
+const rotFat = r => (ADMIN ? "Faturamento " : "Meu faturamento ") + r;
+const vendSel = () => { const v = $("f-vend").value; return FAT_GERENTE[v] ? "" : v; };   // vendedor da lista ("" = todos)
 const vendAtivos = () => Object.values(VEND).filter(v => v.ativo !== false);
 function metaAtual() {
-  const v = $("f-vend").value;
+  const v = vendSel();
   if (v) return metaDe(v);
   if (TUDO) return vendAtivos().reduce((t, x) => t + metaDe(x.cod), 0);
   return metaDe(EU.cod_movere);
@@ -716,14 +722,16 @@ async function comprasDoMes() {
 function desenharKpis(base, unid) {
   unid = unid || base;
   const meus = new Set(base.map(c => c.cod_cliente)), mes = hojePVH().slice(5, 7) + "/" + hojePVH().slice(0, 4);
+  const fg = TUDO && FAT_GERENTE[$("f-vend").value] ? $("f-vend").value : "";   // só o faturamento da gerente
   let fat = null, pos;
   if (COMPRAS_MES) {
     const cmp = COMPRAS_MES.filter(x => meus.has(x.cod_cliente));
     fat = cmp.reduce((t, x) => t + (Number(x.valor) || 0), 0);
     if (VENDAS_MES) {   // pelo vendedor da nota: quem vendeu é quem conta (TI, 23/12/2026)
-      const cv = !TUDO ? EU.cod_movere : $("f-vend").value;
+      const cv = !TUDO ? EU.cod_movere : fg || vendSel();
       fat = VENDAS_MES.filter(x => !cv || x.vendedor_cod === String(cv)).reduce((t, x) => t + (Number(x.valor) || 0), 0);
     }
+    if (fg && !VENDAS_MES) fat = 0;
     // TI, 23/12/2026: Positivados = clientes (grupo = 1) para quem o PRÓPRIO vendedor da carteira vendeu no mês (SQL 98: vendedor da nota)
     // TI, 24/12/2026 (SQL 102): só a compra dos itens do Cont. (famílias 17, 31, 35, 10, 7, 1 e o item 10074); vazio = compra de antes da marcação
     const doDono = x => (!("vendedor_cod" in x) || (IDX[x.cod_cliente] && x.vendedor_cod != null && String(x.vendedor_cod) === String(IDX[x.cod_cliente].vendedor_cod)))
@@ -733,17 +741,17 @@ function desenharKpis(base, unid) {
   } else pos = COMPRAS_MES === undefined ? "…" : unid.filter(c => c.cont === 0).length;
   const ina = unid.filter(c => c.cont == null || c.cont >= 4).length;   // TI, 23/12/2026: S/C também é inativo
   base = unid;
-  const quem = !TUDO ? "seus clientes" : $("f-vend").value ? "do vendedor" : "todos os vendedores";
+  const quem = !TUDO ? "seus clientes" : vendSel() ? "do vendedor" : "todos os vendedores";
   const meta = metaAtual(), pct = meta && fat != null ? fat / meta * 100 : 0, du = duMeta(hojePVH().slice(0, 7));
   const pctF = x => x.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%";
-  const v = $("f-vend").value, cod = TUDO ? v : EU.cod_movere;
+  const v = vendSel(), cod = TUDO ? v : EU.cod_movere;
   const av = AVULSAS ? AVULSAS.filter(a => a.aberta !== false && (!cod || a.vendedor_cod === cod)).length : null;
   $("kpis").innerHTML = `
     <div class="kpi fat"><small>💰 Faturamento no mês</small><b>${fat == null ? "…" : brl0(fat)}</b>
-      <span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
+      ${fg ? `<span class="meta-l">sem meta própria · já conta no faturamento geral</span>` : `<span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
-      <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
-      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
+      <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>`}
+      <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + (fg ? rotFat(FAT_GERENTE[fg]) : quem)}</span></div>
     <div class="kpi pos"><small>✅ Positivados</small><b>${pos}</b><span class="sub">clientes que compraram em ${mes}</span></div>
     <div class="kpi ina"><small>💤 Inativos</small><b>${ina}</b><span class="sub">4 meses ou mais sem comprar (Cont. ≥ 4) ou S/C</span></div>
     <div class="kpi"><small>👥 Total de clientes</small><b>${base.length}</b><span class="sub">na carteira · ${quem}</span></div>
@@ -752,9 +760,9 @@ function desenharKpis(base, unid) {
 
 // ---------- tela ----------
 // O que aparece na lista: clientes soltos e grupos com empresa (empresa de grupo e cliente tirado da carteira não)
-const doVend = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && !c.grupo_cod && !retirado(c) && (!ehGrupo(c) || membrosDe(c).length)); };
+const doVend = () => { const v = vendSel(); return CLI.filter(c => (!v || c.vendedor_cod === v) && !c.grupo_cod && !retirado(c) && (!ehGrupo(c) || membrosDe(c).length)); };
 // Clientes de verdade (os quadros do topo contam as empresas, não os grupos)
-const reais = () => { const v = $("f-vend").value; return CLI.filter(c => (!v || c.vendedor_cod === v) && c.cod_cliente > 0 && !retirado(c)); };
+const reais = () => { const v = vendSel(); return CLI.filter(c => (!v || c.vendedor_cod === v) && c.cod_cliente > 0 && !retirado(c)); };
 const agHoje = c => c.status === "agendou" && c.agendado_para && c.agendado_para <= hojePVH();
 const vendaGanha = c => c.status === "comprou";   // TI, 29/12/2026: só quando o vendedor marca Positivado (a compra sozinha não põe a etiqueta)
 const semAcento = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -940,7 +948,7 @@ function vendaHora(em) {
 function desenharO3() {
   if (O3 === undefined) { $("o3-corpo").innerHTML = '<div class="vazio">Carregando os orçamentos…</div>'; return; }
   if (O3 === null) { $("o3-corpo").innerHTML = '<div class="vazio">Os orçamentos aparecem aqui depois que o robô copiar do Movere (SQL 70).</div>'; return; }
-  const v = $("f-vend").value, ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
+  const v = vendSel(), ds = dias3(4), rot = ["Atual", "1 dia", "2 dias", "3 dias"];
   const comprou = (cod, dia) => O3_CMP.some(x => x.cod_cliente === cod && x.dia >= dia);
   $("o3-corpo").innerHTML = ds.map((d, k) => {
     // TI, 23/12/2026: orçamento que virou venda no Movere (e a mesma venda, mesma medida) sai do quadro
@@ -1478,7 +1486,7 @@ async function modoMed(m) {
     $("md-exp").textContent = "Medidas cadastradas como pneu do cliente (pelos vendedores ou pela planilha do Caio). Clique para ver os clientes com potencial para ela:";
     if (PNEUS === undefined) { $("md-lista").innerHTML = '<span class="sub">Carregando…</span>'; MEDS = []; return; }
     if (PNEUS === null) { $("md-lista").innerHTML = '<span class="sub">O pneu do cliente aparece depois do SQL 72.</span>'; MEDS = []; return; }
-    const v = $("f-vend").value, cont = {};
+    const v = vendSel(), cont = {};
     Object.entries(PNEUS).forEach(([cod, ms]) => { const c = IDX[cod]; if (!c || (v && c.vendedor_cod !== v)) return; ms.forEach(x => cont[x] = (cont[x] || 0) + 1); });
     MEDS = Object.entries(cont).map(([medida, clientes]) => ({medida, clientes})).sort((a, b) => b.clientes - a.clientes || a.medida.localeCompare(b.medida));
   } else {
@@ -1513,7 +1521,7 @@ $("md-plan-ok").onclick = async () => {
 };
 async function porMedida(med) {
   MED_ATUAL = med; desenharMeds();
-  const doVendSel = $("f-vend").value, hoje = hojePVH();
+  const doVendSel = vendSel(), hoje = hojePVH();
   const fim = (c, extra) => { const v = VEND[c.vendedor_cod] || {}, cel = c.celular || c.telefone;
     return `<td>${c.cod_cliente}</td><td><div class="cli" data-hoje="${c.cod_cliente}" title="Levar para a movimentação de hoje">${esc(c.nome || c.fantasia)}${relogio(c)}</div><div class="sub">${esc(c.cidade || "")}</div></td>${extra}
       <td class="n">${c.cont ?? ""}</td><td>${esc(NOME_ST[c.status] || c.status)}</td>${TUDO ? `<td>${esc(v.apelido || v.nome || "")}</td>` : ""}
@@ -1549,7 +1557,7 @@ async function irHoje(cod, comAnotacao) {
     toast("📥 " + (c.nome || c.fantasia) + " entrou na movimentação de hoje");
   }
   fechar();
-  if (TUDO && $("f-vend").value && $("f-vend").value !== c.vendedor_cod) $("f-vend").value = "";
+  if (TUDO && vendSel() && vendSel() !== c.vendedor_cod) $("f-vend").value = "";
   DIA = hojePVH(); ABA = "todos"; $("busca").value = ""; BUSCA = null;
   desenhar();
   terminarTabela();
@@ -1583,7 +1591,7 @@ $("bt-grp").onclick = () => {
   if (TUDO) {
     const vs = Object.values(VEND).sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome));
     $("g-vend").innerHTML = '<option value="">Todos os vendedores</option>' + vs.map(v => `<option value="${esc(v.cod)}">${esc(v.apelido || v.nome)}</option>`).join("");
-    $("g-vend").value = $("f-vend").value; $("g-vend").style.display = "";
+    $("g-vend").value = vendSel(); $("g-vend").style.display = "";
   }
   G_SEL = null; $("g-nome").value = ""; desenharGrupos(); abrir("j-grp");
 };
@@ -1749,7 +1757,7 @@ async function abrirRet() {
 const SIT_RT = {aguardando: "Aguardando a gerente", concluido: "Confirmado", recusado: "Recusado", desistido: "Desistiu"};
 function desenharRet() {
   if (!RET) { $("rt-lista").innerHTML = '<div class="vazio">Os pedidos aparecem depois do SQL 85.</div>'; return; }
-  const v = TUDO ? $("f-vend").value : "", base = RET.filter(r => !v || r.vendedor_cod === v);
+  const v = TUDO ? vendSel() : "", base = RET.filter(r => !v || r.vendedor_cod === v);
   const n = f => base.filter(r => f === "todos" || r.situacao === f).length;
   $("rt-filtro").innerHTML = [["aguardando", "Aguardando"], ["concluido", "Confirmados"], ["recusado", "Recusados"], ["desistido", "Desistiu"], ["todos", "Todos"]]
     .map(([k, r]) => `<button class="chip${RT_F === k ? " on" : ""}" data-rtf="${k}">${r} <small>${n(k)}</small></button>`).join("");
