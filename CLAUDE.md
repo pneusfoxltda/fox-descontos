@@ -313,6 +313,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   Varejo, mercado, preços "todas as lojas"; também metas do Atacado por `edita_metas_atacado`) · Supervisor Truck → `ve_carteira_truck_tudo` ·
   Supervisor Atacado → `edita_metas_atacado` · Vendedor só Truck → `meu_cod_truck` (Ligações recusa "sem loja", de propósito) · Descontos: admin
   tudo, comercial/gerente/televendas no App; **o nível "Gerente" do App também abre o painel do Televendas e o Funil** (`NIVEIS_TV`, `ve_funil`).
+  Quem não tem esses níveis abre o Televendas, vê só o painel aberto e continua logado (31/12/2026; antes a página encerrava o login de todos os sistemas).
 - **App de descontos · permissões uma a uma** (TI, 20/12/2026: "gerente que só consulta e libera × gerente que cadastra"; SQL
   **`80_descontos_permissoes.sql`**, rodar DEPOIS de publicar): no Acessos, **📝 Cadastrar** (`desc_cadastrar`, aba Cadastrar completa e a página
   Cadastrar desconto) · **🔎 Consultar** (`desc_consultar`, aba Consultar **só ver**, sem editar) · **✅ Liberar** (`desc_liberar`: liberar, editar e
