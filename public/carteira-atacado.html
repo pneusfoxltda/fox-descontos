@@ -56,7 +56,7 @@ td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
 .acoes{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
 /* TI, 18/12/2026: agendado de hoje = vermelho claro fixo, no topo, sem piscar */
-#tb>tr.agHoje>td{background:#991b1b55}#tb>tr.agHoje:hover>td{background:#991b1b77}
+:is(#tb,#des-tb)>tr.agHoje>td{background:#991b1b55}:is(#tb,#des-tb)>tr.agHoje:hover>td{background:#991b1b77}
 tr.semMov td{background:#78350f33}
 .tag{font-size:11.5px;border-radius:5px;padding:1px 6px;margin-left:6px;white-space:nowrap}
 .tag.ag{background:var(--fx-ac,#CC1F1F);color:#fff}.tag.am{background:#f5b301;color:#000}.tag.fut{background:#1e3a8a;color:#dbeafe}
@@ -122,10 +122,10 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .rt-alerta{color:#dc2626;font-weight:600;font-size:12.5px;margin-top:3px}
 .rt-form{margin-top:6px}.rt-form textarea{width:100%;min-height:54px}
 .tag.orc{background:#7c3aed;color:#fff}
-#tb>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
-#tb>tr:hover>td{background:#ffffff10}
-#tb>tr.semMov>td{background:#78350f33}
-#tb>tr.trouxe>td{background:#0891b244;transition:background .4s}
+:is(#tb,#des-tb)>tr>td{border-top:2px solid #3a4150;vertical-align:middle}
+:is(#tb,#des-tb)>tr:hover>td{background:#ffffff10}
+:is(#tb,#des-tb)>tr.semMov>td{background:#78350f33}
+:is(#tb,#des-tb)>tr.trouxe>td{background:#0891b244;transition:background .4s}
 .quadro{background:var(--fx-s1,#171a21);border:1px solid var(--fx-bd,#2c313c);border-radius:12px;padding:12px 14px;margin-bottom:16px}
 .qtit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:16px;font-weight:800;margin-bottom:10px}.qtit .sub{font-weight:400}
 .quadro .tab{background:transparent;border:1px solid var(--fx-bd,#2c313c)}
@@ -156,22 +156,22 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #o3-corpo tr.agHoje>td{background:#991b1b55}.fx-claro #o3-corpo tr.agHoje>td{background:#fee2e2}
 #h-tirar{margin-left:auto}
 .o3g .tab{flex:1;margin:0}
-#q-dem table{font-size:13px}#q-dem td{padding:8px 5px}#q-dem th{padding:8px 5px}#q-dem .pn{padding:2px 4px;font-size:15px}#q-dem .acoes{gap:4px}
-#q-dem select{max-width:160px;padding:6px 4px}#q-dem .tag{font-size:11px;padding:1px 5px;margin-left:4px}
-#q-dem td.fat{font-size:12.5px}#q-dem td:nth-child(2){min-width:200px;max-width:270px}
-.tags{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.tags .tag{margin-left:0}#q-dem .cli{line-height:1.5}
+:is(#q-dem,#q-des) table{font-size:13px}:is(#q-dem,#q-des) td{padding:8px 5px}:is(#q-dem,#q-des) th{padding:8px 5px}:is(#q-dem,#q-des) .pn{padding:2px 4px;font-size:15px}:is(#q-dem,#q-des) .acoes{gap:4px}
+:is(#q-dem,#q-des) select{max-width:160px;padding:6px 4px}:is(#q-dem,#q-des) .tag{font-size:11px;padding:1px 5px;margin-left:4px}
+:is(#q-dem,#q-des) td.fat{font-size:12.5px}:is(#q-dem,#q-des) td:nth-child(2){min-width:200px;max-width:270px}
+.tags{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.tags .tag{margin-left:0}:is(#q-dem,#q-des) .cli{line-height:1.5}
 .avulsa{display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:4px solid #f5b301;background:var(--fx-s2,#1f232c);border-radius:8px;padding:9px 14px;margin:4px 0 10px;font-size:14px}
 .avulsa b{font-size:18px;color:#fbbf24}
 /* Coluna do cliente: os selos quebram dentro da célula (não passam por cima de Pot. e Celular) */
-#q-dem td:nth-child(2) .tag{white-space:normal;line-height:1.3;display:inline-block;max-width:100%}
-#q-dem td:nth-child(2){overflow:hidden;word-break:break-word}
-#q-dem td:nth-child(5),#q-dem th:nth-child(5){width:48px}
-#q-dem td:nth-child(4){white-space:nowrap}
-#q-dem .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}#q-dem th.cor{white-space:nowrap}#q-dem th.cor .fcid{margin-left:3px}
+:is(#q-dem,#q-des) td:nth-child(2) .tag{white-space:normal;line-height:1.3;display:inline-block;max-width:100%}
+:is(#q-dem,#q-des) td:nth-child(2){overflow:hidden;word-break:break-word}
+:is(#q-dem,#q-des) td:nth-child(5),:is(#q-dem,#q-des) th:nth-child(5){width:48px}
+:is(#q-dem,#q-des) td:nth-child(4){white-space:nowrap}
+:is(#q-dem,#q-des) .cor{width:30px;padding-left:2px;padding-right:2px;font-size:18px;cursor:default}:is(#q-dem,#q-des) th.cor{white-space:nowrap}:is(#q-dem,#q-des) th.cor .fcid{margin-left:3px}
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
 th.thpn .pneu-ic{width:30px;height:30px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
-#tb>tr.saiu>td{color:var(--fx-tx3,#9aa1ae);background:var(--fx-s2,#1f232c)}.fx-claro #tb>tr.saiu>td{background:#f3f4f6}
+:is(#tb,#des-tb)>tr.saiu>td{color:var(--fx-tx3,#9aa1ae);background:var(--fx-s2,#1f232c)}.fx-claro :is(#tb,#des-tb)>tr.saiu>td{background:#f3f4f6}
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
 #cid-pop{position:absolute;z-index:60;background:var(--fx-s1,#171a21);color:var(--fx-tx,#e8eaf0);border:1px solid var(--fx-bd,#2c313c);border-radius:10px;box-shadow:0 8px 24px #0005;padding:6px;max-height:320px;overflow:auto;min-width:220px}
 #cid-pop button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
@@ -187,15 +187,15 @@ td.mes .pnm{font-size:11px;line-height:1.2;font-weight:400;color:var(--fx-tx3,#9
 td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 /* Modo claro: cores mais firmes (no escuro fica igual) */
 .fx-claro .kpi.fat b{color:#15803d}.fx-claro .kpi.pos b{color:#1d4ed8}.fx-claro .kpi.ina b{color:#dc2626}
-.fx-claro #tb>tr>td{border-top:2px solid #d4d7dd}
-.fx-claro #tb>tr:hover>td{background:#eef2f7}
+.fx-claro :is(#tb,#des-tb)>tr>td{border-top:2px solid #d4d7dd}
+.fx-claro :is(#tb,#des-tb)>tr:hover>td{background:#eef2f7}
 /* TI, 18/12/2026: sem listras; pendente de contato = amarelo forte (em cima), mudou o status = branco (embaixo) */
 /* Pendente de contato (TI, 22/12/2026): a cor que era do mouse em cima virou a cor fixa; com o mouse em cima fica um pouco mais forte,
    e a linha inteira muda junto (inclusive o mês atual e os botões) */
-#tb>tr.pend:not(.agHoje)>td,#tb>tr.pend:not(.agHoje)>td.mes.m0{background:#a1620760}.fx-claro #tb>tr.pend:not(.agHoje)>td,.fx-claro #tb>tr.pend:not(.agHoje)>td.mes.m0{background:#fff1bd}
-#tb>tr.pend:not(.agHoje):hover>td,#tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#a1620785}.fx-claro #tb>tr.pend:not(.agHoje):hover>td,.fx-claro #tb>tr.pend:not(.agHoje):hover>td.mes.m0{background:#ffe79a}
-.fx-claro #tb>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
-.fx-claro #tb>tr.agHoje>td,.fx-claro #tb>tr.agHoje>td.mes.m0{background:#fee2e2}.fx-claro #tb>tr.agHoje:hover>td,.fx-claro #tb>tr.agHoje:hover>td.mes.m0{background:#fecaca}
+:is(#tb,#des-tb)>tr.pend:not(.agHoje)>td,:is(#tb,#des-tb)>tr.pend:not(.agHoje)>td.mes.m0{background:#a1620760}.fx-claro :is(#tb,#des-tb)>tr.pend:not(.agHoje)>td,.fx-claro :is(#tb,#des-tb)>tr.pend:not(.agHoje)>td.mes.m0{background:#fff1bd}
+:is(#tb,#des-tb)>tr.pend:not(.agHoje):hover>td,:is(#tb,#des-tb)>tr.pend:not(.agHoje):hover>td.mes.m0{background:#a1620785}.fx-claro :is(#tb,#des-tb)>tr.pend:not(.agHoje):hover>td,.fx-claro :is(#tb,#des-tb)>tr.pend:not(.agHoje):hover>td.mes.m0{background:#ffe79a}
+.fx-claro :is(#tb,#des-tb)>tr.semMov>td,.fx-claro tr.semMov td{background:#fffbea}
+.fx-claro :is(#tb,#des-tb)>tr.agHoje>td,.fx-claro :is(#tb,#des-tb)>tr.agHoje>td.mes.m0{background:#fee2e2}.fx-claro :is(#tb,#des-tb)>tr.agHoje:hover>td,.fx-claro :is(#tb,#des-tb)>tr.agHoje:hover>td.mes.m0{background:#fecaca}
 .fx-claro .c0{background:#dcfce7;color:#166534}.fx-claro .c1{background:#fef3c7;color:#92400e}.fx-claro .c2{background:#ffedd5;color:#9a3412}.fx-claro .c3{background:#fee2e2;color:#991b1b}
 .fx-claro .tel,.fx-claro .wai,.fx-claro .wapin{background:#16a34a;color:#fff}.fx-claro .wapin .ico-wa{color:#fff}
 .fx-claro .lim{color:#dc2626}.fx-claro .mot{color:#b91c1c}
@@ -206,9 +206,10 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
 .fx-claro .lojas .rec{background:#f0fdf4}
 .fx-claro .medc{background:#dcfce7;color:#14532d}.fx-claro .medc small{color:#166534}.fx-claro .medc button{background:#14532d22;color:#14532d}
 .fx-claro .pn b{background:#16a34a}
-.fx-claro #tb>tr.trouxe>td{background:#cffafe}
+.fx-claro :is(#tb,#des-tb)>tr.trouxe>td{background:#cffafe}
 .pneu-ic{width:1.05em;height:1.05em;vertical-align:-.15em;display:inline-block}
 .vconf{color:var(--fx-oktx,#15803d);font-weight:600}
+#des-tb td.dv{font-weight:700;padding-top:10px}
 </style>
 </head>
 <body>
@@ -243,6 +244,11 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <div class="qtit">🧾 Orçamentos 3 dias <span class="sub">orçamentos que o próprio vendedor fez para os clientes da carteira dele</span></div>
     <div id="o3-corpo"></div>
     <p class="sub">Clique no número para ver os produtos do orçamento · cada orçamento tem o seu status · o agendado volta para cima no dia marcado e fica até mudar o status ou a data · orçamento com mais de 3 dias: na coluna 30 dias do cliente · o orçamento que virou venda no Movere sai daqui e fica no histórico do cliente (atualiza de 30 em 30 minutos).</p>
+  </div>
+  <div class="quadro" id="q-des" style="display:none">
+    <div class="qtit">🎯 Desafios do Dia <span class="sub">3 clientes para abrir orçamento hoje</span></div>
+    <div class="tab"><table><thead id="des-th"></thead><tbody id="des-tb"></tbody></table></div>
+    <p class="sub">Primeiro os clientes sem orçamento nos últimos 30 dias, do Cont. mais antigo (S/C vem antes) para o mais novo; depois os clientes com o menor valor em orçamentos. Abriu orçamento hoje: ganha a etiqueta e amanhã entra outro cliente no lugar.</p>
   </div>
   <div class="linha" id="dias"></div>
   <div class="linha buscabar"><input class="busca" id="busca" placeholder="🔎 Código do cliente, nome da empresa ou parte do nome (ex.: Batalhão acha 12 BATALHAO DE SUPRIMENTO)">
@@ -760,7 +766,9 @@ function desenhar() {
   // TI, 31/12/2026: sem status do cliente e sem distribuição (o TI está criando outro método): a lista é a carteira toda
   $("dias").innerHTML = ""; $("dias").style.display = "none";
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑${BUSCA ? "" : `<button class="fcid${PRE_F ? " on" : ""}" id="fpre" title="Filtrar: com ou sem coroa (ATACADO PREMIUM)">${ICONE_FILTRO}</button>${PRE_F ? `<div class="fcid-sel">${PRE_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  const cab = sem => `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n cor" title="Tabela de preço ATACADO PREMIUM">👑${BUSCA || sem ? "" : `<button class="fcid${PRE_F ? " on" : ""}" id="fpre" title="Filtrar: com ou sem coroa (ATACADO PREMIUM)">${ICONE_FILTRO}</button>${PRE_F ? `<div class="fcid-sel">${PRE_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA || sem ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA || sem ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;   // sem = sem os filtros (Desafios do Dia)
+  $("th").innerHTML = cab();
+  desenharDesafio(base, cab(true));
   const NCOL = 12;
   let lista;
   if (BUSCA) {
@@ -777,7 +785,7 @@ function desenhar() {
       <td class="n"><div class="cli" data-hist="${c.cod_cliente}" title="Ver o histórico">${esc(c.nome || c.fantasia)}</div></td>
       <td colspan="${NCOL - 2}" class="sub">Saiu da carteira${VEND[c.vendedor_cod] ? " de " + esc(VEND[c.vendedor_cod].apelido || primeiro(VEND[c.vendedor_cod].nome)) : ""} no Movere · clique no nome para ver o histórico</td></tr>`);
     if (sairam.length) $("dem-tit").querySelector(".sub").textContent = `${total} cliente(s) + ${sairam.length} que saíram da carteira`;
-    porTabela(lista.slice(0, 200).map(linha).concat(sairam), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`);
+    porTabela(lista.slice(0, 200).map(c => linha(c)).concat(sairam), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente com esse código ou nome.</td></tr>`);
   } else {
     const doDiaT = base;
     const cids = {};
@@ -794,12 +802,37 @@ function desenhar() {
     const sc = c => c.cont == null ? 1 : 0;
     lista.sort((a, b) => (sc(b) - sc(a)) || ((b.cont || 0) - (a.cont || 0)) || String(a.nome).localeCompare(String(b.nome)));
     $("dem-tit").innerHTML = `👥 Carteira de clientes <span class="sub">${lista.length} cliente(s)${PRE_F === "sim" ? " 👑 ATACADO PREMIUM" : PRE_F === "nao" ? " sem coroa" : ""}${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
-    porTabela(lista.map(linha), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
+    porTabela(lista.map(c => linha(c)), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
   }
   desenharO3();
   $("meta").textContent = (CARREGADO_EM ? "Atualizado às " + CARREGADO_EM.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) + "." : "")
     + (RESU === null ? " Faturamento dos 3 meses e orçamentos de 30 dias aparecem depois do SQL 110." : "")
     + (ADMIN && TEMPOS.total ? " ⏱ (só o admin vê) carregou em " + seg(TEMPOS.total) + ": " + Object.entries(TEMPOS).filter(([k]) => k !== "total").sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + seg(v)).join(" · ") : "");
+}
+// 🎯 Desafios do Dia (TI, 31/12/2026, só no Atacado): 3 clientes por vendedor, para abrir orçamento. Ordem: sem orçamento em 30 dias (de qualquer
+// vendedor), do Cont. mais antigo para o mais novo (S/C primeiro); depois o menor valor em orçamentos. O orçamento de HOJE não entra na conta:
+// os 3 ficam os mesmos o dia todo e quem abriu ganha a etiqueta. A busca e os filtros da lista não mexem aqui.
+const N_DESAFIO = 3;
+let DES_ULT = null;
+function desafiosDe(lista) {
+  const hoje = hojePVH(), hj = {};
+  (O3 || []).forEach(o => { if (o.dia === hoje) { const x = hj[o.cod_cliente] = hj[o.cod_cliente] || {v: 0, q: 0}; x.v += Number(o.valor) || 0; x.q++; } });
+  return lista.map(c => {
+    const res = resuDe(c), h = membrosDe(c).reduce((s, m) => { const x = hj[m.cod_cliente]; return x ? {v: s.v + x.v, q: s.q + x.q} : s; }, {v: 0, q: 0});
+    const q = Math.max(0, (Number(res.orc30_qtd) || 0) - h.q);
+    return {c, hoje: h.q, valor: q ? Math.max(0, (Number(res.orc30_valor) || 0) - h.v) : -1, cont: c.cont == null ? Infinity : c.cont};   // -1 = sem orçamento
+  }).sort((a, b) => a.valor - b.valor || (a.cont === b.cont ? 0 : b.cont - a.cont) || String(a.c.ult_compra || "").localeCompare(String(b.c.ult_compra || "")) || a.c.cod_cliente - b.c.cod_cliente)
+    .slice(0, N_DESAFIO);
+}
+function desenharDesafio(base, cab) {
+  if (!RESU || !O3) { $("q-des").style.display = "none"; return; }   // ainda carregando
+  const por = {}; base.forEach(c => (por[c.vendedor_cod] = por[c.vendedor_cod] || []).push(c));
+  const nome = v => (VEND[v] || {}).apelido || primeiro((VEND[v] || {}).nome || "") || v, vs = Object.keys(por).sort((a, b) => nome(a).localeCompare(nome(b), "pt-BR"));
+  const html = vs.map(v => (vs.length > 1 ? `<tr><td colspan="12" class="dv">${esc(nome(v))}</td></tr>` : "")
+    + desafiosDe(por[v]).map(d => linha(d.c, d.hoje ? '<span class="tag ok">✅ Orçamento aberto hoje</span>' : "")).join("")).join("");
+  $("q-des").style.display = html ? "" : "none";
+  if (cab + html === DES_ULT) return;
+  DES_ULT = cab + html; $("des-th").innerHTML = cab; $("des-tb").innerHTML = html;
 }
 // TI, 22/12/2026 (lentidão na tela principal): a lista não é redesenhada quando nada mudou (atualização de 5 em 5 min, retiradas…)
 // e, quando é grande, mostra as primeiras 60 linhas e põe as próximas 100 quando a pessoa rola perto do fim (a tela não trava;
@@ -832,9 +865,9 @@ function porTabela(linhas, vazio) {
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 // TI, 31/12/2026 (SQL 114): 👑 = tabela de preço ATACADO PREMIUM no cadastro do Movere; no grupo, se alguma empresa dele for Premium
 const premium = c => membrosDe(c).some(m => /PREMIUM/i.test(m.tabela_preco || ""));
-function linha(c) {
+function linha(c, etq = "") {
   const cont = c.cont, r = resuDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
-  const tags = (cont == null || cont >= 4 ? '<span class="tag ina" title="' + (cont == null ? "S/C: sem compra registrada" : "4 meses ou mais sem comprar") + '">💤 Inativo</span>' : "");   // TI, 23/12/2026: S/C também é inativo   // TI, 18/12/2026: só a etiqueta Inativo
+  const tags = (cont == null || cont >= 4 ? '<span class="tag ina" title="' + (cont == null ? "S/C: sem compra registrada" : "4 meses ou mais sem comprar") + '">💤 Inativo</span>' : "") + etq;   // TI, 23/12/2026: S/C também é inativo   // TI, 18/12/2026: só a etiqueta Inativo
   // TI, 22/12/2026: na linha do grupo só o nome do grupo (as empresas aparecem ao clicar no nome, no histórico)
   const lim = grupo ? ""
     : c.limite_disp != null ? `<div class="lim">💳 Limite disponível ${brl(c.limite_disp)}</div>` : "";
@@ -1033,7 +1066,7 @@ $("mt-salvar").onclick = async () => {
   METAS = (await carregarMetas()) || [];
   fechar(); toast("✔ Metas salvas"); desenhar();
 };
-["tb", "o3-corpo", "o30-lista"].forEach(id => {
+["tb", "des-tb", "o3-corpo", "o30-lista"].forEach(id => {
   $(id).addEventListener("click", e => {
     const t = e.target.closest("[data-hist],[data-loja],[data-anot],[data-orc],[data-orc30],[data-pneu]"); if (!t) return;
     if (t.dataset.orc) verOrc(t.dataset.orc);
