@@ -1,8 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════════
 -- 111 · Agenda da CARTEIRA ATACADO 2.0 de 30 em 30 minutos (TI, 30/12/2026)
--- Rodar SÓ NO FIM, depois da 1ª leitura do cadastro e de conferir os números: é este passo que liga a distribuição do dia.
+-- Liga a atualização automática de vendas, orçamentos e clientes. Não distribui clientes (desligado no robô: DISTRIBUIR = False).
 -- Horário de Porto Velho, sempre 15 min depois do Truck (os dois usam o mesmo login do Movere):
---   seg–sex: 6h55 (a 1ª, monta a lista do dia), 7h25, 7h55 … 19h25 · sábado: 6h55 … 13h25 · domingo não roda
+--   seg–sex: 6h55, 7h25, 7h55 … 19h25 · sábado: 6h55 … 13h25 · domingo não roda
 --   conferência dos clientes (cadastro + rotina 718), depois da do Truck: seg–sex 23h10 · sábado 17h10
 -- Só acrescenta os horários 'atacado_…' na agenda; não muda nenhum outro robô. Precisa dos SQL 86 e 87. Pode rodar mais de uma vez.
 -- ════════════════════════════════════════════════════════════════════════
@@ -19,7 +19,7 @@ begin
     values (n, 'carteira-atacado.yml',
             case when t <= '13:25'::time then array[1,2,3,4,5,6] else array[1,2,3,4,5] end,
             t, '{"minutos": "20", "agenda": "true"}'::jsonb,
-            case when t = '06:55'::time then 'Carteira Atacado (lista do dia + cotações e vendas)' else 'Carteira Atacado (cotações e vendas)' end,
+            'Carteira Atacado (orçamentos e vendas)',
             true)
     on conflict (nome) do update set workflow = excluded.workflow, dias = excluded.dias, hora = excluded.hora,
       entradas = excluded.entradas, quando = excluded.quando, sempre_valendo = true;
