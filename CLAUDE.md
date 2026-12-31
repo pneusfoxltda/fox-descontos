@@ -1388,6 +1388,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Sem o timer de 25 dias** (TI, 31/12/2026, só no Atacado: o cliente compra várias vezes no mês): saíram o cronômetro da tela e a pausa depois da
   compra na distribuição. Continua 1 vez por mês por cliente, só quem está em Pendente de contato e sem orçamento do vendedor no mês. No Truck o
   timer continua.
+- **Agendamento igual ao Truck** (TI, 31/12/2026, sem SQL): remarcar escolhendo "📅 Agendou" de novo (veio na cópia) e **sem a janela** "Como foram os
+  agendamentos?". O agendado que passou do dia fica no topo, em vermelho, até remarcar ou mudar o status. `carteira_atacado_retorno` ficou no banco sem uso.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 

@@ -94,9 +94,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .mes-orc h3{margin:0 0 6px;font-size:14.5px}.mes-orc .o1{padding:6px 0;border-top:1px solid var(--fx-bd,#2c313c)}.mes-orc .o1:first-of-type{border-top:0}
 .orc-img{max-width:100%;border-radius:6px;box-shadow:0 2px 12px #0008;background:#fff}
 .meds{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:150px;overflow:auto}
-.trava .x{display:none}.ret{border:1px solid var(--fx-bd,#2c313c);border-radius:10px;padding:10px 12px;margin-bottom:12px}
-.ret .ops{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ret .ops .chip.on{background:#16a34a;border-color:#16a34a}
-.ret textarea,.jan textarea{width:100%}
+.jan textarea{width:100%}
 .dash td,.dash th{text-align:center}.dash th{white-space:normal;font-size:12px;line-height:1.25;vertical-align:bottom}.dash td:first-child,.dash th:first-child{text-align:left}.dash tr.tot td{font-weight:800;background:var(--fx-s2,#1f232c)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:60}
 .toast.er{background:#7f1d1d}
@@ -255,7 +253,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
     <div class="qtit" id="dem-tit"></div>
     <div class="linha" id="abas"></div>
     <div class="tab"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-    <p class="sub" id="dem-leg">🔴 fundo vermelho claro = agendado para hoje (ou atrasado), sempre em cima até dar o retorno · 🔵 barra azul = agendado para outro dia ·
+    <p class="sub" id="dem-leg">🔴 fundo vermelho claro = agendado para hoje (ou atrasado), sempre em cima até remarcar ou mudar o status · 🔵 barra azul = agendado para outro dia ·
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Atacado) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
@@ -315,12 +313,6 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div class="sub" id="md-exp"></div>
   <div class="meds" id="md-lista"></div>
   <div id="md-res"></div>
-</div></div>
-
-<div class="fundo trava" id="j-ret"><div class="jan" style="width:min(700px,100%)"><span class="x"></span>
-  <h2>📅 Como foram os agendamentos?</h2>
-  <p class="sub">Antes de continuar, conte o que aconteceu com os clientes agendados que ainda estão sem retorno. Fica no histórico do cliente.</p>
-  <div id="r-lista"></div>
 </div></div>
 
 <div class="fundo" id="j-dash"><div class="jan" style="width:min(1150px,100%)"><span class="x" data-fechar>×</span>
@@ -478,11 +470,11 @@ const PNEU = '<svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circl
 function toast(t, erro) { const e = $("toast"); e.textContent = t; e.className = "toast" + (erro ? " er" : ""); e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 4000); }
 function abrir(id) { fechar(); $(id).classList.add("on"); }
 let ADMIN = false;
-function fechar() { document.querySelectorAll(".fundo:not(.trava)").forEach(f => f.classList.remove("on")); }
-// fecha só a janela de cima (o orçamento abre por cima do histórico); a janela de retorno dos agendados não fecha
+function fechar() { document.querySelectorAll(".fundo").forEach(f => f.classList.remove("on")); }
+// fecha só a janela de cima (o orçamento abre por cima do histórico)
 document.addEventListener("click", e => { const f = e.target.matches("[data-fechar]") ? e.target.closest(".fundo") : e.target.classList.contains("fundo") ? e.target : null;
-  if (f && !f.classList.contains("trava")) f.classList.remove("on"); });
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; const abertas = [...document.querySelectorAll(".fundo.on:not(.trava)")]; if (abertas.length) abertas[abertas.length - 1].classList.remove("on"); });
+  if (f) f.classList.remove("on"); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; const abertas = [...document.querySelectorAll(".fundo.on")]; if (abertas.length) abertas[abertas.length - 1].classList.remove("on"); });
 
 // ---------- login ----------
 async function entrar(sessao) {
@@ -623,8 +615,6 @@ function montarTela(silencioso) {
   if (SQL85 && RET === undefined) carregarRetiradas();
   if (!DIA) DIA = hojePVH();   // TI, 18/12/2026: abre sempre nos clientes de hoje
   desenhar();
-  if (!silencioso) pedirRetorno();
-  else if (!$("j-ret").classList.contains("on")) pedirRetorno();
 }
 // Orçamentos do quadro "2 dias" já guardados com os produtos: o clique abre na hora (TI, 20/12/2026)
 async function guardarOrcs4() {
@@ -1558,34 +1548,10 @@ $("md-res").onclick = e => {
     `Opa, tudo bem? Aqui é ${eu}, da Fox Pneus 🦊\n\nVi aqui que a ${emp} usava pneu ${MED_ATUAL} com a gente e faz um tempo que não troca. Pneu gasto na estrada é risco.\n\nEstou com uma condição boa nessa medida este mês. Quantos pneus vocês estão precisando? Te mando as opções na hora. 💪`);
 };
 
-// ---------- retorno obrigatório dos agendados (dia seguinte) ----------
+// ---------- agendado que passou do dia ----------
+// TI, 31/12/2026: sem a janela de retorno obrigatório. O agendado sem status fica no topo todos os dias até remarcar ou mudar o status.
+// RES continua só para mostrar no histórico os retornos dados antes.
 const RES = {comprou: "✅ Comprou", outro_local: "🏳️ Fechou em outro local", nao_compareceu: "🚫 Não compareceu", mudou_data: "📅 Mudou a data", negociando: "💬 Ainda negociando"};
-function semRetorno() { const hoje = hojePVH(); return CLI.filter(c => c.status === "agendou" && c.agendado_para && c.agendado_para < hoje && !c.grupo_cod && !retirado(c) && (TUDO ? false : c.vendedor_cod === EU.cod_atacado)); }
-function pedirRetorno() {
-  const l = semRetorno();
-  if (!l.length) { $("j-ret").classList.remove("on"); return; }
-  $("r-lista").innerHTML = l.map(c => `<div class="ret" data-r="${c.cod_cliente}"><b>${esc(c.nome || c.fantasia)}</b> <span class="sub">cód. ${c.cod_cliente} · agendado para ${diaBR(c.agendado_para)}</span>
-    <div class="ops">${Object.entries(RES).map(([k, r]) => `<button class="chip" data-res="${k}">${r}</button>`).join("")}</div>
-    <div class="nd" style="display:none;margin-bottom:8px"><span class="sub">Nova data:</span> <input type="date" min="${hojePVH()}"></div>
-    <textarea placeholder="O que aconteceu? (obrigatório) Ex.: comprou 4 pneus 295/80, vai voltar dia 20, achou mais barato…"></textarea>
-    <p style="text-align:right;margin:6px 0 0"><button class="bt vm" data-salvar>Salvar retorno</button></p></div>`).join("");
-  $("j-ret").classList.add("on");
-}
-$("r-lista").onclick = async e => {
-  const box = e.target.closest("[data-r]"); if (!box) return;
-  const r = e.target.closest("button[data-res]");
-  if (r) { box.querySelectorAll("[data-res]").forEach(b => b.classList.toggle("on", b === r)); box.dataset.escolha = r.dataset.res; box.querySelector(".nd").style.display = r.dataset.res === "mudou_data" ? "" : "none"; return; }
-  if (!e.target.closest("[data-salvar]")) return;
-  const res = box.dataset.escolha, txt = box.querySelector("textarea").value.trim(), nova = box.querySelector(".nd input").value || null;
-  if (!res) return toast("Escolha o que aconteceu", true);
-  if (res === "mudou_data" && !nova) return toast("Escolha a nova data", true);
-  if (!txt) return toast("Escreva o que aconteceu", true);
-  const { data, error } = await sb.rpc("carteira_atacado_retorno", {p_cod: +box.dataset.r, p_resultado: res, p_texto: txt, p_nova: res === "mudou_data" ? nova : null});
-  if (error) return toast("Não salvei: " + error.message, true);
-  Object.assign(IDX[box.dataset.r], data || {});
-  toast("Retorno salvo no histórico"); box.remove(); desenhar();
-  if (!$("r-lista").children.length) $("j-ret").classList.remove("on");
-};
 
 // ---------- Grupos Atacado (TI, 22/12/2026; SQL 85) ----------
 // Vendedor: grupos da própria carteira. Supervisor e admin: de qualquer vendedor (escolhe o vendedor do grupo).
