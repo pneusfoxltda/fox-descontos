@@ -1358,6 +1358,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   **Remarcar o agendamento** (TI, 30/12/2026, sem SQL): cliente já em "📅 Agendou" pode escolher "📅 Agendou" de novo no status; abre a mesma janela com
   "Agendamento atual: DD/MM/AAAA. Escolha a nova data." (anotação opcional). Antes não abria, porque o navegador só avisa quando a opção muda
   (`selStatus`: o "Agendou" de agora é uma opção escondida). A data antiga continua no histórico. Fechar sem salvar não muda nada.
+  **Faturamento no dia** (TI, 31/12/2026, sem SQL): quadro "📅 Faturamento no dia" ao lado do Faturamento no mês, com a MESMA regra do Atacado: notas de
+  hoje do vendedor menos devoluções × meta do dia dinâmica = (meta do mês − faturado até ontem) ÷ dias úteis que restam, contando hoje. Mudou a regra num,
+  mudar no outro. Em "Todos" entram as vendas da Bel (sem meta); no filtro dela mostra só as vendas do dia dela.
   **Filtro de orçamento ignora o zerado** (TI, 31/12/2026, sem SQL): "Sim" = valor maior que zero em 30 dias (`orc30_valor`, a mesma regra da
   coluna); antes contava a quantidade (`orc30_qtd`) e trazia cliente só com orçamento de R$ 0, sem produto, com a coluna vazia.
   **Ordem da tela** (TI, 31/12/2026, sem SQL): quadros do topo → "🧾 Orçamentos 4 dias" → "Dia da lista" + busca → "📋 Demanda do dia"
