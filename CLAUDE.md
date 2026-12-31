@@ -126,8 +126,8 @@ vendas para o televendas; `apps-script/` tem o do painel).
   nada bloqueado. `/meu-ip` sempre mostra o IP público. Após mudar a lista, é preciso
   publicar de novo (um commit vazio em `main` serve).
 - **📱 Aparelhos autorizados** (TI, 31/12/2026; SQL **`117_aparelhos_autorizados.sql`**, `aparelhos.js`, usado pelo `middleware.js`; por MAC não dá, o
-  site não recebe o MAC): fora das internets liberadas entra também o navegador autorizado. No 🔐 Acessos → "📱 Aparelhos autorizados" (só o admin):
-  nome do aparelho, de quem, prazo (sem prazo · 30 · 90 dias) → código de 8 letras/números (1 uso, 30 min; 5 erros em 15 min travam aquela internet).
+  site não recebe o MAC): fora das internets liberadas entra também o navegador autorizado. No 🔐 Acessos, na linha da pessoa, **📱 Aparelho** ao lado de
+  ✏️ Editar e 🔑 Senha (TI, 31/12/2026; só o admin; mostra os dela; "📱 Todos os aparelhos" em cima da lista mostra todos): qual aparelho, prazo (sem prazo · 30 · 90 dias) → código de 8 letras/números (1 uso, 30 min; 5 erros em 15 min travam aquela internet).
   A pessoa digita na tela de bloqueio ou em **`foxnet-intranet.vercel.app/aparelho`** (abre também na loja). O navegador ganha uma chave (cookie
   `__Host-fox_aparelho`, que as páginas não leem; no banco só o hash). **IP liberado passa antes e nem pergunta ao banco** (banco fora = lojas normais).
   Um código vale nos 5 endereços (`ENDERECOS`; endereço novo: acrescentar lá): sem a chave, o endereço vai à `CENTRAL` (foxnet-intranet), que devolve
