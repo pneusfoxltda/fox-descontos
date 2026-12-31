@@ -1436,6 +1436,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   orçamento em 30 dias (de qualquer vendedor), do Cont. mais antigo (S/C primeiro) para o mais novo; depois o menor valor em orçamentos. **Rodízio** no robô
   (`desafios_do_dia`, 1ª rodada do dia útil): os 3 seguintes que ainda não apareceram na volta (`carteira_atacado_estado` chave `desafio`, `voltas`); acabou a fila,
   recomeça. Grava só `dist_dia` e `dist_tipo` = 'desafio'; não mexe em status nem no histórico e não é a distribuição antiga (que segue desligada).
+- **Super Meta e Mega Meta** (TI, 31/12/2026; SQL 117: colunas `super_meta`/`mega_meta` em `carteira_atacado_metas`): o supervisor preenche no ✏️ Editar metas (podem ficar
+  em branco; Super > Meta, Mega > Super). O quadro Faturamento no mês mostra o caminho em 3 trechos (`trilhaMetas`: cada trecho enche no seu intervalo) e a faixa com a meta batida e
+  quanto falta para a próxima. Equipe = soma, só se todos com meta tiverem a deles. Sem o SQL 117 ou sem Super Meta: o quadro de antes. A meta do dia continua seguindo só a Meta.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 

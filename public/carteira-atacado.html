@@ -43,6 +43,19 @@ td.n,th.n{text-align:center}td.n .tags{justify-content:center}td.n .anot{margin-
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
 .kpi .meta-l{display:block;color:var(--fx-tx3,#9aa1ae);font-size:12px;margin-top:2px}
 .barra{height:8px;border-radius:5px;background:var(--fx-s2,#2c313c);overflow:hidden;margin:6px 0 4px}.barra i{display:block;height:100%;background:#16a34a;border-radius:5px}
+/* Meta, Super e Mega Meta (TI, 31/12/2026) */
+.tri{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:4px;margin:8px 0 6px}.tri>div{min-width:0}
+.tri .tr{position:relative;height:10px;border-radius:3px;background:var(--fx-s2,#2c313c);overflow:hidden;margin-bottom:4px}
+.tri>div:first-child .tr{border-radius:6px 3px 3px 6px}.tri>div:last-child .tr{border-radius:3px 6px 6px 3px}
+.tri i{display:block;height:100%;background:#16a34a}.tri i.ruim{background:#dc2626}.tri .e2 i{background:#2563eb}.tri .e3 i{background:#d97706}
+.tri em{position:absolute;top:0;bottom:0;width:2px;background:var(--fx-tx,#e5e7eb)}
+.tri span{display:block;font-size:11px;line-height:1.3;white-space:nowrap;color:var(--fx-tx3,#9aa1ae)}.tri .vl{font-size:10.5px}.tri .ok span:not(.vl){font-weight:700;color:var(--fx-tx,#e5e7eb)}
+.selo{border-radius:7px;padding:5px 9px;margin:0 0 5px;font-size:12px;line-height:1.4;background:var(--fx-s2,#2c313c)}
+#kpis .selo b{display:inline;font-size:inherit;margin:0;color:inherit}.selo span{display:block}
+.selo.e1{background:#16a34a;color:#fff}.selo.e2{background:#2563eb;color:#fff}.selo.e3{background:#b45309;color:#fff}#kpis .selo>b{font-size:13.5px}
+#j-metas .metas td input.busca{width:118px;min-width:0;text-align:right}
+@media(min-width:1101px){.kpis:has(.tri){grid-template-columns:minmax(215px,1.45fr) repeat(5,minmax(140px,1fr))}}
+@media(max-width:700px){.kpi:has(.tri){grid-column:1/-1}}
 .kpi.av b{color:#f59e0b}.fx-claro .kpi.av b{color:#b45309}
 .tag.ina{background:#7f1d1d;color:#fecaca}.fx-claro .tag.ina{background:#fee2e2;color:#991b1b}
 .mt-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:360px;margin:6px 0 4px}.mt-cal span{font-size:10px;font-weight:700;text-align:center;color:var(--fx-tx3,#9aa1ae)}
@@ -349,15 +362,16 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <div id="o30-lista"></div>
 </div></div>
 
-<div class="fundo" id="j-metas"><div class="jan" style="width:min(640px,100%)"><span class="x" data-fechar>×</span>
+<div class="fundo" id="j-metas"><div class="jan" style="width:min(820px,100%)"><span class="x" data-fechar>×</span>
   <h2>✏️ Metas de faturamento · <span id="mt-mes"></span></h2>
   <p class="sub">Meta de cada vendedor no mês (vendas no nome dele, para clientes da carteira ou não). Sem meta cadastrada vale a do mês anterior.
+    A Super Meta e a Mega Meta podem ficar em branco.
     Com "Todos os vendedores", a meta geral é a soma de todas.</p>
   <h3 style="margin:8px 0 0;font-size:15px">📅 Dias úteis do mês · <span id="mt-du"></span></h3>
   <p class="sub" style="margin:2px 0">Clique no dia que NÃO conta (feriado, folga da empresa): fica vermelho. Clique de novo para voltar a contar. Domingo já vem marcado.
     O "% desejado do dia" = dias úteis já fechados (até ontem) ÷ dias úteis do mês.</p>
   <div class="mt-cal" id="mt-cal"></div>
-  <div class="tab"><table class="metas"><thead><tr><th>Vendedor</th><th>Loja</th><th style="text-align:right">Meta do mês (R$)</th></tr></thead><tbody id="mt-tb"></tbody></table></div>
+  <div class="tab"><table class="metas"><thead><tr><th>Vendedor</th><th>Loja</th><th style="text-align:right">🎯 Meta (R$)</th><th style="text-align:right">🚀 Super Meta (R$)</th><th style="text-align:right">🏆 Mega Meta (R$)</th></tr></thead><tbody id="mt-tb"></tbody></table></div>
   <p class="sub" id="mt-erro" style="color:#f87171"></p>
   <p style="text-align:right"><button class="bt vm" id="mt-salvar">Salvar metas e dias úteis</button></p>
 </div></div>
@@ -659,14 +673,41 @@ async function carregarO3(semCod) {
 }
 
 // Metas de faturamento por vendedor e mês (SQL 110). Sem meta no mês: a do último mês cadastrado.
+let TEM_SM = false;   // Super e Mega Meta (SQL 117)
 async function carregarMetas() {
-  const r = await sb.from("carteira_atacado_metas").select("mes,vendedor_cod,meta").lte("mes", hojePVH().slice(0, 7)).order("mes").range(0, 4999);
+  const ler = campos => sb.from("carteira_atacado_metas").select(campos).lte("mes", hojePVH().slice(0, 7)).order("mes").range(0, 4999);
+  let r = await ler("mes,vendedor_cod,meta,super_meta,mega_meta");
+  TEM_SM = !r.error;
+  if (r.error) r = await ler("mes,vendedor_cod,meta");   // sem o SQL 117: só a meta
   return r.error ? null : (r.data || []);
 }
-function metaDe(cod, mes) {
+function linhaMeta(cod, mes) {
   mes = mes || hojePVH().slice(0, 7);
   const l = (METAS || []).filter(m => m.vendedor_cod === cod && m.mes <= mes && !/^feriado_/.test(m.vendedor_cod));
-  return l.length ? Number(l[l.length - 1].meta) : META_PADRAO;
+  return l[l.length - 1];
+}
+function metaDe(cod, mes) { const l = linhaMeta(cod, mes); return l ? Number(l.meta) : META_PADRAO; }
+// TI, 31/12/2026: Super e Mega Meta do vendedor escolhido ou da equipe (soma; só aparece se todos com meta tiverem a deles)
+function superMega() {
+  const v = $("f-vend").value, cods = v ? [v] : TUDO ? vendAtivos().map(x => x.cod) : [EU.cod_atacado];
+  const ls = cods.map(c => linhaMeta(c)).filter(l => l && Number(l.meta) > 0);
+  const soma = k => ls.length && ls.every(l => Number(l[k]) > 0) ? ls.reduce((t, l) => t + Number(l[k]), 0) : 0;
+  return [soma("super_meta"), soma("mega_meta")];
+}
+// O caminho das metas: um trecho por meta (o primeiro é o maior), cada um enche conforme o faturamento
+function trilhaMetas(fat, meta, du) {
+  const [sup, mega] = superMega();
+  if (!(meta > 0) || !(sup > meta)) return null;
+  const et = [{n: "Meta", i: "🎯", v: meta, c: "e1"}, {n: "Super Meta", i: "🚀", v: sup, c: "e2"}];
+  if (mega > sup) et.push({n: "Mega Meta", i: "🏆", v: mega, c: "e3"});
+  const nv = et.filter(e => fat >= e.v).length, ult = et[nv - 1], prox = et[nv], no = fat / meta * 100 >= du.desejado;
+  const curto = x => x >= 1e6 ? (x / 1e6).toLocaleString("pt-BR", {maximumFractionDigits: 2}) + " mi" : Math.round(x / 1e3).toLocaleString("pt-BR") + " mil";
+  return `<div class="tri">${et.map((e, k) => {
+      const ini = k ? et[k - 1].v : 0, enche = Math.max(0, Math.min(100, (fat - ini) / (e.v - ini) * 100));
+      return `<div class="${e.c}${fat >= e.v ? " ok" : ""}" title="${e.n}: ${brl0(e.v)}${fat >= e.v ? " · batida" : " · faltam " + brl0(e.v - fat)}">
+        <div class="tr"><i class="${k || nv || no ? "" : "ruim"}" style="width:${enche.toFixed(1)}%"></i>${k || nv ? "" : `<em style="left:${Math.min(100, du.desejado).toFixed(1)}%"></em>`}</div>
+        <span>${fat >= e.v ? "✅" : e.i} ${e.n.replace(" Meta", "")}</span><span class="vl">${curto(e.v)}</span></div>`; }).join("")}</div>
+    <div class="selo ${ult ? ult.c : "e0"}">${ult ? `<b>${ult.i} ${ult.n} batida!</b>` : ""}${prox ? `<span>Faltam <b>${brl0(prox.v - fat)}</b> para a ${prox.n}</span>` : "<span>Parabéns, chegou no topo! 👏</span>"}</div>`;
 }
 // Dias úteis (TI, 18/12/2026, igual ao Televendas): domingo nunca conta; o dia marcado no calendário (vendedor_cod 'feriado_DD') também não
 const diasDoMes = mes => new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate();
@@ -736,7 +777,7 @@ function desenharKpis(base, unid) {
     <div class="kpi fat"><small>💰 Faturamento no mês</small><b>${fat == null ? "…" : brl0(fat)}</b>
       <span class="meta-l">meta ${brl0(meta)}${TUDO && !v ? " (soma das metas dos vendedores)" : ""}${fat != null ? ` · <span class="pct ${pct >= du.desejado ? "ok" : "nok"}">${pctF(pct)}</span>` : ""}</span>
       <span class="meta-l">desejado hoje: <b style="display:inline;font-size:inherit;color:inherit">${pctF(du.desejado)}</b> · ${du.fechados} de ${du.total} dias úteis fechados</span>
-      <div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>
+      ${(fat != null && trilhaMetas(fat, meta, du)) || `<div class="barra" title="${fat == null ? "" : pct.toFixed(1) + "% da meta · desejado hoje " + du.desejado.toFixed(1) + "%"}" style="position:relative"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${pct >= du.desejado ? "#16a34a" : "#dc2626"}"></i><em style="position:absolute;top:0;bottom:0;left:${Math.min(100, du.desejado).toFixed(1)}%;width:2px;background:var(--fx-tx,#e5e7eb)"></em></div>`}
       <span class="sub">${COMPRAS_MES === undefined ? "carregando…" : fat == null ? "aguardando as compras do Movere" : "compras de " + mes + " · " + quem}</span></div>
     <div class="kpi fat" id="k-dia"><small>📅 Faturamento no dia</small><b>${fatDia == null ? "…" : brl0(fatDia)}</b>
       ${metaDia ? `<span class="meta-l">meta do dia ${brl0(metaDia)}${fatDia != null ? ` · <span class="pct ${okDia ? "ok" : "nok"}">${pctF(pctDia)}</span>` : ""}</span>
@@ -1020,8 +1061,9 @@ $("bt-metas").onclick = () => {
   $("mt-erro").textContent = METAS === null ? "As metas ainda não podem ser salvas: falta rodar o SQL 110 no Supabase." : "";
   const vs = vendAtivos().sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome));
   $("mt-tb").innerHTML = vs.map(v => `<tr><td><b>${esc(v.apelido || v.nome)}</b><div class="sub">${esc(v.nome)}</div></td><td>${esc(v.loja || "")}</td>
-    <td style="text-align:right"><input class="busca" data-meta="${esc(v.cod)}" inputmode="numeric" value="${Math.round(metaDe(v.cod, mes)).toLocaleString("pt-BR")}"></td></tr>`).join("")
-    + `<tr class="tot"><td colspan="2">Meta geral (soma)</td><td style="text-align:right" id="mt-tot"></td></tr>`;
+    ${["meta", "super", "mega"].map((k, n) => { const l = linhaMeta(v.cod, mes), x = n ? Number(l && l[k + "_meta"]) || 0 : metaDe(v.cod, mes);
+      return `<td style="text-align:right"><input class="busca" data-${k}="${esc(v.cod)}" inputmode="numeric" ${n && !TEM_SM ? 'disabled title="Falta rodar o SQL 117"' : ""} value="${n && !x ? "" : Math.round(x).toLocaleString("pt-BR")}"></td>`; }).join("")}</tr>`).join("")
+    + `<tr class="tot"><td colspan="2">Meta geral (soma)</td><td style="text-align:right" id="mt-tot"></td><td style="text-align:right" id="mt-tot-super"></td><td style="text-align:right" id="mt-tot-mega"></td></tr>`;
   MT_FER = feriadosDe(mes); desenharCal(mes);
   somaMetas(); abrir("j-metas");
 };
@@ -1043,16 +1085,25 @@ $("mt-cal").addEventListener("click", e => {
   desenharCal(hojePVH().slice(0, 7));
 });
 const lerMeta = t => Number(String(t || "").replace(/[^\d,]/g, "").replace(",", "."));
-function somaMetas() { $("mt-tot").textContent = brl0([...document.querySelectorAll("[data-meta]")].reduce((t, i) => t + (lerMeta(i.value) || 0), 0)); }
+function somaMetas() { [["mt-tot", "meta"], ["mt-tot-super", "super"], ["mt-tot-mega", "mega"]].forEach(([id, k]) => $(id).textContent = brl0([...document.querySelectorAll(`[data-${k}]`)].reduce((t, i) => t + (lerMeta(i.value) || 0), 0))); }
 $("mt-tb").addEventListener("input", somaMetas);
 $("mt-salvar").onclick = async () => {
   const mes = hojePVH().slice(0, 7), linhas = [];
   for (const i of document.querySelectorAll("[data-meta]")) {
     const m = lerMeta(i.value);
     if (!(m >= 0) || i.value.trim() === "") { $("mt-erro").textContent = "Confira as metas: só números (ex.: 250.000)."; i.focus(); return; }
-    linhas.push({mes, vendedor_cod: i.dataset.meta, meta: m});
+    const l = {mes, vendedor_cod: i.dataset.meta, meta: m};
+    if (TEM_SM) {
+      const [cs, cg] = ["super", "mega"].map(k => document.querySelector(`[data-${k}="${i.dataset.meta}"]`));
+      const s = lerMeta(cs.value) || 0, g = lerMeta(cg.value) || 0, erro = (c, txt) => { $("mt-erro").textContent = nomeVend(i.dataset.meta) + ": " + txt; c.focus(); };
+      if (g && !s) return erro(cs, "para usar a Mega Meta, preencha também a Super Meta.");
+      if (s && s <= m) return erro(cs, "a Super Meta precisa ser maior que a Meta.");
+      if (g && g <= s) return erro(cg, "a Mega Meta precisa ser maior que a Super Meta.");
+      l.super_meta = s || null; l.mega_meta = g || null;
+    }
+    linhas.push(l);
   }
-  MT_FER.forEach(d => linhas.push({mes, vendedor_cod: "feriado_" + String(d).padStart(2, "0"), meta: 0}));
+  MT_FER.forEach(d => linhas.push({mes, vendedor_cod: "feriado_" + String(d).padStart(2, "0"), meta: 0, ...(TEM_SM ? {super_meta: null, mega_meta: null} : {})}));
   $("mt-salvar").disabled = true;
   let { error } = await sb.from("carteira_atacado_metas").upsert(linhas, {onConflict: "mes,vendedor_cod"});
   // dia que voltou a contar: apaga a marca
