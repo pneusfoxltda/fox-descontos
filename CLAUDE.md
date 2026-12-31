@@ -1418,8 +1418,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Faturamento do cliente = a rede toda** (TI, 31/12/2026, SQL **`116_atacado_faturamento_total.sql`**, só no Atacado): as 3 colunas de mês (valor e pneus) somam tudo que
   o cliente comprou, com qualquer vendedor (vale sobre "só as vendas da dona" acima). O topo não muda: Faturamento no mês = notas da vendedora menos
   devoluções. **Positivados** também é a rede toda: cliente que comprou no mês com qualquer vendedor (na página, sem SQL). Devolução não é descontada das colunas do cliente (o TI decidiu deixar assim).
-- **Faturamento no dia** (TI, 31/12/2026, só no Atacado, sem SQL): quadro ao lado do Faturamento no mês; notas de hoje do vendedor menos devoluções × meta do dia =
-  meta do mês ÷ dias úteis do mês (calendário do ✏️ Editar metas). Domingo e feriado não têm meta. Verde só com 100% ou mais.
+- **Faturamento no dia** (TI, 31/12/2026, só no Atacado, sem SQL): quadro ao lado do Faturamento no mês; notas de hoje do vendedor menos devoluções × **meta do dia
+  dinâmica** = (meta do mês − faturado até ontem) ÷ dias úteis que restam, contando hoje (calendário do ✏️ Editar metas): sobe para quem está atrasado, cai para
+  quem está à frente e não muda durante o dia. No "todos", a conta é com a soma das metas e das vendas. Domingo e feriado não têm meta. Verde só com 100% ou mais.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
