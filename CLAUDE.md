@@ -1381,8 +1381,10 @@ vendas para o televendas; `apps-script/` tem o do painel).
   conferência dos clientes seg–sex 23h10 e sáb 17h10 (espera até 25 min se a do Truck ainda lê: `esperar_truck`, só LÊ `carteira_truck_estado`).
   A distribuição só começa quando a agenda chama (`agenda=true` → estado `agenda.ligada`), com a 1ª leitura completa, as compras dos 3 meses e o Cont. da
   718 (`pode_distribuir`). O cron de reserva não faz nada antes disso.
-- **Ordem da tela** (TI, 31/12/2026, só no Atacado): quadros do topo → 🧾 Orçamentos 4 dias → carteira de clientes (dias, busca e lista). No Truck os
+- **Ordem da tela** (TI, 31/12/2026, só no Atacado): quadros do topo → 🧾 Orçamentos 2 dias → carteira de clientes (dias, busca e lista). No Truck os
   orçamentos continuam embaixo.
+- **Orçamentos 2 dias** (TI, 31/12/2026, só no Atacado): blocos **Atual** (verde) e **1 dia** (rosa, a cor do "3 dias" do Truck); domingo não conta
+  (`dias3(2)`). O Dia da lista continua com 3 dias. No Truck continuam 4 blocos.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
