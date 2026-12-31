@@ -255,7 +255,7 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
     return total
 
 
-N_DESAFIO = 3   # TI, 31/12/2026: 🎯 Desafios do Dia = 3 clientes por vendedor
+N_DESAFIO = 2   # TI, 31/12/2026: Desafio do Dia = 2 clientes por vendedor (antes 3), no topo da carteira
 
 
 def fila_desafio(meus: list, orc: dict) -> list:
@@ -281,7 +281,7 @@ def escolher_desafio(fila: list, volta: str) -> tuple:
 
 
 def desafios_do_dia(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
-    """Escolhe os 3 de cada vendedor, 1 vez por dia útil. Grava só dist_dia e dist_tipo (não mexe em status nem no histórico)."""
+    """Escolhe os 2 de cada vendedor, 1 vez por dia útil. Grava só dist_dia e dist_tipo (não mexe em status nem no histórico)."""
     hoje = agora_pvh.date()
     if agora_pvh.hour < 6 or not dia_util(hoje, feriados_do_mes(sb, hoje)) or not sb.estado("compras").get("vendedor3"):
         return 0

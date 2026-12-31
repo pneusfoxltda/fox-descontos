@@ -531,7 +531,7 @@ def t_desafio_fila():
 
 
 def t_desafio_rodizio():
-    """3 por dia útil, sem repetir até a fila acabar; quem abre orçamento no meio não faz ninguém ser pulado; no fim recomeça."""
+    """2 por dia útil, sem repetir até a fila acabar; quem abre orçamento no meio não faz ninguém ser pulado; no fim recomeça."""
     from datetime import datetime, timedelta
 
     class SB(_SbFalso):
@@ -550,20 +550,20 @@ def t_desafio_rodizio():
     sb = SB(cl, feriados=(6,))
     sb.est["compras"] = {"vendedor3": "x"}
     d, dias = datetime(2027, 1, 1, 7, 0, tzinfo=ct.PVH), []
-    while len(dias) < 9:
+    while len(dias) < 12:
         n = ct.desafios_do_dia(sb, {"1": "F"}, d)
         if d.weekday() == 6 or d.day in (1, 6):
             assert n == 0, d                                         # domingo, 01/01 e o dia marcado no calendário
         else:
-            assert n == 3, (d, n)
+            assert n == 2, (d, n)
             dias.append(sorted(c["cod_cliente"] for c in cl if c["dist_dia"] == d.date().isoformat()))
             assert ct.desafios_do_dia(sb, {"1": "F"}, d) == 0        # 1 vez por dia
         if len(dias) == 2:
             sb.orc = [{"numero": 1, "cod_cliente": 1, "valor": 10}, {"numero": 2, "cod_cliente": 8, "valor": 5}]
         d += timedelta(days=1)
-    assert dias[:3] == [[1, 2, 3], [4, 5, 6], [7, 9, 10]], dias      # o 8 abriu orçamento: vai para o fim da fila
-    assert sorted(sum(dias[:6], []) + dias[6][:0]) == [i for i in range(1, 20) if i != 8][:18] and 8 in dias[6] and 20 in dias[6], dias
-    assert not set(dias[7]) & set(dias[6]) and dias[8] != dias[7]    # recomeçou, sem repetir os de ontem
+    assert dias[:4] == [[1, 2], [3, 4], [5, 6], [7, 9]], dias        # o 8 abriu orçamento: vai para o fim da fila
+    assert sorted(sum(dias[:10], [])) == list(range(1, 21)) and dias[9] == [8, 20], dias   # a volta passa por todos, 1 vez cada
+    assert dias[10:] == [[2, 3], [4, 5]], dias                       # recomeçou
 
 
 def t_volta_do_mes_completa():
