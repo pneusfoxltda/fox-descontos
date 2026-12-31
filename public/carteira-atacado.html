@@ -83,6 +83,7 @@ textarea{width:100%;background:var(--fx-s2,#1f232c);color:var(--fx-tx,#e8eaf0);b
 .login-erro{color:#f87171;font-size:12.5px;display:none}
 .orc-lk{color:var(--fx-tx,#e8eaf0);text-decoration:underline dotted;cursor:pointer;background:none;border:0;font:inherit;padding:0;text-align:left}
 .ev .lk{cursor:pointer;text-decoration:underline dotted}.ev.cmp:before{background:#16a34a}.ev.orc:before{background:#f59e0b}
+.pnmeds{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;max-height:176px;overflow:auto}
 .o30-tot{font-size:16px;margin:2px 0 10px}.o30-tot b{color:#4ade80;font-size:18px}
 .o30-tab{overflow-x:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:8px}
 .o30-tab table{border-collapse:collapse;width:100%}.o30-tab th,.o30-tab td{border:1px solid var(--fx-bd,#2c313c);padding:7px 9px;font-size:13px}
@@ -163,16 +164,8 @@ td.fat,th.fat{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 #q-dem td:nth-child(2){overflow:hidden;word-break:break-word}
 #q-dem td:nth-child(4),#q-dem th:nth-child(4){width:48px}
 #q-dem td:nth-child(3){white-space:nowrap}
-.pnf{display:inline-flex;align-items:center;gap:6px;margin-left:auto;border:1px solid var(--fx-bd,#2c313c);border-radius:20px;padding:3px 6px 3px 12px;background:var(--fx-s2,#1f232c)}
-.pnf label{font-weight:600;font-size:13px;white-space:nowrap}.pnf select{border-radius:14px;padding:4px 8px}.pnf.on{border-color:#16a34a;box-shadow:0 0 0 1px #16a34a}
-.pnf .bt{border-radius:50%;width:26px;height:26px;padding:0}
 .fcid{background:none;border:0;padding:2px 3px;margin-left:16px;cursor:pointer;color:inherit;vertical-align:middle;border-radius:4px;line-height:0}
 .fcid:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.fcid.on{color:#16a34a}
-th.thpn.adm{cursor:pointer}
-.pa-como{margin:4px 0 10px;font-size:13.5px}.pa-como .bt{margin:8px 10px 0 0}
-.pa-tab{border-collapse:collapse;margin-top:6px;width:100%;font-size:13px}.pa-tab th,.pa-tab td{border:1px solid var(--fx-bd,#2c313c);padding:5px 8px;text-align:left}.pa-tab th{background:var(--fx-s2,#1f232c)}
-#pa-prev{max-height:260px;overflow:auto;margin:0 0 12px}#pa-prev .ok{color:#16a34a}#pa-prev .av{color:#b45309}#pa-prev .ig{color:#9aa1ae}
-.xls-bt{display:inline-flex;align-items:center;gap:8px;font-weight:600}.xls-ic{width:26px;height:26px;flex:none}
 th.thpn .pneu-ic{width:30px;height:30px;vertical-align:middle}   /* TI, 22/12/2026: o pneu do cabeçalho do tamanho do pneu da linha */
 #tb>tr.saiu>td{color:var(--fx-tx3,#9aa1ae);background:var(--fx-s2,#1f232c)}.fx-claro #tb>tr.saiu>td{background:#f3f4f6}
 .fcid-sel{font-size:11px;font-weight:600;color:#16a34a}
@@ -258,7 +251,7 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
       🟡 fundo amarelo = pendente de contato (fica em cima; anotação não muda) · ⬜ fundo branco = o status já mudou (vai para baixo) ·
       <span class="tag des" style="margin:0">Desafio do dia</span> = os 2 clientes do dia há mais tempo sem comprar · Grupo = várias empresas numa linha só (Grupos Atacado) ·
       <span class="tag ina" style="margin:0">💤 Inativo</span> = 4 meses ou mais sem comprar ou S/C ·
-      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = pneu do cliente</p>
+      <span class="tag ok" style="margin:0">✅ Venda ganha</span> = o vendedor marcou Positivado · Cont. = meses sem compra (meta: 0) · <svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> = histórico de pneus que o cliente comprou</p>
   </div>
   <p class="sub" id="meta"></p>
 </div>
@@ -334,28 +327,11 @@ td.fat .zero{color:var(--fx-tx4,#6b7280);font-weight:400}
   <p style="text-align:right"><button class="bt vm" id="p-salvar">Salvar venda perdida</button></p>
 </div></div>
 
-<div class="fundo" id="j-pneu"><div class="jan" style="width:min(620px,100%)"><span class="x" data-fechar>×</span>
-  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Pneus do cliente · <span id="pn-nome"></span></h2>
-  <div id="pn-lista"></div>
-  <div id="pn-sug"></div>
-</div></div>
-
-<div class="fundo" id="j-pnadm"><div class="jan" style="width:min(700px,100%)"><span class="x" data-fechar>×</span>
-  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Importar pneus (só o admin)</h2>
-  <div class="pa-como"><b>Como preencher a planilha</b> (2 colunas):
-    <table class="pa-tab"><tr><th>A · Código do cliente</th><th>B · Pneus (separados por vírgula)</th><th>O que acontece</th></tr>
-      <tr><td>12345</td><td>295 RODO, 275 MISTO</td><td>os pneus vão para esse cliente (verdes na janela dele)</td></tr>
-      <tr><td class="sub">(vazio)</td><td>295 RODO</td><td>vira <b>modelo</b>: aparece embaixo na janela de todos os clientes</td></tr></table>
-    <button class="bt" id="pa-modelo" type="button">⬇ Baixar modelo da planilha</button>
-    <span class="sub">Escolha a planilha preenchida ou cole as linhas na caixa; confira a prévia e clique em Importar.</span></div>
-  <textarea id="pa-txt" placeholder="277683; 295/80R22.5&#10;295/80R22.5"></textarea>
-  <p style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <button class="bt xls-bt" id="pa-arq" type="button" title="Escolher a planilha (Excel ou CSV): coluna A = código do cliente (vazia = modelo), coluna B = pneus"><svg class="xls-ic" viewBox="0 0 48 48" aria-hidden="true" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 16a2 2 0 0 1 2-2h11l3 3h24a2 2 0 0 1 2 2v23a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#F2A93B"/><path d="M12 4h19l7 7v30H12z" fill="#F4F6F8"/><path d="M31 4v7h7z" fill="#D7DCE6"/><path d="M16 9h9M16 13h6" fill="none"/><circle cx="25" cy="26" r="9" fill="#4CAF50"/><path d="M25 20v10M21 26.5l4 4 4-4" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M3 30h42v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#F2A93B"/><path d="M7 40h6" fill="none"/></svg>Escolher planilha</button>
-    <input type="file" id="pa-arq-in" accept=".xlsx,.xls,.csv" style="display:none">
-    <button class="bt vm" id="pa-ok">Importar</button></p>
-  <div id="pa-prev"></div>
-  <h4 style="margin:6px 0">Modelos cadastrados</h4>
-  <div id="pa-mod"></div>
+<div class="fundo" id="j-pneu"><div class="jan" style="width:min(760px,100%)"><span class="x" data-fechar>×</span>
+  <h2><svg class="pneu-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#2b2b2b" stroke="#888" stroke-width="1.2"/><circle cx="12" cy="12" r="5.2" fill="#9CA3AF"/><circle cx="12" cy="12" r="2" fill="#4B5563"/><g stroke="#666" stroke-width="1.4"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg> Histórico de pneus · <span id="pn-nome"></span></h2>
+  <input class="busca" id="pn-q" autocomplete="off" placeholder="🔎 Digite a medida (ex.: 757014 misto ou 175/70R14 liso)" style="width:100%">
+  <div id="pn-meds" class="pnmeds"></div>
+  <div id="pn-res"></div>
 </div></div>
 
 <div class="fundo" id="j-orc30"><div class="jan" style="width:min(1000px,100%)"><span class="x" data-fechar>×</span>
@@ -461,7 +437,7 @@ let VENDAS_MES = null, EU = null, TUDO = false, CLI = [], VEND = {}, DIA = "", A
 let CID_F = "", CIDS_ULT = null;
 let ORC_F = "";   // TI, 24/12/2026: filtro "Orçamentos 30 dias": "" todos · "sim" com orçamento · "nao" sem orçamento   // TI, 22/12/2026: filtro por cidade na Demanda do dia (só os clientes daquela cidade)
 const cidDe = c => String(c.cidade || "").trim().toUpperCase();
-let PN_F = "";   // filtro pneu na Demanda do dia: só os clientes com essa medida cadastrada
+
 let RESU = null, PNEUS = null, O3 = null, O3_CMP = [], BUSCA = null, AVULSAS = null, AV_PER = "hoje", METAS = null;
 const META_PADRAO = 0;   // sem meta cadastrada em nenhum mês (as 6 vendedoras já começam com a de dez/2026)
 const IDX = {};
@@ -532,7 +508,6 @@ function resuDe(c) {
     ["fat_m0", "fat_m1", "fat_m2", "orc30_valor", "orc30_qtd", "pn_m0", "pn_m1", "pn_m2"].forEach(k => { if (r[k] != null) t[k] = (t[k] || 0) + Number(r[k]); }); });
   return t;
 }
-const pnDe = c => [...new Set([c].concat(ehGrupo(c) ? membrosDe(c) : []).flatMap(x => (PNEUS || {})[x.cod_cliente] || []))];
 const CAMPOS = "cod_cliente,nome,fantasia,celular,telefone,cidade,uf,limite_disp,situacao_credito,vendedor_cod,ult_compra,cont,orc_aberto,orc_numero,orc_dia,status,agendado_para,anotacao,dist_dia,ult_mov,na_carteira";
 async function buscarCampos(campos) {
   const primeira = await sb.from("carteira_atacado").select(campos, {count: "exact"}).eq("na_carteira", true).order("cod_cliente").range(0, 999);
@@ -774,7 +749,7 @@ function desenhar() {
   $("dias").innerHTML = '<span class="sub">Dia da lista:</span>' + dias.slice().reverse().map(d => chipDia(d, d === hoje ? "Hoje " + diaCurto(d) : diaCurto(d), nDia(d))).join("")
     + chipDia("todos", "Toda a carteira", base.length);
   const m3 = meses3();
-  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn${ADMIN ? " adm" : ""}" title="${ADMIN ? "Importar pneus (só o admin)" : "Pneu do cliente"}">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
+  $("th").innerHTML = `<tr class="grp"><th colspan="7"></th><th class="o30">Orçamentos</th><th colspan="3" class="mesg">💰 Faturamento do cliente</th><th></th></tr><tr><th class="n">Cód.</th><th class="n">Cliente</th><th class="n">Celular</th><th class="n">Cont.</th><th class="n">Cidade${BUSCA ? "" : `<button class="fcid${CID_F ? " on" : ""}" id="fcid" title="Filtrar por cidade">${ICONE_FILTRO}</button>${CID_F ? `<div class="fcid-sel">${esc(CID_F)}</div>` : ""}`}</th><th class="n thpn" title="Histórico de pneus do cliente">${PNEU}</th><th class="n">Status</th><th class="fat o30" title="Soma dos orçamentos dos últimos 30 dias">30 dias${BUSCA ? "" : `<button class="fcid${ORC_F ? " on" : ""}" id="forc" title="Filtrar: com ou sem orçamento em 30 dias">${ICONE_FILTRO}</button>${ORC_F ? `<div class="fcid-sel">${ORC_F === "sim" ? "Sim" : "Não"}</div>` : ""}`}</th>${[2, 1, 0].map(i => `<th class="fat mes m${i}" title="Faturamento do cliente em ${m3[i]}">${m3[i]}</th>`).join("")}<th></th></tr>`;
   const NCOL = 12;
   let lista, total;
   if (BUSCA) {
@@ -797,17 +772,11 @@ function desenhar() {
     const cids = {};
     doDiaT.forEach(c => { const k = cidDe(c); if (k) cids[k] = (cids[k] || 0) + 1; });
     const doDia0 = CID_F ? doDiaT.filter(c => cidDe(c) === CID_F) : doDiaT;
-    const meds = {};
-    doDia0.forEach(c => pnDe(c).forEach(m => meds[m] = (meds[m] || 0) + 1));
-    const doDia1 = PN_F ? doDia0.filter(c => pnDe(c).includes(PN_F)) : doDia0;
     const temOrc = c => ((resuDe(c) || {}).orc30_qtd || 0) > 0;
-    const doDia = ORC_F && RESU ? doDia1.filter(c => ORC_F === "sim" ? temOrc(c) : !temOrc(c)) : doDia1;
+    const doDia = ORC_F && RESU ? doDia0.filter(c => ORC_F === "sim" ? temOrc(c) : !temOrc(c)) : doDia0;
     // TI, 18/12/2026: sem os botões de status; só o filtro 🛞 Pneu do cliente. TI, 22/12/2026: + filtro por cidade
     CIDS_ULT = cids;
-    $("abas").style.display = PNEUS == null ? "none" : "";
-    $("abas").innerHTML = (PNEUS == null ? "" : `<span class="pnf${PN_F ? " on" : ""}"><label for="pn-f">${PNEU} Pneu do cliente</label><select id="pn-f"><option value="">Todas as medidas</option>${
-        [...new Set(Object.keys(meds).concat(PN_F ? [PN_F] : []))].sort().map(m => `<option value="${esc(m)}"${m === PN_F ? " selected" : ""}>${esc(m)} (${meds[m] || 0})</option>`).join("")
-      }</select>${PN_F ? '<button class="bt" id="pn-fx" title="Tirar o filtro">✕</button>' : ""}${Object.keys(meds).length ? "" : '<span class="sub">nenhum cliente com pneu cadastrado aqui</span>'}</span>`);
+    $("abas").style.display = "none";   // TI, 31/12/2026: sem o filtro "Pneu do cliente" (o pneu virou o histórico de compras)
     lista = doDia;
     const ags = lista.filter(agHoje).sort((a, b) => a.agendado_para.localeCompare(b.agendado_para) || String(a.nome).localeCompare(String(b.nome)));
     // Pendente de contato em cima (creme); quem já mudou de status embaixo (branco). Anotação não muda a ordem.
@@ -824,7 +793,7 @@ function desenhar() {
     total = ags.length + des.length + resto.length;
     const rotDia = DIA === "todos" ? "Toda a carteira" : DIA === hoje ? "Hoje " + diaBR(DIA) : diaBR(DIA);
     const nPend = des.filter(pend).length + resto.filter(pend).length;
-    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${CID_F ? " em " + esc(CID_F) : ""}${PN_F ? " com o pneu " + esc(PN_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
+    $("dem-tit").innerHTML = `📋 Demanda do dia <span class="sub">${esc(rotDia)} · ${total} cliente(s)${DIA !== "todos" ? " · " + nPend + " pendente(s) de contato" : ""}${CID_F ? " em " + esc(CID_F) : ""}${ORC_F === "sim" ? " com orçamento em 30 dias" : ORC_F === "nao" ? " sem orçamento em 30 dias" : ""}</span>`;
     // TI, 22/12/2026: sem as linhas separadoras ("Agendados", "Desafio do dia", "Distribuição do dia"); a ordem continua a mesma
     porTabela(ags.map(linha).concat(des.map(linha), resto.slice(0, 400).map(linha)), `<tr><td colspan="${NCOL}" class="vazio">Nenhum cliente aqui.</td></tr>`);
     if (resto.length > 400) total = ags.length + des.length + 400 + " de " + total;
@@ -864,7 +833,7 @@ function porTabela(linhas, vazio) {
 }
 const seg = v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " s";
 function linha(c) {
-  const cont = c.cont, hoje = hojePVH(), r = resuDe(c), pn = pnDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
+  const cont = c.cont, hoje = hojePVH(), r = resuDe(c), grupo = ehGrupo(c), mem = membrosDe(c);
   const ag = agHoje(c), agFut = c.status === "agendou" && !ag && c.agendado_para;
   // TI, 22/12/2026: etiquetas de texto, sem emoji (Agendado, Desafio do dia)
   const desafio = c.dist_tipo === "desafio" && c.dist_dia && c.dist_dia === (DIA === "todos" || BUSCA ? hoje : DIA);
@@ -888,7 +857,7 @@ function linha(c) {
     <td class="n" style="white-space:nowrap">${esc(fone(cel))}</td>
     <td class="n">${cont == null ? `<span class="cont sc" title="Sem compra registrada">S/C</span>` : `<span class="cont ${cont <= 0 ? "c0" : cont === 1 ? "c1" : cont === 2 ? "c2" : "c3"}">${cont}</span>`}</td>
     <td class="n">${esc(c.cidade || "")}</td>
-    <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="${pn.length ? "Pneu do cliente: " + esc(pn.join(", ")) : "Cadastrar o pneu do cliente"}">${PNEU}${pn.length ? "<b>" + pn.length + "</b>" : ""}</button></td>
+    <td class="n"><button class="pn" data-pneu="${c.cod_cliente}" title="Ver o histórico de pneus do cliente">${PNEU}</button></td>
     <td class="n">${selStatus(c)}</td>
     <td class="fat o30">${r.orc30_valor ? `<button class="orc-lk" data-orc30="${c.cod_cliente}" title="Ver os orçamentos dos últimos 30 dias"><b>${brl0(r.orc30_valor)}</b></button><div class="sub">${r.orc30_qtd} orçamento${r.orc30_qtd > 1 ? "s" : ""}</div>` : ""}</td>
     ${fat(r.fat_m2, 2)}${fat(r.fat_m1, 1)}${fat(r.fat_m0, 0)}
@@ -948,8 +917,6 @@ function desenharO3() {
   }).join("");
 }
 $("dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { DIA = b.dataset.dia; BUSCA = null; $("busca").value = ""; desenhar(); } };
-$("abas").onclick = e => { if (e.target.id === "pn-fx") { PN_F = ""; desenhar(); } };
-$("abas").onchange = e => { if (e.target.id === "pn-f") { PN_F = e.target.value; desenhar(); } };
 // TI, 22/12/2026: filtro da cidade no cabeçalho da coluna Cidade (ícone de filtro, como no Excel)
 function abrirFiltroCid(bt) {
   fecharFiltroCid();
@@ -978,7 +945,6 @@ function abrirFiltroOrc(bt) {
 }
 function fecharFiltroCid() { const p = document.getElementById("cid-pop"); if (p) p.remove(); }
 document.addEventListener("click", e => {
-  if (ADMIN && e.target.closest && e.target.closest("th.thpn")) { abrirImportar(); return; }
   const bt = e.target.closest && e.target.closest("#fcid");
   if (bt) { e.stopPropagation(); if (document.getElementById("cid-pop")) fecharFiltroCid(); else abrirFiltroCid(bt); return; }
   const bo = e.target.closest && e.target.closest("#forc");
@@ -1290,139 +1256,65 @@ $("lojas").onclick = e => {
   mostrar(LJ, "📍 Endereço · " + l[0], "", `Nosso endereço ${l[0]} é:\n\n📍${l[1]}\n\n${l[2]}`);
 };
 
-// ---------- 🛞 Pneu do cliente (o vendedor cadastra; ou a planilha) ----------
 const normMed = t => String(t || "").toUpperCase().replace(/\s+/g, "").replace(",", ".");
-// Pneu do cliente e modelos: guarda o espaço ("295 RODO"; TI, 23/12/2026), vários espaços viram um só
-const normPn = t => String(t || "").toUpperCase().replace(/,/g, ".").replace(/\s+/g, " ").trim();
-let PC = null;
+// ---------- 🛞 Histórico de pneus do cliente (TI, 31/12/2026; só no Atacado, no lugar do "Pneu do cliente" do Truck) ----------
+// Medida = tamanho + tipo, como o TI cadastra no nome do produto: "175/70R14 MISTO A/T …", "175/65R14 LISO …" (o campo medidaPneu do Movere está vazio).
+// O que é pneu: a mesma regra do carteira_atacado_eh_pneu (SQL 112) e do eh_pneu do Resultado Atacado.
+const RX_NAO_PNEU = /^\s*(CAMARA|CÂMARA|PROTETOR|BICO|VALVULA|VÁLVULA)/i;
+const RX_PNEU = [/\b(?:LT)?\d{3}\/\d{2}\s*Z?R\s*\d{2}(?:[.,]5)?\b/i, /\b\d{2}X\d{1,2}[.,]\d{2}\s*R\s*\d{2}\b/i,
+  /\b(?:\d{3,4}|\d{1,2}[.,]\d{2})\s*[-R]\s*(?:15|16|17|20|22|24)\b/i, /\b\d{1,2}[.,]\d{1,2}\s*-\s*(?:24|25|26|28|30|32|34|36|38|42)\b/];
+const TIPO_PNEU = new Set(["LISO", "MISTO", "MUD", "CARGA", "BOR", "BORRACHUDO", "ROD", "RODO", "URB", "DIR"]);
+function medidaTipo(desc) {
+  const d = String(desc || "").toUpperCase();
+  if (RX_NAO_PNEU.test(d)) return "";
+  const m = RX_PNEU.map(x => x.exec(d)).find(Boolean); if (!m) return "";
+  const tam = m[0].replace(/\s+/g, "").replace(/,/g, "."), toks = d.slice(m.index + m[0].length).split(/\s+/).filter(Boolean), tp = [];
+  while (toks.length && /^(C|LT|XL)$/.test(toks[0])) toks.shift();
+  for (const x of toks) { if (!TIPO_PNEU.has(x) && !/^[A-Z]\/[A-Z]\+?$/.test(x)) break; tp.push(x); }
+  if (!tp.length) { const a = toks.find(x => /^(LISO|MISTO|MUD|BORRACHUDO)$/.test(x)); if (a) tp.push(a); }
+  return (tam + " " + tp.join(" ").replace("BORRACHUDO", "BOR")).trim();
+}
+// Busca com ou sem barra, ponto e R: "757014 misto at" acha "175/70R14 MISTO A/T". Os números numa parte, cada palavra na outra.
+function chaveMed(t) {
+  const s = String(t || "").toUpperCase().replace(/([A-Z])\/([A-Z])/g, "$1$2").replace(/(\d)\s*(?:Z?R|X)\s*(?=\d)/g, "$1 ").replace(/\bLT(?=\d)/g, "");
+  return {num: (s.match(/\d+/g) || []).join(""), pal: s.match(/[A-Z]+/g) || []};
+}
+function achaMed(q, med) {
+  const a = chaveMed(q), b = chaveMed(med), txt = b.pal.join("");
+  return b.num.includes(a.num) && a.pal.every(x => txt.includes(x));
+}
+let PC = null, PN_H = [], PN_MED = "";
 async function pneus(cod) {
-  PC = IDX[cod]; $("pn-nome").textContent = PC.nome || PC.fantasia;
-  if (PNEUS === undefined) { toast("Ainda carregando os pneus, tente de novo em instantes"); return; }
-  if (PNEUS === null) { toast("O pneu do cliente aparece depois do SQL 110", true); return; }
-  desenharPneus(); abrir("j-pneu");
-  await carregarModelos(); if (PC && PC.cod_cliente === cod) desenharPneus();
+  const c = PC = IDX[cod], cods = ehGrupo(c) ? membrosDe(c).map(m => m.cod_cliente).concat([0]) : [cod];
+  $("pn-nome").textContent = ehGrupo(c) ? c.nome + " · grupo" : (c.nome || c.fantasia) + " · cód. " + cod;
+  PN_H = []; PN_MED = ""; $("pn-q").value = ""; $("pn-meds").innerHTML = ""; $("pn-res").innerHTML = '<p class="sub">Carregando…</p>';
+  abrir("j-pneu"); if (innerWidth > 700) $("pn-q").focus();
+  const l = await emPartes((de, ate) => sb.from("carteira_atacado_compras").select("loja,nota,dia,cod_cliente,itens").in("cod_cliente", cods)
+    .gte("dia", diaMenos(365)).order("dia", {ascending: false}).order("loja").order("nota").range(de, ate));
+  if (PC !== c) return;   // já abriu outro cliente
+  if (!l) { $("pn-res").innerHTML = '<p class="sub">Não consegui ler as compras. Feche e tente de novo.</p>'; return; }
+  l.forEach(n => (n.itens || []).forEach(i => { const med = medidaTipo(i.d), q = Number(i.q);
+    if (med && q > 0) PN_H.push({med, dia: n.dia, cod: n.cod_cliente, nota: n.loja + "|" + n.nota, d: i.d, q, u: Number(i.t || 0) / q}); }));
+  desenharHist();
 }
-function desenharPneus() {
-  const l = PNEUS[PC.cod_cliente] || [];
-  // no grupo: as medidas das empresas aparecem junto (para tirar uma delas, abra a empresa sozinha)
-  const dasEmpresas = ehGrupo(PC) ? [...new Set(membrosDe(PC).flatMap(m => PNEUS[m.cod_cliente] || []))].filter(m => !l.includes(m)) : [];
-  $("pn-lista").innerHTML = (l.length || dasEmpresas.length ? l.map(m => `<span class="medc">${PNEU} ${esc(m)} <button data-tirar="${esc(m)}" title="Tirar">✕</button></span>`).join("")
-    + dasEmpresas.map(m => `<span class="medc" title="Cadastrado numa empresa do grupo">${PNEU} ${esc(m)} <small class="sub">empresa do grupo</small></span>`).join("") : '<p class="sub">Nenhum pneu cadastrado ainda.</p>');
-  // Embaixo: os modelos (TI, 22/12/2026); clicou, vai para cima (verde)
-  // só os modelos (SQL 94: todo pneu dos clientes também é modelo; o ✕ do admin tira a opção de todos). Sem modelos ainda: as medidas dos clientes, como antes
-  const todos = (MODELOS && MODELOS.length) ? [...MODELOS].sort() : [...new Set(Object.values(PNEUS || {}).flat())].sort();
-  const mods = todos.filter(m => !l.includes(m) && !dasEmpresas.includes(m));
-  $("pn-sug").innerHTML = MODELOS === undefined ? '<p class="sub">Carregando os modelos…</p>'
-    : '<p class="sub" style="margin:12px 0 6px">Clique em um dos pneus que deseja adicionar para este cliente:</p>'
-      + (mods.length ? mods.map(m => `<button class="chip" data-sug="${esc(m)}">${esc(m)}</button>`).join(" ") : '<span class="sub">' + (todos.length ? "Todos os modelos já estão neste cliente." : "Nenhum modelo cadastrado ainda.") + "</span>");
+function desenharHist() {
+  const q = $("pn-q").value.trim(), tot = {};
+  PN_H.forEach(x => tot[x.med] = (tot[x.med] || 0) + x.q);
+  const meds = Object.keys(tot).filter(m => !q || achaMed(q, m)).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b));
+  if (!meds.includes(PN_MED)) PN_MED = "";
+  const sel = PN_MED || (q && meds.length === 1 ? meds[0] : "");   // digitou e só sobrou uma: já mostra
+  $("pn-meds").innerHTML = meds.map(m => `<button class="chip${m === sel ? " on" : ""}" data-pmed="${esc(m)}">${esc(m)} <small>${qtd(tot[m])}</small></button>`).join("");
+  if (!PN_H.length) { $("pn-res").innerHTML = '<p class="sub">Este cliente não comprou pneu nos últimos 12 meses.</p>'; return; }
+  if (!meds.length) { $("pn-res").innerHTML = '<p class="sub">Este cliente não comprou essa medida nos últimos 12 meses.</p>'; return; }
+  if (!sel) { $("pn-res").innerHTML = '<p class="sub">Digite ou clique na medida para ver as compras dos últimos 12 meses. O número é a quantidade de pneus comprada.</p>'; return; }
+  const l = PN_H.filter(x => x.med === sel), grupo = ehGrupo(PC), n = new Set(l.map(x => x.nota)).size;
+  $("pn-res").innerHTML = `<div class="o30-tot">${esc(sel)} · <b>${qtd(tot[sel])}</b> pneu${tot[sel] === 1 ? "" : "s"} em ${n} compra${n === 1 ? "" : "s"}</div>
+    <div class="o30-tab"><table><thead><tr><th class="c">Data</th><th>Produto</th>${grupo ? "<th>Empresa</th>" : ""}<th class="c">Qtd.</th><th class="v">Valor unitário</th></tr></thead><tbody>${l.map(x =>
+      `<tr><td class="c">${diaBR(x.dia)}</td><td>${esc(x.d)}</td>${grupo ? `<td>${esc((IDX[x.cod] || {}).nome || x.cod)}</td>` : ""}<td class="c">${qtd(x.q)}</td><td class="v">${brl(x.u)}</td></tr>`).join("")}</tbody></table></div>`;
 }
-// ---------- Modelos de pneu + importar (só o admin, pelo pneu do cabeçalho) ----------
-let MODELOS;
-async function carregarModelos() {
-  const { data, error } = await sb.from("carteira_atacado_pneus_modelos").select("medida").order("medida");
-  MODELOS = error ? [] : (data || []).map(x => x.medida); return MODELOS;
-}
-async function abrirImportar() {
-  if (!ADMIN) return;
-  abrir("j-pnadm"); $("pa-mod").innerHTML = '<p class="sub">Carregando…</p>'; await carregarModelos(); desenharModelos(); previa();
-}
-function desenharModelos() {
-  const usam = {}; Object.values(PNEUS || {}).forEach(l => l.forEach(m => { usam[m] = (usam[m] || 0) + 1; }));
-  $("pa-mod").innerHTML = MODELOS.length ? '<p class="sub" style="margin:0 0 6px">Opções que o vendedor vê na janela de cada cliente. O ✕ tira a opção de todos; quem já tem o pneu continua com ele.</p>'
-    + MODELOS.map(m => `<span class="medc">${PNEU} ${esc(m)} <small class="sub">· ${usam[m] || 0} cliente(s)</small> <button data-mtirar="${esc(m)}" title="Tirar o modelo">✕</button></span>`).join("") : '<p class="sub">Nenhum modelo cadastrado ainda.</p>';
-}
-$("pa-mod").onclick = async e => {
-  const b = e.target.closest("[data-mtirar]"); if (!b) return;
-  const { error } = await sb.rpc("carteira_atacado_modelo_tirar", {p_medida: b.dataset.mtirar});
-  if (error) { toast("Não tirei: " + error.message, true); return; }
-  toast("Modelo tirado: " + b.dataset.mtirar); await carregarModelos(); desenharModelos();
-};
-// 📎 Planilha (Excel/CSV): coluna A = código (vazia = modelo), coluna B = pneus; vai para a caixa e o admin confere e clica em Importar
-function carregarXlsx() {
-  if (window.XLSX) return Promise.resolve();
-  return new Promise((ok, falhou) => { const sc = document.createElement("script"); sc.src = "/vendor/xlsx.mini.min.js";
-    sc.onload = ok; sc.onerror = () => falhou(new Error("não carregou o leitor de planilha")); document.head.appendChild(sc); });
-}
-$("pa-arq").onclick = () => { $("pa-arq-in").value = ""; $("pa-arq-in").click(); };
-$("pa-arq-in").onchange = async e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return;
-  try {
-    await carregarXlsx();
-    const wb = XLSX.read(await f.arrayBuffer(), {type: "array"});
-    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: false, defval: ""})
-      .map(l => [String(l[0] ?? "").trim(), String(l[1] ?? "").trim()]).filter(l => l[0] || l[1]);
-    if (!linhas.length) { toast("A planilha está vazia", true); return; }
-    $("pa-txt").value = linhas.map(l => l[0] + "\t" + l[1]).join("\n");
-    previa(); toast(linhas.length + " linha(s) lidas de " + f.name + ". Confira a prévia e clique em Importar");
-  } catch (err) { toast("Não consegui ler a planilha: " + err.message, true); }
-};
-// Lê as linhas da caixa: coluna 1 = código do cliente (vazia = modelo), coluna 2 = pneus separados por vírgula. Separador: tabulação (Excel) ou ";".
-function lerImport(texto) {
-  return String(texto || "").split(/\n/).map((l, k) => {
-    const r = {n: k + 1, cod: "", meds: [], tipo: "", b: ""};
-    if (!l.trim()) { r.tipo = "vazia"; return r; }
-    let meds = "";
-    const sep = l.includes("\t") ? "\t" : l.includes(";") ? ";" : null;
-    if (sep) { const i = l.indexOf(sep); r.cod = l.slice(0, i).trim(); meds = l.slice(i + 1); }
-    else { const m = l.trim().match(/^(\d{3,})\s+(.*\d.*)$/); if (m && !/^\d+\s+[A-Za-z]+$/.test(l.trim())) { r.cod = m[1]; meds = m[2]; } else meds = l; }
-    r.b = meds.replace(/\t/g, " ").trim();
-    if (r.cod && !/^\d+$/.test(r.cod)) { r.tipo = "titulo"; return r; }     // linha de título ("codigo", "medida")
-    r.meds = [...new Set(meds.split(/[,\t;]/).map(normPn).filter(x => x.length >= 3 && /\d/.test(x)))];
-    r.tipo = !r.meds.length ? "sem_pneu" : r.cod ? (IDX[+r.cod] ? "cli" : "fora") : "mod";
-    return r;
-  });
-}
-function previa() {
-  const L = lerImport($("pa-txt").value).filter(r => r.tipo !== "vazia");
-  if (!L.length) { $("pa-prev").innerHTML = ""; return; }
-  const c = t => L.filter(r => r.tipo === t).length;
-  const txt = r => r.tipo === "cli" ? `<span class="ok">✅ pneus do cliente ${esc((IDX[+r.cod].nome || IDX[+r.cod].fantasia || ""))}</span>`
-    : r.tipo === "mod" ? '<span class="ok">✅ vira modelo</span>'
-    : r.tipo === "fora" ? '<span class="av">⚠️ código não está na carteira: não entra</span>'
-    : r.tipo === "sem_pneu" ? '<span class="av">⚠️ sem pneu na coluna B: não entra</span>'
-    : '<span class="ig">título: ignorada</span>';
-  $("pa-prev").innerHTML = `<p class="sub" style="margin:0 0 6px"><b>Prévia:</b> ${c("cli")} cliente(s) · ${c("mod")} modelo(s)${c("fora") + c("sem_pneu") ? ` · <span class="av">${c("fora") + c("sem_pneu")} linha(s) com problema</span>` : ""}</p>
-    <table class="pa-tab"><tr><th>Linha</th><th>A · Código</th><th>B · Pneus</th><th>Vai ficar</th></tr>${L.slice(0, 300).map(r =>
-      `<tr><td>${r.n}</td><td>${esc(r.cod)}</td><td>${esc(r.meds.join(", ") || r.b)}</td><td>${txt(r)}</td></tr>`).join("")}</table>
-    ${L.length > 300 ? `<p class="sub">… e mais ${L.length - 300} linha(s)</p>` : ""}`;
-}
-let PREV_T;
-$("pa-txt").oninput = () => { clearTimeout(PREV_T); PREV_T = setTimeout(previa, 300); };
-$("pa-modelo").onclick = async () => {
-  try {
-    await carregarXlsx();
-    const ws = XLSX.utils.aoa_to_sheet([["Código do cliente", "Pneus (separados por vírgula)"], [12345, "295 RODO, 275 MISTO"], [67890, "1100 MISTO"], ["", "295 RODO"], ["", "275 MISTO"]]);
-    ws["!cols"] = [{wch: 20}, {wch: 40}];
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pneus");
-    XLSX.writeFile(wb, "modelo-pneus-carteira.xlsx");
-  } catch (err) { toast("Não consegui gerar o modelo: " + err.message, true); }
-};
-$("pa-ok").onclick = async () => {
-  const cli = [], mod = [];
-  lerImport($("pa-txt").value).forEach(r => {
-    if (r.tipo === "cli") r.meds.forEach(med => cli.push({cod: +r.cod, medida: med}));
-    else if (r.tipo === "mod") r.meds.forEach(med => mod.push(med));
-  });
-  if (!cli.length && !mod.length) { toast("Nada para importar: escolha a planilha ou cole as linhas (veja a prévia)", true); return; }
-  let msg = [];
-  if (cli.length) { const { data, error } = await sb.rpc("carteira_atacado_pneus_importar", {p_linhas: cli}); if (error) { toast("Não importei: " + error.message, true); return; } msg.push(data + " pneu(s) em clientes"); }
-  if (mod.length) { const { data, error } = await sb.rpc("carteira_atacado_modelos_importar", {p_medidas: mod}); if (error) { toast("Não importei os modelos: " + error.message + (/modelos/.test(error.message) ? "" : " (rodou o SQL 110?)"), true); return; } msg.push(data + " modelo(s) novo(s)"); }
-  toast("Importado: " + msg.join(" · ")); $("pa-txt").value = ""; previa();
-  PNEUS = await carregarPneus(); await carregarModelos(); desenharModelos(); desenhar();
-};
-async function mudarPneu(med, tirar) {
-  med = normPn(med);
-  if (!med || med.length < 3) { toast("Digite a medida", true); return; }
-  const { error } = await sb.rpc("carteira_atacado_pneu", {p_cod: PC.cod_cliente, p_medida: med, p_tirar: !!tirar});
-  if (error) { toast("Não salvei: " + error.message, true); return; }
-  const l = PNEUS[PC.cod_cliente] = (PNEUS[PC.cod_cliente] || []).filter(x => x !== med);
-  if (!tirar) l.push(med);
-  if (!l.length) delete PNEUS[PC.cod_cliente];
-  toast(tirar ? "Pneu tirado: " + med : "Pneu do cliente: " + med);
-  desenharPneus(); desenhar();
-}
-$("pn-lista").onclick = e => { const b = e.target.closest("[data-tirar]"); if (b) mudarPneu(b.dataset.tirar, true); };
-$("pn-sug").onclick = e => { const b = e.target.closest("[data-sug]"); if (b) mudarPneu(b.dataset.sug); };
+$("pn-q").oninput = () => { PN_MED = ""; desenharHist(); };
+$("pn-q").onkeydown = e => { if (e.key === "Enter") { const b = $("pn-meds").querySelector("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharHist(); } } };
+$("pn-meds").onclick = e => { const b = e.target.closest("[data-pmed]"); if (b) { PN_MED = b.dataset.pmed; desenharHist(); } };
 
 // ---------- 🧾 Orçamentos dos últimos 30 dias de um cliente ----------
 async function orc30(cod) {

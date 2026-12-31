@@ -1375,7 +1375,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Diferenças do Truck**: Cont. e Positivado contam **qualquer produto ou serviço** (sem famílias; sem `cont_ok`): Cont. =
   última compra com qualquer vendedor da rede; Positivado = só a venda da dona da carteira. Base do Cont. pela **rotina 718**, uma vez por
   cliente (`cont_base_mes`); sem compra = S/C. Volta do mês completa desde o 1º dia. Endereços: a Matriz primeiro, sem as recapagens; textos e imagem do
-  orçamento só "Fox Pneus". Pneus do cliente e modelos: lista própria, começou vazia, medidas de carro e de caminhão. Metas próprias (✏️ Editar
+  orçamento só "Fox Pneus". Metas próprias (✏️ Editar
   metas), começaram com as de dez/2026 do Resultado Atacado; sem meta cadastrada = 0.
 - **Horários** (SQL **`111_agenda_atacado_30min.sql`**, rodar SÓ no fim): 15 min depois do Truck, seg–sex 6h55 … 19h25, sáb 6h55 … 13h25;
   conferência dos clientes seg–sex 23h10 e sáb 17h10 (espera até 25 min se a do Truck ainda lê: `esperar_truck`, só LÊ `carteira_truck_estado`).
@@ -1393,6 +1393,11 @@ vendas para o televendas; `apps-script/` tem o do painel).
 - **Pneus embaixo do faturamento** (TI, 31/12/2026, só no Atacado; SQL **`112_atacado_pneus_mes.sql`**): nas 3 colunas de mês, "N pneus" menor e mais claro, só onde há
   faturamento (0 pneus = comprou outra coisa). `carteira_atacado_resumo` ganhou `pn_m0..2`; `carteira_atacado_eh_pneu` = a mesma regra do `eh_pneu` do Resultado Atacado
   (medida no nome; câmara, protetor e bico não). Só as vendas da dona da carteira, como o faturamento. Mudou o `eh_pneu`? Mudar os dois.
+- **Pneuzinho = histórico de compras por medida** (TI, 31/12/2026, só no Atacado, sem SQL; no Truck continua o pneu cadastrado): clicou no pneu da linha, digita ou
+  escolhe a medida que o cliente já comprou (12 meses, `carteira_atacado_compras`) → Data · Produto · Qtd. · Valor unitário (total do item ÷ quantidade = o que
+  ele pagou; a soma dos itens bate com a nota). **Medida = tamanho + tipo no nome do produto** ("175/70R14 MISTO A/T"; `medidaTipo`): o campo `medidaPneu` do
+  Movere está vazio nos pneus de carro (conferido 31/12). A busca aceita sem barra ("757014 misto at"; `chaveMed`/`achaMed`). Saíram do Atacado o cadastro de
+  pneu do cliente, a importação (pneu do cabeçalho) e o filtro "Pneu do cliente"; as tabelas `carteira_atacado_pneus*` ficaram no banco sem uso.
 - **1ª carga** (depois do merge e do SQL 110): rodar o `carteira-atacado.yml` à mão; ele se chama de novo até ler o cadastro inteiro (horas). Depois
   rodar mais uma vez para compras, orçamentos e a 718; o TI confere alguns clientes (Cont.) e só então roda o SQL 111.
 
