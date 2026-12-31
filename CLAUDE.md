@@ -125,6 +125,14 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `FOXNET_IPS_LIBERADOS` (Vercel → Settings → Environments → Production). Lista vazia =
   nada bloqueado. `/meu-ip` sempre mostra o IP público. Após mudar a lista, é preciso
   publicar de novo (um commit vazio em `main` serve).
+- **📱 Aparelhos autorizados** (TI, 31/12/2026; SQL **`117_aparelhos_autorizados.sql`**, `aparelhos.js`, usado pelo `middleware.js`; por MAC não dá, o
+  site não recebe o MAC): fora das internets liberadas entra também o navegador autorizado. No 🔐 Acessos → "📱 Aparelhos autorizados" (só o admin):
+  nome do aparelho, de quem, prazo (sem prazo · 30 · 90 dias) → código de 8 letras/números (1 uso, 30 min; 5 erros em 15 min travam aquela internet).
+  A pessoa digita na tela de bloqueio ou em **`foxnet-intranet.vercel.app/aparelho`** (abre também na loja). O navegador ganha uma chave (cookie
+  `__Host-fox_aparelho`, que as páginas não leem; no banco só o hash). **IP liberado passa antes e nem pergunta ao banco** (banco fora = lojas normais).
+  Um código vale nos 5 endereços (`ENDERECOS`; endereço novo: acrescentar lá): sem a chave, o endereço vai à `CENTRAL` (foxnet-intranet), que devolve
+  um passe (1 uso, 2 min). Bloquear vale em ~1 min (`GUARDA_MS`). Código novo no mesmo aparelho derruba o navegador antigo. Outro navegador, janela
+  anônima, dados apagados ou ícone na Tela de Início do iPhone = outra autorização. Não muda login nem senha. Teste: `node tests/test_aparelhos.mjs`.
 - **Sem travessão (—) em nenhum texto da tela** (decisão do TI): usar vírgula, dois-pontos
   ou "·". Campo vazio fica em branco (sem "—"). Registros antigos de concorrência gravados
   com "—" (cba, loja, pgto) aparecem em branco no App e na Consulta.
