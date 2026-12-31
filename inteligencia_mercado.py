@@ -25,6 +25,7 @@ import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conferir_vendas_movere as cv
+import mercado_conversas as mc
 
 ROBO = "inteligencia_mercado"
 DRY = os.environ.get("DRY_RUN") == "1"
@@ -78,7 +79,7 @@ def medidas(texto) -> list:
                 v = f"{l}/{p}R{a}"
                 if v not in out:
                     out.append(v)
-    return out
+    return out + [v for v in mc.polegadas(texto) if v not in out]      # 31X10.5R15 (TI, 31/12/2026)
 
 
 def segs_texto(texto) -> list:
@@ -104,6 +105,7 @@ SEGS_COT = ("Liso", "Misto", "Lameiro", "Carga")
 def item_da_cotacao(desc):
     """'PNEU 185/65R15 LISO …' → ('185/65R15', 'Liso'); segmento desconhecido → (medida, None); sem medida → None."""
     import conversao_cotacoes as cc
+    desc = re.sub(r"(\d{2}X\d{1,2}[.,]5)(?=\s*Z?R)", r"\g<1>0", str(desc or ""), flags=re.I)      # "31X10.5R15" → a forma que o cc lê (10.50)
     med, seg = cc.medida_segmento(desc)
     if not med or not medidas(med):
         return None
@@ -1026,8 +1028,6 @@ def main() -> int:
             # Lê as novas/mudadas por até CONVERSAS_MINUTOS; o que faltar continua na próxima rodada.
             tok_chats = os.environ.get("KOMMO_TOKEN_CHATS", "").strip()
             if tok_chats:
-                import mercado_conversas as mc
-
                 def gravar_lote(lote):
                     if DRY:
                         return

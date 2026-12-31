@@ -19,6 +19,24 @@ SEGS = ("Liso", "Misto", "Lameiro")
 RX_MED = [re.compile(r"(\d{3})\s*[/\sxX-]\s*(\d{2})\s*(?:[/\s-]\s*)?(?:z?r)\s*-?\s*(\d{2}(?:[.,]5)?)", re.I),
           re.compile(r"(\d{3})\s*/\s*(\d{2})\s*[/-]\s*(\d{2}(?:[.,]5)?)"),
           re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})\s+(\d{2}(?:[.,]5)?)(?![\d/,.])")]   # "185/65 15" (TI, 08/12/2026)
+# Medida sem barra (TI, 31/12/2026: "175 70 14 é o mesmo que 175/70R14 e 185.65.15 é o mesmo que 185/65R15"): só no texto do CLIENTE.
+# Aceita espaço, ponto, traço, x, barra invertida ou nada entre os números, com ou sem R/aro. Não vale: preço ("R$ 185.65 15", "185,65"),
+# pedaço de telefone (2 números antes ou mais números colados depois) nem "15 dias", "15x", "15 reais".
+_E = r"[ \t\xa0]*"
+_NAO = r"(?!\d)(?![.,/-]\d)(?!" + _E + r"(?:x\b|h\b|hs\b|hrs?\b|horas?|vezes|dias?|reais|parcelas?|%))"
+RX_SOLTA = re.compile(r"(?<!\d)(?<!\d\d[ .\-])(?<!R\$)(?<!R\$ )([1-3]\d5)" + _E + r"[./\\x*-]?" + _E + r"([2-8][05])" + _E + r"[./\\x*,-]?" + _E +
+                      r"(?:z?r|zp|aro|ar)?" + _E + r"[.:-]?" + _E + r"((?:1[2-9]|2[0-4])(?:[.,]5)?)" + _NAO, re.I)
+RX_SOLTA_R = re.compile(r"(?<!\d)(?<!R\$)(?<!R\$ )([1-3]\d5)" + _E + "," + _E + r"([2-8][05])" + _E + r",?" + _E + r"(?:z?r|aro)" + _E + r"-?" + _E +
+                        r"((?:1[2-9]|2[0-4])(?:[.,]5)?)" + _NAO, re.I)        # vírgula ("185,65 r15"): só com o R ou aro escrito
+# Medida em polegadas (TI, 31/12/2026): 31X10.5R15 e parecidas (33X12.5R18, 30X9.5R15). O cliente escreve "31 10.5 r15", "3110.5r15",
+# "31x10,50 r15", "31x1050r15", "31x10 r15"... Sai sempre 31X10.5R15.
+_D, _L, _A = r"(2[7-9]|3\d|40)", r"(8|9|1[0-4])", r"(1[4-9]|2[0-2])"
+RX_POL = re.compile(r"(?<!\d)" + _D + r"\s*x\s*" + _L + r"[.,]50?\s*(?:/\s*)?z?r\s*-?\s*" + _A + r"(?!\d)", re.I)          # como no cadastro
+RX_POL_CLI = [
+    re.compile(r"(?<![\d.,])(?<!R\$)(?<!R\$ )" + _D + _E + r"[x*/\\.-]?" + _E + _L + r"[.,]50?" + _E + r"[x*/\\-]?" + _E + r"(?:z?r|aro)" + _E + "-?" + _E + _A + _NAO, re.I),
+    re.compile(r"(?<![\d.,])(?<!R\$)(?<!R\$ )" + _D + r"(?:" + _E + r"[x*/\\-]" + _E + r"|[ \t\xa0]+)" + _L + r"[.,]50?(?:" + _E + r"[x*/\\-]" + _E + r"|[ \t\xa0]+)" + _A + _NAO, re.I),
+    re.compile(r"(?<![\d.,])(?<!R\$)(?<!R\$ )" + _D + _E + r"[x*/\\-]?" + _E + _L + _E + r"50?" + _E + r"[/-]?" + _E + r"(?:z?r|aro)" + _E + "-?" + _E + _A + _NAO, re.I),
+    re.compile(r"(?<![\d.,])" + _D + _E + r"[x*]" + _E + _L + _E + r"(?:z?r|aro)" + _E + "-?" + _E + _A + _NAO, re.I)]
 # Medida em partes (TI, 08/12/2026: "185/65" numa mensagem e "15" / "ARO 15" nas seguintes)
 RX_PARCIAL = re.compile(r"(?<![\d/])(\d{3})\s*/\s*(\d{2})(?![\d/,.])")
 RX_ARO_SO = re.compile(r"^\s*(?:aro|r)?\s*(\d{2}(?:[.,]5)?)\s*(?:aro)?\s*[.!]?\s*$", re.I)
@@ -31,17 +49,29 @@ def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", str(t or "").lower()) if unicodedata.category(c) != "Mn")
 
 
-def medidas(texto) -> list:
+def polegadas(texto, solto=False) -> list:
+    """Medidas em polegadas no formato 31X10.5R15. solto = também os jeitos que o cliente escreve."""
+    out = []
+    for rx in [RX_POL] + (RX_POL_CLI if solto else []):
+        for m in rx.finditer(str(texto or "")):
+            v = f"{m.group(1)}X{m.group(2)}.5R{m.group(3)}"
+            if v not in out:
+                out.append(v)
+    return out
+
+
+def medidas(texto, solto=True) -> list:
+    """solto = texto do cliente (aceita sem barra); nas linhas de orçamento da IA vale só o formato certo."""
     t = RX_EX.sub(" ", str(texto or ""))                        # "Ex: 175/65R14" da IA não conta
     out = []
-    for rx in RX_MED:
+    for rx in RX_MED + ([RX_SOLTA, RX_SOLTA_R] if solto else []):
         for m in rx.finditer(t):
             l, p, a = int(m.group(1)), int(m.group(2)), m.group(3).replace(",", ".")
             if 135 <= l <= 335 and 25 <= p <= 85 and 12 <= float(a) <= 24:
                 v = f"{l}/{p}R{a}"
                 if v not in out:
                     out.append(v)
-    return out
+    return out + polegadas(t, solto)
 
 
 def segmento_de(texto) -> list:
@@ -81,7 +111,7 @@ def resumir(msg: dict) -> dict:
     ia = []
     for l in (x for x in texto.split("\n") if "⦿" in x):          # medida e segmento da IA só das linhas de orçamento "⦿ …"
         seg = segmento_de(l)
-        for m in medidas(l):
+        for m in medidas(l, solto=False):
             v = f"{m}|{seg[0] if len(seg) == 1 else ''}"
             if v not in ia:
                 ia.append(v)
@@ -220,15 +250,15 @@ class Chats:
             pg += 1
 
 
-REGRA_PARTES = datetime(2026, 12, 8, 12, tzinfo=timezone.utc).timestamp()
+REGRA_PARTES = datetime(2026, 12, 31, 20, tzinfo=timezone.utc).timestamp()   # última mudança na leitura das medidas (sem barra e polegadas)
 
 
 def ja_lida(conv: dict, updated_at: int) -> bool:
     """O cartão já foi lido pela API (fonte carga) depois da última mensagem desta conversa?
-    Cartão sem medida do cliente, mas com orçamento da IA, lido antes da regra da medida em partes (08/12/2026): lê de novo."""
+    Cartão sem medida do cliente, mas com orçamento da IA ou preço, lido antes da última mudança na leitura das medidas: lê de novo."""
     if not conv or "carga" not in str(conv.get("fonte") or ""):
         return False
-    if not conv.get("medidas") and conv.get("medidas_ia"):
+    if not conv.get("medidas") and (conv.get("medidas_ia") or conv.get("preco_em")):
         updated_at = max(updated_at, REGRA_PARTES)
     try:
         lido = datetime.fromisoformat(str(conv["atualizado_em"]).replace("Z", "+00:00")).timestamp()

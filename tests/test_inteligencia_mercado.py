@@ -330,6 +330,18 @@ def t_kommo_problema_geral_nao_derruba():
         assert r["feitos"] == 0 and r["parou"] and not r["recusados"], r
 
 
+def t_polegadas():
+    """31X10.5R15 (TI, 31/12/2026): cotação, nota e campo Produtos leem igual; peça e serviço continuam sem medida."""
+    assert im.item_da_cotacao("31X10.5R15 MISTO A/T+ X-TREK A/T 109S LT") == ("31X10.5R15", "Misto")
+    assert im.item_da_cotacao("33X12.5R18 MUD ADVENTURO") == ("33X12.5R18", "Lameiro")
+    assert im.item_da_cotacao("31X10.50R15 MUD") == ("31X10.5R15", "Lameiro")
+    assert im.item_da_cotacao("185/65R15 LISO") == ("185/65R15", "Liso")
+    assert im.item_da_cotacao("VALVULA 14") is None
+    assert im.medidas("31X10.5R15 / 265/70R16") == ["265/70R16", "31X10.5R15"]
+    assert im.medidas("CODIGO 175 70 14") == []                           # nome de produto: só o formato certo
+    assert im.preenchimento("", "", {"medidas": ["31X10.5R15"], "segmentos": ["Misto"]}) == {"produtos": "31X10.5R15", "segmento": "Misto"}
+
+
 if __name__ == "__main__":
     n = 0
     for nome, f in list(globals().items()):
