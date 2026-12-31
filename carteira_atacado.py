@@ -255,6 +255,61 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
     return total
 
 
+N_DESAFIO = 3   # TI, 31/12/2026: 🎯 Desafios do Dia = 3 clientes por vendedor
+
+
+def fila_desafio(meus: list, orc: dict) -> list:
+    """A fila dos 🎯 Desafios do Dia (TI, 31/12/2026): sem orçamento em 30 dias primeiro, do Cont. mais antigo para o mais novo (S/C antes de
+    todos); depois o menor valor em orçamentos. orc = {cliente: valor em 30 dias}, só de quem tem; o grupo soma as empresas dele."""
+    soma = {}
+    for c in meus:
+        if c["cod_cliente"] in orc:
+            u = c.get("grupo_cod") or c["cod_cliente"]
+            soma[u] = soma.get(u, 0) + orc[c["cod_cliente"]]
+    return sorted(unidades(meus), key=lambda c: (soma.get(c["cod_cliente"], -1), c.get("cont") is not None, -(c.get("cont") or 0),
+                                                 str(c.get("ult_compra") or ""), c["cod_cliente"]))
+
+
+def escolher_desafio(fila: list, volta: str) -> tuple:
+    """Rodízio: os próximos da fila que ainda não apareceram nesta volta (volta = dia em que ela começou). Faltou gente: a volta recomeça."""
+    ja = lambda c: c.get("dist_tipo") == "desafio" and (c.get("dist_dia") or "") >= volta
+    esc = [c for c in fila if not ja(c)][:N_DESAFIO]
+    recomeca = len(esc) < min(N_DESAFIO, len(fila))
+    if recomeca:
+        esc += [c for c in fila if c not in esc][:N_DESAFIO - len(esc)]
+    return esc, recomeca
+
+
+def desafios_do_dia(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
+    """Escolhe os 3 de cada vendedor, 1 vez por dia útil. Grava só dist_dia e dist_tipo (não mexe em status nem no histórico)."""
+    hoje = agora_pvh.date()
+    if agora_pvh.hour < 6 or not dia_util(hoje, feriados_do_mes(sb, hoje)) or not sb.estado("compras").get("vendedor3"):
+        return 0
+    todos = sb.get("carteira_atacado", "select=cod_cliente,vendedor_cod,na_carteira,cont,ult_compra,grupo_cod,retirado_de,dist_dia,dist_tipo"
+                                       "&na_carteira=is.true&order=cod_cliente")
+    fazer = [v for v in vendedores if not any(c["vendedor_cod"] == v and c.get("dist_tipo") == "desafio" and c.get("dist_dia") == hoje.isoformat()
+                                              for c in todos)]
+    if not fazer:
+        return 0
+    orc = {}
+    for o in sb.get("carteira_atacado_orcamentos", f"select=numero,cod_cliente,valor&dia=gt.{hoje - timedelta(days=30)}&dia=lte.{hoje}&order=numero"):
+        orc[o["cod_cliente"]] = orc.get(o["cod_cliente"], 0) + (numero(o.get("valor")) or 0)
+    voltas, total = dict(sb.estado("desafio").get("voltas") or {}), 0
+    for v in fazer:
+        fila = fila_desafio([c for c in todos if c["vendedor_cod"] == v], orc)
+        esc, recomeca = escolher_desafio(fila, voltas.get(v) or "")
+        if not esc:
+            continue
+        if recomeca or not voltas.get(v):
+            voltas[v] = hoje.isoformat()
+        sb.mudar("carteira_atacado", f"cod_cliente=in.({','.join(str(c['cod_cliente']) for c in esc)})",
+                 {"dist_dia": hoje.isoformat(), "dist_tipo": "desafio"})
+        total += len(esc)
+    sb.guardar("desafio", {"dia": hoje.isoformat(), "voltas": voltas})
+    print(f"🎯 Desafios do Dia de {hoje:%d/%m/%Y}: {total} clientes para {len(fazer)} vendedores", flush=True)
+    return total
+
+
 def _instante(v):
     """Texto de data e hora (com fuso) → datetime para comparar; vazio = o começo dos tempos."""
     try:
@@ -1372,6 +1427,10 @@ def main():
         t0 = time.time()
         if sb.estado("varredura").get("completa"):
             etapa2(cli, tok, sb, vendedores, nomes, agora_pvh.date(), minutos / 3)
+            try:
+                desafios_do_dia(sb, vendedores, agora_pvh)
+            except Exception as e:
+                print(f"⚠️ Desafios do Dia: {type(e).__name__}; tento na próxima rodada")
         try:
             vendas_dos_vendedores(cli, tok, sb, set(vendedores), nomes, agora_pvh.date())
         except Exception as e:
