@@ -258,30 +258,22 @@ def distribuir(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
 N_DESAFIO = 2   # TI, 31/12/2026: Desafio do Dia = 2 clientes por vendedor (antes 3), no topo da carteira
 
 
-def fila_desafio(meus: list, orc: dict) -> list:
-    """A fila dos 🎯 Desafios do Dia (TI, 31/12/2026): sem orçamento em 30 dias primeiro, do Cont. mais antigo para o mais novo (S/C antes de
-    todos); depois o menor valor em orçamentos. orc = {cliente: valor em 30 dias}, só de quem tem; o grupo soma as empresas dele."""
-    soma = {}
-    for c in meus:
-        if c["cod_cliente"] in orc:
-            u = c.get("grupo_cod") or c["cod_cliente"]
-            soma[u] = soma.get(u, 0) + orc[c["cod_cliente"]]
-    return sorted(unidades(meus), key=lambda c: (soma.get(c["cod_cliente"], -1), c.get("cont") is not None, -(c.get("cont") or 0),
-                                                 str(c.get("ult_compra") or ""), c["cod_cliente"]))
+def fila_desafio(meus: list, com_orc: set) -> list:
+    """A fila do Desafio do Dia (TI, 31/12/2026): SÓ quem está sem orçamento nos últimos 30 dias, do Cont. mais antigo para o mais novo (S/C antes
+    de todos). com_orc = clientes com orçamento em 30 dias; no grupo, basta uma empresa ter."""
+    fora = {c.get("grupo_cod") or c["cod_cliente"] for c in meus if c["cod_cliente"] in com_orc}
+    return sorted((c for c in unidades(meus) if c["cod_cliente"] not in fora),
+                  key=lambda c: (c.get("cont") is not None, -(c.get("cont") or 0), str(c.get("ult_compra") or ""), c["cod_cliente"]))
 
 
-def escolher_desafio(fila: list, volta: str) -> tuple:
-    """Rodízio: os próximos da fila que ainda não apareceram nesta volta (volta = dia em que ela começou). Faltou gente: a volta recomeça."""
-    ja = lambda c: c.get("dist_tipo") == "desafio" and (c.get("dist_dia") or "") >= volta
-    esc = [c for c in fila if not ja(c)][:N_DESAFIO]
-    recomeca = len(esc) < min(N_DESAFIO, len(fila))
-    if recomeca:
-        esc += [c for c in fila if c not in esc][:N_DESAFIO - len(esc)]
-    return esc, recomeca
+def escolher_desafio(fila: list, hoje: date) -> list:
+    """Os próximos da fila que ainda não foram desafio neste mês. Passaram todos: não tem desafio até virar o mês (TI, 31/12/2026)."""
+    mes = hoje.replace(day=1).isoformat()
+    return [c for c in fila if not (c.get("dist_tipo") == "desafio" and (c.get("dist_dia") or "") >= mes)][:N_DESAFIO]
 
 
 def desafios_do_dia(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
-    """Escolhe os 2 de cada vendedor, 1 vez por dia útil. Grava só dist_dia e dist_tipo (não mexe em status nem no histórico)."""
+    """Escolhe até 2 de cada vendedor, 1 vez por dia útil. Grava só dist_dia e dist_tipo (não mexe em status nem no histórico)."""
     hoje = agora_pvh.date()
     if agora_pvh.hour < 6 or not dia_util(hoje, feriados_do_mes(sb, hoje)) or not sb.estado("compras").get("vendedor3"):
         return 0
@@ -291,21 +283,16 @@ def desafios_do_dia(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
                                               for c in todos)]
     if not fazer:
         return 0
-    orc = {}
-    for o in sb.get("carteira_atacado_orcamentos", f"select=numero,cod_cliente,valor&dia=gt.{hoje - timedelta(days=30)}&dia=lte.{hoje}&order=numero"):
-        orc[o["cod_cliente"]] = orc.get(o["cod_cliente"], 0) + (numero(o.get("valor")) or 0)
-    voltas, total = dict(sb.estado("desafio").get("voltas") or {}), 0
+    com_orc = {o["cod_cliente"] for o in sb.get("carteira_atacado_orcamentos",
+                                                f"select=numero,cod_cliente&dia=gt.{hoje - timedelta(days=30)}&dia=lte.{hoje}&order=numero")}
+    total = 0
     for v in fazer:
-        fila = fila_desafio([c for c in todos if c["vendedor_cod"] == v], orc)
-        esc, recomeca = escolher_desafio(fila, voltas.get(v) or "")
+        esc = escolher_desafio(fila_desafio([c for c in todos if c["vendedor_cod"] == v], com_orc), hoje)
         if not esc:
-            continue
-        if recomeca or not voltas.get(v):
-            voltas[v] = hoje.isoformat()
+            continue   # todos os sem orçamento já passaram neste mês
         sb.mudar("carteira_atacado", f"cod_cliente=in.({','.join(str(c['cod_cliente']) for c in esc)})",
                  {"dist_dia": hoje.isoformat(), "dist_tipo": "desafio"})
         total += len(esc)
-    sb.guardar("desafio", {"dia": hoje.isoformat(), "voltas": voltas})
     print(f"🎯 Desafios do Dia de {hoje:%d/%m/%Y}: {total} clientes para {len(fazer)} vendedores", flush=True)
     return total
 

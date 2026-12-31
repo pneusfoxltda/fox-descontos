@@ -844,17 +844,18 @@ function desenhar() {
     + (ADMIN && TEMPOS.total ? " ⏱ (só o admin vê) carregou em " + seg(TEMPOS.total) + ": " + Object.entries(TEMPOS).filter(([k]) => k !== "total").sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + seg(v)).join(" · ") : "");
 }
 // Desafio do Dia (TI, 31/12/2026, só no Atacado): 2 clientes por vendedor, no topo da carteira e com a etiqueta preta do Truck. O ROBÔ escolhe 1 vez
-// por dia útil, em rodízio (`desafios_do_dia`: dist_tipo = 'desafio', dist_dia = o dia); aqui valem os do último dia escolhido.
+// por dia útil, só quem está sem orçamento em 30 dias e ainda não foi desafio no mês (`desafios_do_dia`: dist_tipo = 'desafio', dist_dia = o dia).
+// Passaram todos: não tem desafio até virar o mês. Aqui valem só os de hoje, sem orçamento em 30 dias (fora o que foi aberto hoje).
 // Devolve {cliente: etiquetas}. Quem abriu orçamento hoje ganha também a etiqueta verde.
 function desafiosDe(base) {
   const hoje = hojePVH(), por = {}, tags = new Map(), abriu = new Set((O3 || []).filter(o => o.dia === hoje).map(o => o.cod_cliente));
-  base.forEach(c => { if (c.dist_tipo === "desafio" && c.dist_dia && c.dist_dia <= hoje) (por[c.vendedor_cod] = por[c.vendedor_cod] || []).push(c); });
+  const abriuHoje = c => membrosDe(c).some(m => abriu.has(m.cod_cliente));
+  base.forEach(c => { if (c.dist_tipo === "desafio" && c.dist_dia === hoje && (abriuHoje(c) || !resuDe(c).orc30_qtd)) (por[c.vendedor_cod] = por[c.vendedor_cod] || []).push(c); });
   const todos = TUDO && !$("f-vend").value, k = c => c.cont == null ? 1e9 : c.cont;
   Object.entries(por).forEach(([v, l]) => {
-    const dia = l.reduce((m, c) => c.dist_dia > m ? c.dist_dia : m, "");
-    l.filter(c => c.dist_dia === dia).sort((a, b) => k(b) - k(a) || a.cod_cliente - b.cod_cliente).slice(0, 2).forEach(c => tags.set(c.cod_cliente,
+    l.sort((a, b) => k(b) - k(a) || a.cod_cliente - b.cod_cliente).slice(0, 2).forEach(c => tags.set(c.cod_cliente,
       `<span class="tag des">Desafio do Dia${todos ? " · " + esc(nomeVend(v)) : ""}</span>`
-      + (membrosDe(c).some(m => abriu.has(m.cod_cliente)) ? '<span class="tag ok">✅ Orçamento aberto hoje</span>' : "")));
+      + (abriuHoje(c) ? '<span class="tag ok">✅ Orçamento aberto hoje</span>' : "")));
   });
   return tags;
 }

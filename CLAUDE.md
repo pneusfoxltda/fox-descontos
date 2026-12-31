@@ -1433,10 +1433,9 @@ vendas para o televendas; `apps-script/` tem o do painel).
   dinâmica** = (meta do mês − faturado até ontem) ÷ dias úteis que restam, contando hoje (calendário do ✏️ Editar metas): sobe para quem está atrasado, cai para
   quem está à frente e não muda durante o dia. No "todos", a conta é com a soma das metas e das vendas. Domingo e feriado não têm meta. Verde só com 100% ou mais.
 - **🎯 Desafios do Dia** (TI, 31/12/2026, só no Atacado, sem SQL): 2 clientes por vendedor no **topo da carteira**, com a etiqueta preta "Desafio do Dia" (a do
-  Truck; sem bloco próprio, que tinha 3 e saiu no mesmo dia; os filtros valem para eles também). Fila (`fila_desafio`): sem
-  orçamento em 30 dias (de qualquer vendedor), do Cont. mais antigo (S/C primeiro) para o mais novo; depois o menor valor em orçamentos. **Rodízio** no robô
-  (`desafios_do_dia`, 1ª rodada do dia útil): os 2 seguintes que ainda não apareceram na volta (`carteira_atacado_estado` chave `desafio`, `voltas`); acabou a fila,
-  recomeça. Grava só `dist_dia` e `dist_tipo` = 'desafio'; não mexe em status nem no histórico e não é a distribuição antiga (que segue desligada).
+  Truck; sem bloco próprio, que tinha 3 e saiu no mesmo dia; os filtros valem para eles também). Fila (`fila_desafio`): **só quem está sem orçamento em 30 dias**
+  (de qualquer vendedor; grupo: nenhuma empresa com orçamento), do Cont. mais antigo (S/C primeiro) para o mais novo. O robô (`desafios_do_dia`, 1ª rodada do dia útil) pega os
+  2 seguintes que ainda não foram desafio **no mês**; passaram todos, a vendedora fica sem desafio até virar o mês (sem repetir). A tela mostra só os de hoje. Grava só `dist_dia` e `dist_tipo` = 'desafio'; não mexe em status nem no histórico e não é a distribuição antiga (que segue desligada).
 - **Super Meta e Mega Meta** (TI, 31/12/2026; SQL 117: colunas `super_meta`/`mega_meta` em `carteira_atacado_metas`): o supervisor preenche no ✏️ Editar metas (podem ficar
   em branco; Super > Meta, Mega > Super). O quadro Faturamento no mês mostra o caminho em 3 trechos (`trilhaMetas`: cada trecho enche no seu intervalo) e a faixa com a meta batida e
   quanto falta para a próxima. Equipe = soma, só se todos com meta tiverem a deles. Sem o SQL 117 ou sem Super Meta: o quadro de antes. A meta do dia continua seguindo só a Meta.
