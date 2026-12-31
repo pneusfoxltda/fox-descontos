@@ -197,6 +197,12 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
         <div class="log" id="log-atacado"></div>
       </details>
     </div>
+    <div class="sec" id="sec-ap" style="display:none">
+      <h3>📱 Aparelhos autorizados</h3>
+      <div class="sub">Celulares e notebooks que podem abrir os sistemas <b>fora das internets liberadas</b>. Nas lojas nada muda: continua valendo o IP. O login e a senha continuam iguais.</div>
+      <div class="barra"><input id="ap-busca" placeholder="Buscar por aparelho ou pessoa…"><button class="btn-red" id="ap-novo">+ Autorizar aparelho</button></div>
+      <div class="scroll"><table class="tbl" id="t-ap"></table></div>
+    </div>
   </div>
 </div>
 
@@ -281,6 +287,28 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,Consolas
     </div>
   </div>
 </div>
+
+<!-- 📱 Autorizar aparelho (SQL 117) -->
+<div class="mod" id="m-ap" role="dialog" aria-modal="true"><div class="cx">
+  <h3 id="ap-t">📱 Autorizar aparelho</h3>
+  <div id="ap-form">
+    <div class="g2">
+      <div class="campo"><label for="ap-nome">Nome do aparelho</label><input id="ap-nome" maxlength="60" autocomplete="off" placeholder="Ex.: Notebook da Maria"></div>
+      <div class="campo"><label for="ap-dono">De quem</label><input id="ap-dono" list="dl-ap" maxlength="80" autocomplete="off" placeholder="Nome da pessoa"><datalist id="dl-ap"></datalist></div>
+      <div class="campo"><label for="ap-dias">Vale por</label><select id="ap-dias"><option value="">Sem prazo</option><option value="30">30 dias</option><option value="90">90 dias</option></select></div>
+    </div>
+    <div class="msg-err" id="ap-err" style="margin-top:12px"></div>
+    <div class="bts"><button class="btn-out" data-fechar>Cancelar</button><button class="btn-red" id="ap-gerar">Gerar código</button></div>
+  </div>
+  <div id="ap-ok" style="display:none">
+    <div class="sub" id="ap-quem"></div>
+    <fieldset><legend>CÓDIGO DO APARELHO</legend>
+      <div id="ap-cod" style="font:700 34px ui-monospace,monospace;letter-spacing:6px;text-align:center;padding:16px"></div>
+      <div class="sub" style="text-align:center">Vale <b>1 vez só</b> e vence em <b>30 minutos</b>. Ele não aparece de novo depois de fechar.</div></fieldset>
+    <div class="sub" style="margin-top:14px">1. No aparelho, abra <b>foxnet-intranet.vercel.app/aparelho</b> no navegador que a pessoa usa (sem janela anônima).<br>2. Digite o código.<br>3. Toque em "Autorizar este aparelho". Vale para todos os sistemas.</div>
+    <div class="bts"><button class="btn-out" data-fechar>Fechar</button><button class="btn-red" id="ap-copiar">📋 Copiar mensagem</button></div>
+  </div>
+</div></div>
 
 <!-- 📞 Cotações do televendas nas Ligações (SQL 45) -->
 <div class="mod" id="m-tv" role="dialog" aria-modal="true"><div class="cx">
@@ -981,6 +1009,70 @@ $("atacado-criar").onclick = async () => {
   await carregar(); $("atacado-conferir").click();
 };
 
+// ── 📱 APARELHOS AUTORIZADOS (SQL 117): fora das internets liberadas ──
+let APS = [];
+const AP_SIT = {autorizado: ["vd", "Autorizado"], esperando: ["am", "Esperando o código"], codigo_vencido: ["cz", "Código venceu"], vencido: ["cz", "Prazo venceu"], bloqueado: ["cz", "Bloqueado"]};
+async function carregarAparelhos() {
+  const { data, error } = await sb.rpc("admin_aparelhos");
+  if (error) {   // sem o SQL 117 a parte não aparece; outro erro mantém a lista de antes
+    if (["PGRST202", "42883"].includes(error.code)) $("sec-ap").style.display = "none";
+    return;
+  }
+  APS = data || []; $("sec-ap").style.display = ""; desenharAparelhos();
+}
+function desenharAparelhos() {
+  const b = norm($("ap-busca").value.trim());
+  const l = APS.filter(a => !b || norm(a.nome + " " + a.dono).includes(b));
+  $("t-ap").innerHTML = `<tr><th>Aparelho</th><th>De quem</th><th>Situação</th><th>Autorizado em</th><th>Último uso fora da loja</th><th></th></tr>` + (l.map(a => {
+    const [cor, txt] = AP_SIT[a.situacao] || ["cz", a.situacao], bloq = `<button class="btn-out" data-ap-bloq="${a.id}">Bloquear</button>`, novo = `<button class="btn-out" data-ap-cod="${a.id}">Novo código</button>`;
+    return `<tr><td><b>${esc(a.nome)}</b><span class="s">${a.navegador ? esc(a.navegador) : "ainda não usou o código"}</span></td><td>${esc(a.dono)}</td>
+      <td><span class="tag ${cor}">${esc(txt)}</span>${a.situacao === "esperando" ? `<span class="s">até ${esc(quandoBR(a.codigo_vence))}</span>` : ""}</td>
+      <td>${quandoBR(a.autorizado_em)}${a.vale_ate ? `<span class="s">vale até ${diaBR(a.vale_ate)}</span>` : ""}</td><td>${quandoBR(a.ultimo_uso)}</td>
+      <td><div class="acoes">${a.situacao === "autorizado" ? bloq + novo : a.situacao === "bloqueado" ? novo : novo + (a.autorizado_em ? bloq : `<button class="btn-out" data-ap-bloq="${a.id}">Cancelar</button>`)}</div></td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="sub" style="padding:12px">${APS.length ? "Nenhum aparelho com essa busca." : "Nenhum aparelho autorizado ainda."}</td></tr>`);
+}
+function mostrarCodigo(cod, a) {
+  $("ap-form").style.display = "none"; $("ap-ok").style.display = "";
+  $("ap-cod").textContent = cod; $("ap-quem").textContent = a.nome + " · " + a.dono;
+  $("m-ap").classList.add("on");
+  carregarAparelhos();
+}
+$("ap-busca").oninput = desenharAparelhos;
+$("ap-novo").onclick = () => {
+  $("ap-nome").value = $("ap-dono").value = $("ap-dias").value = ""; $("ap-err").style.display = "none";
+  $("dl-ap").innerHTML = P.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join("");
+  $("ap-form").style.display = ""; $("ap-ok").style.display = "none"; $("m-ap").classList.add("on"); $("ap-nome").focus();
+};
+$("ap-gerar").onclick = async () => {
+  const a = {nome: $("ap-nome").value.trim(), dono: $("ap-dono").value.trim()}, err = $("ap-err"); err.style.display = "none";
+  if (!a.nome || !a.dono) { err.textContent = a.nome ? "Escreva de quem é o aparelho." : "Escreva o nome do aparelho."; err.style.display = "block"; return; }
+  $("ap-gerar").disabled = true;
+  const { data, error } = await sb.rpc("admin_aparelho_novo", {p_nome: a.nome, p_dono: a.dono, p_dias: +$("ap-dias").value || null});
+  $("ap-gerar").disabled = false;
+  if (error) { err.textContent = "Não consegui gerar: " + error.message; err.style.display = "block"; return; }
+  mostrarCodigo(data, a);
+};
+$("ap-copiar").onclick = async () => {
+  const t = `Autorizar o aparelho "${$("ap-quem").textContent}" no FOXNET:\n\n1. Abra https://foxnet-intranet.vercel.app/aparelho no navegador que você usa (sem janela anônima)\n2. Digite o código: ${$("ap-cod").textContent}\n3. Toque em "Autorizar este aparelho"\n\nO código vale 1 vez e vence em 30 minutos.`;
+  try { await navigator.clipboard.writeText(t); toast("Mensagem copiada 📋"); } catch (e) { toast("Não consegui copiar: anote o código.", false); }
+};
+$("t-ap").addEventListener("click", async e => {
+  const bt = e.target.closest("button"); if (!bt) return;
+  const a = APS.find(x => x.id === (bt.dataset.apBloq || bt.dataset.apCod)); if (!a) return;
+  if (bt.dataset.apBloq) {
+    if (!confirm(a.autorizado_em ? `Bloquear "${a.nome}" (${a.dono})?\n\nEm cerca de 1 minuto ele deixa de abrir os sistemas fora da loja.` : `Cancelar o código de "${a.nome}" (${a.dono})?`)) return;
+    bt.disabled = true;
+    const { error } = await sb.rpc("admin_aparelho_bloquear", {p_id: a.id});
+    toast(error ? "Não consegui: " + error.message : a.autorizado_em ? "Aparelho bloqueado" : "Código cancelado", !error);
+    return carregarAparelhos();
+  }
+  if (a.situacao === "autorizado" && !confirm(`Gerar um código novo para "${a.nome}"?\n\nQuando o código for usado, o navegador autorizado antes deixa de valer.`)) return;
+  bt.disabled = true;
+  const { data, error } = await sb.rpc("admin_aparelho_codigo", {p_id: a.id});
+  if (error) { toast("Não consegui: " + error.message, false); bt.disabled = false; return; }
+  mostrarCodigo(data, a);
+});
+
 // ── 🔑 SENHA (SQL 43) ──
 let senhaPara = null;
 function gerarSenha() {   // fácil de ditar: sem letras parecidas (0/O, 1/l/I)
@@ -1025,10 +1117,10 @@ async function entrar(sessao) {
   if (window.FoxTema && FoxTema.admin) FoxTema.admin();
   $("login-screen").style.display = "none"; $("main-screen").style.display = "block";
   $("ts-user").textContent = "Admin · " + (p.nome || p.email);
-  await carregar();
+  await carregar(); carregarAparelhos();
   const abrir = new URLSearchParams(location.search).get("abrir");   // ex.: a faixa amarela das Ligações abre direto os nomes do Movere
   if (abrir === "movere" && TEM.movere) $("bt-mov").click();
-  setInterval(async () => { if (document.hidden || $("m-ed").classList.contains("on")) return; await carregarUso(); desenhar(); }, 60000);   // online de minuto em minuto
+  setInterval(async () => { if (document.hidden || $("m-ed").classList.contains("on")) return; await carregarUso(); desenhar(); carregarAparelhos(); }, 60000);   // online de minuto em minuto
   return {ok: true};
 }
 async function doLogin() {
