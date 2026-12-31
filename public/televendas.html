@@ -1550,6 +1550,11 @@ async function tentarLogin() {
   }
 }
 // Já entrou no FOXNET (App de descontos ou Cadastrar)? Aproveita a mesma sessão.
+// Aba 🌐 Rede para quem abriu o Televendas direto (resultados-abas.js); só lê o perfil, não mexe no login
+async function abasDoPerfil(sessao) {
+  try { const { data: p } = await sbAuth.from('perfis').select('*').eq('id', sessao.user.id).maybeSingle(); if(p && p.ativo && window.FoxAbas) FoxAbas.perfil(p); } catch(e) {}
+}
+sbAuth.auth.getSession().then(({ data }) => { if(data.session) abasDoPerfil(data.session); });
 sbAuth.auth.getSession().then(({ data }) => {
   SB_TOKEN = data.session ? data.session.access_token : null;
   if(data.session) entrarTV(data.session);
