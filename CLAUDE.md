@@ -1409,6 +1409,7 @@ vendas para o televendas; `apps-script/` tem o do painel).
   `arrumar_compras` acerta as já guardadas. O resumo e o pneuzinho usam o `p`.
 - **Coroa 👑 = ATACADO PREMIUM** (TI, 31/12/2026, SQL 114, só no Atacado): coluna depois do Cliente. `/api/Clientes` traz `tabelaDePreco`
   (2 ATACADO, 5 ATACADO PREMIUM) → `carteira_atacado.tabela_preco`, atualizada na conferência da noite; grupo tem coroa se alguma empresa dele for Premium.
+  Filtro no cabeçalho da coroa (`PRE_F`: todos · com · sem), igual ao dos orçamentos; soma com os de cidade e de orçamento.
 - **Status por ORÇAMENTO, não por cliente** (TI, 31/12/2026, SQL 115, só no Atacado): `carteira_atacado_orcamentos.status` = pendente · agendou (data) ·
   sem_retorno · perdido (motivo); salva com `carteira_atacado_orc_marcar`, que grava no histórico do cliente com o nº do orçamento. O robô não mexe no status.
   Agendado para hoje ou atrasado vai para o bloco **Agendados**, em cima; orçamento com mais de 3 dias muda o status na janela "30 dias". O cliente não tem mais
