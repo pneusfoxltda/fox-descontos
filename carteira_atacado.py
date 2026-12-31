@@ -284,7 +284,7 @@ def desafios_do_dia(sb: Supa, vendedores: dict, agora_pvh: datetime) -> int:
     if not fazer:
         return 0
     com_orc = {o["cod_cliente"] for o in sb.get("carteira_atacado_orcamentos",
-                                                f"select=numero,cod_cliente&dia=gt.{hoje - timedelta(days=30)}&dia=lte.{hoje}&order=numero")}
+                                                f"select=numero,cod_cliente&valor=gt.0&dia=gt.{hoje - timedelta(days=30)}&dia=lte.{hoje}&order=numero")}
     total = 0
     for v in fazer:
         esc = escolher_desafio(fila_desafio([c for c in todos if c["vendedor_cod"] == v], com_orc), hoje)
