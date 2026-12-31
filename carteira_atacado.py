@@ -601,6 +601,17 @@ def arrumar_compras(sb: Supa, pneus: dict) -> int:
     linhas = sb.get("carteira_atacado_compras", "select=loja,nota,loja_nome,cod_cliente,dia,valor,vendedor_cod,itens&order=loja,nota")
     muda = [ln for ln in linhas if marcar_pneus(ln.get("itens"), pneus)]
     sb.upsert("carteira_atacado_compras", muda, "loja,nota")
+    dono = {c["cod_cliente"]: c["vendedor_cod"] for c in sb.get("carteira_atacado", "select=cod_cliente,vendedor_cod&na_carteira=is.true")}
+    from resultados_atacado import eh_pneu
+    M = {}
+    for ln in linhas:
+        if ln["vendedor_cod"] == dono.get(ln["cod_cliente"]):
+            M[ln["dia"][:7]] = M.get(ln["dia"][:7], 0) + sum(i["q"] for i in ln["itens"] if i.get("p") or eh_pneu(i["d"]))
+    print("TESTE por mês:", sorted(M.items()))
+    ox = [i for o in sb.get("carteira_atacado_orcamentos", "select=itens&order=numero") for i in o["itens"] or []]
+    print("TESTE orçamentos: itens", len(ox), "· pneus com nome trocado", sum(1 for i in ox if i["c"] in pneus and i["d"] != pneus[i["c"]]))
+    r = sb.cli.get(f"{SUPABASE_URL}/rest/v1/atacado_lojas?select=periodo,dia,pneus&loja=eq.TOTAL&order=dia.desc&limit=4", headers=_h(sb.chave))
+    print("TESTE Resultado Atacado:", r.status_code, r.text[:300])
     print(f"🛞 Pneus das compras pelo cadastro: {len(muda)} de {len(linhas)} compras acertadas")
     return len(muda)
 
