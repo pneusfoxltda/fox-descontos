@@ -539,7 +539,10 @@ def t_desafio_rodizio():
         orc = []
 
         def get(s, t, q):
-            return [dict(o) for o in s.orc] if t.endswith("_orcamentos") else super().get(t, q)
+            if t.endswith("_orcamentos"):
+                assert "valor=gt.0" in q                             # orçamento zerado (sem produto) não conta
+                return [dict(o) for o in s.orc]
+            return super().get(t, q)
 
         def mudar(s, t, filtro, campos):
             assert set(campos) == {"dist_dia", "dist_tipo"}          # não mexe em status
